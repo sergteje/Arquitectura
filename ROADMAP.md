@@ -5,7 +5,44 @@ behind it, so the next session starts from facts instead of a blank page.
 
 ---
 
-## 1. Notifications by email — errors and job events
+## 1. ResulTus `TryAsync` exception mapper — do this first
+
+**Intent.** `Result.TryAsync`/`TryValueTaskAsync` need the `Func<Exception, Error>` overload that the
+synchronous `Try` already has, and Arquitectura then consumes it. **Order: ResulTus ships first;
+Arquitectura cannot use the overload before the package is published.**
+
+**Why.** Without it a repository can only write `Result.TryAsync(...).MapError(error => …)`, and by then
+the exception is gone: the code is just the exception type name and the message its text. Every SQL
+failure therefore collapses to `DATABASE_ERROR` / `ErrorType.Failure` / HTTP 400, and the stack never
+reaches a log.
+
+**ResulTus work.**
+
+- Four overloads for parity: `TryAsync<T>`, `TryAsync`, `TryValueTaskAsync<T>`, `TryValueTaskAsync`,
+  each `(action, Func<Exception, Error> map, CancellationToken cancellationToken = default)`.
+- Contract: `OperationCanceledException` with `cancellationToken.IsCancellationRequested` rethrows and
+  the mapper is **not** invoked; any other exception becomes `Failure(map(exception))` carrying the
+  original exception; `ArgumentNullException.ThrowIfNull(map)`.
+- Tests: the mapper runs once on failure, never on success, never on cancellation; the original
+  exception reaches it.
+- XML docs, CHANGELOG and the **API snapshot** — the snapshot test fails if either is forgotten.
+- Version `1.5.0` (new public API), tag and release so nuget.org carries it.
+
+**Arquitectura work, after the package ships.**
+
+- Bump the central ResulTus versions to `1.5.0`.
+- Replace `.MapError(error => CommonErrors.Database(error.Message))` in the repository helpers with the
+  mapper overload, keeping the exception identity in the code (`SqlException.Number`, `Procedure`).
+- Keep a `try/catch` in the same helper that logs `LogError(exception, …)` (filtered against
+  cancellation) and rethrows: the mapper classifies, the helper guarantees the stack reaches Seq.
+- Sanitize the client-facing `detail` while in that code (technical debt #5).
+
+**Done when.** A missing stored procedure and an invalid column name produce different error codes, the
+log carries the full stack, and the HTTP `detail` no longer leaks SQL internals.
+
+---
+
+## 2. Notifications by email — errors and job events
 
 **Intent.** Send a structured email when something fails, and when a background job (Hangfire)
 finishes or fails. The event catalogue is open: error alerts today, job results next, more later.
@@ -41,7 +78,7 @@ user id, deployment version, and the validation field names.
 
 ---
 
-## 2. DataTable improvements
+## 3. DataTable improvements
 
 **Intent.** Turn the DataTable module from a working grid into a real one. Candidates, with the
 evidence that motivates each:
