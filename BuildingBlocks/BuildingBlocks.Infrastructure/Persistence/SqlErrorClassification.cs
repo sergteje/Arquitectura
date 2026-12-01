@@ -127,6 +127,19 @@ public static class SqlErrorClassification
             [49920] = CommonErrors.DatabaseUnavailable
         }.ToFrozenDictionary();
 
+    /// <summary>
+    /// The codes whose cause no further attempt can change: the deployed schema does not match the code,
+    /// or the login lacks a grant. Retrying them only doubles the latency and the log noise.
+    /// </summary>
+    private static readonly FrozenSet<string> PermanentCodes = new[]
+    {
+        "DATABASE_PROCEDURE_MISSING",
+        "DATABASE_COLUMN_MISSING",
+        "DATABASE_OBJECT_MISSING",
+        "DATABASE_QUERY_INVALID",
+        "DATABASE_PERMISSION_DENIED"
+    }.ToFrozenSet(StringComparer.Ordinal);
+
     /// <summary>Classifies an exception with the shared database fallback.</summary>
     /// <param name="exception">The exception captured by the repository.</param>
     /// <returns>The classified error.</returns>
@@ -164,4 +177,14 @@ public static class SqlErrorClassification
 
         return ByNumber.TryGetValue(number, out var factory) ? factory() : fallback();
     }
+
+    /// <summary>
+    /// Gets whether the failure is permanent, so another attempt cannot change its outcome.
+    /// </summary>
+    /// <param name="error">The classified error.</param>
+    /// <returns>
+    /// <c>true</c> for a deployment or permission fault the retry policy must not repeat; <c>false</c>
+    /// for anything else, so an unknown code keeps being retried.
+    /// </returns>
+    public static bool IsPermanent(Error error) => PermanentCodes.Contains(error.Code);
 }
