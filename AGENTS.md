@@ -52,6 +52,10 @@ dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj
 cd Arquitectura.Client; npm run test:e2e
 ```
 
+CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
+project on every push and pull request to `master`. The SQL project and the React client are outside
+that filter and outside the workflow.
+
 ### Docker
 ```powershell
 docker compose up -d   # Host + SQL Server + Redis + observability

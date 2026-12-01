@@ -1,0 +1,38 @@
+name: Build
+
+# Builds and tests the backend solution filter on every push and pull request to master.
+# Arquitectura.Cli.slnf leaves out the SQL project and the React client on purpose: the first needs
+# SSDT or sqlpackage, and the second has its own toolchain.
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          # global.json pins 11.0.100 and selects the Microsoft.Testing.Platform runner.
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Build (Release)
+        run: dotnet build Arquitectura.Cli.slnf -c Release
+
+      - name: Test (Release)
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build
