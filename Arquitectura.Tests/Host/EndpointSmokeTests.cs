@@ -18,9 +18,18 @@ public class EndpointSmokeTests : IClassFixture<WebApplicationFactory<global::Pr
                 // Disable Hangfire (and its schema bootstrap) in tests.
                 builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
                 builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Development");
+                // The host refuses to start without a signing key, and a test must not depend on the
+                // developer's user secrets or on an environment variable the CI job happens to set.
+                builder.UseSetting("Jwt:Key", TestJwtKey);
             })
             .CreateClient();
     }
+
+    /// <summary>
+    /// A signing key that exists only for this test suite. It is public on purpose: it never signs a
+    /// token outside this process, so it protects nothing and must not be reused.
+    /// </summary>
+    private const string TestJwtKey = "test-signing-key-that-only-this-suite-uses-0123456789";
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
