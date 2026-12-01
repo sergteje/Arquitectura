@@ -2,13 +2,14 @@ using System.Data;
 using System.Data.Common;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Abstractions.Pagination;
+using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using Modules.Weather.Contracts;
 using Modules.Weather.Persistence;
 using ResulTus;
 using ResulTus.Extensions;
 
-using BuildingBlocks.Abstractions.Errors;
 using Modules.Weather.Errors;
 
 namespace Modules.Weather.Infrastructure.Persistence;
@@ -18,7 +19,10 @@ namespace Modules.Weather.Infrastructure.Persistence;
 /// <c>dbo.WeatherForecast_*</c> stored procedures.
 /// </summary>
 /// <param name="connectionFactory">The connection factory.</param>
-public sealed class WeatherForecastRepository(IDbConnectionFactory connectionFactory) : IWeatherForecastRepository
+/// <param name="logger">The logger that records the captured exception with its stack trace.</param>
+public sealed class WeatherForecastRepository(
+    IDbConnectionFactory connectionFactory,
+    ILogger<WeatherForecastRepository> logger) : IWeatherForecastRepository
 {
     /// <inheritdoc />
     public Task<Result<PaginatedResponse<WeatherForecastDto>>> GetAllAsync(
@@ -155,33 +159,42 @@ public sealed class WeatherForecastRepository(IDbConnectionFactory connectionFac
 
     private async Task<Result<T>> ExecuteAsync<T>(
         Func<DbConnection, CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken)
-    {
-        var result = await Result.TryAsync(
+        CancellationToken cancellationToken) =>
+        await Result.TryAsync(
             async token =>
             {
                 await using var connection = connectionFactory.CreateConnection();
                 await connection.OpenAsync(token);
                 return await operation(connection, token);
             },
+            ClassifyFailure,
             cancellationToken);
-
-        return result.MapError(error => CommonErrors.Database(error.Message ?? "Unknown database error"));
-    }
 
     private async Task<Result> ExecuteUnitAsync(
         Func<DbConnection, CancellationToken, Task> operation,
-        CancellationToken cancellationToken)
-    {
-        var result = await Result.TryAsync(
+        CancellationToken cancellationToken) =>
+        await Result.TryAsync(
             async token =>
             {
                 await using var connection = connectionFactory.CreateConnection();
                 await connection.OpenAsync(token);
                 await operation(connection, token);
             },
+            ClassifyFailure,
             cancellationToken);
 
-        return result.MapError(error => CommonErrors.Database(error.Message ?? "Unknown database error"));
+    /// <summary>
+    /// Logs the exception with its stack trace, then classifies it into a client-safe error.
+    /// </summary>
+    /// <param name="exception">The exception captured by <c>Result.TryAsync</c>.</param>
+    /// <returns>The classified error.</returns>
+    private Error ClassifyFailure(Exception exception)
+    {
+        logger.LogError(
+            exception,
+            "A database operation failed in {Repository}.",
+            nameof(WeatherForecastRepository));
+
+        return SqlErrorClassification.Classify(exception);
     }
 }
