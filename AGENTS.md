@@ -114,7 +114,8 @@ docker compose up -d   # Host + SQL Server + Redis + observability
   and deletes them (see `TECHNICAL_DEBT.md` for the remaining minor items).
 - Failures are classified, not forwarded: each repository passes a mapper to `Result.TryAsync`, logs the
   exception with its stack trace, and returns `SqlErrorClassification.Classify(exception)`
-  (`BuildingBlocks.Infrastructure/Persistence`). `exception.Message` never reaches a client.
+  (`BuildingBlocks.Infrastructure/Persistence`). The table maps the SQL Server number to one of ten
+  `DATABASE_*` codes (ADR-013); `exception.Message` never reaches a client.
 
 ## Infrastructure
 

@@ -49,6 +49,192 @@ public class SqlErrorClassificationTests
     }
 
     /// <summary>
+    /// GIVEN a client command timeout (-2) or a lock request timeout (1222)
+    /// WHEN the failure is classified
+    /// THEN it MUST be a timeout, so the caller learns it can retry instead of reading
+    /// "your request was invalid".
+    /// </summary>
+    [Theory]
+    [InlineData(-2)]
+    [InlineData(1222)]
+    public void Timeout_ShouldBeA504(int number)
+    {
+        var error = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_TIMEOUT");
+        error.Type.Should().Be(ErrorType.Timeout);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status504GatewayTimeout);
+    }
+
+    /// <summary>
+    /// GIVEN a deadlock victim (1205)
+    /// WHEN the failure is classified
+    /// THEN it MUST stay an infrastructure fault that is retried, never a client error.
+    /// </summary>
+    [Fact]
+    public void Deadlock_ShouldBeRetryableInfrastructure()
+    {
+        var error = SqlErrorClassification.Classify(1205, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_DEADLOCK");
+        error.Type.Should().Be(ErrorType.Unexpected);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status500InternalServerError);
+    }
+
+    /// <summary>
+    /// GIVEN data the database cannot store (a conversion, a truncation, a NULL in a non-null column)
+    /// WHEN the failure is classified
+    /// THEN it MUST be a validation failure, because the request carried the bad value.
+    /// </summary>
+    [Theory]
+    [InlineData(245)]
+    [InlineData(515)]
+    [InlineData(8114)]
+    [InlineData(8152)]
+    public void InvalidClientData_ShouldBeA400(int number)
+    {
+        var error = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_DATA_INVALID");
+        error.Type.Should().Be(ErrorType.Validation);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status400BadRequest);
+    }
+
+    /// <summary>
+    /// GIVEN a statement the server rejects (syntax, an unbound identifier, a parameter mismatch)
+    /// WHEN the failure is classified
+    /// THEN it MUST be a deployment fault, because the caller cannot fix our SQL.
+    /// </summary>
+    [Theory]
+    [InlineData(102)]
+    [InlineData(105)]
+    [InlineData(156)]
+    [InlineData(206)]
+    [InlineData(201)]
+    [InlineData(8144)]
+    [InlineData(8145)]
+    [InlineData(4104)]
+    public void InvalidStatement_ShouldBeServerFault(int number)
+    {
+        var error = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_QUERY_INVALID");
+        error.Type.Should().Be(ErrorType.Unexpected);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status500InternalServerError);
+    }
+
+    /// <summary>
+    /// GIVEN a foreign key or check constraint violation (547)
+    /// WHEN the failure is classified
+    /// THEN it MUST be a conflict, because the caller's data broke a rule.
+    /// </summary>
+    [Fact]
+    public void ForeignKeyViolation_ShouldBeAConflict()
+    {
+        var error = SqlErrorClassification.Classify(547, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_CONSTRAINT_VIOLATION");
+        error.Type.Should().Be(ErrorType.Conflict);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>
+    /// GIVEN the server missing, refusing the login, or throttling the request
+    /// WHEN each failure is classified
+    /// THEN it MUST be one code, because every one of them means "the database is not serving us".
+    /// </summary>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(40)]
+    [InlineData(53)]
+    [InlineData(64)]
+    [InlineData(233)]
+    [InlineData(997)]
+    [InlineData(4060)]
+    [InlineData(4221)]
+    [InlineData(10053)]
+    [InlineData(10054)]
+    [InlineData(10060)]
+    [InlineData(10928)]
+    [InlineData(10929)]
+    [InlineData(18456)]
+    [InlineData(40143)]
+    [InlineData(40197)]
+    [InlineData(40501)]
+    [InlineData(40540)]
+    [InlineData(40613)]
+    [InlineData(42108)]
+    [InlineData(42109)]
+    [InlineData(49918)]
+    [InlineData(49919)]
+    [InlineData(49920)]
+    public void UnreachableOrThrottled_ShouldBeUnavailable(int number)
+    {
+        var error = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_UNAVAILABLE");
+        error.Type.Should().Be(ErrorType.Unexpected);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status500InternalServerError);
+    }
+
+    /// <summary>
+    /// GIVEN a statement the login is not allowed to run
+    /// WHEN the failure is classified
+    /// THEN it MUST be reported as a server fault, not as 403, because the client is not the one
+    /// lacking a grant.
+    /// </summary>
+    [Theory]
+    [InlineData(229)]
+    [InlineData(230)]
+    [InlineData(262)]
+    [InlineData(916)]
+    [InlineData(15151)]
+    public void PermissionDenied_ShouldNotBlameTheCaller(int number)
+    {
+        var error = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_PERMISSION_DENIED");
+        error.Type.Should().Be(ErrorType.Unexpected);
+        ResultStatus.Map(error).Should().Be(StatusCodes.Status500InternalServerError);
+    }
+
+    /// <summary>
+    /// GIVEN every error number the driver itself considers transient
+    /// WHEN each one is classified
+    /// THEN none of them MAY fall back, so a retryable failure is always named.
+    /// </summary>
+    [Fact]
+    public void EveryDriverTransientError_ShouldBeClassified()
+    {
+        var transient = Microsoft.Data.SqlClient.SqlConfigurableRetryFactory.BaselineTransientErrors;
+
+        transient.Should().NotBeEmpty();
+        foreach (var number in transient)
+        {
+            SqlErrorClassification
+                .Classify(number, CommonErrors.DatabaseError)
+                .Code.Should()
+                .NotBe("DATABASE_ERROR", "error {0} is retryable and must be named", number);
+        }
+    }
+
+    /// <summary>
+    /// GIVEN a client timeout surfaced as a plain exception instead of a <c>SqlException</c>
+    /// WHEN it is classified
+    /// THEN it MUST be the same timeout code, so the projection does not depend on which layer
+    /// gave up.
+    /// </summary>
+    [Fact]
+    public void TimeoutException_ShouldBeClassifiedAsTimeout()
+    {
+        var error = SqlErrorClassification.Classify(
+            new TimeoutException("The operation timed out."),
+            CommonErrors.DatabaseError);
+
+        error.Code.Should().Be("DATABASE_TIMEOUT");
+    }
+
+    /// <summary>
     /// GIVEN an error number the classifier does not know
     /// WHEN it is classified
     /// THEN the caller's fallback MUST be returned untouched, so a module keeps its own code.

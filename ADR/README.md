@@ -295,18 +295,42 @@ exception either.
 **Decision.** ResulTus 1.5.0 adds `Func<Exception, Error>` overloads to `Result.TryAsync` and
 `Result.TryValueTaskAsync`, so the mapper now receives the exception instance instead of its message.
 `SqlErrorClassification` (`BuildingBlocks.Infrastructure/Persistence`) reads `SqlException.Number` and
-returns a stable code: 2812 `DATABASE_PROCEDURE_MISSING`, 207 `DATABASE_COLUMN_MISSING`, 208
-`DATABASE_OBJECT_MISSING`, 2627/2601 `DATABASE_CONSTRAINT_VIOLATION` (`Conflict` → 409), 53/4060/18456
-`DATABASE_UNAVAILABLE`, anything else the caller's fallback. Faults the client cannot fix are
-`Unexpected` (500); only a broken data rule is a 4xx. Each repository logs the exception with its stack
-trace before classifying, and `CommonErrors.Database(string)` is gone, so no server text can reach a
-problem detail. A module that needs its own code (`DataTableErrors.ConfigError`, ...) passes the
+returns a stable code:
+
+| Code | Numbers | Type | HTTP |
+|------|---------|------|------|
+| `DATABASE_PROCEDURE_MISSING` | 2812 | `Unexpected` | 500 |
+| `DATABASE_COLUMN_MISSING` | 207 | `Unexpected` | 500 |
+| `DATABASE_OBJECT_MISSING` | 208 | `Unexpected` | 500 |
+| `DATABASE_QUERY_INVALID` | 102, 105, 156, 201, 206, 213, 4104, 8144, 8145 | `Unexpected` | 500 |
+| `DATABASE_PERMISSION_DENIED` | 229, 230, 262, 300, 916, 15151, 15247 | `Unexpected` | 500 |
+| `DATABASE_UNAVAILABLE` | 20, 40, 53, 64, 233, 622, 623, 701, 824, 825, 926, 945, 997, 1204, 4060, 4221, 9001, 9002, 10053, 10054, 10060, 10928, 10929, 11001, 18401, 18452, 18456, 18487, 18488, 40143, 40197, 40501, 40540, 40613, 42108, 42109, 49918, 49919, 49920 | `Unexpected` | 500 |
+| `DATABASE_DEADLOCK` | 1205 | `Unexpected` | 500 |
+| `DATABASE_CONSTRAINT_VIOLATION` | 2627, 2601, 547, 3960 | `Conflict` | 409 |
+| `DATABASE_DATA_INVALID` | 241, 242, 245, 515, 2628, 8114, 8115, 8152 | `Validation` | 400 |
+| `DATABASE_TIMEOUT` | -2, 1222 | `Timeout` | 504 |
+| the caller's fallback | anything else | module-defined | 400 |
+
+The table is a pure function of the number, held in a `FrozenDictionary` so a new failure is a
+one-line change. Severity (`SqlException.Class`) is deliberately not consulted: it cannot be reproduced
+in a unit test, and an unknown failure is better reported by the module that knows its own domain. Every
+number in `SqlConfigurableRetryFactory.BaselineTransientErrors` of the referenced
+Microsoft.Data.SqlClient resolves to a code, and a test enforces that invariant, so a failure the driver
+would retry is never anonymous.
+
+Faults the client cannot fix are `Unexpected` (500). Only a rule that the request itself broke is a
+4xx: a constraint or snapshot conflict is 409, and a value the server cannot store is 400 — the status
+those failures already had as `DATABASE_ERROR`, now with a code that names the cause. A timeout is 504,
+and being `Timeout` it is retried by `ResilienceBehavior`. Each repository logs the exception with its
+stack trace before classifying, and `CommonErrors.Database(string)` is gone, so no server text can reach
+a problem detail. A module that needs its own code (`DataTableErrors.ConfigError`, ...) passes the
 parameterless factory as the fallback.
 
 **Consequences.** A deployment fault now answers 500 and names the missing object in the code, while a
 duplicate key answers 409 and is no longer retried by `ResilienceBehavior`. The legacy
 `DATABASE_ERROR` → 400 mapping is untouched: an unrecognized failure keeps the code and the status it
 had before this change, so no existing client sees a different body for it. The classification is
-pinned by tests, including the projection to HTTP and the absence of server text.
+pinned by tests, including the projection to HTTP, the absence of server text, and the driver's
+transient list.
 
 **Supersedes.** None. Complements ADR-011.
