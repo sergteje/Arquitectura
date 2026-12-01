@@ -95,7 +95,12 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 8. **Caching**: explicit read-through via `QueryCachingExtensions.GetOrSetAsync`; never cache
    non-round-trippable results.
 9. **Resilience**: only idempotent requests implement `IResilientRequest`.
-10. **Configuration**: Options-based, no hardcoded secrets. `Jwt:Key` is mandatory.
+10. **Configuration**: Options-based, no hardcoded secrets. `Jwt:Key` is mandatory. Local secrets live in
+    **user secrets** (`Arquitectura.Host` carries a `UserSecretsId`): `appsettings.json` ships no key and
+    no connection string, so a fresh clone must run
+    `dotnet user-secrets set "Jwt:Key" "<value>" --project Arquitectura.Host` and set
+    `ConnectionStrings:DefaultConnection` the same way. Docker compose reads the untracked `.env`, whose
+    template is `.env.example`.
 11. **API docs**: OpenAPI at `/openapi/v1.json`, Scalar UI at `/scalar`. Do not reintroduce Swashbuckle.
 12. **ROP in application code**: handlers compose with `Bind`/`Ensure`/`Map`/`MapError`; repositories
     use `Result.TryAsync`, never `try/catch`. Validation is data, not an exception: the mediator returns
