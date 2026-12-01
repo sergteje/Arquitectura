@@ -1,4 +1,5 @@
 using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
 using Polly;
 using Polly.Retry;
@@ -15,6 +16,12 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// waiting for an exception: only infrastructure categories (<see cref="ErrorType.Failure"/>,
 /// <see cref="ErrorType.Timeout"/> and <see cref="ErrorType.Unexpected"/>) are retried. A validation,
 /// authentication or not-found failure short-circuits immediately.
+/// <para>
+/// The category alone is not enough. A database fault whose cause is the deployed schema or a missing
+/// grant is permanent — <c>SqlErrorClassification.IsPermanent</c> answers that — and retrying it only
+/// doubles the latency and the log noise, so it short-circuits as well. An unknown code is still
+/// retried, because guessing "permanent" would hide a failure that a second attempt could survive.
+/// </para>
 /// </remarks>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
@@ -78,7 +85,8 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
     private static bool IsTransient(Result<TResponse, RequestError> result) =>
         result.TryGetError(out var requestError)
         && requestError is not null
-        && requestError.Error.Type is ErrorType.Failure or ErrorType.Timeout or ErrorType.Unexpected;
+        && requestError.Error.Type is ErrorType.Failure or ErrorType.Timeout or ErrorType.Unexpected
+        && !SqlErrorClassification.IsPermanent(requestError.Error);
 
     private static string Describe(Result<TResponse, RequestError> result) =>
         result.TryGetError(out var requestError) && requestError is not null
