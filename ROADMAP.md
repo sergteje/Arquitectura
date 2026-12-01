@@ -65,6 +65,20 @@ finishes or fails. The event catalogue is open: error alerts today, job results 
 `Error.Code`, `Error.Type`, `CorrelationId`, `TraceId` (Jaeger link), `RequestName`, HTTP method/path,
 user id, deployment version, and the validation field names.
 
+**Status.** Deferred by the owner on 2026-12-01. Nothing is implemented yet; every decision above still
+stands, and this is the next item after the SQL error classification work.
+
+**Proposed first slice** (the shape to build first; the open questions still block it):
+
+- Error alerts only. Job events wait for a later slice.
+- One configurable recipient list and one sender, both through `Notifications:Email:*`.
+- The alert is enqueued where a failed result is already observed, never from the request path.
+- Deduplicated by `(Error.Code, first stack frame)` with a configurable window and the occurrence count
+  in the body.
+- Kill switch in `Notifications:Email:Enabled`, and the SMTP credentials in user secrets
+  (`AGENTS.md` rule 10) rather than in `appsettings.json`.
+- Templates as embedded HTML plus a plain-text alternative.
+
 **Open questions.** Recipients per event type? Digest or per-occurrence? Who owns the SMTP relay?
 
 ---
