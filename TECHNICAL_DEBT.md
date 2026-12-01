@@ -32,6 +32,10 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
 
 ## Resolved
 
+- **Unhandled exception details exposed to clients** — `GlobalExceptionHandler` answered
+  `exception.Message` in the `detail` of every problem response. The 500 fallback now returns
+  `An unexpected error occurred.`; the message still reaches the log through `LogError(exception, ...)`.
+  The exceptions mapped to a 4xx keep their message, because that detail is deliberate API feedback.
 - **Database error details exposed to clients** — `CommonErrors.Database(string detail)` is gone.
   `SqlErrorClassification` (`BuildingBlocks.Infrastructure/Persistence`) picks a stable code from the
   SQL Server error number: `DATABASE_PROCEDURE_MISSING` (2812), `DATABASE_COLUMN_MISSING` (207),

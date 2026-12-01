@@ -38,6 +38,9 @@ Notes:
   `DATABASE_UNAVAILABLE` are 500, `DATABASE_CONSTRAINT_VIOLATION` is 409, and an unrecognized failure
   keeps `DATABASE_ERROR` with its historical 400. Server text never reaches `detail`; the exception is
   logged with its stack trace.
+- An unhandled exception answers 500 with the fixed detail `An unexpected error occurred.` and the code
+  `INTERNAL_ERROR`. The exception is logged; exceptions the handler maps to a 4xx (400/401/404/409) keep
+  their message in `detail`.
 - Rate limiting uses the fixed window policy `fixed` (100 requests/minute) on all `/api` controllers.
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
 
