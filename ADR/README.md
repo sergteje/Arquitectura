@@ -247,7 +247,11 @@ shape because `BuildingBlocks.AspNetCore` renders `RequestError.ValidationErrors
 `ResulTus.AspNetCore`. `BuildingBlocks.Abstractions` references `ResulTus.Validation` for that payload.
 `ResilienceBehavior` inspects results instead of exceptions, so it retries only infrastructure
 categories; its previous per-scope circuit breaker was removed because a scoped behavior cannot
-accumulate failures across requests, so it never actually opened.
+accumulate failures across requests, so it never actually opened. The category is not the whole answer:
+a database fault whose cause is the deployed schema or a missing grant is permanent, and
+`SqlErrorClassification.IsPermanent` names those codes so the policy answers immediately instead of
+repeating an attempt that cannot succeed (ADR-013). An unknown code is still retried, because guessing
+"permanent" would hide a failure a second attempt could survive.
 
 **Supersedes.** None. Complements ADR-010.
 

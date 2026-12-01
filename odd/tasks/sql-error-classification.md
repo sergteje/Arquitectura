@@ -42,6 +42,12 @@ PR (ask-on-risk).
   `TimeoutException` maps like a timeout. Severity (`SqlException.Class`) is not consulted, so the
   classifier stays a pure, testable function of the number, and an unrecognized number still returns the
   caller's fallback.
+- **S11** — A failure no attempt can fix is not retried. `SqlErrorClassification.IsPermanent` names
+  `DATABASE_PROCEDURE_MISSING`, `DATABASE_COLUMN_MISSING`, `DATABASE_OBJECT_MISSING`,
+  `DATABASE_QUERY_INVALID` and `DATABASE_PERMISSION_DENIED`; `ResilienceBehavior` answers those after one
+  attempt while it keeps retrying `DATABASE_UNAVAILABLE`, `DATABASE_DEADLOCK`, `DATABASE_TIMEOUT` and the
+  legacy `DATABASE_ERROR`. An unknown code is still retried, and a request without `IResilientRequest` is
+  never retried.
 
 ## Tasks
 
@@ -53,6 +59,7 @@ PR (ask-on-risk).
 | T4 | S8 | inline | done | `TECHNICAL_DEBT.md`, `ADR/README.md` (ADR-013), `ENDPOINT_INVENTORY.md`, `AGENTS.md` |
 | T5 | S2, S4, S7, S9 | inline | done | `RepositoryFailureClassificationTests` (5 cases): log recipe, fixed message, module code, cancellation rethrown with no log |
 | T6 | S10 | inline | done | RED: focused filter failed on the new codes and the driver-transient invariant; GREEN 59/59 after the `FrozenDictionary` table; full suite 147/147, build 0 warnings |
+| T7 | S11 | inline | done | RED: `PermanentFault_ShouldNotBeRetried` saw 3 attempts; GREEN 11/11 in `ResilienceBehaviorTests` after `IsPermanent`; full suite green, build 0 warnings |
 
 ## Log
 
@@ -107,3 +114,12 @@ PR (ask-on-risk).
   failure did before this change. Narrowing retry by code remains a separate decision (L6).
 - **L15** — Evidence: focused filter 59/59; `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings,
   0 errors; full suite 147/147 (108 at the base plus 39 new cases, most of them theory rows).
+- **L16** — User: "Mergea todo, si que no reintente al pedo". Requirement change: S11 added, T7 opened.
+  `SqlErrorClassification.IsPermanent` owns the list of codes no attempt can fix, and
+  `ResilienceBehavior.IsTransient` consults it after the `ErrorType` check. The list is a deny-list on
+  purpose: an unknown code keeps being retried, because defaulting to "permanent" would hide a failure a
+  second attempt could survive.
+- **L17** — Evidence: RED in `ResilienceBehaviorTests.PermanentFault_ShouldNotBeRetried` (three attempts
+  where one was expected), GREEN 11/11 after the change; full suite green and build 0 warnings. The
+  behaviour test drives the real `ResilienceBehavior` with the real retry policy, so the attempt count is
+  the contract, not a mock.
