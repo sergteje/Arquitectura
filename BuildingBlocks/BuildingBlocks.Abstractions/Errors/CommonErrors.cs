@@ -10,9 +10,11 @@ namespace BuildingBlocks.Abstractions.Errors;
 /// <c>BuildingBlocks.Infrastructure</c>. None of these messages includes the server text: the
 /// exception itself is logged, and the client only learns which class of failure happened.
 /// <para>
-/// A fault the client cannot fix (a missing procedure, column or object, an unreachable server) is
-/// <see cref="ErrorType.Unexpected"/> so it projects as 500 instead of blaming the request. A broken
-/// data rule is <see cref="ErrorType.Conflict"/> so it projects as 409.
+/// A fault the client cannot fix (a missing procedure, column or object, an invalid statement, a
+/// denied permission, an unreachable server) is <see cref="ErrorType.Unexpected"/> so it projects as
+/// 500 instead of blaming the request. A broken data rule is <see cref="ErrorType.Conflict"/> (409),
+/// invalid client data is <see cref="ErrorType.Validation"/> (400), and an exceeded timeout is
+/// <see cref="ErrorType.Timeout"/> (504).
 /// </para>
 /// </remarks>
 [ResultErrors]
@@ -47,4 +49,30 @@ public static partial class CommonErrors
     /// <returns>An unexpected error.</returns>
     [ErrorFactory("DATABASE_UNAVAILABLE", ErrorType.Unexpected, "The database is unavailable.")]
     public static partial Error DatabaseUnavailable();
+
+    /// <summary>The operation exceeded its command or lock timeout.</summary>
+    /// <returns>A timeout error.</returns>
+    [ErrorFactory("DATABASE_TIMEOUT", ErrorType.Timeout, "The database operation timed out.")]
+    public static partial Error DatabaseTimeout();
+
+    /// <summary>SQL Server chose this statement as a deadlock victim and rolled it back.</summary>
+    /// <returns>An unexpected error.</returns>
+    [ErrorFactory("DATABASE_DEADLOCK", ErrorType.Unexpected, "The database detected a deadlock and rolled back the operation.")]
+    public static partial Error DatabaseDeadlock();
+
+    /// <summary>The login or the owner of the procedure lacks a permission the statement needs.</summary>
+    /// <returns>An unexpected error.</returns>
+    [ErrorFactory("DATABASE_PERMISSION_DENIED", ErrorType.Unexpected, "The database rejected the operation because of insufficient permissions.")]
+    public static partial Error DatabasePermissionDenied();
+
+    /// <summary>A statement the operation sends is invalid for the current schema.</summary>
+    /// <returns>An unexpected error.</returns>
+    [ErrorFactory("DATABASE_QUERY_INVALID", ErrorType.Unexpected, "A database statement required by this operation is invalid.")]
+    public static partial Error DatabaseQueryInvalid();
+
+    /// <summary>The supplied data cannot be stored: a conversion, an overflow, a truncation or a missing
+    /// required value.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("DATABASE_DATA_INVALID", ErrorType.Validation, "The supplied data is not valid for the database.")]
+    public static partial Error DatabaseDataInvalid();
 }
