@@ -11,6 +11,11 @@ namespace Arquitectura.Host.Web.Middleware;
 /// <remarks>
 /// Request validation no longer reaches this handler: the mediator returns a failed
 /// <c>Result&lt;TResponse, RequestError&gt;</c> and the endpoint renders it.
+/// <para>
+/// An exception the handler maps to a 4xx keeps its message, because that detail is deliberate API
+/// feedback. The 500 fallback answers a fixed sentence: whatever the exception says reaches the log,
+/// never the response body.
+/// </para>
 /// </remarks>
 /// <param name="logger">The logger.</param>
 public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
@@ -61,7 +66,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         {
             ValidationException validationException =>
                 string.Join("; ", validationException.Errors.Select(error => error.ErrorMessage)),
-            _ => exception.Message
+            ArgumentException or BadHttpRequestException or KeyNotFoundException
+                or UnauthorizedAccessException or InvalidOperationException => exception.Message,
+            _ => "An unexpected error occurred."
         };
 
         return new ProblemDetails
