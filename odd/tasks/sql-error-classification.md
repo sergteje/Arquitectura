@@ -31,6 +31,17 @@ PR (ask-on-risk).
   classification in its Persistence section.
 - **S9** — Cancellation is control flow, not a failure: `OperationCanceledException` is rethrown by the
   captured overloads and never reaches the mapper.
+- **S10** — The number table covers the whole operational range, not only five schema numbers: a
+  timeout (`-2`, `1222`) is `DATABASE_TIMEOUT` (`Timeout`, 504), a deadlock (`1205`) is
+  `DATABASE_DEADLOCK` (500), client data the server cannot store (241, 242, 245, 515, 2628, 8114, 8115,
+  8152) is `DATABASE_DATA_INVALID` (`Validation`, 400), a rule the request broke (2627, 2601, 547, 3960)
+  is `DATABASE_CONSTRAINT_VIOLATION` (409), an invalid statement (102, 105, 156, 201, 206, 213, 4104,
+  8144, 8145) is `DATABASE_QUERY_INVALID` (500), a missing grant (229, 230, 262, 300, 916, 15151, 15247)
+  is `DATABASE_PERMISSION_DENIED` (500), and every transport/login/availability/failover/throttling/
+  resource number including the driver's `BaselineTransientErrors` is `DATABASE_UNAVAILABLE` (500).
+  `TimeoutException` maps like a timeout. Severity (`SqlException.Class`) is not consulted, so the
+  classifier stays a pure, testable function of the number, and an unrecognized number still returns the
+  caller's fallback.
 
 ## Tasks
 
@@ -41,6 +52,7 @@ PR (ask-on-risk).
 | T3 | S2, S4 | inline | done | three repositories compose `Result.TryAsync(..., ClassifyFailure, token)` and log with `LogError(exception, ...)` |
 | T4 | S8 | inline | done | `TECHNICAL_DEBT.md`, `ADR/README.md` (ADR-013), `ENDPOINT_INVENTORY.md`, `AGENTS.md` |
 | T5 | S2, S4, S7, S9 | inline | done | `RepositoryFailureClassificationTests` (5 cases): log recipe, fixed message, module code, cancellation rethrown with no log |
+| T6 | S10 | inline | done | RED: focused filter failed on the new codes and the driver-transient invariant; GREEN 59/59 after the `FrozenDictionary` table; full suite 147/147, build 0 warnings |
 
 ## Log
 
@@ -75,3 +87,23 @@ PR (ask-on-risk).
   no repository path reaches it, so it is a separate item, not part of this one.
 - **L9** — Corrected: the baseline suite had 83 tests, not 89. This change adds 12 classification cases
   and 5 repository cases, so the suite is 100.
+- **L10** — User: "Vamos a ver mapea mas errores de sql server faltan timeout y muchos mas", then
+  "Continue" / "Continua". Requirement change: S10 added, T6 opened, S1-S9 untouched.
+- **L11** — Source of truth for the transient bucket: the "Built-in transient error list" in the
+  Microsoft.Data.SqlClient documentation (233, 997, 10060, 4060, 4221, 1204, 1205, 1222, 10928, 10929,
+  40501, 49918, 49919, 49920, 40143, 40197, 40540, 40613, 42108, 42109), plus the login, I/O, log and
+  resource numbers that surface the same way. The driver exposes that list as
+  `SqlConfigurableRetryFactory.BaselineTransientErrors` in 8.0, so a test asserts that none of those
+  numbers falls back.
+- **L12** — Decision: the table became a `FrozenDictionary<int, Func<Error>>`. Adding a number is one
+  line, the groups stay readable through comments, and the classification is O(1) with no allocation per
+  call. Severity is not consulted: `SqlException` cannot be constructed in a unit test, so a severity
+  rule would ship unverified. An unknown number is still the module's call.
+- **L13** — Decision: `547` is `Conflict` because the caller's data broke a rule, and `3960` joins it
+  because a snapshot-isolation race is the same answer for the client: refresh and retry. Neither is
+  retried by `ResilienceBehavior` (`Conflict` is not transient).
+- **L14** — Not changed on purpose: `IsTransient` still retries every `Unexpected` code, so a permanent
+  `DATABASE_QUERY_INVALID` or `DATABASE_PERMISSION_DENIED` costs two extra attempts, exactly as every
+  failure did before this change. Narrowing retry by code remains a separate decision (L6).
+- **L15** — Evidence: focused filter 59/59; `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings,
+  0 errors; full suite 147/147 (108 at the base plus 39 new cases, most of them theory rows).

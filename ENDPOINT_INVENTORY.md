@@ -34,10 +34,11 @@ Notes:
   add `errors: { "Field": ["message"] }` and use 400. `ResultStatus.Map` keeps the legacy status codes
   (including `Failure` → 400) and delegates the rest to `ResultHttpStatus.GetStatusCode`.
 - A database failure is classified by its SQL Server error number and answers with a fixed message:
-  `DATABASE_PROCEDURE_MISSING`, `DATABASE_COLUMN_MISSING`, `DATABASE_OBJECT_MISSING` and
-  `DATABASE_UNAVAILABLE` are 500, `DATABASE_CONSTRAINT_VIOLATION` is 409, and an unrecognized failure
-  keeps `DATABASE_ERROR` with its historical 400. Server text never reaches `detail`; the exception is
-  logged with its stack trace.
+  `DATABASE_PROCEDURE_MISSING`, `DATABASE_COLUMN_MISSING`, `DATABASE_OBJECT_MISSING`,
+  `DATABASE_QUERY_INVALID`, `DATABASE_PERMISSION_DENIED`, `DATABASE_DEADLOCK` and
+  `DATABASE_UNAVAILABLE` are 500, `DATABASE_CONSTRAINT_VIOLATION` is 409, `DATABASE_DATA_INVALID` is
+  400 and `DATABASE_TIMEOUT` is 504. An unrecognized failure keeps `DATABASE_ERROR` with its historical
+  400. Server text never reaches `detail`; the exception is logged with its stack trace.
 - Rate limiting uses the fixed window policy `fixed` (100 requests/minute) on all `/api` controllers.
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
 
