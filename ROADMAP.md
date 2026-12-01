@@ -1,44 +1,35 @@
 # Roadmap
 
 Work agreed for a later session. Each item records the decisions already taken and the evidence
-behind it, so the next session starts from facts instead of a blank page.
+behind it, so the next session starts from facts instead of a blank page. Item numbers are stable:
+finished work keeps its old number instead of renumbering the backlog.
 
 ---
 
-## 1. ResulTus `TryAsync` exception mapper — do this first
+## Completed
 
-**Intent.** `Result.TryAsync`/`TryValueTaskAsync` need the `Func<Exception, Error>` overload that the
-synchronous `Try` already has, and Arquitectura then consumes it. **Order: ResulTus ships first;
-Arquitectura cannot use the overload before the package is published.**
+### ResulTus `TryAsync` exception mapper (was item 1)
 
-**Why.** Without it a repository can only write `Result.TryAsync(...).MapError(error => …)`, and by then
-the exception is gone: the code is just the exception type name and the message its text. Every SQL
-failure therefore collapses to `DATABASE_ERROR` / `ErrorType.Failure` / HTTP 400, and the stack never
-reaches a log.
+ResulTus 1.5.0 shipped first, as the order required: four `Func<Exception, Error>` overloads for
+`TryAsync<T>`, `TryAsync`, `TryValueTaskAsync<T>` and `TryValueTaskAsync`. A cancelled operation
+rethrows and never invokes the mapper; any other exception becomes `Failure(map(exception))` carrying
+the original instance. Tag `v1.5.0`, 13 packages on nuget.org.
 
-**ResulTus work.**
+Arquitectura consumed it in PR #7 (merge `bd305e5`). The central packages are on 1.5.0, each repository
+passes a mapper to `Result.TryAsync`, logs the exception with its stack trace and returns
+`SqlErrorClassification.Classify(exception)`. Codes: `DATABASE_PROCEDURE_MISSING` (2812),
+`DATABASE_COLUMN_MISSING` (207), `DATABASE_OBJECT_MISSING` (208), `DATABASE_CONSTRAINT_VIOLATION`
+(2627/2601, 409) and `DATABASE_UNAVAILABLE` (53/4060/18456); an unrecognized number keeps the module
+fallback. Technical debt #5 resolved, ADR-013 records the decision.
 
-- Four overloads for parity: `TryAsync<T>`, `TryAsync`, `TryValueTaskAsync<T>`, `TryValueTaskAsync`,
-  each `(action, Func<Exception, Error> map, CancellationToken cancellationToken = default)`.
-- Contract: `OperationCanceledException` with `cancellationToken.IsCancellationRequested` rethrows and
-  the mapper is **not** invoked; any other exception becomes `Failure(map(exception))` carrying the
-  original exception; `ArgumentNullException.ThrowIfNull(map)`.
-- Tests: the mapper runs once on failure, never on success, never on cancellation; the original
-  exception reaches it.
-- XML docs, CHANGELOG and the **API snapshot** — the snapshot test fails if either is forgotten.
-- Version `1.5.0` (new public API), tag and release so nuget.org carries it.
+### Unhandled-exception detail and CI (PR #8)
 
-**Arquitectura work, after the package ships.**
-
-- Bump the central ResulTus versions to `1.5.0`.
-- Replace `.MapError(error => CommonErrors.Database(error.Message))` in the repository helpers with the
-  mapper overload, keeping the exception identity in the code (`SqlException.Number`, `Procedure`).
-- Keep a `try/catch` in the same helper that logs `LogError(exception, …)` (filtered against
-  cancellation) and rethrows: the mapper classifies, the helper guarantees the stack reaches Seq.
-- Sanitize the client-facing `detail` while in that code (technical debt #5).
-
-**Done when.** A missing stored procedure and an invalid column name produce different error codes, the
-log carries the full stack, and the HTTP `detail` no longer leaks SQL internals.
+`GlobalExceptionHandler` wrote `exception.Message` into the `detail` of every problem response. The 500
+fallback now answers `An unexpected error occurred.` with `code: INTERNAL_ERROR` while the exception
+keeps reaching the log; the exceptions mapped to a 4xx keep their message, which is deliberate API
+feedback. `.github/workflows/build.yml` is the repository's first workflow: it builds
+`Arquitectura.Cli.slnf -c Release` and runs the test project on `windows-latest` for every push and
+pull request to `master`.
 
 ---
 
