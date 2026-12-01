@@ -50,14 +50,15 @@ dist-ssr/
 *.local
 
 # Env files - DO NOT COMMIT SENSITIVE DATA
-.env           # Local overrides (add to .gitignore)
-.env.local     # Local overrides
-.env.*.local   # Environment specific
-**/.env       # Environment files anywhere in the tree
+# One pattern per line: a trailing comment is part of the pattern in .gitignore.
+.env
+.env.local
+.env.*.local
+**/.env
 
 # Azure Functions
 .host/
--local.settings.json
+local.settings.json
 
 # Docker
 *.log
