@@ -35,4 +35,15 @@ Branch `fix/handler-detail-and-ci`, base `master` @ `bd305e5`. Runner: `dotnet t
 - **L3** — Decision: the workflow mirrors what the repository already does from the CLI
   (`Arquitectura.Cli.slnf`), instead of building the full solution: the SQL project needs SSDT or
   `sqlpackage`, and the esproj needs Node.
-- **L4** — Evidence: focused filter 3/3 green; full suite green; build 0 warnings, 0 errors.
+- **L4** — Evidence: focused filter green; full suite 108/108; build 0 warnings, 0 errors.
+- **L5** — Independent verification (fresh read-only agent, baseline `bd305e5`): S1-S4 PASS, no blockers.
+  It restored the baseline handler in a scratch copy and observed the leak (the 500 detail carried the
+  exception message) while every 4xx probe still passed, proving the change is what fixes it and that no
+  client-mapped arm moved. Its probes were folded into `GlobalExceptionHandlerTests`: the log entry must
+  hold the same exception instance with its message, and a theory pins status, code and message for all
+  six mapped exceptions.
+- **L6** — Evidence from the hosted runner: the `Build` workflow on PR #8 completed green in 2m57s
+  (`Build (Release)` and `Test (Release)`), which also proves that `actions/checkout@v7` and
+  `actions/setup-dotnet@v6` resolve and that the pinned SDK installs. The workflow did not appear on the
+  pull request's first event; it ran on the next push to the branch, so a brand-new workflow file only
+  starts reporting after it exists on the remote. `workflow_dispatch` was added for a manual run.
