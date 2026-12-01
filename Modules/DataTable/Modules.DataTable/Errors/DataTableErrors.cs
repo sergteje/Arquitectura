@@ -3,6 +3,10 @@ using ResulTus;
 namespace Modules.DataTable.Errors;
 
 /// <summary>Errors owned by the DataTable module.</summary>
+/// <remarks>
+/// The persistence failures carry a fixed message: the exception behind them is logged by the
+/// repository, and the SQL classification may replace the code with a more specific one.
+/// </remarks>
 [ResultErrors]
 public static partial class DataTableErrors
 {
@@ -13,32 +17,27 @@ public static partial class DataTableErrors
     public static partial Error TableNotFound(string tableKey);
 
     /// <summary>Reading the table configuration failed.</summary>
-    /// <param name="detail">The underlying failure detail.</param>
     /// <returns>A failure error.</returns>
-    [ErrorFactory("CONFIG_ERROR", ErrorType.Failure, "Configuration error: {detail}")]
-    public static partial Error ConfigError(string detail);
+    [ErrorFactory("CONFIG_ERROR", ErrorType.Failure, "The table configuration could not be read.")]
+    public static partial Error ConfigError();
 
     /// <summary>Saving the user configuration failed.</summary>
-    /// <param name="detail">The underlying failure detail.</param>
     /// <returns>A failure error.</returns>
-    [ErrorFactory("SAVE_CONFIG_ERROR", ErrorType.Failure, "Saving configuration failed: {detail}")]
-    public static partial Error SaveConfigError(string detail);
+    [ErrorFactory("SAVE_CONFIG_ERROR", ErrorType.Failure, "Saving the table configuration failed.")]
+    public static partial Error SaveConfigError();
 
     /// <summary>Resetting the user configuration failed.</summary>
-    /// <param name="detail">The underlying failure detail.</param>
     /// <returns>A failure error.</returns>
-    [ErrorFactory("RESET_CONFIG_ERROR", ErrorType.Failure, "Resetting configuration failed: {detail}")]
-    public static partial Error ResetConfigError(string detail);
+    [ErrorFactory("RESET_CONFIG_ERROR", ErrorType.Failure, "Resetting the table configuration failed.")]
+    public static partial Error ResetConfigError();
 
     /// <summary>Reading table data failed.</summary>
-    /// <param name="detail">The underlying failure detail.</param>
     /// <returns>A failure error.</returns>
-    [ErrorFactory("DATA_ERROR", ErrorType.Failure, "Reading table data failed: {detail}")]
-    public static partial Error DataError(string detail);
+    [ErrorFactory("DATA_ERROR", ErrorType.Failure, "Reading the table data failed.")]
+    public static partial Error DataError();
 
     /// <summary>Creating the export request failed.</summary>
-    /// <param name="detail">The underlying failure detail.</param>
     /// <returns>A failure error.</returns>
-    [ErrorFactory("EXPORT_ERROR", ErrorType.Failure, "Creating the export failed: {detail}")]
-    public static partial Error ExportError(string detail);
+    [ErrorFactory("EXPORT_ERROR", ErrorType.Failure, "Creating the export failed.")]
+    public static partial Error ExportError();
 }

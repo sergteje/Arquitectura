@@ -2,7 +2,9 @@ using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using BuildingBlocks.Abstractions.Persistence;
+using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
+using Microsoft.Extensions.Logging;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Persistence;
 using ResulTus;
@@ -16,7 +18,10 @@ namespace Modules.DataTable.Infrastructure.Persistence;
 /// Dapper implementation of <see cref="IDataTableRepository"/> over the dynamic-table stored procedures.
 /// </summary>
 /// <param name="connectionFactory">The connection factory.</param>
-public sealed class DataTableRepository(IDbConnectionFactory connectionFactory) : IDataTableRepository
+/// <param name="logger">The logger that records the captured exception with its stack trace.</param>
+public sealed class DataTableRepository(
+    IDbConnectionFactory connectionFactory,
+    ILogger<DataTableRepository> logger) : IDataTableRepository
 {
     /// <inheritdoc />
     public async Task<Result<DataTableConfigResponseDto>> GetTableConfigAsync(
@@ -271,35 +276,46 @@ public sealed class DataTableRepository(IDbConnectionFactory connectionFactory) 
 
     private async Task<Result<T>> ExecuteAsync<T>(
         Func<DbConnection, CancellationToken, Task<T>> operation,
-        Func<string, Error> errorFactory,
-        CancellationToken cancellationToken)
-    {
-        var result = await Result.TryAsync(
+        Func<Error> errorFactory,
+        CancellationToken cancellationToken) =>
+        await Result.TryAsync(
             async token =>
             {
                 await using var connection = connectionFactory.CreateConnection();
                 await connection.OpenAsync(token);
                 return await operation(connection, token);
             },
+            exception => ClassifyFailure(exception, errorFactory),
             cancellationToken);
-
-        return result.MapError(error => errorFactory(error.Message ?? "Unknown database error"));
-    }
 
     private async Task<Result> ExecuteUnitAsync(
         Func<DbConnection, CancellationToken, Task> operation,
-        Func<string, Error> errorFactory,
-        CancellationToken cancellationToken)
-    {
-        var result = await Result.TryAsync(
+        Func<Error> errorFactory,
+        CancellationToken cancellationToken) =>
+        await Result.TryAsync(
             async token =>
             {
                 await using var connection = connectionFactory.CreateConnection();
                 await connection.OpenAsync(token);
                 await operation(connection, token);
             },
+            exception => ClassifyFailure(exception, errorFactory),
             cancellationToken);
 
-        return result.MapError(error => errorFactory(error.Message ?? "Unknown database error"));
+    /// <summary>
+    /// Logs the exception with its stack trace, then classifies it into a client-safe error, keeping
+    /// the module code when the failure has no known SQL classification.
+    /// </summary>
+    /// <param name="exception">The exception captured by <c>Result.TryAsync</c>.</param>
+    /// <param name="errorFactory">The module error used when the SQL number is not recognized.</param>
+    /// <returns>The classified error.</returns>
+    private Error ClassifyFailure(Exception exception, Func<Error> errorFactory)
+    {
+        logger.LogError(
+            exception,
+            "A database operation failed in {Repository}.",
+            nameof(DataTableRepository));
+
+        return SqlErrorClassification.Classify(exception, errorFactory);
     }
 }

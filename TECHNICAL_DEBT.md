@@ -30,13 +30,14 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
   status, never check details, but are reachable.
 - **Fix**: restrict at the network/gateway layer if the deployment requires it.
 
-### 5. Database error details are exposed to clients
-- **Where**: `CommonErrors.Database(string detail)` and the repositories that pass `exception.Message`.
-- **Impact**: problem details can leak SQL Server messages (table names, constraints).
-- **Fix**: return a generic `DATABASE_ERROR` message and log the exception server-side.
-
 ## Resolved
 
+- **Database error details exposed to clients** — `CommonErrors.Database(string detail)` is gone.
+  `SqlErrorClassification` (`BuildingBlocks.Infrastructure/Persistence`) picks a stable code from the
+  SQL Server error number: `DATABASE_PROCEDURE_MISSING` (2812), `DATABASE_COLUMN_MISSING` (207),
+  `DATABASE_OBJECT_MISSING` (208), `DATABASE_CONSTRAINT_VIOLATION` (2627, 2601 → 409),
+  `DATABASE_UNAVAILABLE` (53, 4060, 18456) and `DATABASE_ERROR` as the fallback. The repositories log
+  the exception with its stack trace and return a fixed message, so no server text reaches the client.
 - **Missing `sp_DeleteUserTableConfig`** — added to `Arquitectura.Database/dbo/Stored Procedures`
   and wired into the SQL project. `DELETE /api/datatable/{tableKey}/config` now works and records an
   audit row with `ChangeType = 'DELETE'`.

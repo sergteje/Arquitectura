@@ -17,6 +17,7 @@ Consequences**.
 | ADR-010 | Dogfood the full ResulTus suite | Accepted |
 | ADR-011 | Railway-oriented handlers, no exceptions in the application layer | Accepted |
 | ADR-012 | Result diagnostics, and logs that never carry a credential | Accepted |
+| ADR-013 | Classify SQL failures by their error number | Accepted |
 
 ---
 
@@ -226,9 +227,9 @@ through the application layer, and later for the last exception (request validat
 
 **Decision.** Handlers compose `Result` with `Bind`/`Ensure`/`Map`/`MapError`; they do not inspect
 `IsSuccess` or `TryGetValue` in the middle of a flow. Repositories use `Result.TryAsync` and map the
-captured exception to the module error (`CommonErrors.Database`, `DataTableErrors.*`), so no
-`try/catch` remains in persistence. `IJwtTokenService.ValidateToken` returns
-`Result<TokenIdentity>`.
+captured exception to the module error (`CommonErrors.Database`, `DataTableErrors.*` — since ADR-013
+through the mapper overload and `SqlErrorClassification`), so no `try/catch` remains in persistence.
+`IJwtTokenService.ValidateToken` returns `Result<TokenIdentity>`.
 
 The mediator contract carries the validation payload: `IRequestHandler<TRequest,TResponse>` returns
 `Task<Result<TResponse, RequestError>>`, where `RequestError` pairs an `Error` with the optional
@@ -279,3 +280,33 @@ path, status, duration and user at Information. The ResulTus analyzers are pinne
 `.editorconfig`, so a dropped failure path fails the build.
 
 **Supersedes.** None. Complements ADR-010 and ADR-011.
+
+---
+
+## ADR-013 - Classify SQL failures by their error number
+
+**Context.** Every repository wrapped its work in `Result.TryAsync` and then wrote
+`.MapError(error => CommonErrors.Database(error.Message))`. Two problems came with that. The client
+received the SQL Server message, which names tables and constraints; and every failure collapsed into
+the same `DATABASE_ERROR` code, so a missing stored procedure, an invalid column and a broken unique
+key were indistinguishable from the outside — and from the logs, because nothing recorded the
+exception either.
+
+**Decision.** ResulTus 1.5.0 adds `Func<Exception, Error>` overloads to `Result.TryAsync` and
+`Result.TryValueTaskAsync`, so the mapper now receives the exception instance instead of its message.
+`SqlErrorClassification` (`BuildingBlocks.Infrastructure/Persistence`) reads `SqlException.Number` and
+returns a stable code: 2812 `DATABASE_PROCEDURE_MISSING`, 207 `DATABASE_COLUMN_MISSING`, 208
+`DATABASE_OBJECT_MISSING`, 2627/2601 `DATABASE_CONSTRAINT_VIOLATION` (`Conflict` → 409), 53/4060/18456
+`DATABASE_UNAVAILABLE`, anything else the caller's fallback. Faults the client cannot fix are
+`Unexpected` (500); only a broken data rule is a 4xx. Each repository logs the exception with its stack
+trace before classifying, and `CommonErrors.Database(string)` is gone, so no server text can reach a
+problem detail. A module that needs its own code (`DataTableErrors.ConfigError`, ...) passes the
+parameterless factory as the fallback.
+
+**Consequences.** A deployment fault now answers 500 and names the missing object in the code, while a
+duplicate key answers 409 and is no longer retried by `ResilienceBehavior`. The legacy
+`DATABASE_ERROR` → 400 mapping is untouched: an unrecognized failure keeps the code and the status it
+had before this change, so no existing client sees a different body for it. The classification is
+pinned by tests, including the projection to HTTP and the absence of server text.
+
+**Supersedes.** None. Complements ADR-011.

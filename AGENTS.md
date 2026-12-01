@@ -108,6 +108,9 @@ docker compose up -d   # Host + SQL Server + Redis + observability
   - DataTable: `sp_GetTableConfig`, `sp_SaveUserTableConfig`, `sp_GetTableData`
 - **Known gap**: none. `sp_DeleteUserTableConfig` records the removed preferences in the audit history
   and deletes them (see `TECHNICAL_DEBT.md` for the remaining minor items).
+- Failures are classified, not forwarded: each repository passes a mapper to `Result.TryAsync`, logs the
+  exception with its stack trace, and returns `SqlErrorClassification.Classify(exception)`
+  (`BuildingBlocks.Infrastructure/Persistence`). `exception.Message` never reaches a client.
 
 ## Infrastructure
 
@@ -134,4 +137,4 @@ HTTP contracts are frozen: see `ENDPOINT_INVENTORY.md`.
 ## Known Technical Debt
 
 Tracked in `TECHNICAL_DEBT.md`: lazy rehash of legacy password hashes, `Newtonsoft.Json` in the Redis
-cache, a table-specific database health check, public health endpoints, and database error details exposed in problem responses.
+cache, a table-specific database health check, and public health endpoints.
