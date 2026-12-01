@@ -40,6 +40,7 @@ PR (ask-on-risk).
 | T2 | S3, S5, S6, S7, S9 | inline | done | RED: `CS0103 SqlErrorClassification` / `CS0117 CommonErrors.DatabaseError` in `SqlErrorClassificationTests`; GREEN 12/12 |
 | T3 | S2, S4 | inline | done | three repositories compose `Result.TryAsync(..., ClassifyFailure, token)` and log with `LogError(exception, ...)` |
 | T4 | S8 | inline | done | `TECHNICAL_DEBT.md`, `ADR/README.md` (ADR-013), `ENDPOINT_INVENTORY.md`, `AGENTS.md` |
+| T5 | S2, S4, S7, S9 | inline | done | `RepositoryFailureClassificationTests` (5 cases): log recipe, fixed message, module code, cancellation rethrown with no log |
 
 ## Log
 
@@ -62,3 +63,15 @@ PR (ask-on-risk).
   `Unexpected`, so a permanent schema fault is retried twice as before. A constraint violation is
   `Conflict` and is no longer retried. Refining retry by code is pre-existing behavior and stays out of
   this change.
+- **L7** — Independent verification (fresh read-only agent, baseline `90e3ae0`): every S# PASS, no
+  blockers. It reran the baseline in a scratch copy and reproduced the same RED (`CS0103`
+  `SqlErrorClassification`, `CS0117` `CommonErrors.DatabaseError`), plus 25 probes: classification for
+  every number and out-of-domain value, the log entry carrying the original exception instance,
+  `ResultStatus.Map` for each code, module-code fallback, and cancellation rethrown with zero mapper
+  calls and zero log entries. Its probe code was committed as `RepositoryFailureClassificationTests`.
+- **L8** — Advisories taken: ADR-011 drifted (it named the removed `CommonErrors.Database` API); it now
+  points at ADR-013. Advisory left open: `GlobalExceptionHandler` still writes `exception.Message` into
+  `detail` for unhandled exceptions outside a repository. That file is unchanged since the baseline and
+  no repository path reaches it, so it is a separate item, not part of this one.
+- **L9** — Corrected: the baseline suite had 83 tests, not 89. This change adds 12 classification cases
+  and 5 repository cases, so the suite is 100.

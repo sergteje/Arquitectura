@@ -227,9 +227,9 @@ through the application layer, and later for the last exception (request validat
 
 **Decision.** Handlers compose `Result` with `Bind`/`Ensure`/`Map`/`MapError`; they do not inspect
 `IsSuccess` or `TryGetValue` in the middle of a flow. Repositories use `Result.TryAsync` and map the
-captured exception to the module error (`CommonErrors.Database`, `DataTableErrors.*`), so no
-`try/catch` remains in persistence. `IJwtTokenService.ValidateToken` returns
-`Result<TokenIdentity>`.
+captured exception to the module error (`CommonErrors.Database`, `DataTableErrors.*` — since ADR-013
+through the mapper overload and `SqlErrorClassification`), so no `try/catch` remains in persistence.
+`IJwtTokenService.ValidateToken` returns `Result<TokenIdentity>`.
 
 The mediator contract carries the validation payload: `IRequestHandler<TRequest,TResponse>` returns
 `Task<Result<TResponse, RequestError>>`, where `RequestError` pairs an `Error` with the optional
