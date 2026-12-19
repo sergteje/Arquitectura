@@ -1,0 +1,451 @@
+# DataGrid for Arquitectura — adapted implementation specification
+
+Objective. Evolve the existing `Modules.DataTable` module and the React client into the reusable, backend-defined,
+composable DataGrid described by the external draft, adapted to the real repository: .NET 11 modular monolith,
+Minimal APIs, first-party mediator, ResulTus 1.5.0, Dapper + SQL Server stored procedures.
+Branch `feat/datagrid`, base `master` @ `6154915`. Delivery: work-unit commits, default ask-on-risk. Runners:
+`dotnet build Arquitectura.Cli.slnf`, `dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj`;
+`cd Arquitectura.Client; npm run build; npm run lint; npm run test:run; npm run test:e2e`.
+
+## Specs
+
+### Adaptation deltas from the source draft
+
+| Source draft premise | This repository (adapted requirement) |
+|----------------------|---------------------------------------|
+| .NET 10, Controllers, MediatR, `Arquitectura.Domain/Application/Persistence/Infrastructure/Api` | .NET 11 (`net11.0`), Minimal API endpoint maps, first-party mediator (ADR-004), no MediatR or controllers. Code lives in `Modules/DataTable/Modules.DataTable{,.Api,.Infrastructure}` inside the existing modular monolith. |
+| "Result existente" | ResulTus 1.5.0: handlers return `Result<T, RequestError>`, repositories/providers return `Result<T>`, errors come from `[ResultErrors]` factories in `DataTableErrors`. |
+| "API actual contiene endpoints `[AllowAnonymous]`" | All `/api/datatable` endpoints already carry `RequireAuthorization()` and `RequireRateLimiting("fixed")`. |
+| `GridKey` / `/api/grids` / `GridDefinitions` tables | Identifier stays `tableKey`; routes stay under `/api/datatable`; existing tables `TableDefinitions`, `TableColumns`, `UserTablePreferences` are extended in place and `UserTableViews` is added. No parallel `/api/grids` surface. |
+| `IdCompany` isolation and shared views | No company/tenant concept exists (no column, no JWT claim). MVP is user-scoped (`UserId` from JWT `sub`). Shared views, company scoping and role/row-level authorization are deferred; `isShared` is rejected as `true` in MVP. |
+| `FilterOptionsSource` SQL text in metadata | Never executed and never returned to clients. Static option lists live in `Column.MetadataJson` (`options: [{ value, label }]`) for MVP; dynamic options are a later provider endpoint. |
+| `sp_GetTableData` generic dynamic-table query | Replaced by per-grid providers with explicit stored procedures and explicit column lists, never `SELECT *` and never client-supplied identifiers. The legacy proc is retired once its last caller is gone. |
+| Export | Async Hangfire job writing CSV first (Excel later), all DB access through stored procedures. |
+| Frontend architecture (draft §10–23) | Kept as written (TanStack Table/Virtual internals, composable/headless API, renderer registry, cache-first persistence with local + remote sync), mapped to repo conventions (`@/` alias, `src/components/ui` shadcn, `sonner`, `next-themes`, `@/lib/problem`, `@/lib/constants`, auth token from `useAuthStore`). Primary API is `<DataGrid tableKey="...">`; the low-level `definition`/`data`/headless APIs remain available. |
+| Phase 0 "audit the repo" | Already done. Phase 0 becomes a safe-baseline task plus the adaptation document itself. |
+
+### S1 — Architecture conformance
+
+All backend work stays inside the existing module boundaries and shared conventions:
+`Modules.DataTable` (contracts, features/handlers/validators, domain ports, errors),
+`Modules.DataTable.Infrastructure` (Dapper repositories, grid data providers, DI registration) and
+`Modules.DataTable.Api` (minimal API endpoint map). No new projects, no controllers, no MediatR, no Entity
+Framework. Handlers are railway-oriented with ResulTus; repositories/providers capture infrastructure failures
+with `Result.TryAsync(..., mapper, token)`, log the exception with `LogError` and classify through
+`SqlErrorClassification` with the module fallback. Every async API accepts `CancellationToken`. New errors
+are generated factories in `DataTableErrors`; no inline `Error.X("CODE", ...)`. DTOs and validation follow
+the existing FluentValidation + `ResulTus.Validation.FluentValidation` pipeline; module registrations go in
+`DataTableModuleExtensions`.
+
+### S2 — Compatibility and contract evolution
+
+`WeatherList` and its existing behavior (stats, CRUD, dialogs, pagination, styling, Playwright suite) keep
+working after every slice. Existing routes (`GET /api/datatable/{tableKey}`,
+`POST|DELETE /api/datatable/{tableKey}/config`, `GET /api/datatable/{tableKey}/data`,
+`POST /api/datatable/{tableKey}/export`) stay functional until the WeatherList migration (S26) removes their
+last consumer; they are documented as compatibility projections in `ENDPOINT_INVENTORY.md`.
+Any change to a route, auth requirement, request or success shape is recorded in `ENDPOINT_INVENTORY.md` in
+the same work unit that changes it. The legacy merged config endpoint and `/config` routes are projections
+over the new preferences storage (S7/S15). The legacy data `GET` is served through the validated provider
+path once T4 lands. Legacy routes, `DataResponseDto<T>` and `sp_GetTableData` are deleted in T12, together
+with the old frontend hooks and the presentational `DataTable`.
+
+### S3 — Vocabulary
+
+`tableKey` is the single identifier across database, routes, DTOs and frontend props (`gridKey` in the source
+draft maps to `tableKey`). The React component library is called `DataGrid` and lives under
+`src/components/data-grid/`. API column identity is `ColumnKey` → JSON `key`; `DisplayName` → JSON `title`;
+`SortOrder` → `order`; `Width` → `width`; `IsAlwaysVisible` covers "cannot be hidden" (no duplicate
+`IsRequired` flag is introduced).
+
+### S4 — Scope decisions
+
+MVP is scoped to the current single-user tenancy: preferences and views are owned per `UserId` from the JWT.
+Company/tenant isolation, role-based grid authorization, row-level filtering and shared views are explicitly
+out of MVP; the schema and provider resolution leave room for adding them later without renaming the
+identifier. The provider registry plus active definition is the data allow-list: only grids with an
+explicit provider are queryable, and the `Users` definition is removed from the seed. Export ships CSV first;
+Excel is a later slice. The draft's future features (grouping, aggregation, inline editing, tree rows,
+expandable rows, nested AND/OR filter groups, themes, i18n, company-managed templates, history) stay out of
+MVP but the architecture (S21–S25) must not block them.
+
+### S5 — Definition tables
+
+Extend `dbo.TableDefinitions` (new columns; keep `TableKey` unique, `DisplayName` as the title, `DefaultPageSize`):
+`Description NVARCHAR(500) NULL`, `DefinitionVersion INT NOT NULL DEFAULT 1`,
+`MaxPageSize INT NOT NULL DEFAULT 100` (`CHECK (MaxPageSize > 0)`), `DefaultDensity NVARCHAR(20) NOT NULL
+DEFAULT 'comfortable'`, `AllowGlobalSearch BIT NOT NULL DEFAULT 1`, `AllowColumnReorder BIT NOT NULL DEFAULT 1`,
+`AllowColumnResize BIT NOT NULL DEFAULT 1`, `AllowColumnVisibility BIT NOT NULL DEFAULT 1`,
+`AllowColumnPinning BIT NOT NULL DEFAULT 1`, `AllowSelection BIT NOT NULL DEFAULT 1`,
+`AllowExport BIT NOT NULL DEFAULT 0`, `IsActive BIT NOT NULL DEFAULT 1`, `UpdatedAt DATETIME NULL`.
+Invariant enforced in validation: `DefaultPageSize <= MaxPageSize`.
+
+### S6 — Column metadata
+
+Extend `dbo.TableColumns` (keep existing columns): `Description NVARCHAR(500) NULL`, `Renderer NVARCHAR(50) NULL`,
+`Format NVARCHAR(100) NULL`, `MinWidth INT NULL`, `MaxWidth INT NULL` (when both set, min <= max),
+`Alignment NVARCHAR(10) NULL` (`left|center|right`), `IsSearchable BIT NOT NULL DEFAULT 0`,
+`IsResizable BIT NOT NULL DEFAULT 1`, `IsReorderable BIT NOT NULL DEFAULT 1`, `IsPinnable BIT NOT NULL DEFAULT 1`,
+`AllowedOperatorsJson NVARCHAR(MAX) NULL` (`CHECK (AllowedOperatorsJson IS NULL OR ISJSON(AllowedOperatorsJson) = 1)`),
+`DefaultValue NVARCHAR(MAX) NULL`, `MetadataJson NVARCHAR(MAX) NULL` (`ISJSON` check), `IsActive BIT NOT NULL DEFAULT 1`.
+`IsRequired` from the draft maps to existing `IsAlwaysVisible`. Supported `DataType` values: `string`,
+`integer`, `decimal`, `number`, `boolean`, `date`, `datetime`, `time`, `currency`, `percentage`, `enum`,
+`status`, `custom` (`number` remains valid for the existing seed). `Renderer` is a frontend-resolvable id;
+`MetadataJson` carries display hints only (no code). Default operators derive from `DataType`: text
+(`equals, notEquals, contains, notContains, startsWith, endsWith, isEmpty, isNotEmpty`), numeric
+(`equals, notEquals, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, between`), date/datetime
+(`equals, before, after, between, isToday, isThisMonth`), boolean (`isTrue, isFalse`), enum/status
+(`equals, notEquals, in, notIn`). `AllowedOperatorsJson`, when present, narrows that set. `FilterOptionsSource`
+is retired from the API and the seed; the `Summary` seed options become static `metadata.options`.
+
+### S7 — Preferences storage
+
+Replace the per-field preference columns of `dbo.UserTablePreferences` with a versioned document:
+`PreferencesJson NVARCHAR(MAX) NOT NULL` (`CHECK (ISJSON(PreferencesJson) = 1)`),
+`SchemaVersion INT NOT NULL DEFAULT 1`, `Revision INT NOT NULL DEFAULT 1`, `CreatedAt`, `UpdatedAt`, keeping
+`UserId`, `TableId` and the unique `(UserId, TableId)`. Preferences hold visual/query defaults only: column
+visibility, order, widths, pinned side (`null|left|right`), density, page size and optional preferred sorting
+schema `{"schemaVersion":1,"columns":[{"key":"Date","visible":true,"order":2,"width":140,"pinned":null}],
+"sorting":[{"id":"Date","desc":true}],"density":"comfortable","pageSize":20}`. Filters live in views, not
+preferences. `Revision` increments on every successful write and is the optimistic-concurrency token.
+`UserTablePreferencesHistory` keeps auditing the changed document (`PreferencesJson`, `SchemaVersion`,
+`Revision`, `ChangeType`, `ChangedAt`). Legacy `/config` routes map their DTOs to/from this document (S2).
+
+### S8 — Personal views table
+
+Add `dbo.UserTableViews`: `Id INT IDENTITY PK`, `UserId INT NOT NULL`, `TableId INT NOT NULL`
+(`FK TableDefinitions ON DELETE CASCADE`), `Name NVARCHAR(100) NOT NULL`, `Description NVARCHAR(500) NULL`,
+`ConfigurationJson NVARCHAR(MAX) NOT NULL` (`CHECK (ISJSON(ConfigurationJson) = 1)`),
+`IsDefault BIT NOT NULL DEFAULT 0`, `IsShared BIT NOT NULL DEFAULT 0`, `CreatedAt`,
+`UpdatedAt`, unique `(UserId, TableId, Name)`, index on `(UserId, TableId)`. `ConfigurationJson` schema v1:
+`{"schemaVersion":1,"filters":[],"search":null,"sorting":[],"columns":[],"density":null,"pageSize":null}`;
+every property is optional and omitted means "inherit user preferences". One default view per user and table
+(enforced transactionally). No FK to `Users` (the table is owned by the Auth module), matching the existing
+preferences table.
+
+### S9 — Stored procedures, seed and SQL project
+
+All DataTable SQL goes through stored procedures (no ad-hoc SQL in repositories, including export). New and
+changed procs: `sp_GetTableDefinitions`, `sp_GetTableDefinition`, `sp_GetUserTablePreferences`,
+`sp_SaveUserTablePreferences` (atomic revision check inside the procedure; returns the new revision or
+signals conflict), `sp_DeleteUserTablePreferences`, `sp_GetUserTableViews`, `sp_GetUserTableViewById`,
+`sp_CreateUserTableView`, `sp_UpdateUserTableView`, `sp_DeleteUserTableView`, `sp_SetDefaultUserTableView`
+(transactional), `sp_CreateExportRequest`, `sp_GetExportRequest`, `sp_CompleteExportRequest`, and one
+explicit data proc per grid (e.g. `sp_WeatherForecast_GridData` with `@Search`, `@SortingJson`,
+`@FiltersJson`, `@Page`, `@PageSize`; explicit column list and a server-side guard on page size). Sort and
+filter identifiers are resolved through server-side constant maps; client values are always parameters; no
+client string is concatenated into SQL. Update `dbo/Seed/DataTable_Metadata_Seed.sql`: remove the `Users`
+definition and its columns; update `WeatherForecasts` with the new definition/column fields (PageSize 20,
+capabilities, renderer/meta per column, static summary options). Every new or changed SQL file is registered
+with `<Build Include="...">` in `Arquitectura.Database.sqlproj`. The SQL project is outside
+`Arquitectura.Cli.slnf` and CI, so DB changes are verified by publishing the database project locally and
+calling the procs; record that evidence in the task.
+
+### S10 — Data providers
+
+Add the port in `Modules.DataTable` and implementations in `Modules.DataTable.Infrastructure`:
+`IGridDataProvider { string TableKey { get; } Task<Result<PaginatedResponse<Dictionary<string, object>>>> ExecuteAsync(GridDataRequest request, CancellationToken cancellationToken); }`
+plus a registry resolved from DI (`IEnumerable<IGridDataProvider>` keyed by `TableKey`, case-insensitive).
+Each provider owns its explicit stored procedure and its explicit column list; it never accepts table or
+column identifiers from the client, never uses `SELECT *`, and never executes SQL built from request strings.
+Provide `WeatherForecastGridDataProvider` in the first delivery; additional grids register one provider each.
+Resolution rules: definition must exist, be active, have columns and have a registered provider; otherwise the
+handler returns `DataTableErrors.TableNotFound` (404) so unregistered tables are indistinguishable from
+missing ones. Register providers in `DataTableModuleExtensions`.
+
+### S11 — Data request validation
+
+New request DTO: `{ "page": 1, "pageSize": 20, "search": "empresa", "sorting": [{ "id": "Date", "desc": true }], "filters": [{ "id": "Summary", "operator": "contains", "value": "sun" }] }`.
+FluentValidation validates shape and size (page >= 1, pageSize >= 1, bounded array lengths, bounded string
+lengths). The handler validates against the resolved definition: `pageSize <= MaxPageSize`; sorting ids exist,
+are active and `IsSortable` (duplicates rejected); filter ids exist, are active and `IsFilterable`; each
+operator is allowed by `DataType` and narrowed by `AllowedOperatorsJson`; value shape matches the operator
+(`between`/`in`/`notIn` require arrays, `isEmpty`/`isNotEmpty` take no value); `search` is accepted only when
+`AllowGlobalSearch` is enabled and applies only to `IsSearchable` columns. Violations return 400 validation
+ProblemDetails with field names, never values. The client resets `page` to 1 on filter, search, sort or
+pageSize change; the server validates the page it receives.
+
+### S12 — Data response and server-side execution
+
+Response body: `{ "items": [ { "Id": 1, "Date": "...", "TemperatureC": 22, "Summary": "Mild" } ], "page": 1, "pageSize": 20, "totalCount": 350, "totalPages": 18, "hasNextPage": true, "hasPreviousPage": false }`.
+Reuse the shape and semantics of `BuildingBlocks.Abstractions.Pagination.PaginatedResponse<T>` (computed
+`TotalPages`, `HasNextPage`, `HasPreviousPage`). Row keys match the definition column keys; the provider
+projects only the active/authorized columns of its grid. Filtering, search, sorting and pagination execute
+server-side in the provider's stored procedure; the server never downloads all rows to filter in memory. The
+page size guard is repeated in SQL. `DataResponseDto<T>` is retired with the legacy endpoint.
+
+### S13 — Definition HTTP contract
+
+`GET /api/datatable` lists available grids (active definition + registered provider):
+`[{ "tableKey": "WeatherForecasts", "title": "Pronósticos del tiempo", "description": null, "definitionVersion": 2 }]`.
+
+`GET /api/datatable/{tableKey}/definition` returns:
+```json
+{
+  "tableKey": "WeatherForecasts",
+  "title": "Pronósticos del tiempo",
+  "description": "Pronósticos registrados",
+  "definitionVersion": 2,
+  "defaultPageSize": 20,
+  "maxPageSize": 100,
+  "defaultDensity": "comfortable",
+  "capabilities": {
+    "globalSearch": true, "columnReorder": true, "columnResize": true, "columnVisibility": true,
+    "columnPinning": true, "selection": true, "export": false
+  },
+  "columns": [
+    {
+      "key": "Date", "title": "Fecha", "description": null, "dataType": "date", "renderer": "date",
+      "format": null, "defaultVisible": true, "order": 2, "width": 140, "minWidth": 100, "maxWidth": 260,
+      "alignment": "left", "sortable": true, "filterable": true, "searchable": false, "resizable": true,
+      "reorderable": true, "pinnable": true, "alwaysVisible": false, "filterType": "daterange",
+      "allowedOperators": ["equals", "before", "after", "between", "isToday", "isThisMonth"],
+      "defaultValue": null, "metadata": null
+    }
+  ]
+}
+```
+`filterOptionsSource` is never returned. Unknown, inactive or provider-less keys return 404
+`TABLE_NOT_FOUND`.
+
+### S14 — Data HTTP contract
+
+`POST /api/datatable/{tableKey}/data` accepts the S11 request body and returns 200 with the S12 body.
+Unknown/unregistered tables → 404; invalid shape/columns/operators/paging → 400 ProblemDetails with `errors`.
+The legacy `GET /api/datatable/{tableKey}/data` keeps its old contract until T12 but executes through the
+validated provider path from T4 onward.
+
+### S15 — Preferences HTTP contract and concurrency
+
+- `GET /api/datatable/{tableKey}/preferences` → `{ "schemaVersion": 1, "revision": 0, "updatedAt": null, "preferences": null }`
+  when nothing is stored, otherwise the stored document with `revision >= 1`.
+- `PUT /api/datatable/{tableKey}/preferences` body `{ "schemaVersion": 1, "expectedRevision": 0, "preferences": { ... } }`
+  → 200 `{ "schemaVersion": 1, "revision": 1, "updatedAt": "...", "preferences": { ... } }`. When
+  `expectedRevision` differs from the stored revision the response is 409 ProblemDetails with
+  `code: PREFERENCES_CONFLICT` and the current revision surfaced to the client (in the `errors` map under
+  `currentRevision`, or via an immediate GET if the shared writer cannot carry it).
+- `DELETE /api/datatable/{tableKey}/preferences` → 204, idempotent, audited, revision reset.
+Server validation against the current definition: column keys must exist and be active, order unique,
+widths within the column's min/max (when set), density in `comfortable|compact|spacious`, pageSize within
+`1..MaxPageSize`, sorting columns sortable. `UserId` always comes from `ICurrentUser.UserIdResult`, never
+from the body. Definition changes are reconciled by the client using `definitionVersion` (S24); the server
+returns stored data untouched on read and validates on write.
+
+### S16 — Views HTTP contract
+
+Under `/api/datatable/{tableKey}/views`: `GET` list, `GET /{id}`, `POST` (201), `PUT /{id}` (200),
+`DELETE /{id}` (204), `PUT /{id}/default` (200). DTO: `{ id, tableKey, name, description, configuration,
+isDefault, isShared, createdAt, updatedAt }`; `configuration` is a typed object matching the S8 schema.
+Rules: name required and unique per user/table (409 `VIEW_NAME_CONFLICT`); owned views only, other users'
+views answer 404 (no existence leak); `configuration` is validated against the current definition with the
+same rules as preferences and S11 filters/sorting; only one default per user/table; `isShared: true` is
+rejected 400 in MVP (`VIEW_SHARING_NOT_SUPPORTED`). Applying a view overrides only the aspects present in its
+configuration and keeps the user's preferences for omitted aspects.
+
+### S17 — Error taxonomy and HTTP mapping
+
+New `DataTableErrors` factories (generated): `TableNotFound` (existing), `InvalidSortColumn`,
+`InvalidFilterColumn`, `InvalidFilterOperator`, `InvalidFilterValue`, `InvalidTableRequest`, `PageSizeOutOfRange`,
+`PreferencesConflict` (Conflict → 409), `ViewNotFound` (NotFound), `ViewNameConflict` (Conflict),
+`ViewSharingNotSupported` (Validation). Invalid definition keys still answer 404 `TABLE_NOT_FOUND`. Shape
+validation uses FluentValidation → 400 with `errors`. Database failures keep the existing classification and
+Module fallback; server text never reaches the response. `ENDPOINT_INVENTORY.md` lists every route and its
+statuses/body notes.
+
+### S18 — Authentication, authorization and isolation
+
+Every endpoint keeps `RequireAuthorization()` and `RequireRateLimiting("fixed")`. Identity comes only from
+`ICurrentUser` (`UserIdResult`); no request field can impersonate a user. Preferences/views are always
+queried and modified with the authenticated `UserId`. Definitions and data resolve only active grids that
+have a registered provider; the seed no longer exposes `Users` and no generic physical-table query exists
+after T4/T12. MVP authorization is "authenticated user can use registered grids"; role/tenant/row-level
+authorization is documented as deferred alongside the tenancy decision.
+
+### S19 — Caching, resilience and logging
+
+Read-only queries may implement `IResilientRequest`; write commands and preferences/views mutations do not.
+Caching stays explicit read-through via `QueryCachingExtensions.GetOrSetAsync`; do not cache preferences,
+views or grid data. If definition caching is added it must be keyed by `tableKey` + `definitionVersion` and
+invalidated when definitions change (definition administration is out of MVP). Repositories and providers
+log captured exceptions with `LogError` and classify through `SqlErrorClassification`; no `try/catch` in
+handlers.
+
+### S20 — Export
+
+Keep `POST /api/datatable/{tableKey}/export` (202 `{ requestId, message }`; legacy request shape preserved
+until T12, new request mirrors S11 plus `allFiltered: boolean`). Export is validated with the same column,
+operator and page-size rules and is available only when `AllowExport` is enabled. A Hangfire job (same
+registration pattern as `WeatherForecastJobs`) calls the grid provider to stream the selected page or the
+entire filtered set and writes a CSV; `ExportRequests` is written and updated only through stored procedures;
+status is readable via `GET /api/datatable/exports/{requestId}` (owner only) returning
+`{ requestId, status, fileName, downloadUrl, error }`. Respect definition permissions and never include
+unauthorized columns. Excel and large-file streaming optimization are later.
+
+### S21 — Frontend core architecture and dependencies
+
+Keep the draft's structure under `Arquitectura.Client/src/components/data-grid/`: `core/` (`DataGrid`,
+`DataGridProvider`, context, `useDataGrid`, state types), `engine/` (column, sorting, filtering, pagination,
+selection wrappers around TanStack Table), `components/` (`table`, `toolbar`, `columns`, `filters`,
+`pagination`, `selection`, `views`, `actions`, `states`), `adapters/` (`query`, `rest`, `local`),
+`persistence/` (providers, caches, local-storage, remote, synchronization), `renderers/`, `hooks/`, `types/`,
+`utils/`, `themes/`, `locales/`, and the public barrel `index.ts`. Add only `@tanstack/react-table` and
+`@tanstack/react-virtual` (no other table library). Reuse `src/components/ui` (shadcn/ui), `sonner`,
+`next-themes`, `@/lib/constants`, `@/lib/problem` and the `useAuthStore` token pattern. No TanStack Table
+types in the public API. TypeScript stays strict; no `any` in public exports.
+
+### S22 — Frontend renderer registry and column model
+
+The backend definition is the only source of columns; the frontend converts it into engine columns and never
+enables a column the server did not send. `RendererRegistry` resolves semantic renderer ids from metadata
+(`text`, `number`, `currency`, `date`, `datetime`, `boolean`, `status`, `enum`, ...) to components; unknown
+renderers fall back to `text`; metadata is data only (never executable). Renderers receive value, row,
+column definition and context. `status` variants come from column metadata (e.g.
+`{"variants":{"active":"success","inactive":"secondary"}}`). Consumers can override or register renderers
+through the provider/registry.
+
+### S23 — Frontend state, query hooks and usage modes
+
+State is centralized in the core and separated into query state (page, pageSize, search, sorting, filters),
+visual state (visibility, order, sizing, pinning, density), selection state, view state and sync state.
+Filter, search, sort changes reset page to 1; pageSize changes update the query. TanStack Query hooks:
+`useGridDefinition`, `useGridData`, `useGridPreferences`, `useSaveGridPreferences`,
+`useResetGridPreferences`, `useGridViews`, `useGridView`, `useCreateGridView`, `useUpdateGridView`,
+`useDeleteGridView`, `useSetDefaultGridView`; keys are hierarchical (`["grids", tableKey, "definition"]`,
+`["grids", tableKey, "preferences"]`, `["grids", tableKey, "views"]`,
+`["grids", tableKey, "data", request]`). Use `placeholderData`/previous-data behavior to avoid page-change
+flicker, ignore stale responses (TanStack Query abort signal), debounce search, and keep preferences
+persistence separate from the TanStack Query cache. Modes: declarative (`<DataGrid tableKey="...">` loading
+definition/preferences/data through hooks, and the low-level `<DataGrid definition={...} data={...}
+persistence={...}>`), composable (child components sharing the `DataGridProvider` context), and headless
+(`useDataGrid({ tableKey | definition, data })` returning typed state and setters/operations). Zustand is
+used only if global cross-page UI state genuinely needs it, never for per-grid state.
+
+### S24 — Frontend persistence and synchronization
+
+Keep the draft's multi-layer persistence: two independent caches (`GridDefinitionCache`,
+`GridPreferencesCache`), the `GridPersistenceProvider<T>` interface
+(`load/save/remove`), localStorage provider by default and IndexedDB provider for larger/structured caches,
+plus the remote provider over the preferences/view endpoints. Cache-first load: apply local preferences
+immediately, fetch definition and preferences in the background, reconcile on `definitionVersion`/revision.
+Local keys are scoped to user and table: `datagrid:v1:{userId}:{tableKey}:definition` and
+`datagrid:v1:{userId}:{tableKey}:preferences` (a company segment is added only when tenancy exists). Never
+store tokens or credentials. Writes update memory and local storage immediately, mark pending changes, and
+sync to the server with debounce (~800 ms), bounded retries, revision-based conflict handling and explicit
+sync states (`synced`/`pending`/`error`) that never block table usage. Offline or server failure keeps local
+preferences working. `BroadcastChannel` (or equivalent) propagates preference changes across tabs without
+loops or silent overwrites. Versioning rules: drop keys of columns no longer in the definition, add new
+columns with defaults, clamp widths to min/max, drop invalid sorting, normalize order; never discard the
+whole configuration for a minor definition change.
+
+### S25 — Frontend components and feature scope
+
+Deliver the draft's core components in the component slice: `DataGrid`, provider/context, `DataGridTable`,
+header/head/body/row/cell/footer, loading/empty/error states, toolbar, search, column visibility menu,
+filters (active filters, text/number/date/select/boolean inputs, clear), server pagination controls and page
+size selector, density control, sort indicators, column resizing/reordering/pinning, row selection (page
+and explicit ids, selected count) and row/menu actions. The views slice adds the view selector, save/rename/
+delete, default view, and share UI kept disabled in MVP. Bulk actions and export UI wrap the validated
+endpoints; virtualization via TanStack Virtual is optional and enabled only where row counts justify it.
+Advanced items from the draft (grouping, aggregation, inline editing/validation, tree rows, expandable
+rows, context menu, nested filter builder) are architectural placeholders only in MVP. All interactive
+elements are accessible (keyboard, ARIA on headers/sort state/selection) and theme-aware.
+
+### S26 — WeatherList migration and legacy retirement
+
+`WeatherList` is the first real consumer: add the `WeatherForecasts` definition key usage, renderers for
+`Id`/`Date`/`TemperatureC`/`Summary`, server-side data through the grid API while create/edit/delete keep
+using the existing weather endpoints and mutation hooks. Preserve the stats cards (computed from the current
+page's items as today), PageHeader, dialog flows, toast messages, theming and pagination behavior. Keep
+`e2e/weather.spec.ts` passing and add grid scenarios. After the page migrates, remove the presentational
+`DataTable`, `DataTableToolbar`, `useDataTableConfig`, `useDataTable`, `src/services/dataTableApi.ts` and the
+legacy `/api/datatable` routes and `sp_GetTableData` once nothing references them; update
+`ENDPOINT_INVENTORY.md` accordingly.
+
+### S27 — Tests, quality gates and documentation
+
+Backend xunit v3 tests cover: definition mapping and capabilities, column metadata, request validation
+(page/pageSize/sorting/filters/operators/search), provider resolution and isolation (unknown table 404,
+`Users` absent, inactive definition, no provider), `WeatherForecastGridDataProvider` query behavior with
+stubbed connection/parameters, preferences revision/conflict/delete, views CRUD/ownership/default/isShared
+rejection, error mapping and authentication failures. Frontend Vitest + RTL tests cover engine wrappers,
+renderer registry, column mapping, state reset rules, query hooks (mocked API), localStorage/IndexedDB
+providers, debounce/sync/conflict/offline, reconciliation across definition versions, BroadcastChannel, and
+core components. Playwright extends `e2e/weather.spec.ts`: hide/reorder/resize/pin a column, change density,
+paginate, reload and confirm preferences persist, open a second browser context and confirm server
+preferences load, save a view and apply it, custom search/filter/pagination, and shared-view rejection
+(MVP). Gates per slice: `dotnet build Arquitectura.Cli.slnf` (0 warnings/errors), focused + full
+`dotnet test`, `npm run build`, `npm run lint`, `npm run test:run`, and `npm run test:e2e` once the UI is
+wired. Documentation updates: `ENDPOINT_INVENTORY.md` on every contract change, `ROADMAP.md` item 3 status,
+`ARCHITECTURE.md`/`AGENTS.md` if module conventions change, public DataGrid API/renderers/persistence docs
+and usage examples. No slice is done until its gates pass.
+
+## Tasks
+
+| ID | Specs | Route | Status | Evidence |
+|----|-------|-------|--------|----------|
+| T1 | S2, S4, S6, S18 | inline | done | `6a54573`. RED: `SaveConfig` accepted PageSize 101 and `ColumnConfigDto` exposed `FilterOptionsSource`; policy/handler tests failed to compile (`CS0234`/`CS0246`). GREEN: focused 26/26, verifier probes 30/30, full suite 222/222, Release build 0 errors; client build/lint/Vitest 5/5. Verifier: no blockers. |
+| T2 | S5–S9 | inline | pending | SQL model: extend definitions/columns/preferences, add `UserTableViews`, stored procedures, updated seed, `.sqlproj` includes |
+| T3 | S3, S13, S17 | inline | pending | Definition API: `GET /api/datatable`, `GET /api/datatable/{tableKey}/definition`, DTOs/handlers/validators/errors + tests |
+| T4 | S10–S12, S14, S17, S19 | inline | pending | Provider framework + `WeatherForecastGridDataProvider` + provider proc, validated `POST /data`, legacy data GET routed through providers, tests |
+| T5 | S7, S15, S17 | inline | pending | Preferences API with revision/409, GET/PUT/DELETE, legacy `/config` projections, tests |
+| T6 | S8, S16, S17 | inline | pending | Personal views CRUD/default/ownership, shared rejected in MVP, tests |
+| T7 | S9, S20 | inline | pending | Export via SP + Hangfire CSV worker + status endpoint, tests |
+| T8 | S21–S23 | inline | pending | Frontend core: deps, types, API client, query hooks, provider/context/engines, renderer registry, headless hook + tests |
+| T9 | S23, S25 | inline | pending | Frontend components: table, toolbar, search, column menu, filters, pagination, selection, states + tests |
+| T10 | S24 | inline | pending | Persistence: localStorage/IndexedDB/remote providers, cache-first, debounce sync, revision conflicts, reconciliation, BroadcastChannel + tests |
+| T11 | S25 | inline | pending | Views UI, column reorder/resize/pin UI, bulk actions, export UI, optional virtualization + tests |
+| T12 | S2, S26 | inline | pending | WeatherList migration to DataGrid, Playwright coverage, delete legacy component/hooks/routes/proc and update `ENDPOINT_INVENTORY.md` |
+| T13 | S17, S27 | inline | pending | Docs and final gates: API/renderer/persistence docs, examples, `ROADMAP.md`/`ARCHITECTURE.md`/`AGENTS.md`, full build/test/lint/e2e |
+
+## Log
+
+- **L1** — User: "Datatable improvements: Te voy a pasar un texto copiado de otra IA, analizalo, por que habrá
+  cosas que ya habramos realizado, pero otras no, o que haya que mejorar:" followed by the external Spanish
+  DataGrid implementation specification (sections 1–30, pasted in the session; not duplicated here). Then:
+  "Adapta la spec, aunque de la parte del front creo que esta bastante bien".
+- **L2** — Analysis evidence at `master` @ `6154915`: repository is `Modules/{Auth,Weather,DataTable}` with
+  Minimal APIs, first-party mediator and ResulTus 1.5.0 (not .NET 10/Controllers/MediatR); JWT carries only
+  `sub`/`email` and no company/tenant exists; `/api/datatable` endpoints already require authorization; the
+  DataTable module already has `TableDefinitions`, `TableColumns`, `UserTablePreferences` (+ history),
+  `ExportRequests`, `sp_GetTableConfig`, `sp_SaveUserTableConfig`, `sp_DeleteUserTableConfig`,
+  `sp_GetTableData` and a seeded `WeatherForecasts` and `Users` definition. Frontend is React 19, TS strict,
+  TanStack Query, Zustand, shadcn/ui with Vitest/RTL/Playwright already configured; TanStack Table/Virtual
+  are not installed.
+- **L3** — Defects found in the baseline that motivate T1/T4: `sp_GetTableData` builds `@pN` placeholders in
+  dynamic SQL without declaring/passing them (any filter fails); data access is authenticated-only and
+  `SELECT * FROM QUOTENAME(@TableKey)` while `Users` is a seeded definition; save-config accepts any
+  `PageSize > 0` while data rejects above 100; export uses an ad-hoc `INSERT` and is a stub;
+  `useDataTableConfig` sets state during render; the seed stores raw SQL in `TableColumns.FilterOptionsSource`.
+- **L4** — Decisions taken in the adaptation: extend the existing tables/module/routes instead of creating
+  `Grid*`/`/api/grids`; keep `tableKey` as the identifier; user-scoped MVP with tenancy/shared views/role
+  authorization deferred; preferences stored as a versioned JSON document with revision concurrency;
+  per-grid `IGridDataProvider` with explicit SPs replaces generic dynamic SQL; static filter options in
+  metadata for MVP; export CSV via Hangfire; frontend architecture kept from the draft with repo conventions
+  and primary `<DataGrid tableKey="...">` API.
+- **L5** — Assumptions open for owner confirmation (not blocking the spec): tenancy timeline, which
+  grid-level roles/authorization to add when tenancy lands, and whether export download should be served by
+  an API endpoint or external storage. Defaults chosen above apply until changed.
+- **L6** — User: "adelante", authorizing the plan starting with T1 (S2, S4, S6, S18).
+- **L7** — T1 implementation: `ITableExposurePolicy`/`TableExposurePolicy` allow-list (`WeatherForecasts`,
+  case-insensitive) registered as a singleton; all five handlers answer `TABLE_NOT_FOUND` without calling
+  the repository for unexposed keys; `Users` removed from `DataTable_Metadata_Seed.sql`; `FilterOptionsSource`
+  removed from the seed UPDATE, `sp_GetTableConfig` SELECT, `ColumnConfigDto`, repository mapping and the
+  frontend `ColumnConfig` type; shared `DataTableLimits` (1..100) used by both validators.
+  `ENDPOINT_INVENTORY.md` notes updated. Risk: item 2 (changes the authorization guard deciding which
+  table keys the DataTable endpoints may read, save or export).
+- **L8** — T1 test-first evidence: RED observed in `DataTableValidationTests` (SaveConfig accepted
+  `PageSize` 101; `ColumnConfigDto` exposed `FilterOptionsSource`) and in `DataTableExposureTests`
+  compilation (`CS0234` missing Policies namespace, `CS0246` missing policy type/`RequestError` import).
+  GREEN: focused validation+exposure 26/26; after committing the verifier's durable probes,
+  `DataTableBaselineProbesTests` 30/30 and full suite 222/222; `dotnet build Arquitectura.Cli.slnf -c Release`
+  0 errors; client `npm run build`, `npm run lint`, `npm run test:run` 5/5.
+- **L9** — Independent verification (fresh read-only `gentle-ai-verify`, baseline `6154915`, no blockers):
+  verified the T1 slice of S2/S4/S6/S18 through its own probes (policy case variants and denials, all five
+  handlers with strict-mock repository and zero calls, 404 `TABLE_NOT_FOUND` ProblemDetails, DI singleton
+  lifetime, validator boundaries/message, serialized DTO without `filterOptionsSource` or SQL text, SQL
+  edits structurally, baseline suite 166 vs 222). Advisories left open: pre-existing NRE in
+  `SaveDataTableConfigCommandValidator` when `Config` is null; `DataTable_Metadata_Seed.sql` has no
+  `<Build Include>` in `Arquitectura.Database.sqlproj` (pre-existing); DB execution of the updated seed and
+  proc unverified locally (no SQL Server); generic `sp_GetTableData` remains until T4/T12. Its durable
+  probes were committed in `Arquitectura.Tests/Modules/DataTableBaselineProbesTests.cs` (30 passing cases)
+  and its scratch directory was removed. Work-unit commit `6a54573`.
