@@ -18,3 +18,7 @@ CREATE TABLE [dbo].[UserTableViews] (
     CONSTRAINT [CK_UserTableViews_ConfigurationJson] CHECK (ISJSON([ConfigurationJson]) = 1)
 );
 GO
+
+CREATE NONCLUSTERED INDEX [IX_UserTableViews_UserId_TableId]
+    ON [dbo].[UserTableViews] ([UserId] ASC, [TableId] ASC);
+GO

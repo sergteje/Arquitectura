@@ -22,19 +22,40 @@ BEGIN
         RETURN;
     END
 
-    -- Construir las columnas visibles a partir de la lista heredada
+    -- Construir las columnas visibles en el orden recibido, sin duplicados
+    DECLARE @VisibleInput TABLE (
+        ColumnKey NVARCHAR(100) NOT NULL PRIMARY KEY,
+        Position INT NOT NULL
+    );
+
+    INSERT INTO @VisibleInput (ColumnKey, Position)
+    SELECT [value], MIN(CAST([key] AS INT))
+    FROM OPENJSON(CASE WHEN ISJSON(@VisibleColumns) = 1 AND LEFT(LTRIM(@VisibleColumns), 1) = '[' THEN @VisibleColumns ELSE '[]' END)
+    WHERE [type] = 1
+    GROUP BY [value];
+
     DECLARE @ColumnsJson NVARCHAR(MAX) = (
         SELECT
-            c.ColumnKey AS [key],
-            CASE WHEN v.[value] IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS [visible],
-            c.SortOrder AS [order],
-            c.Width AS [width],
+            x.ColumnKey AS [key],
+            x.IsVisible AS [visible],
+            x.[Order] AS [order],
+            x.Width AS [width],
             CAST(NULL AS NVARCHAR(10)) AS [pinned]
-        FROM dbo.TableColumns AS c
-        LEFT JOIN OPENJSON(CASE WHEN ISJSON(@VisibleColumns) = 1 THEN @VisibleColumns ELSE '[]' END) AS v
-            ON v.[value] = c.ColumnKey
-        WHERE c.TableId = @TableId AND c.IsActive = 1
-        ORDER BY c.SortOrder, c.ColumnKey
+        FROM (
+            SELECT
+                c.ColumnKey,
+                CASE WHEN v.ColumnKey IS NOT NULL THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS IsVisible,
+                ROW_NUMBER() OVER (
+                    ORDER BY CASE WHEN v.ColumnKey IS NOT NULL THEN 0 ELSE 1 END,
+                             v.Position,
+                             c.SortOrder,
+                             c.ColumnKey) AS [Order],
+                c.Width
+            FROM dbo.TableColumns AS c
+            LEFT JOIN @VisibleInput AS v ON v.ColumnKey = c.ColumnKey
+            WHERE c.TableId = @TableId AND c.IsActive = 1
+        ) AS x
+        ORDER BY x.[Order]
         FOR JSON PATH, INCLUDE_NULL_VALUES
     );
 
