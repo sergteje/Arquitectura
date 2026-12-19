@@ -384,7 +384,7 @@ and usage examples. No slice is done until its gates pass.
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
 | T1 | S2, S4, S6, S18 | inline | done | `6a54573`. RED: `SaveConfig` accepted PageSize 101 and `ColumnConfigDto` exposed `FilterOptionsSource`; policy/handler tests failed to compile (`CS0234`/`CS0246`). GREEN: focused 26/26, verifier probes 30/30, full suite 222/222, Release build 0 errors; client build/lint/Vitest 5/5. Verifier: no blockers. |
-| T2 | S5–S9 | inline | pending | SQL model: extend definitions/columns/preferences, add `UserTableViews`, stored procedures, updated seed, `.sqlproj` includes |
+| T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate round-trip, revision conflicts, views default/ownership/index, export, audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. |
 | T3 | S3, S13, S17 | inline | pending | Definition API: `GET /api/datatable`, `GET /api/datatable/{tableKey}/definition`, DTOs/handlers/validators/errors + tests |
 | T4 | S10–S12, S14, S17, S19 | inline | pending | Provider framework + `WeatherForecastGridDataProvider` + provider proc, validated `POST /data`, legacy data GET routed through providers, tests |
 | T5 | S7, S15, S17 | inline | pending | Preferences API with revision/409, GET/PUT/DELETE, legacy `/config` projections, tests |
@@ -455,3 +455,27 @@ and usage examples. No slice is done until its gates pass.
   and the owner chose "Skip this time" (`declined`, candidate-scoped). The resulting
   `gentle-ai review start --consent declined` answered `action: declined` with no lineage or review record;
   the reviewed boundary stays at the branch point `6154915`.
+- **L11** — T2 implementation: extended `TableDefinitions`/`TableColumns`/`UserTablePreferences`/
+  `UserTablePreferencesHistory`, added `UserTableViews`, 15 new stored procedures (definitions, preferences
+  with optimistic `Revision`, views with single default, export request lifecycle), rewrote the legacy config
+  procedures as projections over `PreferencesJson`, updated the `WeatherForecasts` seed to definition
+  v1/PageSize 20/static metadata options, and registered all new/changed SQL files in
+  `Arquitectura.Database.sqlproj`. Risk: item 1 (persisted schema/format change: preferences become a
+  versioned JSON document with revision and the legacy columns are replaced).
+- **L12** — T2 own verification: all 24 changed/new SQL files executed on a throwaway local SQL Server 2022
+  container with 0 failures after fixing `THROW` separator syntax in the four transaction procedures; probes
+  covered seed, legacy save/get round-trip (including update revision 2), preferences conflicts/increments/
+  delete audit, views ownership/name conflicts/single default, export create/complete, and accent storage
+  (243, 176). Full backend suite 225/225 after adding `DataTableSqlModelTests`; container and temporary probe
+  files removed.
+- **L13** — Independent verification round 1 (`402eb33` vs `0792612`) found 3 blockers: seed not registered
+  in the SQL project, missing `(UserId, TableId)` index on `UserTableViews`, and legacy `VisibleColumns`
+  order/duplicates not preserved. Correction commit `2c15e8d` registered the seed (plus 3 static tests in
+  `Arquitectura.Tests/Modules/DataTableSqlModelTests.cs`), added `IX_UserTableViews_UserId_TableId`, and
+  rebuilt the legacy column projection with a deduplicated first-occurrence order. The limited recheck
+  resolved all three blockers (S2/S7/S8/S9 met in T2 scope) and re-ran the live SQL suite with 0 failures.
+  Advisories left open: `@ExpectedRevision = NULL` bypass in `sp_SaveUserTablePreferences`; first-time
+  conflict returns `Revision NULL`; `sp_GetUserTableViews` omits `ConfigurationJson`; seed literals lack
+  `N''` prefixes; single-default uniqueness is transactional only; `sp_CompleteExportRequest` accepts
+  arbitrary statuses; legacy `VisibleColumns` entries longer than 100 characters now fail with 2628;
+  verifier scratch directories removed by the parent. Work-unit commits `402eb33`, `2c15e8d`.
