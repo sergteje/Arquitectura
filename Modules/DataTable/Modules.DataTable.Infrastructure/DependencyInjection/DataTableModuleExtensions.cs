@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Infrastructure.Persistence;
 using Modules.DataTable.Persistence;
+using Modules.DataTable.Policies;
 
 namespace Modules.DataTable.Infrastructure.DependencyInjection;
 
@@ -29,6 +30,7 @@ public static class DataTableModuleExtensions
         services.AddRequestHandlersFromAssembly(moduleAssembly);
         services.AddValidatorsFromAssembly(moduleAssembly);
 
+        services.AddSingleton<ITableExposurePolicy, TableExposurePolicy>();
         services.AddScoped<IDataTableRepository, DataTableRepository>();
 
         return services;

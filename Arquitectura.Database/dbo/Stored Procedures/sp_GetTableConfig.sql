@@ -35,8 +35,7 @@ BEGIN
         IsAlwaysVisible,
         SortOrder,
         Width,
-        FilterType,
-        FilterOptionsSource
+        FilterType
     FROM dbo.TableColumns
     WHERE TableId = @TableId
     ORDER BY SortOrder;

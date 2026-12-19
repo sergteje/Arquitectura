@@ -17,7 +17,6 @@ export interface ColumnConfig {
   sortOrder: number
   width: number | null
   filterType: string | null
-  filterOptionsSource: string | null
 }
 
 export interface SortConfig {

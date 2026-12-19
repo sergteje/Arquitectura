@@ -44,6 +44,10 @@ Notes:
   their message in `detail`.
 - Rate limiting uses the fixed window policy `fixed` (100 requests/minute) on all `/api` controllers.
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
+- DataTable endpoints accept only registered table keys (currently `WeatherForecasts`); any other key
+  answers 404 `TABLE_NOT_FOUND` before reaching the database, and the seed no longer defines `Users`.
+- `DataTableConfigResponseDto.columns[]` never exposes `filterOptionsSource` or SQL text. Both saving
+  preferences and requesting data validate `pageSize` in the same range, `1..100`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

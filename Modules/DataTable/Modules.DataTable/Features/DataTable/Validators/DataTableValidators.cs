@@ -21,7 +21,9 @@ public sealed class SaveDataTableConfigCommandValidator : AbstractValidator<Save
     {
         RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
         RuleFor(x => x.Config).NotNull().WithMessage("Config is required");
-        RuleFor(x => x.Config.PageSize).GreaterThan(0).WithMessage("PageSize must be greater than 0");
+        RuleFor(x => x.Config.PageSize)
+            .InclusiveBetween(DataTableLimits.MinPageSize, DataTableLimits.MaxPageSize)
+            .WithMessage($"PageSize must be between {DataTableLimits.MinPageSize} and {DataTableLimits.MaxPageSize}");
     }
 }
 
@@ -33,7 +35,8 @@ public sealed class GetDataTableDataQueryValidator : AbstractValidator<GetDataTa
     {
         RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
         RuleFor(x => x.Request.Page).GreaterThan(0).WithMessage("Page must be greater than 0");
-        RuleFor(x => x.Request.PageSize).InclusiveBetween(1, 100)
-            .WithMessage("PageSize must be between 1 and 100");
+        RuleFor(x => x.Request.PageSize)
+            .InclusiveBetween(DataTableLimits.MinPageSize, DataTableLimits.MaxPageSize)
+            .WithMessage($"PageSize must be between {DataTableLimits.MinPageSize} and {DataTableLimits.MaxPageSize}");
     }
 }

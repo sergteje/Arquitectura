@@ -12,7 +12,6 @@ namespace Modules.DataTable.Contracts;
 /// <param name="SortOrder">The display order.</param>
 /// <param name="Width">The optional column width.</param>
 /// <param name="FilterType">The optional filter type.</param>
-/// <param name="FilterOptionsSource">The optional filter options source.</param>
 public record ColumnConfigDto(
     string Key,
     string Label,
@@ -24,8 +23,7 @@ public record ColumnConfigDto(
     bool IsAlwaysVisible,
     int SortOrder,
     int? Width,
-    string? FilterType,
-    string? FilterOptionsSource);
+    string? FilterType);
 
 /// <summary>Sort configuration.</summary>
 /// <param name="Column">The sorted column, or <c>null</c>.</param>

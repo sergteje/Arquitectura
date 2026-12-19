@@ -201,8 +201,7 @@ public sealed class DataTableRepository(
             IsAlwaysVisible: (bool)column.IsAlwaysVisible,
             SortOrder: (int)column.SortOrder,
             Width: (int?)column.Width,
-            FilterType: (string?)column.FilterType,
-            FilterOptionsSource: (string?)column.FilterOptionsSource)).ToList();
+            FilterType: (string?)column.FilterType)).ToList();
 
         var visibleKeys = new List<string>();
         var activeFilters = new List<string>();
