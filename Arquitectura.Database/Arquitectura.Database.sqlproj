@@ -127,6 +127,7 @@
     <Folder Include="dbo\Stored Procedures\" />
     <Folder Include="dbo\Seed\" />
     <Folder Include="Security\" />
+    <Folder Include="Migrations\" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
