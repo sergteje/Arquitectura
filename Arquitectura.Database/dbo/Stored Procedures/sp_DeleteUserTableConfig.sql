@@ -17,11 +17,13 @@ BEGIN
         RETURN;
     END
 
+    DECLARE @Now DATETIME = GETUTCDATE();
+
     -- Audit the values being removed
     INSERT INTO dbo.UserTablePreferencesHistory
-        (UserId, TableId, VisibleColumns, ActiveFilters, FilterValues, SortConfig, PageSize, ChangeType)
+        (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
     SELECT
-        UserId, TableId, VisibleColumns, ActiveFilters, FilterValues, SortConfig, PageSize, 'DELETE'
+        UserId, TableId, PreferencesJson, SchemaVersion, Revision, 'DELETE', @Now
     FROM dbo.UserTablePreferences
     WHERE UserId = @UserId AND TableId = @TableId;
 
@@ -30,5 +32,6 @@ BEGIN
     WHERE UserId = @UserId AND TableId = @TableId;
 
     -- Report the outcome
-    SELECT @@ROWCOUNT AS DeletedRows, GETUTCDATE() AS DeletedAt;
+    SELECT @@ROWCOUNT AS DeletedRows, @Now AS DeletedAt;
 END
+GO

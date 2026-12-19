@@ -1,0 +1,33 @@
+-- =============================================
+-- sp_DeleteUserTablePreferences
+-- Deletes a user's preferences and records the change in the audit history
+-- =============================================
+CREATE PROCEDURE [dbo].[sp_DeleteUserTablePreferences]
+    @UserId INT,
+    @TableKey NVARCHAR(100)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @TableId INT = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND IsActive = 1);
+    IF @TableId IS NULL
+    BEGIN
+        RAISERROR('TableKey not found: %s', 16, 1, @TableKey);
+        RETURN;
+    END
+
+    DECLARE @Now DATETIME = GETUTCDATE();
+
+    INSERT INTO dbo.UserTablePreferencesHistory
+        (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
+    SELECT
+        UserId, TableId, PreferencesJson, SchemaVersion, Revision, 'DELETE', @Now
+    FROM dbo.UserTablePreferences
+    WHERE UserId = @UserId AND TableId = @TableId;
+
+    DELETE FROM dbo.UserTablePreferences
+    WHERE UserId = @UserId AND TableId = @TableId;
+
+    SELECT @@ROWCOUNT AS DeletedRows, @Now AS DeletedAt;
+END
+GO
