@@ -19,6 +19,12 @@ BEGIN
         RETURN;
     END
 
+    IF @ExpectedRevision IS NULL
+    BEGIN
+        RAISERROR('ExpectedRevision is required.', 16, 1);
+        RETURN;
+    END
+
     DECLARE @TableId INT = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND IsActive = 1);
     IF @TableId IS NULL
     BEGIN
@@ -45,7 +51,7 @@ BEGIN
             IF @ExpectedRevision <> 0
             BEGIN
                 COMMIT TRANSACTION;
-                SELECT 'CONFLICT' AS Outcome, CAST(NULL AS INT) AS Revision, CAST(NULL AS DATETIME) AS UpdatedAt;
+                SELECT 'CONFLICT' AS Outcome, 0 AS Revision, CAST(NULL AS DATETIME) AS UpdatedAt;
                 RETURN;
             END
 

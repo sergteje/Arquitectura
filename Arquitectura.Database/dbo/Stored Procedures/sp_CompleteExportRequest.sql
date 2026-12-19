@@ -12,6 +12,12 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    IF @Status IS NULL OR @Status NOT IN ('Processing', 'Completed', 'Failed')
+    BEGIN
+        RAISERROR('Invalid export status: %s', 16, 1, @Status);
+        RETURN;
+    END
+
     DECLARE @Now DATETIME = GETUTCDATE();
 
     UPDATE dbo.ExportRequests

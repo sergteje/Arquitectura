@@ -46,7 +46,7 @@ BEGIN
         COALESCE(
             CAST(
                 '[' + (
-                    SELECT STRING_AGG('"' + STRING_ESCAPE(c.[key], 'json') + '"', ',')
+                    SELECT STRING_AGG(CAST('"' + STRING_ESCAPE(c.[key], 'json') + '"' AS NVARCHAR(MAX)), ',')
                         WITHIN GROUP (ORDER BY COALESCE(c.[order], 2147483647), c.[key])
                     FROM OPENJSON(p.PreferencesJson, '$.columns')
                         WITH ([key] NVARCHAR(100) '$.key', [visible] BIT '$.visible', [order] INT '$.order') AS c
@@ -54,8 +54,8 @@ BEGIN
                 ) + ']'
             AS NVARCHAR(MAX)),
             '[]') AS VisibleColumns,
-        '[]' AS ActiveFilters,
-        '{}' AS FilterValues,
+        COALESCE(JSON_QUERY(p.PreferencesJson, '$.legacy.activeFilters'), '[]') AS ActiveFilters,
+        COALESCE(JSON_QUERY(p.PreferencesJson, '$.legacy.filterValues'), '{}') AS FilterValues,
         '{"column":' + ISNULL('"' + STRING_ESCAPE(JSON_VALUE(p.PreferencesJson, '$.sorting[0].id'), 'json') + '"', 'null')
             + ',"direction":"' + CASE WHEN LOWER(ISNULL(JSON_VALUE(p.PreferencesJson, '$.sorting[0].desc'), 'false')) IN ('true', '1') THEN 'desc' ELSE 'asc' END + '"}' AS SortConfig,
         COALESCE(TRY_CONVERT(INT, JSON_VALUE(p.PreferencesJson, '$.pageSize')), @DefaultPageSize) AS PageSize

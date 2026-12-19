@@ -81,10 +81,17 @@ BEGIN
         );
     END
 
+    DECLARE @LegacyActiveFilters NVARCHAR(MAX) =
+        CASE WHEN ISJSON(@ActiveFilters) = 1 THEN @ActiveFilters ELSE '[]' END;
+    DECLARE @LegacyFilterValues NVARCHAR(MAX) =
+        CASE WHEN ISJSON(@FilterValues) = 1 THEN @FilterValues ELSE '{}' END;
+
     DECLARE @PreferencesJson NVARCHAR(MAX) =
         '{"schemaVersion":1,"columns":' + ISNULL(@ColumnsJson, '[]')
         + ',"sorting":' + @SortingJson
-        + ',"density":"comfortable","pageSize":' + CAST(ISNULL(@PageSize, 10) AS NVARCHAR(20)) + '}';
+        + ',"density":"comfortable","pageSize":' + CAST(ISNULL(@PageSize, 10) AS NVARCHAR(20))
+        + ',"legacy":{"activeFilters":' + @LegacyActiveFilters
+        + ',"filterValues":' + @LegacyFilterValues + '}}';
 
     DECLARE @Now DATETIME = GETUTCDATE();
 

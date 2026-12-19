@@ -18,16 +18,30 @@ BEGIN
 
     DECLARE @Now DATETIME = GETUTCDATE();
 
-    INSERT INTO dbo.UserTablePreferencesHistory
-        (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
-    SELECT
-        UserId, TableId, PreferencesJson, SchemaVersion, Revision, 'DELETE', @Now
-    FROM dbo.UserTablePreferences
-    WHERE UserId = @UserId AND TableId = @TableId;
+    BEGIN TRY
+        BEGIN TRANSACTION;
 
-    DELETE FROM dbo.UserTablePreferences
-    WHERE UserId = @UserId AND TableId = @TableId;
+        INSERT INTO dbo.UserTablePreferencesHistory
+            (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
+        SELECT
+            UserId, TableId, PreferencesJson, SchemaVersion, Revision, 'DELETE', @Now
+        FROM dbo.UserTablePreferences
+        WHERE UserId = @UserId AND TableId = @TableId;
 
-    SELECT @@ROWCOUNT AS DeletedRows, @Now AS DeletedAt;
+        DELETE FROM dbo.UserTablePreferences
+        WHERE UserId = @UserId AND TableId = @TableId;
+
+        DECLARE @DeletedRows INT = @@ROWCOUNT;
+
+        COMMIT TRANSACTION;
+        SELECT @DeletedRows AS DeletedRows, @Now AS DeletedAt;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+        BEGIN
+            ROLLBACK TRANSACTION;
+        END;
+        THROW;
+    END CATCH
 END
 GO

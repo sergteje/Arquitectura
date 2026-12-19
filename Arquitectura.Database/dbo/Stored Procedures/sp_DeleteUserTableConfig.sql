@@ -19,19 +19,32 @@ BEGIN
 
     DECLARE @Now DATETIME = GETUTCDATE();
 
-    -- Audit the values being removed
-    INSERT INTO dbo.UserTablePreferencesHistory
-        (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
-    SELECT
-        UserId, TableId, PreferencesJson, SchemaVersion, Revision, 'DELETE', @Now
-    FROM dbo.UserTablePreferences
-    WHERE UserId = @UserId AND TableId = @TableId;
+    BEGIN TRY
+        BEGIN TRANSACTION;
 
-    -- Delete the preferences (a no-op when nothing exists)
-    DELETE FROM dbo.UserTablePreferences
-    WHERE UserId = @UserId AND TableId = @TableId;
+        -- Audit the values being removed
+        INSERT INTO dbo.UserTablePreferencesHistory
+            (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
+        SELECT
+            UserId, TableId, PreferencesJson, SchemaVersion, Revision, 'DELETE', @Now
+        FROM dbo.UserTablePreferences
+        WHERE UserId = @UserId AND TableId = @TableId;
 
-    -- Report the outcome
-    SELECT @@ROWCOUNT AS DeletedRows, @Now AS DeletedAt;
+        -- Delete the preferences (a no-op when nothing exists)
+        DELETE FROM dbo.UserTablePreferences
+        WHERE UserId = @UserId AND TableId = @TableId;
+
+        DECLARE @DeletedRows INT = @@ROWCOUNT;
+
+        COMMIT TRANSACTION;
+        SELECT @DeletedRows AS DeletedRows, @Now AS DeletedAt;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0
+        BEGIN
+            ROLLBACK TRANSACTION;
+        END;
+        THROW;
+    END CATCH
 END
 GO

@@ -14,6 +14,7 @@ BEGIN
         t.TableKey,
         v.Name,
         v.Description,
+        v.ConfigurationJson,
         v.IsDefault,
         v.IsShared,
         v.CreatedAt,
