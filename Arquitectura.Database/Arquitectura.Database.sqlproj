@@ -129,6 +129,9 @@
     <Folder Include="Security\" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
+  </ItemGroup>
+  <ItemGroup>
     <Build Include="dbo\Tables\TableDefinitions.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
