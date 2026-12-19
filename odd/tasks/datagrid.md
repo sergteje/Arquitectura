@@ -384,7 +384,7 @@ and usage examples. No slice is done until its gates pass.
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
 | T1 | S2, S4, S6, S18 | inline | done | `6a54573`. RED: `SaveConfig` accepted PageSize 101 and `ColumnConfigDto` exposed `FilterOptionsSource`; policy/handler tests failed to compile (`CS0234`/`CS0246`). GREEN: focused 26/26, verifier probes 30/30, full suite 222/222, Release build 0 errors; client build/lint/Vitest 5/5. Verifier: no blockers. |
-| T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d` + `0b9a7b5`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate/filter round-trip, revision conflicts, views default/ownership/index/config list, export statuses, transactional audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. RDD review escalated/stopped on R4-1 (migration path open, see L14). |
+| T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d` + `0b9a7b5` + `fc83939`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate/filter round-trip, revision conflicts, views default/ownership/index/config list, export statuses, transactional audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. RDD review escalated/stopped on R4-1; migration script added in `fc83939` (see L15). |
 | T3 | S3, S13, S17 | inline | pending | Definition API: `GET /api/datatable`, `GET /api/datatable/{tableKey}/definition`, DTOs/handlers/validators/errors + tests |
 | T4 | S10–S12, S14, S17, S19 | inline | pending | Provider framework + `WeatherForecastGridDataProvider` + provider proc, validated `POST /data`, legacy data GET routed through providers, tests |
 | T5 | S7, S15, S17 | inline | pending | Preferences API with revision/409, GET/PUT/DELETE, legacy `/config` projections, tests |
@@ -493,3 +493,11 @@ and usage examples. No slice is done until its gates pass.
   rejected). Open maintainer decision: whether existing databases are rebuilt from seed or a migration
   script must convert legacy `UserTablePreferences` rows before publishing the new schema. A fresh plain
   assess on the new head (`0b9a7b5`, base `6154915`) reports medium/`under_budget`.
+- **L15** — Owner answered "si" to adding a migration/backfill script for existing databases. Commit
+  `fc83939` adds `Arquitectura.Database/Migrations/20261219_UserTablePreferences_ToJson.sql` (registered as
+  `None` in the SQL project): an idempotent script that adds the new preference columns and backfills
+  `PreferencesJson` from legacy `VisibleColumns`/`ActiveFilters`/`FilterValues`/`SortConfig`/`PageSize`,
+  preserving visible order/deduplication and the legacy filters, sets `SchemaVersion`/`Revision`/`CreatedAt`,
+  and no-ops on already migrated or new-schema databases. Live-verified on SQL Server 2022 against a
+  simulated legacy table (two rows including duplicate keys: probes passed, rerun byte-identical, new-schema
+  no-op). Run it before publishing the updated database project. R4-1 maintainer decision is resolved.
