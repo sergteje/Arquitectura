@@ -449,3 +449,9 @@ and usage examples. No slice is done until its gates pass.
   proc unverified locally (no SQL Server); generic `sp_GetTableData` remains until T4/T12. Its durable
   probes were committed in `Arquitectura.Tests/Modules/DataTableBaselineProbesTests.cs` (30 passing cases)
   and its scratch directory was removed. Work-unit commit `6a54573`.
+- **L10** — RDD assessment over `6a54573`..`ad69800` (base `6154915`): native `review assess` reported
+  medium/`under_budget`; the parent raised the tier with `--escalate-item 2` (T1 changes the exposure guard),
+  giving `review_due: true` (`high_risk`). The `gentle-ai.review-integration.consent/v3` envelope was relayed
+  and the owner chose "Skip this time" (`declined`, candidate-scoped). The resulting
+  `gentle-ai review start --consent declined` answered `action: declined` with no lineage or review record;
+  the reviewed boundary stays at the branch point `6154915`.
