@@ -384,7 +384,7 @@ and usage examples. No slice is done until its gates pass.
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
 | T1 | S2, S4, S6, S18 | inline | done | `6a54573`. RED: `SaveConfig` accepted PageSize 101 and `ColumnConfigDto` exposed `FilterOptionsSource`; policy/handler tests failed to compile (`CS0234`/`CS0246`). GREEN: focused 26/26, verifier probes 30/30, full suite 222/222, Release build 0 errors; client build/lint/Vitest 5/5. Verifier: no blockers. |
-| T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate round-trip, revision conflicts, views default/ownership/index, export, audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. |
+| T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d` + `0b9a7b5`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate/filter round-trip, revision conflicts, views default/ownership/index/config list, export statuses, transactional audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. RDD review escalated/stopped on R4-1 (migration path open, see L14). |
 | T3 | S3, S13, S17 | inline | pending | Definition API: `GET /api/datatable`, `GET /api/datatable/{tableKey}/definition`, DTOs/handlers/validators/errors + tests |
 | T4 | S10–S12, S14, S17, S19 | inline | pending | Provider framework + `WeatherForecastGridDataProvider` + provider proc, validated `POST /data`, legacy data GET routed through providers, tests |
 | T5 | S7, S15, S17 | inline | pending | Preferences API with revision/409, GET/PUT/DELETE, legacy `/config` projections, tests |
@@ -479,3 +479,17 @@ and usage examples. No slice is done until its gates pass.
   `N''` prefixes; single-default uniqueness is transactional only; `sp_CompleteExportRequest` accepts
   arbitrary statuses; legacy `VisibleColumns` entries longer than 100 characters now fail with 2628;
   verifier scratch directories removed by the parent. Work-unit commits `402eb33`, `2c15e8d`.
+- **L14** — RDD native review over the open slice `6154915..da5fd45` (target
+  `sha256:b61d7d7fb01c029a00c39283241b6d7de9f191774e0399cac4b71ba5b0e44cce`, lineage
+  `review-5b8166f71145f335`) ran with risk, resilience, readability and reliability lenses. The refuter
+  corroborated the legacy config filter loss (`sp_SaveUserTableConfig` ignored `@ActiveFilters`/`@FilterValues`
+  and `sp_GetTableConfig` returned empty) and the review ended in terminal `stop`
+  (`native_stop_required`, state `escalated`) because finding R4-1 (destructive `UserTablePreferences` schema
+  change without a migration/backfill path) has unknown causality. No approval or receipt was produced.
+  Review follow-up commit `0b9a7b5` preserves legacy filters under `PreferencesJson.legacy`, makes delete
+  audit transactional, rejects NULL `ExpectedRevision`, returns revision 0 on first conflict, includes
+  `ConfigurationJson` in the view list, validates export statuses (`Processing|Completed|Failed`) and uses
+  N-prefixed seed literals; verified live on SQL Server 2022 (probes passed, invalid revision/status
+  rejected). Open maintainer decision: whether existing databases are rebuilt from seed or a migration
+  script must convert legacy `UserTablePreferences` rows before publishing the new schema. A fresh plain
+  assess on the new head (`0b9a7b5`, base `6154915`) reports medium/`under_budget`.
