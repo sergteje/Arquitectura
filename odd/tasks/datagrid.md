@@ -388,7 +388,7 @@ and usage examples. No slice is done until its gates pass.
 | T3 | S3, S13, S17 | inline | done | `3506a17`. RED: missing definition DTOs (`CS0246`). GREEN: focused `DataTableDefinitionTests` 8/8, full suite 233/233, Release build 0 errors; `ENDPOINT_INVENTORY.md` updated. |
 | T4 | S10-S12, S14, S17, S19 | inline | done | `7765e4e` + `c6df08c`. Provider registry + `WeatherForecastGridDataProvider` + `sp_WeatherForecast_GridData`; live SQL probes passed (paging, sort, search, filters, injection checksum); suite 271/271; verifier 2 blockers fixed and rechecked resolved (21 probes committed). |
 | T5 | S7, S15, S17 | inline | done | `436f18c`. GET/PUT/DELETE `/preferences` with revision/409, definition-aware validation, repository over preferences procs and legacy `/config` projection intact; `DataTablePreferencesTests` 28/28, full suite 299/299. |
-| T6 | S8, S16, S17 | inline | pending | Personal views CRUD/default/ownership, shared rejected in MVP, tests |
+| T6 | S8, S16, S17 | inline | done | `c4479c7` + `a4fc337`. Views CRUD/default API with ownership/table guard, shared rejected, config validation; verifier no blockers (47 probes committed); suite 380/380. |
 | T7 | S9, S20 | inline | pending | Export via SP + Hangfire CSV worker + status endpoint, tests |
 | T8 | S21–S23 | inline | pending | Frontend core: deps, types, API client, query hooks, provider/context/engines, renderer registry, headless hook + tests |
 | T9 | S23, S25 | inline | pending | Frontend components: table, toolbar, search, column menu, filters, pagination, selection, states + tests |
@@ -549,3 +549,12 @@ and usage examples. No slice is done until its gates pass.
   `DataTablePreferencesTests` 28/28; full suite 299/299; Release build 0 errors. Risk: none (additive
   user-scoped endpoints behind the existing provider registry; no schema or auth change). Plain assess on the
   open slice (base `6154915`): medium/`under_budget`.
+- **L22** — T6 implemented in `c4479c7` (+ shape-bounds fix `a4fc337`): personal view endpoints under
+  `/api/datatable/{tableKey}/views`; user/table ownership guard (`VIEW_NOT_FOUND` 404),
+  `VIEW_NAME_CONFLICT` 409, `VIEW_SHARING_NOT_SUPPORTED`/`INVALID_VIEW_CONFIGURATION` 400, single default
+  endpoint, repository over the view procs, DTOs/config JSON, `ENDPOINT_INVENTORY.md`. Independent verifier:
+  no blockers (S8/S16/S17 met; live SQL/HTTP/ownership probes); 47 durable probes committed in
+  `DataTableViewDurableProbes.cs`; its search/filter/sort bound advisory fixed. Full suite 380/380, Release
+  build 0 errors. Risk: item 2 (view ownership/permission guard). RDD: plain assess medium/`under_budget`;
+  reduced T6 assess (base `e5d3674`) escalated high on item 2, consent relayed and owner chose "Skip this
+  time" (declined, candidate-scoped; no record).
