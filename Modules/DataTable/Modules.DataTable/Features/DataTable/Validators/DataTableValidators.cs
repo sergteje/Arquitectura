@@ -212,10 +212,16 @@ public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveD
             RuleFor(x => x.Configuration!.PageSize)
                 .GreaterThan(0).When(x => x.Configuration!.PageSize.HasValue)
                 .WithMessage("PageSize must be greater than 0");
+            RuleFor(x => x.Configuration!.Search)
+                .MaximumLength(DataTableLimits.MaxSearchLength)
+                .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
         });
 
         When(x => x.Configuration is not null && x.Configuration!.Filters is not null, () =>
         {
+            RuleFor(x => x.Configuration!.Filters)
+                .Must(filters => filters!.Count <= DataTableLimits.MaxFilters)
+                .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
             RuleFor(x => x.Configuration!.Filters)
                 .Must(filters => filters!.All(filter => filter is not null))
                 .WithMessage("Filter entries must not be null");
@@ -230,6 +236,9 @@ public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveD
 
         When(x => x.Configuration is not null && x.Configuration!.Sorting is not null, () =>
         {
+            RuleFor(x => x.Configuration!.Sorting)
+                .Must(sorting => sorting!.Count <= DataTableLimits.MaxSorting)
+                .WithMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
             RuleFor(x => x.Configuration!.Sorting)
                 .Must(sorting => sorting!.All(item => item is not null))
                 .WithMessage("Sorting entries must not be null");

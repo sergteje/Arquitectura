@@ -205,6 +205,45 @@ public class DataTableViewsTests
             Name = "v",
             Configuration = new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Width = 0 }] }
         }).IsValid.Should().BeFalse();
+        validator.TestValidate(new SaveDataTableViewRequestDto
+        {
+            Name = "v",
+            Configuration = new DataTableViewConfigurationDto { Search = new string('s', DataTableLimits.MaxSearchLength + 1) }
+        }).IsValid.Should().BeFalse();
+        validator.TestValidate(new SaveDataTableViewRequestDto
+        {
+            Name = "v",
+            Configuration = new DataTableViewConfigurationDto
+            {
+                Filters = Enumerable.Range(0, DataTableLimits.MaxFilters + 1)
+                    .Select(i => new DataTableFilterDto { Id = "C" + i, Operator = "equals" })
+                    .ToList()
+            }
+        }).IsValid.Should().BeFalse();
+        validator.TestValidate(new SaveDataTableViewRequestDto
+        {
+            Name = "v",
+            Configuration = new DataTableViewConfigurationDto
+            {
+                Sorting = Enumerable.Range(0, DataTableLimits.MaxSorting + 1)
+                    .Select(i => new DataTableSortDto { Id = "C" + i })
+                    .ToList()
+            }
+        }).IsValid.Should().BeFalse();
+        validator.TestValidate(new SaveDataTableViewRequestDto
+        {
+            Name = "v",
+            Configuration = new DataTableViewConfigurationDto
+            {
+                Search = new string('s', DataTableLimits.MaxSearchLength),
+                Filters = Enumerable.Range(0, DataTableLimits.MaxFilters)
+                    .Select(i => new DataTableFilterDto { Id = "C" + i, Operator = "equals" })
+                    .ToList(),
+                Sorting = Enumerable.Range(0, DataTableLimits.MaxSorting)
+                    .Select(i => new DataTableSortDto { Id = "C" + i })
+                    .ToList()
+            }
+        }).IsValid.Should().BeTrue();
         validator.TestValidate(SaveRequest()).IsValid.Should().BeTrue();
     }
 
