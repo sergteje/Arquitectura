@@ -387,7 +387,7 @@ and usage examples. No slice is done until its gates pass.
 | T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d` + `0b9a7b5` + `fc83939`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate/filter round-trip, revision conflicts, views default/ownership/index/config list, export statuses, transactional audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. RDD review escalated/stopped on R4-1; migration script added in `fc83939` (see L15). |
 | T3 | S3, S13, S17 | inline | done | `3506a17`. RED: missing definition DTOs (`CS0246`). GREEN: focused `DataTableDefinitionTests` 8/8, full suite 233/233, Release build 0 errors; `ENDPOINT_INVENTORY.md` updated. |
 | T4 | S10-S12, S14, S17, S19 | inline | done | `7765e4e` + `c6df08c`. Provider registry + `WeatherForecastGridDataProvider` + `sp_WeatherForecast_GridData`; live SQL probes passed (paging, sort, search, filters, injection checksum); suite 271/271; verifier 2 blockers fixed and rechecked resolved (21 probes committed). |
-| T5 | S7, S15, S17 | inline | pending | Preferences API with revision/409, GET/PUT/DELETE, legacy `/config` projections, tests |
+| T5 | S7, S15, S17 | inline | done | `436f18c`. GET/PUT/DELETE `/preferences` with revision/409, definition-aware validation, repository over preferences procs and legacy `/config` projection intact; `DataTablePreferencesTests` 28/28, full suite 299/299. |
 | T6 | S8, S16, S17 | inline | pending | Personal views CRUD/default/ownership, shared rejected in MVP, tests |
 | T7 | S9, S20 | inline | pending | Export via SP + Hangfire CSV worker + status endpoint, tests |
 | T8 | S21–S23 | inline | pending | Frontend core: deps, types, API client, query hooks, provider/context/engines, renderer registry, headless hook + tests |
@@ -538,3 +538,14 @@ and usage examples. No slice is done until its gates pass.
   lineage `review-c6e03a4bb5a38c2e`, 30 files / 1872 lines): the consent envelope was relayed and the owner
   chose "Skip this time" (`declined`, candidate-scoped); `review start` answered `action: declined` with no
   lineage or review record. T4 remains independently verified; the reviewed boundary did not advance.
+- **L21** — T5 implemented in `436f18c`: GET/PUT/DELETE `/api/datatable/{tableKey}/preferences` scoped to
+  the JWT user; envelope DTOs (`schemaVersion`, `revision` 0 and `preferences: null` when none,
+  `updatedAt`), save request (`schemaVersion` 1, `expectedRevision`, `preferences`), definition-aware
+  `DataTablePreferencesRules` (column keys, unique order, width bounds, pinned, density, pageSize, sorting),
+  new `INVALID_PREFERENCES` validation error and `PREFERENCES_CONFLICT` (Conflict → 409, current revision in
+  `detail` and via GET), repository methods over `sp_GetUserTablePreferences`/`sp_SaveUserTablePreferences`/
+  `sp_DeleteUserTablePreferences`, legacy `/config` endpoints unchanged over the shared storage, and
+  `ENDPOINT_INVENTORY.md` updated. Tests written after implementation (no separate RED run):
+  `DataTablePreferencesTests` 28/28; full suite 299/299; Release build 0 errors. Risk: none (additive
+  user-scoped endpoints behind the existing provider registry; no schema or auth change). Plain assess on the
+  open slice (base `6154915`): medium/`under_budget`.
