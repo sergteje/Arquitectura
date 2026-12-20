@@ -386,7 +386,7 @@ and usage examples. No slice is done until its gates pass.
 | T1 | S2, S4, S6, S18 | inline | done | `6a54573`. RED: `SaveConfig` accepted PageSize 101 and `ColumnConfigDto` exposed `FilterOptionsSource`; policy/handler tests failed to compile (`CS0234`/`CS0246`). GREEN: focused 26/26, verifier probes 30/30, full suite 222/222, Release build 0 errors; client build/lint/Vitest 5/5. Verifier: no blockers. |
 | T2 | S5-S9 | inline | done | `402eb33` + `2c15e8d` + `0b9a7b5` + `fc83939`. All 24 SQL scripts executed live on SQL Server 2022 (0 failures) and own probes passed (seed, legacy order/duplicate/filter round-trip, revision conflicts, views default/ownership/index/config list, export statuses, transactional audit); full suite 225/225. Verifier: 3 blockers found and rechecked resolved. RDD review escalated/stopped on R4-1; migration script added in `fc83939` (see L15). |
 | T3 | S3, S13, S17 | inline | done | `3506a17`. RED: missing definition DTOs (`CS0246`). GREEN: focused `DataTableDefinitionTests` 8/8, full suite 233/233, Release build 0 errors; `ENDPOINT_INVENTORY.md` updated. |
-| T4 | S10–S12, S14, S17, S19 | inline | pending | Provider framework + `WeatherForecastGridDataProvider` + provider proc, validated `POST /data`, legacy data GET routed through providers, tests |
+| T4 | S10-S12, S14, S17, S19 | inline | done | `7765e4e` + `c6df08c`. Provider registry + `WeatherForecastGridDataProvider` + `sp_WeatherForecast_GridData`; live SQL probes passed (paging, sort, search, filters, injection checksum); suite 271/271; verifier 2 blockers fixed and rechecked resolved (21 probes committed). |
 | T5 | S7, S15, S17 | inline | pending | Preferences API with revision/409, GET/PUT/DELETE, legacy `/config` projections, tests |
 | T6 | S8, S16, S17 | inline | pending | Personal views CRUD/default/ownership, shared rejected in MVP, tests |
 | T7 | S9, S20 | inline | pending | Export via SP + Hangfire CSV worker + status endpoint, tests |
@@ -509,3 +509,25 @@ and usage examples. No slice is done until its gates pass.
   types (`CS0246`); GREEN: focused `DataTableDefinitionTests` 8/8, full suite 233/233, Release build 0 errors
   (13 pre-existing warnings). Risk: none (additive definition endpoints behind the existing policy; no
   schema or auth change). Plain assess on the open slice (base `6154915`): medium/`under_budget`.
+- **L17** — T4 implemented in `7765e4e`: `IGridDataProvider`/`IGridDataProviderRegistry` (scoped),
+  `WeatherForecastGridDataProvider`, `DataTableQueryRequestDto`, definition-aware `DataTableQueryRules`,
+  shape validator, new `POST /api/datatable/{tableKey}/data`, legacy data GET routed through the provider,
+  `sp_WeatherForecast_GridData` with explicit columns/server-side whitelists and values read from JSON
+  parameters, removal of `ITableExposurePolicy` and the old repository data method, `ENDPOINT_INVENTORY.md`
+  updated. Risk: item 2 (new SQL query boundary and request validation guard).
+- **L18** — T4 own verification: live SQL Server 2022 probes for `sp_WeatherForecast_GridData` passed
+  (25 rows; default paging, sort, search, page 3, combined filters, between, before/after date, in
+  strings/numbers, isEmpty/startsWith/notEquals, isToday/isThisMonth, multi-sort, unknown sort/filter
+  ignored, no matches); full suite 250/250, Release build 0 errors (13 pre-existing warnings). Independent
+  verifier found 2 blockers: null `sorting`/`filters` collections/elements produced 500/NRE, and valueless
+  unary operators (`isToday`, `isThisMonth`, `isTrue`, `isFalse`) were rejected.
+- **L19** — T4 correction `c6df08c` rejects null collections/entries as `INVALID_TABLE_REQUEST` (validator
+  and rules) and treats the six value-less operators as valueless; added verifier probes
+  `DataTableDataProbeTests` and `DataTableDataEndpointProbeTests` (21 tests). Focused probes 21/21, full
+  suite 271/271, Release build 0 errors. Limited recheck resolved both blockers (S11/S14/S17 met in T4
+  scope; 38 independent probes and live SQL probes passed) with no remaining T4 blockers. Verifier scratch
+  directories removed. Advisories open: LIKE wildcard semantics for search/contains; date equality
+  datetime2 precision vs DATETIME; `page=int.MaxValue` offset overflow; provider search hardcoded to
+  `Summary` rather than reading `IsSearchable`; domain-validation 400s lack an `errors` map; zero-column
+  definition answers 200 on the definition endpoint versus 404 on data endpoints; old `sp_GetTableData`
+  remains until T12.
