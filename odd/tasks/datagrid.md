@@ -389,7 +389,7 @@ and usage examples. No slice is done until its gates pass.
 | T4 | S10-S12, S14, S17, S19 | inline | done | `7765e4e` + `c6df08c`. Provider registry + `WeatherForecastGridDataProvider` + `sp_WeatherForecast_GridData`; live SQL probes passed (paging, sort, search, filters, injection checksum); suite 271/271; verifier 2 blockers fixed and rechecked resolved (21 probes committed). |
 | T5 | S7, S15, S17 | inline | done | `436f18c`. GET/PUT/DELETE `/preferences` with revision/409, definition-aware validation, repository over preferences procs and legacy `/config` projection intact; `DataTablePreferencesTests` 28/28, full suite 299/299. |
 | T6 | S8, S16, S17 | inline | done | `c4479c7` + `a4fc337`. Views CRUD/default API with ownership/table guard, shared rejected, config validation; verifier no blockers (47 probes committed); suite 380/380. |
-| T7 | S9, S20 | inline | pending | Export via SP + Hangfire CSV worker + status endpoint, tests |
+| T7 | S9, S20 | inline | done | `eb1e199` + `5f39a1f`. Export accepts legacy object filters or S11 query shape + `allFiltered`, enforces definition/capability/owner rules and S11 shape bounds (validator + handler), persists only through `sp_CreateExportRequest`/`sp_GetExportRequest`/`sp_CompleteExportRequest`; Hangfire `DataTableExportJob` streams selected page or filtered set to CSV and records `Processing`/`Completed`/`Failed`; new owner-only `GET /api/datatable/exports/{requestId:guid}` (`EXPORT_NOT_FOUND`); `ENDPOINT_INVENTORY.md` updated. Verifier blocker B1 fixed and recheck resolved; live SQL 2022 + HTTP probes passed; suite 405/405; Release build 0 errors. |
 | T8 | S21–S23 | inline | pending | Frontend core: deps, types, API client, query hooks, provider/context/engines, renderer registry, headless hook + tests |
 | T9 | S23, S25 | inline | pending | Frontend components: table, toolbar, search, column menu, filters, pagination, selection, states + tests |
 | T10 | S24 | inline | pending | Persistence: localStorage/IndexedDB/remote providers, cache-first, debounce sync, revision conflicts, reconciliation, BroadcastChannel + tests |
@@ -558,3 +558,33 @@ and usage examples. No slice is done until its gates pass.
   build 0 errors. Risk: item 2 (view ownership/permission guard). RDD: plain assess medium/`under_budget`;
   reduced T6 assess (base `e5d3674`) escalated high on item 2, consent relayed and owner chose "Skip this
   time" (declined, candidate-scoped; no record).
+- **L23** — T7 implemented in `eb1e199`: export request DTO/response/status DTOs, errors
+  (`EXPORT_NOT_SUPPORTED` 400, `EXPORT_NOT_FOUND` 404), handler translating legacy object filters
+  (`contains` for string columns, `equals` otherwise, matching legacy `GET /data`) or S11 query shape plus
+  `allFiltered`, definition/capability/provider checks, `DataTableQueryRules` validation, repository over
+  `sp_CreateExportRequest`/`sp_GetExportRequest`/`sp_CompleteExportRequest` (no ad-hoc SQL), Hangfire
+  `DataTableExportJob` (retries 0, concurrent guard, streams selected page or whole filtered set in
+  `min(MaxPageSize,100)` pages to UTF-8 CSV, records `Processing`/`Completed`/`Failed`), `IExportJobQueue`
+  + `HangfireExportJobQueue` + `DataTableExportOptions`, new owner-only
+  `GET /api/datatable/exports/{requestId:guid}`, `ExportRequests` table columns
+  `Search`/`SortingJson`/`Page`/`PageSize`/`AllFiltered` + `ISJSON` check, `ENDPOINT_INVENTORY.md` updated.
+  Own checks: tests written alongside implementation (no separate RED run); full suite 399/399, Release
+  build 0 errors, live SQL Server 2022 (3 modified scripts + create/get owner filter/payload/processing/
+  completed/legacy defaults/check constraint probes) passed. Risk: item 2 (export owner-only permission guard
+  and `AllowExport` capability enforcement). Plain RDD assess over open slice (base `6154915`):
+  medium/`under_budget`, `review_due: false`; reviewed boundary did not advance, no review started.
+- **L24** — T7 independent verifier found blocker B1: export accepted S11-invalid shape/size input (201-char
+  search persisted truncated to 200 and exported wrong rows, 21 filters, 6 sorting, null sorting/filters)
+  because no command shape validator/bounds were applied. Correction `5f39a1f` added presence tracking on
+  `DataTableExportRequestDto` (`HasQueryShapeProperties`), `DataTableExportShapeRules`,
+  `CreateDataTableExportCommandValidator` with S11-parity bounds/messages (Search ≤200, Sorting ≤5, Filters
+  array non-null/≤20, non-null entries/ids/operators, Page/PageSize required >0 for query shape; legacy
+  object filters preserved with ≤20 cap) plus handler defense-in-depth checks. Added handler, validator and
+  host HTTP probes; full suite 405/405, Release build 0 errors. Limited verifier recheck: B1 resolved (all
+  blocker HTTP cases 400 `errors` map with zero `ExportRequests` rows/CSV; valid new-shape selected page and
+  `allFiltered`, plus valid legacy exports, still complete). Non-blocking observations: query shape now
+  requires `page`/`pageSize` (stricter than `POST /data` defaults), and presence-based shape detection sends
+  legacy filters plus explicit `allFiltered:false` to query-shape validation. Advisories open: seed
+  `AllowExport=0` makes export 400 in a seeded DB until enabled; missing Hangfire client throws after
+  inserting the Pending row; status `downloadUrl` is always null (no download route yet); failed job can
+  leave a partial CSV; new `ExportRequests` columns assume fresh publish (no migration script).
