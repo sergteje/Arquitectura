@@ -3,6 +3,7 @@ using Moq;
 using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Features.DataTable.Handlers;
+using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
@@ -116,7 +117,10 @@ public class DataTableExposureTests
     public async Task ExportCommand_ForUnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
     {
         var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var handler = new CreateDataTableExportCommandHandler(repository.Object, Registry);
+        var handler = new CreateDataTableExportCommandHandler(
+            repository.Object,
+            Registry,
+            new Mock<IExportJobQueue>().Object);
 
         var result = await handler.Handle(
             new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "Users" }),
@@ -202,14 +206,18 @@ public class DataTableExposureTests
     [Fact]
     public async Task ExportCommand_ForExposedTable_DelegatesToRepository()
     {
-        var response = new DataTableExportResponseDto { Message = "Export started" };
+        var response = new DataTableExportResponseDto { RequestId = Guid.NewGuid(), Message = "Export started" };
         var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(TestGridRegistries.MinimalWeatherDefinition(export: true)));
         repository.Setup(x => x.CreateExportRequestAsync(
                 7,
-                It.IsAny<DataTableExportRequestDto>(),
+                "WeatherForecasts",
+                It.IsAny<ExportRequestPayload>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableExportResponseDto>.Success(response));
-        var handler = new CreateDataTableExportCommandHandler(repository.Object, Registry);
+        var queue = new Mock<IExportJobQueue>();
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, Registry, queue.Object);
 
         var result = await handler.Handle(
             new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
@@ -219,9 +227,11 @@ public class DataTableExposureTests
         repository.Verify(
             x => x.CreateExportRequestAsync(
                 7,
-                It.IsAny<DataTableExportRequestDto>(),
+                "WeatherForecasts",
+                It.IsAny<ExportRequestPayload>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+        queue.Verify(x => x.Enqueue(response.RequestId, 7), Times.Once);
     }
 
     private static void AssertTableNotFound<TSuccess>(Result<TSuccess, RequestError> result)

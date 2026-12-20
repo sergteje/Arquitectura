@@ -491,7 +491,8 @@ public sealed class DataTableRepository(
     /// <inheritdoc />
     public Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
         int userId,
-        DataTableExportRequestDto request,
+        string tableKey,
+        ExportRequestPayload payload,
         CancellationToken cancellationToken = default)
     {
         var requestId = Guid.NewGuid();
@@ -499,24 +500,23 @@ public sealed class DataTableRepository(
         return ExecuteAsync(
             async (connection, token) =>
             {
-                var parameters = new
-                {
-                    RequestId = requestId,
-                    UserId = userId,
-                    request.TableKey,
-                    FiltersJson = JsonSerializer.Serialize(request.Filters),
-                    request.SortColumn,
-                    request.SortDirection,
-                    Status = "Pending"
-                };
-
                 await connection.ExecuteAsync(new CommandDefinition(
-                    """
-                    INSERT INTO ExportRequests (RequestId, UserId, TableKey, FiltersJson, SortColumn, SortDirection, Status, CreatedAt)
-                    VALUES (@RequestId, @UserId, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Status, GETUTCDATE())
-                    """,
-                    parameters,
-                    commandType: CommandType.Text,
+                    "sp_CreateExportRequest",
+                    new
+                    {
+                        RequestId = requestId,
+                        UserId = userId,
+                        TableKey = tableKey,
+                        payload.FiltersJson,
+                        payload.SortColumn,
+                        payload.SortDirection,
+                        payload.Search,
+                        payload.SortingJson,
+                        payload.Page,
+                        payload.PageSize,
+                        payload.AllFiltered
+                    },
+                    commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
 
                 return new DataTableExportResponseDto
@@ -528,6 +528,57 @@ public sealed class DataTableRepository(
             DataTableErrors.ExportError,
             cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task<Result<ExportRequestRecord>> GetExportRequestAsync(
+        int userId,
+        Guid requestId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                var row = await connection.QueryFirstOrDefaultAsync(new CommandDefinition(
+                    "sp_GetExportRequest",
+                    new { UserId = userId, RequestId = requestId },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                return row is null ? null : MapExportRequest(row);
+            },
+            DataTableErrors.ExportError,
+            cancellationToken);
+
+        return result.Match(
+            record => record is null
+                ? Result<ExportRequestRecord>.Failure(DataTableErrors.ExportNotFound())
+                : Result<ExportRequestRecord>.Success(record),
+            error => Result<ExportRequestRecord>.Failure(error));
+    }
+
+    /// <inheritdoc />
+    public Task<Result> CompleteExportRequestAsync(
+        Guid requestId,
+        string status,
+        string? filePath,
+        string? fileName,
+        string? errorMessage,
+        CancellationToken cancellationToken = default) =>
+        ExecuteUnitAsync(
+            (connection, token) => connection.ExecuteAsync(new CommandDefinition(
+                "sp_CompleteExportRequest",
+                new
+                {
+                    RequestId = requestId,
+                    Status = status,
+                    FilePath = filePath,
+                    FileName = fileName,
+                    ErrorMessage = errorMessage
+                },
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token)),
+            DataTableErrors.ExportError,
+            cancellationToken);
 
     private static DataTableConfigResponseDto BuildConfig(
         List<dynamic> columns,
@@ -620,6 +671,25 @@ public sealed class DataTableRepository(
     private sealed record SavePreferencesOutcome(string Outcome, int? Revision, DateTime? UpdatedAt);
 
     private sealed record ViewOutcome(string Outcome, int? Id);
+
+    private static ExportRequestRecord MapExportRequest(dynamic row) =>
+        new(
+            RequestId: (Guid)row.RequestId,
+            TableKey: (string)row.TableKey,
+            Status: (string)row.Status,
+            FiltersJson: (string?)row.FiltersJson ?? "[]",
+            Search: (string?)row.Search,
+            SortingJson: (string?)row.SortingJson ?? "[]",
+            Page: (int?)row.Page,
+            PageSize: (int?)row.PageSize,
+            AllFiltered: (bool)row.AllFiltered,
+            SortColumn: (string?)row.SortColumn,
+            SortDirection: (string?)row.SortDirection,
+            FileName: (string?)row.FileName,
+            FilePath: (string?)row.FilePath,
+            ErrorMessage: (string?)row.ErrorMessage,
+            CreatedAt: (DateTime?)row.CreatedAt,
+            CompletedAt: (DateTime?)row.CompletedAt);
 
     private static DataTableViewDto MapView(dynamic row)
     {

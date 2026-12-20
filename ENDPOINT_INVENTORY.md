@@ -31,6 +31,7 @@ status must not change without updating this document and the frontend.
 | POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
 | GET | `/api/datatable/{tableKey}/data` | bearer | `?page&pageSize&sort&direction&filters` | 200 `DataResponseDto<Dictionary<string,object>>` |
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
+| GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/health` | anonymous | — | 200 (all environments) |
 | GET | `/alive` | anonymous | — | 200 (all environments) |
 | GET | `/openapi/v1.json` | anonymous | — | 200 OpenAPI document |
@@ -82,6 +83,15 @@ Notes:
   (400 `INVALID_VIEW_CONFIGURATION`); omitted aspects inherit the user's preferences. `POST` creates with
   `isDefault: false` and `PUT /{id}/default` enforces a single default per user/table transactionally.
   `isShared: true` is rejected in the MVP with 400 `VIEW_SHARING_NOT_SUPPORTED`.
+- Export accepts the legacy request shape (object `filters`, `sortColumn`, `sortDirection`) or the S11 query
+  shape (`filters` array, `search`, `sorting`, `page`, `pageSize`) plus `allFiltered`. It requires the
+  definition `allowExport` capability (400 `EXPORT_NOT_SUPPORTED`), validates columns, operators and page
+  size with the same rules as grid data, persists the request only through stored procedures and queues a
+  Hangfire CSV job that streams the selected page or the whole filtered set. The legacy shape maps the
+  object filters with the same operator rules as the legacy `GET /data` endpoint (`contains` for string
+  columns, `equals` otherwise) and exports the whole filtered set using the table's default page size. The status endpoint is
+  user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; missing or
+  foreign requests answer 404 `EXPORT_NOT_FOUND`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

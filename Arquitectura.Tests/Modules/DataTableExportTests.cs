@@ -1,0 +1,716 @@
+using System.Text.Json;
+using Arquitectura.Tests.Persistence;
+using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Abstractions.Pagination;
+using BuildingBlocks.AspNetCore;
+using FluentAssertions;
+using FluentValidation.TestHelper;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Moq;
+using Modules.DataTable.Contracts;
+using Modules.DataTable.Errors;
+using Modules.DataTable.Features.DataTable.Handlers;
+using Modules.DataTable.Features.DataTable.Validators;
+using Modules.DataTable.Infrastructure.Jobs;
+using Modules.DataTable.Infrastructure.Persistence;
+using Modules.DataTable.Jobs;
+using Modules.DataTable.Persistence;
+using Modules.DataTable.Providers;
+using ResulTus;
+using ResulTus.Testing;
+using Xunit;
+
+namespace Arquitectura.Tests.Modules;
+
+public class DataTableExportTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private static JsonElement Value(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    private static DataTableColumnDefinitionDto Column(
+        string key,
+        string title,
+        string dataType,
+        int order,
+        bool sortable,
+        bool filterable,
+        string[] operators) =>
+        new(
+            Key: key,
+            Title: title,
+            Description: null,
+            DataType: dataType,
+            Renderer: null,
+            Format: null,
+            DefaultVisible: true,
+            Order: order,
+            Width: null,
+            MinWidth: null,
+            MaxWidth: null,
+            Alignment: null,
+            Sortable: sortable,
+            Filterable: filterable,
+            Searchable: false,
+            Resizable: true,
+            Reorderable: true,
+            Pinnable: true,
+            AlwaysVisible: false,
+            FilterType: null,
+            AllowedOperators: [.. operators],
+            DefaultValue: null,
+            Metadata: null);
+
+    private static DataTableDefinitionDto Definition(bool export = true) =>
+        new(
+            TableKey: "WeatherForecasts",
+            Title: "Pronósticos",
+            Description: null,
+            DefinitionVersion: 1,
+            DefaultPageSize: 20,
+            MaxPageSize: 100,
+            DefaultDensity: "comfortable",
+            Capabilities: new DataTableCapabilitiesDto(true, true, true, true, true, true, export),
+            Columns:
+            [
+                Column("Id", "ID", "integer", 1, true, false, ["equals"]),
+                Column("Date", "Fecha", "date", 2, true, true, ["equals", "before", "after", "between", "isToday", "isThisMonth"]),
+                Column("Summary", "Resumen", "string", 3, true, true, ["equals", "contains", "in", "isEmpty"])
+            ]);
+
+    private static ExportRequestRecord Record(
+        Guid requestId,
+        bool allFiltered = false,
+        int? page = 1,
+        int? pageSize = 2,
+        string status = "Pending") =>
+        new(
+            RequestId: requestId,
+            TableKey: "WeatherForecasts",
+            Status: status,
+            FiltersJson: "[]",
+            Search: null,
+            SortingJson: "[]",
+            Page: page,
+            PageSize: pageSize,
+            AllFiltered: allFiltered,
+            SortColumn: null,
+            SortDirection: null,
+            FileName: null,
+            FilePath: null,
+            ErrorMessage: null,
+            CreatedAt: null,
+            CompletedAt: null);
+
+    private static (Mock<IDataTableRepository> Repository, Mock<IGridDataProviderRegistry> Registry, Mock<IExportJobQueue> Queue)
+        ExportMocks(bool export = true)
+    {
+        var registry = new Mock<IGridDataProviderRegistry>();
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition(export)));
+
+        return (repository, registry, new Mock<IExportJobQueue>());
+    }
+
+    [Fact]
+    public async Task LegacyExportRequest_IsTranslatedToCanonicalPayload()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var requestId = Guid.NewGuid();
+        ExportRequestPayload? captured = null;
+        repository.Setup(x => x.CreateExportRequestAsync(
+                7,
+                "WeatherForecasts",
+                It.IsAny<ExportRequestPayload>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<int, string, ExportRequestPayload, CancellationToken>((_, _, payload, _) => captured = payload)
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Success(new DataTableExportResponseDto
+            {
+                RequestId = requestId,
+                Message = "Export started"
+            }));
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableExportCommand(
+                7,
+                new DataTableExportRequestDto
+                {
+                    TableKey = "WeatherForecasts",
+                    Filters = Value("{\"Summary\":\"Warm\"}"),
+                    SortColumn = "Date",
+                    SortDirection = "desc"
+                }),
+            Token);
+
+        result.ShouldSucceed().RequestId.Should().Be(requestId);
+        captured.Should().NotBeNull();
+        captured!.AllFiltered.Should().BeTrue();
+        captured.Page.Should().Be(1);
+        captured.PageSize.Should().Be(20);
+        captured.Search.Should().BeNull();
+        captured.SortingJson.Should().Contain("\"id\":\"Date\"").And.Contain("\"desc\":true");
+        captured.FiltersJson.Should().Contain("\"id\":\"Summary\"")
+            .And.Contain("\"operator\":\"contains\"")
+            .And.Contain("\"value\":\"Warm\"");
+        queue.Verify(x => x.Enqueue(requestId, 7), Times.Once);
+    }
+
+    [Fact]
+    public async Task NewExportRequest_PassesQueryShapeThrough()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var requestId = Guid.NewGuid();
+        ExportRequestPayload? captured = null;
+        repository.Setup(x => x.CreateExportRequestAsync(
+                7,
+                "WeatherForecasts",
+                It.IsAny<ExportRequestPayload>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<int, string, ExportRequestPayload, CancellationToken>((_, _, payload, _) => captured = payload)
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Success(new DataTableExportResponseDto
+            {
+                RequestId = requestId,
+                Message = "Export started"
+            }));
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableExportCommand(
+                7,
+                new DataTableExportRequestDto
+                {
+                    TableKey = "WeatherForecasts",
+                    Page = 2,
+                    PageSize = 10,
+                    Search = "sun",
+                    Sorting = [new DataTableSortDto { Id = "Date", Desc = true }],
+                    Filters = Value("[{\"id\":\"Summary\",\"operator\":\"contains\",\"value\":\"sun\"}]"),
+                    AllFiltered = false
+                }),
+            Token);
+
+        result.ShouldSucceed();
+        captured.Should().NotBeNull();
+        captured!.Page.Should().Be(2);
+        captured.PageSize.Should().Be(10);
+        captured.Search.Should().Be("sun");
+        captured.AllFiltered.Should().BeFalse();
+        captured.SortingJson.Should().Contain("\"id\":\"Date\"").And.Contain("\"desc\":true");
+        captured.FiltersJson.Should().Contain("\"operator\":\"contains\"").And.Contain("\"value\":\"sun\"");
+        queue.Verify(x => x.Enqueue(requestId, 7), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExportRequest_WhenExportDisabled_ReturnsExportNotSupported()
+    {
+        var (repository, registry, queue) = ExportMocks(export: false);
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
+            Token);
+
+        var error = result.ShouldFail();
+        error.Error.Code.Should().Be("EXPORT_NOT_SUPPORTED");
+        error.Error.Type.Should().Be(ErrorType.Validation);
+        ResultStatus.Map(error.Error).Should().Be(400);
+        repository.Verify(
+            x => x.CreateExportRequestAsync(
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<ExportRequestPayload>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportRequest_UnregisteredTable_ReturnsNotFoundWithoutRepository()
+    {
+        var registry = new Mock<IGridDataProviderRegistry>();
+        registry.Setup(x => x.IsRegistered("Users")).Returns(false);
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "Users" }),
+            Token);
+
+        result.ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportRequest_MissingOrEmptyDefinition_ReturnsNotFound()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Failure(DataTableErrors.TableNotFound("WeatherForecasts")));
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var missing = await handler.Handle(
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
+            Token);
+        missing.ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+
+        var (emptyRepository, emptyRegistry, emptyQueue) = ExportMocks();
+        emptyRepository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition() with { Columns = [] }));
+        var emptyHandler = new CreateDataTableExportCommandHandler(emptyRepository.Object, emptyRegistry.Object, emptyQueue.Object);
+        var empty = await emptyHandler.Handle(
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
+            Token);
+        empty.ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task ExportRequest_InvalidRequests_ReturnExpectedValidationErrors()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var nullRequest = await handler.Handle(new CreateDataTableExportCommand(7, null!), Token);
+        nullRequest.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+
+        var pageSize = await handler.Handle(
+            new CreateDataTableExportCommand(
+                7,
+                new DataTableExportRequestDto
+                {
+                    TableKey = "WeatherForecasts",
+                    Page = 1,
+                    PageSize = 101
+                }),
+            Token);
+        pageSize.ShouldFail().Error.Code.Should().Be("PAGE_SIZE_OUT_OF_RANGE");
+
+        var sort = await handler.Handle(
+            new CreateDataTableExportCommand(
+                7,
+                new DataTableExportRequestDto { TableKey = "WeatherForecasts", SortColumn = "Missing" }),
+            Token);
+        sort.ShouldFail().Error.Code.Should().Be("INVALID_SORT_COLUMN");
+
+        var filter = await handler.Handle(
+            new CreateDataTableExportCommand(
+                7,
+                new DataTableExportRequestDto
+                {
+                    TableKey = "WeatherForecasts",
+                    Filters = Value("{\"Missing\":\"x\"}")
+                }),
+            Token);
+        filter.ShouldFail().Error.Code.Should().Be("INVALID_FILTER_COLUMN");
+
+        var badShape = await handler.Handle(
+            new CreateDataTableExportCommand(
+                7,
+                new DataTableExportRequestDto { TableKey = "WeatherForecasts", Page = 1, Filters = Value("\"bad\"") }),
+            Token);
+        badShape.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+
+        repository.Verify(
+            x => x.CreateExportRequestAsync(
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<ExportRequestPayload>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportRequest_CreateFailure_DoesNotEnqueue()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        repository.Setup(x => x.CreateExportRequestAsync(
+                7,
+                "WeatherForecasts",
+                It.IsAny<ExportRequestPayload>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Failure(DataTableErrors.ExportError()));
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
+            Token);
+
+        result.ShouldFail().Error.Code.Should().Be("EXPORT_ERROR");
+        queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportStatus_ReturnsOwnerStatusAndErrors()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Completed") with
+            {
+                FileName = "WeatherForecasts.csv",
+                FilePath = "/tmp/WeatherForecasts.csv"
+            }));
+        var handler = new GetDataTableExportStatusQueryHandler(repository.Object);
+
+        var result = await handler.Handle(new GetDataTableExportStatusQuery(requestId, 7), Token);
+
+        var status = result.ShouldSucceed();
+        status.RequestId.Should().Be(requestId);
+        status.Status.Should().Be("Completed");
+        status.FileName.Should().Be("WeatherForecasts.csv");
+        status.DownloadUrl.Should().BeNull();
+        status.Error.Should().BeNull();
+
+        repository.Setup(x => x.GetExportRequestAsync(7, Guid.Empty, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Failure(DataTableErrors.ExportNotFound()));
+        var missing = await handler.Handle(new GetDataTableExportStatusQuery(Guid.Empty, 7), Token);
+        var error = missing.ShouldFail();
+        error.Error.Code.Should().Be("EXPORT_NOT_FOUND");
+        ResultStatus.Map(error.Error).Should().Be(404);
+    }
+
+    [Fact]
+    public void ExportStatusValidator_RequiresRequestId()
+    {
+        var validator = new GetDataTableExportStatusQueryValidator();
+
+        validator.TestValidate(new GetDataTableExportStatusQuery(Guid.Empty, 1))
+            .ShouldHaveValidationErrorFor(x => x.RequestId);
+        validator.TestValidate(new GetDataTableExportStatusQuery(Guid.NewGuid(), 1))
+            .IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExportJob_SelectedPage_WritesCsvAndCompletes()
+    {
+        var requestId = Guid.NewGuid();
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
+        var repository = new Mock<IDataTableRepository>();
+        var registry = new Mock<IGridDataProviderRegistry>();
+        var provider = new Mock<IGridDataProvider>();
+        try
+        {
+            repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, allFiltered: false, page: 2, pageSize: 2)));
+            repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+            var completions = new List<(string Status, string? FilePath, string? FileName, string? Error)>();
+            repository.Setup(x => x.CompleteExportRequestAsync(
+                    requestId,
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<Guid, string, string?, string?, string?, CancellationToken>((_, status, filePath, fileName, error, _) =>
+                    completions.Add((status, filePath, fileName, error)))
+                .ReturnsAsync(Result.Success());
+
+            DataTableQueryRequestDto? requested = null;
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+                .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => requested = request)
+                .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
+                    PaginatedResponse<Dictionary<string, object>>.Create(
+                        [
+                            new Dictionary<string, object>
+                            {
+                                ["Id"] = 1,
+                                ["Date"] = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc),
+                                ["Summary"] = "Warm, \"hot\""
+                            },
+                            new Dictionary<string, object>
+                            {
+                                ["Id"] = 2,
+                                ["Date"] = DBNull.Value,
+                                ["Summary"] = "plain"
+                            }
+                        ],
+                        2,
+                        2,
+                        20)));
+            registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+
+            var job = new DataTableExportJob(
+                repository.Object,
+                registry.Object,
+                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                new RecordingLogger<DataTableExportJob>());
+
+            await job.ExecuteAsync(requestId, 7);
+
+            requested.Should().NotBeNull();
+            requested!.Page.Should().Be(2);
+            requested.PageSize.Should().Be(2);
+            completions.Select(call => call.Status).Should().Equal("Processing", "Completed");
+            var completed = completions[1];
+            completed.FileName.Should().Be($"WeatherForecasts-{requestId:N}.csv");
+            completed.FilePath.Should().NotBeNull();
+            File.Exists(completed.FilePath).Should().BeTrue();
+            var lines = File.ReadAllLines(completed.FilePath!);
+            lines.Should().Equal(
+                "ID,Fecha,Resumen",
+                "1,2026-12-20T00:00:00.0000000Z,\"Warm, \"\"hot\"\"\"",
+                "2,,plain");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ExportJob_AllFiltered_IteratesPagesAndCompletes()
+    {
+        var requestId = Guid.NewGuid();
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
+        var repository = new Mock<IDataTableRepository>();
+        var registry = new Mock<IGridDataProviderRegistry>();
+        var provider = new Mock<IGridDataProvider>();
+        try
+        {
+            repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, allFiltered: true, page: 1, pageSize: 2)));
+            repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+            string? completedPath = null;
+            repository.Setup(x => x.CompleteExportRequestAsync(
+                    requestId,
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<Guid, string, string?, string?, string?, CancellationToken>((_, status, filePath, _, _, _) =>
+                {
+                    if (status == "Completed")
+                    {
+                        completedPath = filePath;
+                    }
+                })
+                .ReturnsAsync(Result.Success());
+
+            var pages = new List<DataTableQueryRequestDto>();
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+                .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => pages.Add(request))
+                .ReturnsAsync((DataTableQueryRequestDto request, CancellationToken _) =>
+                    Result<PaginatedResponse<Dictionary<string, object>>>.Success(
+                        PaginatedResponse<Dictionary<string, object>>.Create(
+                            [new Dictionary<string, object> { ["Id"] = request.Page, ["Date"] = DBNull.Value, ["Summary"] = $"row{request.Page}" }],
+                            request.Page,
+                            request.PageSize,
+                            200)));
+            registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+
+            var job = new DataTableExportJob(
+                repository.Object,
+                registry.Object,
+                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                new RecordingLogger<DataTableExportJob>());
+
+            await job.ExecuteAsync(requestId, 7);
+
+            pages.Should().HaveCount(2);
+            pages.Select(page => page.Page).Should().Equal(1, 2);
+            pages.Select(page => page.PageSize).Should().AllBeEquivalentTo(100);
+            completedPath.Should().NotBeNull();
+            File.ReadAllLines(completedPath!).Should().Equal(
+                "ID,Fecha,Resumen",
+                "1,,row1",
+                "2,,row2");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ExportJob_ProviderFailure_MarksRequestFailed()
+    {
+        var requestId = Guid.NewGuid();
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
+        var repository = new Mock<IDataTableRepository>();
+        var registry = new Mock<IGridDataProviderRegistry>();
+        var provider = new Mock<IGridDataProvider>();
+        try
+        {
+            repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, allFiltered: false)));
+            repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+            var completions = new List<(string Status, string? Error)>();
+            repository.Setup(x => x.CompleteExportRequestAsync(
+                    requestId,
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<Guid, string, string?, string?, string?, CancellationToken>((_, status, _, _, error, _) =>
+                    completions.Add((status, error)))
+                .ReturnsAsync(Result.Success());
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Failure(DataTableErrors.DataError()));
+            registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+
+            var job = new DataTableExportJob(
+                repository.Object,
+                registry.Object,
+                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                new RecordingLogger<DataTableExportJob>());
+
+            await job.ExecuteAsync(requestId, 7);
+
+            completions.Should().Equal(("Processing", null), ("Failed", "Reading the export data failed."));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ExportJob_DisabledDefinition_MarksRequestFailedWithoutProvider()
+    {
+        var requestId = Guid.NewGuid();
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
+        var repository = new Mock<IDataTableRepository>();
+        var registry = new Mock<IGridDataProviderRegistry>();
+        var provider = new Mock<IGridDataProvider>();
+        try
+        {
+            repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId)));
+            repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition(export: false)));
+            string? failedError = null;
+            repository.Setup(x => x.CompleteExportRequestAsync(
+                    requestId,
+                    It.IsAny<string>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<CancellationToken>()))
+                .Callback<Guid, string, string?, string?, string?, CancellationToken>((_, status, _, _, error, _) =>
+                {
+                    if (status == "Failed")
+                    {
+                        failedError = error;
+                    }
+                })
+                .ReturnsAsync(Result.Success());
+
+            var job = new DataTableExportJob(
+                repository.Object,
+                registry.Object,
+                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                new RecordingLogger<DataTableExportJob>());
+
+            await job.ExecuteAsync(requestId, 7);
+
+            failedError.Should().Be("Export is not enabled for this table.");
+            registry.Verify(x => x.Resolve(It.IsAny<string?>()), Times.Never);
+            provider.VerifyNoOtherCalls();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ExportJob_TerminalOrMissingRecord_DoesNothing()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Completed")));
+        var registry = new Mock<IGridDataProviderRegistry>();
+        var job = new DataTableExportJob(
+            repository.Object,
+            registry.Object,
+            Options.Create(new DataTableExportOptions()),
+            new RecordingLogger<DataTableExportJob>());
+
+        await job.ExecuteAsync(requestId, 7);
+
+        repository.Verify(
+            x => x.CompleteExportRequestAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        repository.Setup(x => x.GetExportRequestAsync(7, Guid.Empty, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Failure(DataTableErrors.ExportNotFound()));
+        await job.ExecuteAsync(Guid.Empty, 7);
+        repository.Verify(
+            x => x.CompleteExportRequestAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task RepositoryExportFailures_ReturnModuleCodes()
+    {
+        var createRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());
+        var create = await createRepository.CreateExportRequestAsync(
+            7,
+            "WeatherForecasts",
+            new ExportRequestPayload("[]", null, "[]", 1, 20, true, null, null),
+            Token);
+        create.ShouldFail().Code.Should().Be("EXPORT_ERROR");
+
+        var getRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());
+        var get = await getRepository.GetExportRequestAsync(7, Guid.NewGuid(), Token);
+        get.ShouldFail().Code.Should().Be("EXPORT_ERROR");
+
+        var completeRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());
+        var complete = await completeRepository.CompleteExportRequestAsync(
+            Guid.NewGuid(),
+            "Completed",
+            "file.csv",
+            "file.csv",
+            null,
+            Token);
+        complete.ShouldFail().Code.Should().Be("EXPORT_ERROR");
+    }
+
+    [Fact]
+    public void HangfireExportJobQueue_WithoutClient_Throws()
+    {
+        var queue = new HangfireExportJobQueue(
+            new ServiceCollection().BuildServiceProvider(),
+            new RecordingLogger<HangfireExportJobQueue>());
+
+        var act = () => queue.Enqueue(Guid.NewGuid(), 7);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+}

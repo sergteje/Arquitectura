@@ -329,6 +329,16 @@ public sealed class DeleteDataTableViewCommandValidator : AbstractValidator<Dele
     }
 }
 
+/// <summary>Validates <see cref="GetDataTableExportStatusQuery"/>.</summary>
+public sealed class GetDataTableExportStatusQueryValidator : AbstractValidator<GetDataTableExportStatusQuery>
+{
+    /// <summary>Initializes the validator.</summary>
+    public GetDataTableExportStatusQueryValidator()
+    {
+        RuleFor(x => x.RequestId).NotEmpty().WithMessage("RequestId is required");
+    }
+}
+
 /// <summary>Validates <see cref="SetDefaultDataTableViewCommand"/>.</summary>
 public sealed class SetDefaultDataTableViewCommandValidator : AbstractValidator<SetDefaultDataTableViewCommand>
 {

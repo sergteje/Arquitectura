@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Modules.DataTable.Contracts;
 
 /// <summary>Metadata for one table column.</summary>
@@ -113,20 +115,35 @@ public class DataResponseDto<T>
     public int PageSize { get; init; }
 }
 
-/// <summary>Export request.</summary>
+/// <summary>Export request (legacy object filters or S11 query shape plus <see cref="AllFiltered"/>).</summary>
 public class DataTableExportRequestDto
 {
     /// <summary>Gets or sets the table key.</summary>
     public string TableKey { get; init; } = string.Empty;
 
-    /// <summary>Gets or sets the filters.</summary>
-    public Dictionary<string, object> Filters { get; init; } = [];
+    /// <summary>Gets or sets the filters: a legacy object map or an S11 filter array.</summary>
+    public JsonElement? Filters { get; init; }
 
-    /// <summary>Gets or sets the sort column.</summary>
+    /// <summary>Gets or sets the legacy sort column.</summary>
     public string? SortColumn { get; init; }
 
-    /// <summary>Gets or sets the sort direction.</summary>
+    /// <summary>Gets or sets the legacy sort direction.</summary>
     public string SortDirection { get; init; } = "asc";
+
+    /// <summary>Gets or sets the one-based page number.</summary>
+    public int? Page { get; init; }
+
+    /// <summary>Gets or sets the page size.</summary>
+    public int? PageSize { get; init; }
+
+    /// <summary>Gets or sets the optional global search text.</summary>
+    public string? Search { get; init; }
+
+    /// <summary>Gets or sets the sort entries.</summary>
+    public List<DataTableSortDto>? Sorting { get; init; }
+
+    /// <summary>Gets or sets a value indicating whether to export the entire filtered set instead of one page.</summary>
+    public bool AllFiltered { get; init; }
 }
 
 /// <summary>Export acknowledgement.</summary>
@@ -143,4 +160,23 @@ public class DataTableExportResponseDto
 
     /// <summary>Gets or sets the optional file name.</summary>
     public string? FileName { get; init; }
+}
+
+/// <summary>Status of an export request owned by the caller.</summary>
+public class DataTableExportStatusDto
+{
+    /// <summary>Gets or sets the export request identifier.</summary>
+    public Guid RequestId { get; init; }
+
+    /// <summary>Gets or sets the request status (<c>Pending</c>, <c>Processing</c>, <c>Completed</c> or <c>Failed</c>).</summary>
+    public string Status { get; init; } = string.Empty;
+
+    /// <summary>Gets or sets the produced file name when available.</summary>
+    public string? FileName { get; init; }
+
+    /// <summary>Gets or sets the optional download URL.</summary>
+    public string? DownloadUrl { get; init; }
+
+    /// <summary>Gets or sets the failure message when the export failed.</summary>
+    public string? Error { get; init; }
 }

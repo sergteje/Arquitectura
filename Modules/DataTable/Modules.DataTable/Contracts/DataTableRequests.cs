@@ -16,6 +16,12 @@ public record GetDataTableDefinitionsQuery : IQuery<List<DataTableDefinitionSumm
 /// <param name="TableKey">The table identifier.</param>
 public record GetDataTableDefinitionQuery(string TableKey) : IQuery<DataTableDefinitionDto>;
 
+/// <summary>Reads the status of an export request owned by the user.</summary>
+/// <param name="RequestId">The export request identifier.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+public record GetDataTableExportStatusQuery(Guid RequestId, int UserId)
+    : IQuery<DataTableExportStatusDto>;
+
 /// <summary>Reads the table configuration for a user.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>

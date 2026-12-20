@@ -164,13 +164,41 @@ public interface IDataTableRepository
         int id,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Creates an export request.</summary>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="request">The export request.</param>
+    /// <summary>Creates an export request through its stored procedure.</summary>
+    /// <param name="userId">The owner user identifier.</param>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="payload">The canonical export request payload.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The export acknowledgement.</returns>
     Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
         int userId,
-        DataTableExportRequestDto request,
+        string tableKey,
+        ExportRequestPayload payload,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Reads an export request owned by the user.</summary>
+    /// <param name="userId">The owner user identifier.</param>
+    /// <param name="requestId">The export request identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The export request, or a not-found failure.</returns>
+    Task<Result<ExportRequestRecord>> GetExportRequestAsync(
+        int userId,
+        Guid requestId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Updates an export request with its processing state and file metadata.</summary>
+    /// <param name="requestId">The export request identifier.</param>
+    /// <param name="status">The new status (<c>Processing</c>, <c>Completed</c> or <c>Failed</c>).</param>
+    /// <param name="filePath">The produced file path.</param>
+    /// <param name="fileName">The produced file name.</param>
+    /// <param name="errorMessage">The failure message.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>A success or failure result.</returns>
+    Task<Result> CompleteExportRequestAsync(
+        Guid requestId,
+        string status,
+        string? filePath,
+        string? fileName,
+        string? errorMessage,
         CancellationToken cancellationToken = default);
 }

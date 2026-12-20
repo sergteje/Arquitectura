@@ -3,8 +3,10 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.DataTable.Contracts;
+using Modules.DataTable.Infrastructure.Jobs;
 using Modules.DataTable.Infrastructure.Persistence;
 using Modules.DataTable.Infrastructure.Persistence.Providers;
+using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 
@@ -31,9 +33,14 @@ public static class DataTableModuleExtensions
         services.AddRequestHandlersFromAssembly(moduleAssembly);
         services.AddValidatorsFromAssembly(moduleAssembly);
 
+        services.AddOptions<DataTableExportOptions>()
+            .Bind(configuration.GetSection(DataTableExportOptions.SectionName));
+
         services.AddScoped<IGridDataProvider, WeatherForecastGridDataProvider>();
         services.AddScoped<IGridDataProviderRegistry, GridDataProviderRegistry>();
         services.AddScoped<IDataTableRepository, DataTableRepository>();
+        services.AddScoped<IExportJobQueue, HangfireExportJobQueue>();
+        services.AddScoped<DataTableExportJob>();
 
         return services;
     }

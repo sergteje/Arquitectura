@@ -2,13 +2,18 @@
 -- ExportRequests: solicitudes de exportación
 -- =============================================
 CREATE TABLE [dbo].[ExportRequests] (
-    [Id]              INT            IDENTITY(1,1)  NOT NULL,
+    [Id]              INT            IDENTITY(1,1) NOT NULL,
     [RequestId]        UNIQUEIDENTIFIER NOT NULL,
     [UserId]           INT            NOT NULL,
     [TableKey]         NVARCHAR(100)  NOT NULL,
     [FiltersJson]     NVARCHAR(MAX)  NULL,
     [SortColumn]       NVARCHAR(100)  NULL,
     [SortDirection]    NVARCHAR(4)   NULL,
+    [Search]           NVARCHAR(200)  NULL,
+    [SortingJson]     NVARCHAR(MAX)  NULL,
+    [Page]             INT            NULL,
+    [PageSize]         INT            NULL,
+    [AllFiltered]      BIT            DEFAULT(0) NOT NULL,
     [Status]           NVARCHAR(20)  NOT NULL,
     [FilePath]        NVARCHAR(500)  NULL,
     [FileName]        NVARCHAR(200)  NULL,
@@ -17,6 +22,7 @@ CREATE TABLE [dbo].[ExportRequests] (
     [CompletedAt]     DATETIME      NULL,
     [ExpiresAt]        DATETIME      NULL,
     CONSTRAINT [PK_ExportRequests] PRIMARY KEY CLUSTERED ([Id] ASC),
-    CONSTRAINT [UQ_ExportRequests_RequestId] UNIQUE NONCLUSTERED ([RequestId] ASC)
+    CONSTRAINT [UQ_ExportRequests_RequestId] UNIQUE NONCLUSTERED ([RequestId] ASC),
+    CONSTRAINT [CK_ExportRequests_SortingJson] CHECK ([SortingJson] IS NULL OR ISJSON([SortingJson]) = 1)
 );
 GO

@@ -279,7 +279,12 @@ public static class DataTableEndpoints
                     TableKey = tableKey,
                     Filters = request.Filters,
                     SortColumn = request.SortColumn,
-                    SortDirection = request.SortDirection
+                    SortDirection = request.SortDirection,
+                    Page = request.Page,
+                    PageSize = request.PageSize,
+                    Search = request.Search,
+                    Sorting = request.Sorting,
+                    AllFiltered = request.AllFiltered
                 };
 
                 return await currentUser.UserIdResult.Match(
@@ -291,6 +296,20 @@ public static class DataTableEndpoints
             })
             .Produces<DataTableExportResponseDto>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        group.MapGet("/exports/{requestId:guid}", async (
+                Guid requestId,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new GetDataTableExportStatusQuery(requestId, userId),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTableExportStatusDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }

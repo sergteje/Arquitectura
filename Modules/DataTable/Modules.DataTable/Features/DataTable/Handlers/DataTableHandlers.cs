@@ -2,6 +2,8 @@ using System.Text.Json;
 using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
+using Modules.DataTable.Features.DataTable.Validators;
+using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
@@ -198,28 +200,200 @@ public sealed class GetDataTableDataQueryHandler(
 /// <summary>Handles <see cref="CreateDataTableExportCommand"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
 /// <param name="providerRegistry">The registered grid data providers.</param>
+/// <param name="exportJobQueue">The background export job queue.</param>
 public sealed class CreateDataTableExportCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry,
+    IExportJobQueue exportJobQueue)
     : IRequestHandler<CreateDataTableExportCommand, DataTableExportResponseDto>
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     /// <inheritdoc />
     public async Task<Result<DataTableExportResponseDto, RequestError>> Handle(
         CreateDataTableExportCommand request,
         CancellationToken cancellationToken)
     {
-        if (!providerRegistry.IsRegistered(request.Request.TableKey))
+        var exportRequest = request.Request;
+        if (exportRequest is null)
         {
             return Result<DataTableExportResponseDto>
-                .Failure(DataTableErrors.TableNotFound(request.Request.TableKey))
+                .Failure(DataTableErrors.InvalidTableRequest())
                 .ToRequestResult();
         }
 
-        var result = await repository.CreateExportRequestAsync(
-            request.UserId,
-            request.Request,
-            cancellationToken);
+        if (!providerRegistry.IsRegistered(exportRequest.TableKey))
+        {
+            return Result<DataTableExportResponseDto>
+                .Failure(DataTableErrors.TableNotFound(exportRequest.TableKey))
+                .ToRequestResult();
+        }
 
-        return result.ToRequestResult();
+        var definitionResult = await repository.GetDefinitionAsync(exportRequest.TableKey, cancellationToken);
+
+        return await definitionResult.Match(
+            async definition =>
+            {
+                if (definition.Columns.Count == 0)
+                {
+                    return Result<DataTableExportResponseDto>
+                        .Failure(DataTableErrors.TableNotFound(exportRequest.TableKey))
+                        .ToRequestResult();
+                }
+
+                if (!definition.Capabilities.Export)
+                {
+                    return Result<DataTableExportResponseDto>
+                        .Failure(DataTableErrors.ExportNotSupported())
+                        .ToRequestResult();
+                }
+
+                if (!TryBuildPayload(exportRequest, definition, out var payload, out var validationError))
+                {
+                    var failure = validationError is Error error
+                        ? error
+                        : DataTableErrors.InvalidTableRequest();
+                    return Result<DataTableExportResponseDto>.Failure(failure).ToRequestResult();
+                }
+
+                var exportResult = await repository.CreateExportRequestAsync(
+                    request.UserId,
+                    exportRequest.TableKey,
+                    payload,
+                    cancellationToken);
+
+                return exportResult.Match(
+                    response =>
+                    {
+                        exportJobQueue.Enqueue(response.RequestId, request.UserId);
+                        return Result<DataTableExportResponseDto>.Success(response).ToRequestResult();
+                    },
+                    error => Result<DataTableExportResponseDto>.Failure(error).ToRequestResult());
+            },
+            error => Task.FromResult(
+                Result<DataTableExportResponseDto>.Failure(error).ToRequestResult()));
+    }
+
+    private static bool TryBuildPayload(
+        DataTableExportRequestDto exportRequest,
+        DataTableDefinitionDto definition,
+        out ExportRequestPayload payload,
+        out Error? validationError)
+    {
+        payload = null!;
+        validationError = null;
+
+        var isLegacy = exportRequest.Sorting is null
+            && exportRequest.Page is null
+            && exportRequest.PageSize is null
+            && exportRequest.Search is null
+            && !exportRequest.AllFiltered
+            && (exportRequest.Filters is null || exportRequest.Filters.Value.ValueKind == JsonValueKind.Object);
+
+        DataTableQueryRequestDto query;
+        ExportRequestPayload builtPayload;
+
+        if (isLegacy)
+        {
+            var sorting = new List<DataTableSortDto>();
+            if (!string.IsNullOrWhiteSpace(exportRequest.SortColumn))
+            {
+                sorting.Add(new DataTableSortDto
+                {
+                    Id = exportRequest.SortColumn,
+                    Desc = string.Equals(exportRequest.SortDirection, "desc", StringComparison.OrdinalIgnoreCase)
+                });
+            }
+
+            var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
+            var filters = new List<DataTableFilterDto>();
+            if (exportRequest.Filters is { } legacyFilters && legacyFilters.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in legacyFilters.EnumerateObject())
+                {
+                    var column = columns.GetValueOrDefault(property.Name);
+                    var isText = column is not null
+                        && string.Equals(column.DataType, "string", StringComparison.OrdinalIgnoreCase);
+
+                    filters.Add(new DataTableFilterDto
+                    {
+                        Id = property.Name,
+                        Operator = isText ? "contains" : "equals",
+                        Value = property.Value.Clone()
+                    });
+                }
+            }
+
+            query = new DataTableQueryRequestDto
+            {
+                Page = 1,
+                PageSize = definition.DefaultPageSize,
+                Search = null,
+                Sorting = sorting,
+                Filters = filters
+            };
+
+            builtPayload = new ExportRequestPayload(
+                FiltersJson: JsonSerializer.Serialize(query.Filters, JsonOptions),
+                Search: null,
+                SortingJson: JsonSerializer.Serialize(query.Sorting, JsonOptions),
+                Page: 1,
+                PageSize: definition.DefaultPageSize,
+                AllFiltered: true,
+                SortColumn: exportRequest.SortColumn,
+                SortDirection: exportRequest.SortDirection);
+        }
+        else
+        {
+            var sorting = exportRequest.Sorting ?? [];
+            var filters = new List<DataTableFilterDto>();
+            if (exportRequest.Filters is { } rawFilters
+                && rawFilters.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+            {
+                if (rawFilters.ValueKind != JsonValueKind.Array)
+                {
+                    validationError = DataTableErrors.InvalidTableRequest();
+                    return false;
+                }
+
+                try
+                {
+                    filters = JsonSerializer.Deserialize<List<DataTableFilterDto>>(rawFilters.GetRawText(), JsonOptions) ?? [];
+                }
+                catch (JsonException)
+                {
+                    validationError = DataTableErrors.InvalidTableRequest();
+                    return false;
+                }
+            }
+
+            query = new DataTableQueryRequestDto
+            {
+                Page = exportRequest.Page ?? 1,
+                PageSize = exportRequest.PageSize ?? definition.DefaultPageSize,
+                Search = exportRequest.Search,
+                Sorting = sorting,
+                Filters = filters
+            };
+
+            builtPayload = new ExportRequestPayload(
+                FiltersJson: JsonSerializer.Serialize(query.Filters, JsonOptions),
+                Search: query.Search,
+                SortingJson: JsonSerializer.Serialize(query.Sorting, JsonOptions),
+                Page: query.Page,
+                PageSize: query.PageSize,
+                AllFiltered: exportRequest.AllFiltered,
+                SortColumn: null,
+                SortDirection: null);
+        }
+
+        if (DataTableQueryRules.Validate(query, definition) is Error error)
+        {
+            validationError = error;
+            return false;
+        }
+
+        payload = builtPayload;
+        return true;
     }
 }

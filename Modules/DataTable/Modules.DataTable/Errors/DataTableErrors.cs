@@ -107,4 +107,14 @@ public static partial class DataTableErrors
     /// <returns>A validation error.</returns>
     [ErrorFactory("INVALID_VIEW_CONFIGURATION", ErrorType.Validation, "The view configuration is invalid.")]
     public static partial Error InvalidViewConfiguration();
+
+    /// <summary>Export is not enabled for the table.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("EXPORT_NOT_SUPPORTED", ErrorType.Validation, "Export is not enabled for this table.")]
+    public static partial Error ExportNotSupported();
+
+    /// <summary>The requested export does not exist for the user.</summary>
+    /// <returns>A not-found error.</returns>
+    [ErrorFactory("EXPORT_NOT_FOUND", ErrorType.NotFound, "Export request not found.")]
+    public static partial Error ExportNotFound();
 }

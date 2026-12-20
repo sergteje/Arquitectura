@@ -21,7 +21,7 @@ internal static class TestGridRegistries
     public static IGridDataProviderRegistry WithWeatherForecasts() =>
         new GridDataProviderRegistry([new StubGridDataProvider()]);
 
-    public static DataTableDefinitionDto MinimalWeatherDefinition(bool globalSearch = true) =>
+    public static DataTableDefinitionDto MinimalWeatherDefinition(bool globalSearch = true, bool export = false) =>
         new(
             TableKey: "WeatherForecasts",
             Title: "Pronósticos del tiempo",
@@ -30,7 +30,7 @@ internal static class TestGridRegistries
             DefaultPageSize: 20,
             MaxPageSize: 100,
             DefaultDensity: "comfortable",
-            Capabilities: new DataTableCapabilitiesDto(globalSearch, true, true, true, true, true, false),
+            Capabilities: new DataTableCapabilitiesDto(globalSearch, true, true, true, true, true, export),
             Columns:
             [
                 new DataTableColumnDefinitionDto(

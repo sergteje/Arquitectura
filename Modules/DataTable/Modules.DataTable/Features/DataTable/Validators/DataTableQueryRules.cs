@@ -10,7 +10,7 @@ namespace Modules.DataTable.Features.DataTable.Validators;
 /// Definition-aware validation for grid data requests: paging, capabilities, sortable/filterable columns,
 /// allowed operators and value shapes per data type.
 /// </summary>
-internal static class DataTableQueryRules
+public static class DataTableQueryRules
 {
     /// <summary>Validates a request against the resolved definition.</summary>
     /// <param name="request">The grid request to validate.</param>

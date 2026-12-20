@@ -12,6 +12,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Handlers;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Infrastructure.DependencyInjection;
+using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using Modules.DataTable.Infrastructure.Persistence.Providers;
@@ -83,7 +84,7 @@ public class DataTableBaselineProbesTests
             .Handle(new ResetDataTableConfigCommand(key, 7), Token));
         AssertNotFound(await new GetDataTableDataQueryHandler(repo.Object, registry)
             .Handle(new GetDataTableDataQuery(key, new DataTableRequestDto { Page = 1, PageSize = 20 }), Token));
-        AssertNotFound(await new CreateDataTableExportCommandHandler(repo.Object, registry)
+        AssertNotFound(await new CreateDataTableExportCommandHandler(repo.Object, registry, new Mock<IExportJobQueue>().Object)
             .Handle(new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = key }), Token));
         repo.VerifyNoOtherCalls();
     }
