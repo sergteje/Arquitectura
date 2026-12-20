@@ -8,6 +8,20 @@ namespace Modules.DataTable.Persistence;
 /// </summary>
 public interface IDataTableRepository
 {
+    /// <summary>Lists the active table definitions.</summary>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The active definitions, or a failure.</returns>
+    Task<Result<List<DataTableDefinitionSummaryDto>>> GetDefinitionsAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Reads one active table definition and its columns.</summary>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The definition, or a failure.</returns>
+    Task<Result<DataTableDefinitionDto>> GetDefinitionAsync(
+        string tableKey,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Reads the table configuration for a user.</summary>
     /// <param name="tableKey">The table key.</param>
     /// <param name="userId">The user identifier.</param>

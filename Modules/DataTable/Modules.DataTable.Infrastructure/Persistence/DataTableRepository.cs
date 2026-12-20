@@ -102,6 +102,83 @@ public sealed class DataTableRepository(
             cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<List<DataTableDefinitionSummaryDto>>> GetDefinitionsAsync(
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            async (connection, token) =>
+            {
+                var rows = await connection.QueryAsync(new CommandDefinition(
+                    "sp_GetTableDefinitions",
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                var definitions = new List<DataTableDefinitionSummaryDto>();
+                foreach (dynamic row in rows)
+                {
+                    definitions.Add(MapSummary(row));
+                }
+
+                return definitions;
+            },
+            DataTableErrors.ConfigError,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Result<DataTableDefinitionDto>> GetDefinitionAsync(
+        string tableKey,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                using var multi = await connection.QueryMultipleAsync(new CommandDefinition(
+                    "sp_GetTableDefinition",
+                    new { TableKey = tableKey },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                var definition = await multi.ReadFirstOrDefaultAsync<dynamic>();
+                if (definition is null)
+                {
+                    return null;
+                }
+
+                var columns = await multi.ReadAsync<dynamic>();
+                var mappedColumns = new List<DataTableColumnDefinitionDto>();
+                foreach (dynamic column in columns)
+                {
+                    mappedColumns.Add(MapColumn(column));
+                }
+
+                return new DataTableDefinitionDto(
+                    TableKey: (string)definition.TableKey,
+                    Title: (string)definition.Title,
+                    Description: (string?)definition.Description,
+                    DefinitionVersion: (int)definition.DefinitionVersion,
+                    DefaultPageSize: (int)definition.DefaultPageSize,
+                    MaxPageSize: (int)definition.MaxPageSize,
+                    DefaultDensity: (string)definition.DefaultDensity,
+                    Capabilities: new DataTableCapabilitiesDto(
+                        GlobalSearch: (bool)definition.AllowGlobalSearch,
+                        ColumnReorder: (bool)definition.AllowColumnReorder,
+                        ColumnResize: (bool)definition.AllowColumnResize,
+                        ColumnVisibility: (bool)definition.AllowColumnVisibility,
+                        ColumnPinning: (bool)definition.AllowColumnPinning,
+                        Selection: (bool)definition.AllowSelection,
+                        Export: (bool)definition.AllowExport),
+                    Columns: mappedColumns);
+            },
+            DataTableErrors.ConfigError,
+            cancellationToken);
+
+        return result.Match(
+            definition => definition is null
+                ? Result<DataTableDefinitionDto>.Failure(DataTableErrors.TableNotFound(tableKey))
+                : Result<DataTableDefinitionDto>.Success(definition),
+            error => Result<DataTableDefinitionDto>.Failure(error));
+    }
+
+    /// <inheritdoc />
     public Task<Result<DataResponseDto<Dictionary<string, object>>>> GetTableDataAsync(
         string tableKey,
         DataTableRequestDto request,
@@ -272,6 +349,59 @@ public sealed class DataTableRepository(
 
     private static List<string> DefaultFilters(List<ColumnConfigDto> columns) =>
         columns.Where(column => column.IsFilterVisibleByDefault).Select(column => column.Key).ToList();
+
+    private static DataTableDefinitionSummaryDto MapSummary(dynamic row) =>
+        new(
+            TableKey: (string)row.TableKey,
+            Title: (string)row.Title,
+            Description: (string?)row.Description,
+            DefinitionVersion: (int)row.DefinitionVersion);
+
+    private static DataTableColumnDefinitionDto MapColumn(dynamic column)
+    {
+        var dataType = (string)column.DataType;
+
+        return new DataTableColumnDefinitionDto(
+            Key: (string)column.ColumnKey,
+            Title: (string)column.Title,
+            Description: (string?)column.Description,
+            DataType: dataType,
+            Renderer: (string?)column.Renderer,
+            Format: (string?)column.Format,
+            DefaultVisible: (bool)column.IsVisibleByDefault,
+            Order: (int)column.SortOrder,
+            Width: (int?)column.Width,
+            MinWidth: (int?)column.MinWidth,
+            MaxWidth: (int?)column.MaxWidth,
+            Alignment: (string?)column.Alignment,
+            Sortable: (bool)column.IsSortable,
+            Filterable: (bool)column.IsFilterable,
+            Searchable: (bool)column.IsSearchable,
+            Resizable: (bool)column.IsResizable,
+            Reorderable: (bool)column.IsReorderable,
+            Pinnable: (bool)column.IsPinnable,
+            AlwaysVisible: (bool)column.IsAlwaysVisible,
+            FilterType: (string?)column.FilterType,
+            AllowedOperators: DataTableOperators.Resolve(
+                dataType,
+                ParseAllowedOperators((string?)column.AllowedOperatorsJson)),
+            DefaultValue: (string?)column.DefaultValue,
+            Metadata: ParseMetadata((string?)column.MetadataJson));
+    }
+
+    private static List<string>? ParseAllowedOperators(string? json) =>
+        string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize<List<string>>(json);
+
+    private static JsonElement? ParseMetadata(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
 
     private async Task<Result<T>> ExecuteAsync<T>(
         Func<DbConnection, CancellationToken, Task<T>> operation,

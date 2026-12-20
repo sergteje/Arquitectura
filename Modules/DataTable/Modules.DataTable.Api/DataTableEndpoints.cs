@@ -24,6 +24,21 @@ public static class DataTableEndpoints
             .RequireAuthorization()
             .RequireRateLimiting("fixed");
 
+        group.MapGet("/", async (
+                ISender sender,
+                CancellationToken cancellationToken) =>
+                (await sender.Send(new GetDataTableDefinitionsQuery(), cancellationToken)).ToHttpResult())
+            .Produces<List<DataTableDefinitionSummaryDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+        group.MapGet("/{tableKey}/definition", async (
+                string tableKey,
+                ISender sender,
+                CancellationToken cancellationToken) =>
+                (await sender.Send(new GetDataTableDefinitionQuery(tableKey), cancellationToken)).ToHttpResult())
+            .Produces<DataTableDefinitionDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapGet("/{tableKey}", async (
                 string tableKey,
                 ISender sender,

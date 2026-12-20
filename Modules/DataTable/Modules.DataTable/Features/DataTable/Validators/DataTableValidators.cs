@@ -3,6 +3,16 @@ using Modules.DataTable.Contracts;
 
 namespace Modules.DataTable.Features.DataTable.Validators;
 
+/// <summary>Validates <see cref="GetDataTableDefinitionQuery"/>.</summary>
+public sealed class GetDataTableDefinitionQueryValidator : AbstractValidator<GetDataTableDefinitionQuery>
+{
+    /// <summary>Initializes the validator.</summary>
+    public GetDataTableDefinitionQueryValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+    }
+}
+
 /// <summary>Validates <see cref="GetDataTableConfigQuery"/>.</summary>
 public sealed class GetDataTableConfigQueryValidator : AbstractValidator<GetDataTableConfigQuery>
 {

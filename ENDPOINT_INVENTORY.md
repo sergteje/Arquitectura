@@ -14,6 +14,8 @@ status must not change without updating this document and the frontend.
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |
 | PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto` |
 | DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204 |
+| GET | `/api/datatable` | bearer | — | 200 `List<DataTableDefinitionSummaryDto>` |
+| GET | `/api/datatable/{tableKey}/definition` | bearer | — | 200 `DataTableDefinitionDto` |
 | GET | `/api/datatable/{tableKey}` | bearer | — | 200 `DataTableConfigResponseDto` |
 | POST | `/api/datatable/{tableKey}/config` | bearer | `SaveDataTableConfigRequestDto` | 204 |
 | DELETE | `/api/datatable/{tableKey}/config` | bearer | — | 204 |
@@ -48,6 +50,10 @@ Notes:
   answers 404 `TABLE_NOT_FOUND` before reaching the database, and the seed no longer defines `Users`.
 - `DataTableConfigResponseDto.columns[]` never exposes `filterOptionsSource` or SQL text. Both saving
   preferences and requesting data validate `pageSize` in the same range, `1..100`.
+- Grid definition endpoints (`/api/datatable` and `/api/datatable/{tableKey}/definition`) list only active
+  definitions that pass the exposure allow-list; unknown, inactive or unexposed keys answer 404
+  `TABLE_NOT_FOUND`. Column payloads expose `allowedOperators` resolved from the data type when no explicit
+  list is configured, and `metadata` as a JSON value (never code and never `filterOptionsSource`).
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

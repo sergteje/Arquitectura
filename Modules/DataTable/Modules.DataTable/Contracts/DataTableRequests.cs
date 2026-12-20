@@ -2,6 +2,13 @@ using BuildingBlocks.Abstractions.Mediator;
 
 namespace Modules.DataTable.Contracts;
 
+/// <summary>Lists the active table definitions exposed to the caller.</summary>
+public record GetDataTableDefinitionsQuery : IQuery<List<DataTableDefinitionSummaryDto>>;
+
+/// <summary>Reads one active table definition.</summary>
+/// <param name="TableKey">The table identifier.</param>
+public record GetDataTableDefinitionQuery(string TableKey) : IQuery<DataTableDefinitionDto>;
+
 /// <summary>Reads the table configuration for a user.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
