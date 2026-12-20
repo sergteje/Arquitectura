@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Modules.DataTable.Contracts;
 
@@ -118,11 +119,23 @@ public class DataResponseDto<T>
 /// <summary>Export request (legacy object filters or S11 query shape plus <see cref="AllFiltered"/>).</summary>
 public class DataTableExportRequestDto
 {
+    private JsonElement? _filters;
+    private string? _search;
+    private List<DataTableSortDto>? _sorting;
+    private int? _page;
+    private int? _pageSize;
+    private bool _allFiltered;
+    private bool _hasQueryShapeProperties;
+
     /// <summary>Gets or sets the table key.</summary>
     public string TableKey { get; init; } = string.Empty;
 
     /// <summary>Gets or sets the filters: a legacy object map or an S11 filter array.</summary>
-    public JsonElement? Filters { get; init; }
+    public JsonElement? Filters
+    {
+        get => _filters;
+        init => _filters = value;
+    }
 
     /// <summary>Gets or sets the legacy sort column.</summary>
     public string? SortColumn { get; init; }
@@ -131,19 +144,71 @@ public class DataTableExportRequestDto
     public string SortDirection { get; init; } = "asc";
 
     /// <summary>Gets or sets the one-based page number.</summary>
-    public int? Page { get; init; }
+    public int? Page
+    {
+        get => _page;
+        init
+        {
+            _page = value;
+            _hasQueryShapeProperties = true;
+        }
+    }
 
     /// <summary>Gets or sets the page size.</summary>
-    public int? PageSize { get; init; }
+    public int? PageSize
+    {
+        get => _pageSize;
+        init
+        {
+            _pageSize = value;
+            _hasQueryShapeProperties = true;
+        }
+    }
 
     /// <summary>Gets or sets the optional global search text.</summary>
-    public string? Search { get; init; }
+    public string? Search
+    {
+        get => _search;
+        init
+        {
+            _search = value;
+            _hasQueryShapeProperties = true;
+        }
+    }
 
     /// <summary>Gets or sets the sort entries.</summary>
-    public List<DataTableSortDto>? Sorting { get; init; }
+    public List<DataTableSortDto>? Sorting
+    {
+        get => _sorting;
+        init
+        {
+            _sorting = value;
+            _hasQueryShapeProperties = true;
+        }
+    }
 
     /// <summary>Gets or sets a value indicating whether to export the entire filtered set instead of one page.</summary>
-    public bool AllFiltered { get; init; }
+    public bool AllFiltered
+    {
+        get => _allFiltered;
+        init
+        {
+            _allFiltered = value;
+            _hasQueryShapeProperties = true;
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the bound JSON payload carried S11 query-shape properties
+    /// (including explicit nulls for <see cref="Sorting"/>, <see cref="Page"/>, <see cref="PageSize"/>,
+    /// <see cref="Search"/> or <see cref="AllFiltered"/>).
+    /// </summary>
+    [JsonIgnore]
+    public bool HasQueryShapeProperties
+    {
+        get => _hasQueryShapeProperties;
+        init => _hasQueryShapeProperties = value;
+    }
 }
 
 /// <summary>Export acknowledgement.</summary>

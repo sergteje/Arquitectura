@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentValidation;
 using Modules.DataTable.Contracts;
 
@@ -63,6 +64,96 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
                 filter.RuleFor(item => item.Operator)
                     .NotEmpty().WithMessage("Filter operator is required")
                     .MaximumLength(50).WithMessage("Filter operator must be at most 50 characters");
+            });
+        });
+    }
+}
+
+/// <summary>Validates <see cref="CreateDataTableExportCommand"/> shape and bounds.</summary>
+public sealed class CreateDataTableExportCommandValidator : AbstractValidator<CreateDataTableExportCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public CreateDataTableExportCommandValidator()
+    {
+        RuleFor(x => x.Request).NotNull().WithMessage("Request is required");
+
+        When(x => x.Request is not null, () =>
+        {
+            RuleFor(x => x.Request.Search)
+                .MaximumLength(DataTableLimits.MaxSearchLength)
+                .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
+
+            When(x => DataTableExportShapeRules.IsQueryShape(x.Request), () =>
+            {
+                RuleFor(x => x.Request.Page)
+                    .NotNull().WithMessage("Page is required")
+                    .GreaterThan(0).WithMessage("Page must be greater than 0");
+                RuleFor(x => x.Request.PageSize)
+                    .NotNull().WithMessage("PageSize is required")
+                    .GreaterThan(0).WithMessage("PageSize must be greater than 0");
+                RuleFor(x => x.Request.Sorting).NotNull().WithMessage("Sorting cannot be null");
+
+                When(x => x.Request.Sorting is not null, () =>
+                {
+                    RuleFor(x => x.Request.Sorting)
+                        .Must(sorting => sorting!.Count <= DataTableLimits.MaxSorting)
+                        .WithMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
+                    RuleFor(x => x.Request.Sorting)
+                        .Must(sorting => sorting!.All(item => item is not null))
+                        .WithMessage("Sorting entries must not be null");
+                    RuleForEach(x => x.Request.Sorting).ChildRules(sorting =>
+                    {
+                        sorting.RuleFor(item => item.Id)
+                            .NotEmpty().WithMessage("Sorting id is required")
+                            .MaximumLength(100).WithMessage("Sorting id must be at most 100 characters");
+                    });
+                });
+
+                RuleFor(x => x.Request.Filters).NotNull().WithMessage("Filters cannot be null");
+
+                When(x => x.Request.Filters is not null, () =>
+                {
+                    RuleFor(x => x.Request.Filters)
+                        .Must(DataTableExportShapeRules.IsFilterArray)
+                        .WithMessage("Filters must be an array");
+
+                    When(x => DataTableExportShapeRules.IsFilterArray(x.Request.Filters), () =>
+                    {
+                        RuleFor(x => x.Request.Filters)
+                            .Must(filters => DataTableExportShapeRules.FilterArrayCount(filters) <= DataTableLimits.MaxFilters)
+                            .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
+                        RuleFor(x => x.Request.Filters)
+                            .Must(filters => DataTableExportShapeRules.TryReadFilterArray(filters, out var list)
+                                && list is not null
+                                && list.All(item => item is not null))
+                            .WithMessage("Filter entries must not be null");
+                        RuleFor(x => x.Request.Filters)
+                            .Must(filters => DataTableExportShapeRules.TryReadFilterArray(filters, out var list)
+                                && list is not null
+                                && list.All(item => item is not null
+                                    && !string.IsNullOrWhiteSpace(item.Id)
+                                    && item.Id.Length <= 100
+                                    && !string.IsNullOrWhiteSpace(item.Operator)
+                                    && item.Operator.Length <= 50))
+                            .WithMessage("Filter entries must have a valid id and operator");
+                    });
+                });
+            });
+
+            When(x => !DataTableExportShapeRules.IsQueryShape(x.Request)
+                && x.Request.Filters is { } filters
+                && filters.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined), () =>
+            {
+                RuleFor(x => x.Request.Filters)
+                    .Must(legacyFilters => legacyFilters is { } value && value.ValueKind == JsonValueKind.Object)
+                    .WithMessage("Filters must be an object or array");
+
+                When(x => x.Request.Filters is { } objectFilters && objectFilters.ValueKind == JsonValueKind.Object, () =>
+                {
+                    RuleFor(x => x.Request.Filters)
+                        .Must(legacyFilters => DataTableExportShapeRules.LegacyFilterCount(legacyFilters) <= DataTableLimits.MaxFilters)
+                        .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
+                });
             });
         });
     }

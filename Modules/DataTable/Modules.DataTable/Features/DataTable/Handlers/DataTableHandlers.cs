@@ -283,18 +283,20 @@ public sealed class CreateDataTableExportCommandHandler(
         payload = null!;
         validationError = null;
 
-        var isLegacy = exportRequest.Sorting is null
-            && exportRequest.Page is null
-            && exportRequest.PageSize is null
-            && exportRequest.Search is null
-            && !exportRequest.AllFiltered
-            && (exportRequest.Filters is null || exportRequest.Filters.Value.ValueKind == JsonValueKind.Object);
+        var isLegacy = !DataTableExportShapeRules.IsQueryShape(exportRequest);
 
         DataTableQueryRequestDto query;
         ExportRequestPayload builtPayload;
 
         if (isLegacy)
         {
+            if (exportRequest.Filters is { } legacyFiltersCheck
+                && legacyFiltersCheck.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined))
+            {
+                validationError = DataTableErrors.InvalidTableRequest();
+                return false;
+            }
+
             var sorting = new List<DataTableSortDto>();
             if (!string.IsNullOrWhiteSpace(exportRequest.SortColumn))
             {
@@ -345,34 +347,39 @@ public sealed class CreateDataTableExportCommandHandler(
         }
         else
         {
-            var sorting = exportRequest.Sorting ?? [];
-            var filters = new List<DataTableFilterDto>();
-            if (exportRequest.Filters is { } rawFilters
-                && rawFilters.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+            if (exportRequest.Page is null
+                || exportRequest.PageSize is null
+                || exportRequest.Sorting is null
+                || exportRequest.Filters is null)
             {
-                if (rawFilters.ValueKind != JsonValueKind.Array)
-                {
-                    validationError = DataTableErrors.InvalidTableRequest();
-                    return false;
-                }
+                validationError = DataTableErrors.InvalidTableRequest();
+                return false;
+            }
 
-                try
-                {
-                    filters = JsonSerializer.Deserialize<List<DataTableFilterDto>>(rawFilters.GetRawText(), JsonOptions) ?? [];
-                }
-                catch (JsonException)
-                {
-                    validationError = DataTableErrors.InvalidTableRequest();
-                    return false;
-                }
+            var rawFilters = exportRequest.Filters.Value;
+            if (rawFilters.ValueKind != JsonValueKind.Array)
+            {
+                validationError = DataTableErrors.InvalidTableRequest();
+                return false;
+            }
+
+            List<DataTableFilterDto> filters;
+            try
+            {
+                filters = JsonSerializer.Deserialize<List<DataTableFilterDto>>(rawFilters.GetRawText(), JsonOptions) ?? [];
+            }
+            catch (JsonException)
+            {
+                validationError = DataTableErrors.InvalidTableRequest();
+                return false;
             }
 
             query = new DataTableQueryRequestDto
             {
-                Page = exportRequest.Page ?? 1,
-                PageSize = exportRequest.PageSize ?? definition.DefaultPageSize,
+                Page = exportRequest.Page.Value,
+                PageSize = exportRequest.PageSize.Value,
                 Search = exportRequest.Search,
-                Sorting = sorting,
+                Sorting = exportRequest.Sorting,
                 Filters = filters
             };
 
@@ -385,6 +392,14 @@ public sealed class CreateDataTableExportCommandHandler(
                 AllFiltered: exportRequest.AllFiltered,
                 SortColumn: null,
                 SortDirection: null);
+        }
+
+        if ((query.Search is { Length: > DataTableLimits.MaxSearchLength })
+            || query.Sorting.Count > DataTableLimits.MaxSorting
+            || query.Filters.Count > DataTableLimits.MaxFilters)
+        {
+            validationError = DataTableErrors.InvalidTableRequest();
+            return false;
         }
 
         if (DataTableQueryRules.Validate(query, definition) is Error error)

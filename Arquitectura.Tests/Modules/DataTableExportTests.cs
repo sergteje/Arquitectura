@@ -285,7 +285,9 @@ public class DataTableExportTests
                 {
                     TableKey = "WeatherForecasts",
                     Page = 1,
-                    PageSize = 101
+                    PageSize = 101,
+                    Sorting = [],
+                    Filters = Value("[]")
                 }),
             Token);
         pageSize.ShouldFail().Error.Code.Should().Be("PAGE_SIZE_OUT_OF_RANGE");
@@ -323,6 +325,150 @@ public class DataTableExportTests
                 It.IsAny<CancellationToken>()),
             Times.Never);
         queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportHandler_RejectsGridInvalidShapeAndBounds()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var oversizedSearch = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts",
+            Page = 1,
+            PageSize = 20,
+            Search = new string('a', DataTableLimits.MaxSearchLength + 1),
+            Sorting = [],
+            Filters = Value("[]")
+        };
+        var tooManyFiltersJson = "[" + string.Join(",", Enumerable.Repeat(
+            "{\"id\":\"Summary\",\"operator\":\"contains\",\"value\":\"x\"}",
+            DataTableLimits.MaxFilters + 1)) + "]";
+        var tooManyFilters = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts",
+            Page = 1,
+            PageSize = 20,
+            Sorting = [],
+            Filters = Value(tooManyFiltersJson)
+        };
+        var tooManySorting = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts",
+            Page = 1,
+            PageSize = 20,
+            Sorting = [.. Enumerable.Range(0, DataTableLimits.MaxSorting + 1)
+                .Select(index => new DataTableSortDto { Id = "Date", Desc = index % 2 == 0 })],
+            Filters = Value("[]")
+        };
+        var missingSorting = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts",
+            Page = 1,
+            PageSize = 20,
+            Sorting = null,
+            Filters = Value("[]")
+        };
+        var missingFilters = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts",
+            Page = 1,
+            PageSize = 20,
+            Sorting = [],
+            Filters = null
+        };
+
+        foreach (var request in new[] { oversizedSearch, tooManyFilters, tooManySorting, missingSorting, missingFilters })
+        {
+            var result = await handler.Handle(new CreateDataTableExportCommand(7, request), Token);
+            result.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+        }
+
+        repository.Verify(
+            x => x.CreateExportRequestAsync(
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<ExportRequestPayload>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void ExportShapeValidator_RejectsInputsRejectedByGridDataValidator()
+    {
+        var validator = new CreateDataTableExportCommandValidator();
+
+        var oversizedSearch = new DataTableExportRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Search = new string('a', DataTableLimits.MaxSearchLength + 1),
+            Sorting = [],
+            Filters = Value("[]")
+        };
+        validator.TestValidate(new CreateDataTableExportCommand(7, oversizedSearch))
+            .ShouldHaveValidationErrorFor(x => x.Request.Search)
+            .WithErrorMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
+
+        var tooManyFiltersJson = "[" + string.Join(",", Enumerable.Repeat(
+            "{\"id\":\"Summary\",\"operator\":\"contains\",\"value\":\"x\"}",
+            DataTableLimits.MaxFilters + 1)) + "]";
+        var tooManyFilters = new DataTableExportRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Sorting = [],
+            Filters = Value(tooManyFiltersJson)
+        };
+        validator.TestValidate(new CreateDataTableExportCommand(7, tooManyFilters))
+            .ShouldHaveValidationErrorFor(x => x.Request.Filters)
+            .WithErrorMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
+
+        var tooManySorting = new DataTableExportRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Sorting = [.. Enumerable.Range(0, DataTableLimits.MaxSorting + 1)
+                .Select(index => new DataTableSortDto { Id = "Date", Desc = index % 2 == 0 })],
+            Filters = Value("[]")
+        };
+        validator.TestValidate(new CreateDataTableExportCommand(7, tooManySorting))
+            .ShouldHaveValidationErrorFor(x => x.Request.Sorting)
+            .WithErrorMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
+
+        var nullSorting = new DataTableExportRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Sorting = null,
+            Filters = Value("[]")
+        };
+        validator.TestValidate(new CreateDataTableExportCommand(7, nullSorting))
+            .ShouldHaveValidationErrorFor(x => x.Request.Sorting)
+            .WithErrorMessage("Sorting cannot be null");
+
+        var nullFilters = new DataTableExportRequestDto
+        {
+            Page = 1,
+            PageSize = 20,
+            Sorting = [],
+            Filters = null
+        };
+        validator.TestValidate(new CreateDataTableExportCommand(7, nullFilters))
+            .ShouldHaveValidationErrorFor(x => x.Request.Filters)
+            .WithErrorMessage("Filters cannot be null");
+
+        var legacy = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts",
+            Filters = Value("{\"Summary\":\"Warm\"}"),
+            SortColumn = "Date",
+            SortDirection = "desc"
+        };
+        validator.TestValidate(new CreateDataTableExportCommand(7, legacy))
+            .IsValid.Should().BeTrue();
     }
 
     [Fact]

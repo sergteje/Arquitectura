@@ -284,7 +284,8 @@ public static class DataTableEndpoints
                     PageSize = request.PageSize,
                     Search = request.Search,
                     Sorting = request.Sorting,
-                    AllFiltered = request.AllFiltered
+                    AllFiltered = request.AllFiltered,
+                    HasQueryShapeProperties = request.HasQueryShapeProperties
                 };
 
                 return await currentUser.UserIdResult.Match(
