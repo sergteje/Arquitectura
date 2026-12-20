@@ -531,3 +531,10 @@ and usage examples. No slice is done until its gates pass.
   `Summary` rather than reading `IsSearchable`; domain-validation 400s lack an `errors` map; zero-column
   definition answers 200 on the definition endpoint versus 404 on data endpoints; old `sp_GetTableData`
   remains until T12.
+- **L20** — RDD for T4: plain assess over the open slice (base `6154915`) returned medium/`under_budget`;
+  the parent raised it with `--escalate-item 2` (data provider SQL boundary/validation guard), giving
+  `review_due: true` (`high_risk`). The first `review start` for the full open slice failed preflight with
+  `lens_context_budget_exceeded` (no authority created). Reduced to the T4 slice only (base `83064f7`,
+  lineage `review-c6e03a4bb5a38c2e`, 30 files / 1872 lines): the consent envelope was relayed and the owner
+  chose "Skip this time" (`declined`, candidate-scoped); `review start` answered `action: declined` with no
+  lineage or review record. T4 remains independently verified; the reviewed boundary did not advance.
