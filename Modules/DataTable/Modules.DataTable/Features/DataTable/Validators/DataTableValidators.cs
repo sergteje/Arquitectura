@@ -19,18 +19,42 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
             RuleFor(x => x.Request.Search)
                 .MaximumLength(DataTableLimits.MaxSearchLength)
                 .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
+        });
+
+        When(x => x.Request is not null, () =>
+        {
+            RuleFor(x => x.Request.Sorting).NotNull().WithMessage("Sorting cannot be null");
+        });
+
+        When(x => x.Request is not null && x.Request.Sorting is not null, () =>
+        {
             RuleFor(x => x.Request.Sorting)
                 .Must(sorting => sorting.Count <= DataTableLimits.MaxSorting)
                 .WithMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
+            RuleFor(x => x.Request.Sorting)
+                .Must(sorting => sorting.All(item => item is not null))
+                .WithMessage("Sorting entries must not be null");
             RuleForEach(x => x.Request.Sorting).ChildRules(sorting =>
             {
                 sorting.RuleFor(item => item.Id)
                     .NotEmpty().WithMessage("Sorting id is required")
                     .MaximumLength(100).WithMessage("Sorting id must be at most 100 characters");
             });
+        });
+
+        When(x => x.Request is not null, () =>
+        {
+            RuleFor(x => x.Request.Filters).NotNull().WithMessage("Filters cannot be null");
+        });
+
+        When(x => x.Request is not null && x.Request.Filters is not null, () =>
+        {
             RuleFor(x => x.Request.Filters)
                 .Must(filters => filters.Count <= DataTableLimits.MaxFilters)
                 .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
+            RuleFor(x => x.Request.Filters)
+                .Must(filters => filters.All(item => item is not null))
+                .WithMessage("Filter entries must not be null");
             RuleForEach(x => x.Request.Filters).ChildRules(filter =>
             {
                 filter.RuleFor(item => item.Id)

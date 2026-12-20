@@ -1,0 +1,131 @@
+using System.Text.Json;
+using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Abstractions.Pagination;
+using BuildingBlocks.AspNetCore;
+using FluentAssertions;
+using Moq;
+using Modules.DataTable.Contracts;
+using Modules.DataTable.Errors;
+using Modules.DataTable.Features.DataTable.Handlers;
+using Modules.DataTable.Features.DataTable.Validators;
+using Modules.DataTable.Persistence;
+using Modules.DataTable.Providers;
+using ResulTus;
+using ResulTus.Testing;
+using Xunit;
+
+namespace Arquitectura.Tests.Modules;
+
+/// <summary>Verifier probes for S10/S11/S12/S14/S17 data-provider and request-shape contracts.</summary>
+public class DataTableDataProbeTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    private static DataTableColumnDefinitionDto Col(string key, string type, bool sortable, bool filterable, string[] ops) =>
+        new(key, key, null, type, null, null, true, 1, null, null, null, null, sortable, filterable, false,
+            true, true, true, false, null, [.. ops], null, null);
+
+    private static DataTableDefinitionDto Def(int maxPageSize = 100) =>
+        new("WeatherForecasts", "Pronósticos", null, 1, 20, maxPageSize, "comfortable",
+            new DataTableCapabilitiesDto(true, true, true, true, true, true, false),
+            [
+                Col("Id", "integer", true, false, ["equals"]),
+                Col("Date", "date", true, true, ["equals", "before", "after", "between", "isToday", "isThisMonth"]),
+                Col("TemperatureC", "number", true, true, ["equals", "notEquals", "greaterThan", "greaterThanOrEqual", "lessThan", "lessThanOrEqual", "between"]),
+                Col("Summary", "string", true, true, ["equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "isEmpty", "isNotEmpty"]),
+                Col("Flag", "boolean", false, true, ["isTrue", "isFalse"])
+            ]);
+
+    private static (GetDataTableGridDataQueryHandler Handler, Mock<IGridDataProvider> Provider) NewHandler(DataTableDefinitionDto? def = null)
+    {
+        var provider = new Mock<IGridDataProvider>();
+        provider.SetupGet(x => x.TableKey).Returns("WeatherForecasts");
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
+                PaginatedResponse<Dictionary<string, object>>.Create([], 1, 20, 0)));
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(def ?? Def()));
+        return (new GetDataTableGridDataQueryHandler(repository.Object, new GridDataProviderRegistry([provider.Object])), provider);
+    }
+
+    private static DataTableQueryRequestDto Parse(string json) =>
+        JsonSerializer.Deserialize<DataTableQueryRequestDto>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+    [Theory]
+    [InlineData("{\"sorting\":null}")]
+    [InlineData("{\"filters\":null}")]
+    [InlineData("{\"sorting\":[null]}")]
+    [InlineData("{\"filters\":[null]}")]
+    public async Task NullShape_RejectedByValidatorAndHandlerWithoutProviderCall(string body)
+    {
+        var dto = Parse(body);
+        var validator = new GetDataTableGridDataQueryValidator();
+        validator.Validate(new GetDataTableGridDataQuery("WeatherForecasts", dto)).IsValid.Should().BeFalse();
+
+        var (handler, provider) = NewHandler();
+        var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", dto), Token);
+        result.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("Date", "isToday")]
+    [InlineData("Date", "isThisMonth")]
+    [InlineData("Flag", "isTrue")]
+    [InlineData("Flag", "isFalse")]
+    public async Task UnaryFilterOperator_AcceptsMissingValue(string column, string op)
+    {
+        var (handler, _) = NewHandler();
+        var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
+            new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = column, Operator = op }] }), Token);
+        result.ShouldSucceed();
+    }
+
+    [Fact]
+    public void Validator_EnforcesShapeBounds()
+    {
+        var validator = new GetDataTableGridDataQueryValidator();
+        void Valid(bool expected, DataTableQueryRequestDto request) =>
+            validator.Validate(new GetDataTableGridDataQuery("WeatherForecasts", request)).IsValid.Should().Be(expected);
+
+        Valid(true, new DataTableQueryRequestDto());
+        Valid(false, new DataTableQueryRequestDto { Page = 0 });
+        Valid(false, new DataTableQueryRequestDto { PageSize = 0 });
+        Valid(true, new DataTableQueryRequestDto { Search = new string('s', 200) });
+        Valid(false, new DataTableQueryRequestDto { Search = new string('s', 201) });
+        Valid(true, new DataTableQueryRequestDto { Sorting = Enumerable.Range(0, 5).Select(i => new DataTableSortDto { Id = "C" + i }).ToList() });
+        Valid(false, new DataTableQueryRequestDto { Sorting = Enumerable.Range(0, 6).Select(i => new DataTableSortDto { Id = "C" + i }).ToList() });
+        Valid(true, new DataTableQueryRequestDto { Filters = Enumerable.Range(0, 20).Select(i => new DataTableFilterDto { Id = "C", Operator = "equals" }).ToList() });
+        Valid(false, new DataTableQueryRequestDto { Filters = Enumerable.Range(0, 21).Select(i => new DataTableFilterDto { Id = "C", Operator = "equals" }).ToList() });
+        Valid(true, new DataTableQueryRequestDto { Sorting = [new DataTableSortDto { Id = new string('a', 100) }] });
+        Valid(false, new DataTableQueryRequestDto { Sorting = [new DataTableSortDto { Id = new string('a', 101) }] });
+        Valid(true, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = new string('a', 100), Operator = new string('o', 50) }] });
+        Valid(false, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = new string('a', 101), Operator = "equals" }] });
+        Valid(false, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = "Summary", Operator = new string('o', 51) }] });
+    }
+
+    [Fact]
+    public async Task DefinitionMaxPageSize_IsBoundaryForNewEndpoint()
+    {
+        var (handler, provider) = NewHandler(Def(maxPageSize: 25));
+        (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", new DataTableQueryRequestDto { PageSize = 25 }), Token))
+            .ShouldSucceed();
+        var over = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", new DataTableQueryRequestDto { PageSize = 26 }), Token);
+        over.ShouldFail().Error.Code.Should().Be("PAGE_SIZE_OUT_OF_RANGE");
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public void NewValidationErrors_MapTo400_AndTableNotFoundTo404()
+    {
+        ResultStatus.Map(DataTableErrors.InvalidSortColumn("x")).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.InvalidFilterColumn("x")).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.InvalidFilterOperator("x", "y")).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.InvalidFilterValue("x")).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.InvalidTableRequest()).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.PageSizeOutOfRange(100)).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.TableNotFound("x")).Should().Be(404);
+    }
+}

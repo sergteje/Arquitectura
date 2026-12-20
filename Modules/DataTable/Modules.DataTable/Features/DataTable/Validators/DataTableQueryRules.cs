@@ -18,6 +18,11 @@ internal static class DataTableQueryRules
     /// <returns>A validation error, or <c>null</c> when the request is valid.</returns>
     public static Error? Validate(DataTableQueryRequestDto request, DataTableDefinitionDto definition)
     {
+        if (request.Sorting is null || request.Filters is null)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
+
         if (request.Page < 1)
         {
             return DataTableErrors.InvalidTableRequest();
@@ -38,6 +43,11 @@ internal static class DataTableQueryRules
         var sortIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var sort in request.Sorting)
         {
+            if (sort is null)
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
             if (string.IsNullOrWhiteSpace(sort.Id)
                 || !columns.TryGetValue(sort.Id, out var sortColumn)
                 || !sortColumn.Sortable)
@@ -53,6 +63,11 @@ internal static class DataTableQueryRules
 
         foreach (var filter in request.Filters)
         {
+            if (filter is null)
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
             if (string.IsNullOrWhiteSpace(filter.Id)
                 || !columns.TryGetValue(filter.Id, out var filterColumn)
                 || !filterColumn.Filterable)
@@ -78,7 +93,7 @@ internal static class DataTableQueryRules
     private static bool IsValidValue(string dataType, string operatorId, JsonElement? value)
     {
         var normalizedOperator = operatorId.ToLowerInvariant();
-        if (normalizedOperator is "isempty" or "isnotempty")
+        if (normalizedOperator is "isempty" or "isnotempty" or "istoday" or "isthismonth" or "istrue" or "isfalse")
         {
             return value is null || value.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined;
         }
