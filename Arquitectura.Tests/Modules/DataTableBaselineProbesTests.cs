@@ -13,7 +13,8 @@ using Modules.DataTable.Features.DataTable.Handlers;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Infrastructure.DependencyInjection;
 using Modules.DataTable.Persistence;
-using Modules.DataTable.Policies;
+using Modules.DataTable.Providers;
+using Modules.DataTable.Infrastructure.Persistence.Providers;
 using ResulTus;
 using ResulTus.Testing;
 using Xunit;
@@ -24,13 +25,19 @@ public class DataTableBaselineProbesTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    private static IGridDataProviderRegistry NewRegistry() => TestGridRegistries.WithWeatherForecasts();
+
     [Theory]
     [InlineData("WeatherForecasts")]
     [InlineData("weatherforecasts")]
     [InlineData("WEATHERFORECASTS")]
     [InlineData("wEaThErFoReCaStS")]
-    public void Policy_AcceptsOnlyCaseVariantsOfWeatherForecasts(string key) =>
-        new TableExposurePolicy().IsExposed(key).Should().BeTrue();
+    public void Registry_AcceptsOnlyCaseVariantsOfWeatherForecasts(string key)
+    {
+        var registry = NewRegistry();
+        registry.IsRegistered(key).Should().BeTrue();
+        registry.Resolve(key).Should().NotBeNull();
+    }
 
     [Theory]
     [InlineData("Users")]
@@ -43,12 +50,20 @@ public class DataTableBaselineProbesTests
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("\t")]
-    public void Policy_DeniesEverythingElse(string key) =>
-        new TableExposurePolicy().IsExposed(key).Should().BeFalse();
+    public void Registry_DeniesEverythingElse(string key)
+    {
+        var registry = NewRegistry();
+        registry.IsRegistered(key).Should().BeFalse();
+        registry.Resolve(key).Should().BeNull();
+    }
 
     [Fact]
-    public void Policy_DeniesNull() =>
-        new TableExposurePolicy().IsExposed(null!).Should().BeFalse();
+    public void Registry_DeniesNull()
+    {
+        var registry = NewRegistry();
+        registry.IsRegistered(null).Should().BeFalse();
+        registry.Resolve(null).Should().BeNull();
+    }
 
     [Theory]
     [InlineData("Users")]
@@ -58,17 +73,17 @@ public class DataTableBaselineProbesTests
     public async Task AllFiveHandlers_RejectUnexposedKey_WithTableNotFound_AndNeverCallRepository(string key)
     {
         var repo = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var policy = new TableExposurePolicy();
+        var registry = NewRegistry();
 
-        AssertNotFound(await new GetDataTableConfigQueryHandler(repo.Object, policy)
+        AssertNotFound(await new GetDataTableConfigQueryHandler(repo.Object, registry)
             .Handle(new GetDataTableConfigQuery(key, 7), Token));
-        AssertNotFound(await new SaveDataTableConfigCommandHandler(repo.Object, policy)
+        AssertNotFound(await new SaveDataTableConfigCommandHandler(repo.Object, registry)
             .Handle(new SaveDataTableConfigCommand(key, 7, new SaveDataTableConfigRequestDto { PageSize = 20 }), Token));
-        AssertNotFound(await new ResetDataTableConfigCommandHandler(repo.Object, policy)
+        AssertNotFound(await new ResetDataTableConfigCommandHandler(repo.Object, registry)
             .Handle(new ResetDataTableConfigCommand(key, 7), Token));
-        AssertNotFound(await new GetDataTableDataQueryHandler(repo.Object, policy)
+        AssertNotFound(await new GetDataTableDataQueryHandler(repo.Object, registry)
             .Handle(new GetDataTableDataQuery(key, new DataTableRequestDto { Page = 1, PageSize = 20 }), Token));
-        AssertNotFound(await new CreateDataTableExportCommandHandler(repo.Object, policy)
+        AssertNotFound(await new CreateDataTableExportCommandHandler(repo.Object, registry)
             .Handle(new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = key }), Token));
         repo.VerifyNoOtherCalls();
     }
@@ -77,18 +92,18 @@ public class DataTableBaselineProbesTests
     public async Task Handlers_AcceptMixedCaseWeatherForecasts_AndDelegateWithSameKey()
     {
         const string key = "weatherforecasts";
-        var policy = new TableExposurePolicy();
+        var registry = NewRegistry();
 
         var repoConfig = new Mock<IDataTableRepository>();
         repoConfig.Setup(x => x.GetTableConfigAsync(key, 7, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableConfigResponseDto>.Success(new DataTableConfigResponseDto { PageSize = 20 }));
-        (await new GetDataTableConfigQueryHandler(repoConfig.Object, policy)
+        (await new GetDataTableConfigQueryHandler(repoConfig.Object, registry)
             .Handle(new GetDataTableConfigQuery(key, 7), Token)).ShouldSucceed();
 
         var repoData = new Mock<IDataTableRepository>();
-        repoData.Setup(x => x.GetTableDataAsync(key, It.IsAny<DataTableRequestDto>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<DataResponseDto<Dictionary<string, object>>>.Success(new DataResponseDto<Dictionary<string, object>>()));
-        (await new GetDataTableDataQueryHandler(repoData.Object, policy)
+        repoData.Setup(x => x.GetDefinitionAsync(key, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(TestGridRegistries.MinimalWeatherDefinition()));
+        (await new GetDataTableDataQueryHandler(repoData.Object, registry)
             .Handle(new GetDataTableDataQuery(key, new DataTableRequestDto { Page = 1, PageSize = 20 }), Token)).ShouldSucceed();
     }
 
@@ -114,13 +129,15 @@ public class DataTableBaselineProbesTests
     }
 
     [Fact]
-    public void ModuleRegistration_UsesSingletonExposurePolicy()
+    public void ModuleRegistration_UsesScopedProviderRegistryAndWeatherProvider()
     {
         var services = new ServiceCollection();
         services.AddDataTableModule(new ConfigurationBuilder().Build());
-        var descriptor = services.Single(d => d.ServiceType == typeof(ITableExposurePolicy));
-        descriptor.Lifetime.Should().Be(ServiceLifetime.Singleton);
-        descriptor.ImplementationType.Should().Be(typeof(TableExposurePolicy));
+        var descriptor = services.Single(d => d.ServiceType == typeof(IGridDataProviderRegistry));
+        descriptor.Lifetime.Should().Be(ServiceLifetime.Scoped);
+        descriptor.ImplementationType.Should().Be(typeof(GridDataProviderRegistry));
+        services.Should().Contain(d => d.ServiceType == typeof(IGridDataProvider)
+            && d.ImplementationType == typeof(WeatherForecastGridDataProvider));
     }
 
     [Theory]

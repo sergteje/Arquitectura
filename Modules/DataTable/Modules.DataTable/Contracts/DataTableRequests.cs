@@ -1,6 +1,13 @@
 using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Abstractions.Pagination;
 
 namespace Modules.DataTable.Contracts;
+
+/// <summary>Reads one page of grid data through the resolved provider.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="Request">The validated grid request.</param>
+public record GetDataTableGridDataQuery(string TableKey, DataTableQueryRequestDto Request)
+    : IQuery<PaginatedResponse<Dictionary<string, object>>>;
 
 /// <summary>Lists the active table definitions exposed to the caller.</summary>
 public record GetDataTableDefinitionsQuery : IQuery<List<DataTableDefinitionSummaryDto>>;

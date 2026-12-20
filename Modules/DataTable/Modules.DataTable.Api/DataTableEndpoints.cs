@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -37,6 +38,16 @@ public static class DataTableEndpoints
                 CancellationToken cancellationToken) =>
                 (await sender.Send(new GetDataTableDefinitionQuery(tableKey), cancellationToken)).ToHttpResult())
             .Produces<DataTableDefinitionDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{tableKey}/data", async (
+                string tableKey,
+                DataTableQueryRequestDto request,
+                ISender sender,
+                CancellationToken cancellationToken) =>
+                (await sender.Send(new GetDataTableGridDataQuery(tableKey, request), cancellationToken)).ToHttpResult())
+            .Produces<PaginatedResponse<Dictionary<string, object>>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/{tableKey}", async (

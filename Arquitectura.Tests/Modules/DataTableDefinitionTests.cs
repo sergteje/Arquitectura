@@ -8,7 +8,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Handlers;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
-using Modules.DataTable.Policies;
+using Modules.DataTable.Providers;
 using ResulTus;
 using ResulTus.Testing;
 using Xunit;
@@ -17,7 +17,7 @@ namespace Arquitectura.Tests.Modules;
 
 public class DataTableDefinitionTests
 {
-    private static readonly TableExposurePolicy Policy = new();
+    private static readonly IGridDataProviderRegistry Registry = TestGridRegistries.WithWeatherForecasts();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -77,7 +77,7 @@ public class DataTableDefinitionTests
         var repository = new Mock<IDataTableRepository>();
         repository.Setup(x => x.GetDefinitionsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<List<DataTableDefinitionSummaryDto>>.Success(summaries));
-        var handler = new GetDataTableDefinitionsQueryHandler(repository.Object, Policy);
+        var handler = new GetDataTableDefinitionsQueryHandler(repository.Object, Registry);
 
         var result = await handler.Handle(new GetDataTableDefinitionsQuery(), Token);
 
@@ -89,7 +89,7 @@ public class DataTableDefinitionTests
     public async Task Definition_ForUnexposedTable_ReturnsNotFoundWithoutCallingRepository()
     {
         var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var handler = new GetDataTableDefinitionQueryHandler(repository.Object, Policy);
+        var handler = new GetDataTableDefinitionQueryHandler(repository.Object, Registry);
 
         var result = await handler.Handle(new GetDataTableDefinitionQuery("Users"), Token);
 
@@ -105,7 +105,7 @@ public class DataTableDefinitionTests
         var repository = new Mock<IDataTableRepository>();
         repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableDefinitionDto>.Failure(DataTableErrors.TableNotFound("WeatherForecasts")));
-        var handler = new GetDataTableDefinitionQueryHandler(repository.Object, Policy);
+        var handler = new GetDataTableDefinitionQueryHandler(repository.Object, Registry);
 
         var result = await handler.Handle(new GetDataTableDefinitionQuery("WeatherForecasts"), Token);
 
@@ -120,7 +120,7 @@ public class DataTableDefinitionTests
         var repository = new Mock<IDataTableRepository>();
         repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableDefinitionDto>.Success(definition));
-        var handler = new GetDataTableDefinitionQueryHandler(repository.Object, Policy);
+        var handler = new GetDataTableDefinitionQueryHandler(repository.Object, Registry);
 
         var result = await handler.Handle(new GetDataTableDefinitionQuery("WeatherForecasts"), Token);
 

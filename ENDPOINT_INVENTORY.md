@@ -19,6 +19,7 @@ status must not change without updating this document and the frontend.
 | GET | `/api/datatable/{tableKey}` | bearer | — | 200 `DataTableConfigResponseDto` |
 | POST | `/api/datatable/{tableKey}/config` | bearer | `SaveDataTableConfigRequestDto` | 204 |
 | DELETE | `/api/datatable/{tableKey}/config` | bearer | — | 204 |
+| POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
 | GET | `/api/datatable/{tableKey}/data` | bearer | `?page&pageSize&sort&direction&filters` | 200 `DataResponseDto<Dictionary<string,object>>` |
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
 | GET | `/health` | anonymous | — | 200 (all environments) |
@@ -54,6 +55,11 @@ Notes:
   definitions that pass the exposure allow-list; unknown, inactive or unexposed keys answer 404
   `TABLE_NOT_FOUND`. Column payloads expose `allowedOperators` resolved from the data type when no explicit
   list is configured, and `metadata` as a JSON value (never code and never `filterOptionsSource`).
+- `POST /api/datatable/{tableKey}/data` validates pagination against the definition `maxPageSize`, sortable
+  and filterable columns, allowed operators per data type and value shapes; failures answer 400 with the
+  request error code (`INVALID_SORT_COLUMN`, `INVALID_FILTER_COLUMN`, `INVALID_FILTER_OPERATOR`,
+  `INVALID_FILTER_VALUE`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`). The legacy data `GET` keeps its
+  old request/response shape but executes through the same validated provider path.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

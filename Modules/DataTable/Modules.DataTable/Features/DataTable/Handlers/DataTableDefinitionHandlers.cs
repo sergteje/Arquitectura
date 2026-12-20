@@ -2,17 +2,17 @@ using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Persistence;
-using Modules.DataTable.Policies;
+using Modules.DataTable.Providers;
 using ResulTus;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
 /// <summary>Handles <see cref="GetDataTableDefinitionsQuery"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableDefinitionsQueryHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<GetDataTableDefinitionsQuery, List<DataTableDefinitionSummaryDto>>
 {
     /// <inheritdoc />
@@ -24,7 +24,7 @@ public sealed class GetDataTableDefinitionsQueryHandler(
 
         return result.Match(
             definitions => Result<List<DataTableDefinitionSummaryDto>>
-                .Success(definitions.Where(definition => exposurePolicy.IsExposed(definition.TableKey)).ToList())
+                .Success(definitions.Where(definition => providerRegistry.IsRegistered(definition.TableKey)).ToList())
                 .ToRequestResult(),
             error => Result<List<DataTableDefinitionSummaryDto>>.Failure(error).ToRequestResult());
     }
@@ -32,10 +32,10 @@ public sealed class GetDataTableDefinitionsQueryHandler(
 
 /// <summary>Handles <see cref="GetDataTableDefinitionQuery"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableDefinitionQueryHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<GetDataTableDefinitionQuery, DataTableDefinitionDto>
 {
     /// <inheritdoc />
@@ -43,7 +43,7 @@ public sealed class GetDataTableDefinitionQueryHandler(
         GetDataTableDefinitionQuery request,
         CancellationToken cancellationToken)
     {
-        if (!exposurePolicy.IsExposed(request.TableKey))
+        if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTableDefinitionDto>
                 .Failure(DataTableErrors.TableNotFound(request.TableKey))

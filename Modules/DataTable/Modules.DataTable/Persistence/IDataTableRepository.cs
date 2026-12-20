@@ -54,16 +54,6 @@ public interface IDataTableRepository
         int userId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Reads one page of table data.</summary>
-    /// <param name="tableKey">The table key.</param>
-    /// <param name="request">The paging, sort and filter request.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The requested page.</returns>
-    Task<Result<DataResponseDto<Dictionary<string, object>>>> GetTableDataAsync(
-        string tableKey,
-        DataTableRequestDto request,
-        CancellationToken cancellationToken = default);
-
     /// <summary>Creates an export request.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="request">The export request.</param>

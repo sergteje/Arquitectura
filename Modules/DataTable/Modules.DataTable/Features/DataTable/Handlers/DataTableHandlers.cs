@@ -1,18 +1,19 @@
+using System.Text.Json;
 using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Persistence;
-using Modules.DataTable.Policies;
+using Modules.DataTable.Providers;
 using ResulTus;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
 /// <summary>Handles <see cref="GetDataTableConfigQuery"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableConfigQueryHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<GetDataTableConfigQuery, DataTableConfigResponseDto>
 {
     /// <inheritdoc />
@@ -20,7 +21,7 @@ public sealed class GetDataTableConfigQueryHandler(
         GetDataTableConfigQuery request,
         CancellationToken cancellationToken)
     {
-        if (!exposurePolicy.IsExposed(request.TableKey))
+        if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTableConfigResponseDto>
                 .Failure(DataTableErrors.TableNotFound(request.TableKey))
@@ -35,10 +36,10 @@ public sealed class GetDataTableConfigQueryHandler(
 
 /// <summary>Handles <see cref="SaveDataTableConfigCommand"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class SaveDataTableConfigCommandHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<SaveDataTableConfigCommand, Unit>
 {
     /// <inheritdoc />
@@ -46,7 +47,7 @@ public sealed class SaveDataTableConfigCommandHandler(
         SaveDataTableConfigCommand request,
         CancellationToken cancellationToken)
     {
-        if (!exposurePolicy.IsExposed(request.TableKey))
+        if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result.Failure(DataTableErrors.TableNotFound(request.TableKey)).ToUnitRequestResult();
         }
@@ -63,10 +64,10 @@ public sealed class SaveDataTableConfigCommandHandler(
 
 /// <summary>Handles <see cref="ResetDataTableConfigCommand"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class ResetDataTableConfigCommandHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<ResetDataTableConfigCommand, Unit>
 {
     /// <inheritdoc />
@@ -74,7 +75,7 @@ public sealed class ResetDataTableConfigCommandHandler(
         ResetDataTableConfigCommand request,
         CancellationToken cancellationToken)
     {
-        if (!exposurePolicy.IsExposed(request.TableKey))
+        if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result.Failure(DataTableErrors.TableNotFound(request.TableKey)).ToUnitRequestResult();
         }
@@ -88,12 +89,12 @@ public sealed class ResetDataTableConfigCommandHandler(
     }
 }
 
-/// <summary>Handles <see cref="GetDataTableDataQuery"/>.</summary>
+/// <summary>Handles <see cref="GetDataTableDataQuery"/> through the validated provider path.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableDataQueryHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<GetDataTableDataQuery, DataResponseDto<Dictionary<string, object>>>
 {
     /// <inheritdoc />
@@ -101,25 +102,105 @@ public sealed class GetDataTableDataQueryHandler(
         GetDataTableDataQuery request,
         CancellationToken cancellationToken)
     {
-        if (!exposurePolicy.IsExposed(request.TableKey))
+        if (providerRegistry.Resolve(request.TableKey) is null)
         {
             return Result<DataResponseDto<Dictionary<string, object>>>
                 .Failure(DataTableErrors.TableNotFound(request.TableKey))
                 .ToRequestResult();
         }
 
-        var result = await repository.GetTableDataAsync(request.TableKey, request.Request, cancellationToken);
+        var definitionResult = await repository.GetDefinitionAsync(request.TableKey, cancellationToken);
 
-        return result.ToRequestResult();
+        return await definitionResult.Match(
+            async definition =>
+            {
+                if (definition.Columns.Count == 0)
+                {
+                    return Result<DataResponseDto<Dictionary<string, object>>>
+                        .Failure(DataTableErrors.TableNotFound(request.TableKey))
+                        .ToRequestResult();
+                }
+
+                var translated = TranslateLegacyRequest(request.Request, definition);
+                var gridResult = await DataTableGridQueryExecutor.ExecuteAsync(
+                    repository,
+                    providerRegistry,
+                    request.TableKey,
+                    translated,
+                    cancellationToken);
+
+                return gridResult.Match(
+                    page => Result<DataResponseDto<Dictionary<string, object>>>
+                        .Success(new DataResponseDto<Dictionary<string, object>>
+                        {
+                            Data = page.Items.ToList(),
+                            Total = page.TotalCount,
+                            Page = page.Page,
+                            PageSize = page.PageSize
+                        })
+                        .ToRequestResult(),
+                    error => Result<DataResponseDto<Dictionary<string, object>>>
+                        .Failure(error)
+                        .ToRequestResult());
+            },
+            error => Task.FromResult(
+                Result<DataResponseDto<Dictionary<string, object>>>.Failure(error).ToRequestResult()));
     }
+
+    private static DataTableQueryRequestDto TranslateLegacyRequest(
+        DataTableRequestDto request,
+        DataTableDefinitionDto definition)
+    {
+        var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
+        var sorting = new List<DataTableSortDto>();
+        if (!string.IsNullOrWhiteSpace(request.Sort))
+        {
+            sorting.Add(new DataTableSortDto
+            {
+                Id = request.Sort,
+                Desc = string.Equals(request.Direction, "desc", StringComparison.OrdinalIgnoreCase)
+            });
+        }
+
+        var filters = new List<DataTableFilterDto>();
+        foreach (var (key, value) in request.Filters)
+        {
+            var column = columns.GetValueOrDefault(key);
+            var isText = column is not null
+                && string.Equals(column.DataType, "string", StringComparison.OrdinalIgnoreCase);
+
+            filters.Add(new DataTableFilterDto
+            {
+                Id = key,
+                Operator = isText ? "contains" : "equals",
+                Value = ToElement(value)
+            });
+        }
+
+        return new DataTableQueryRequestDto
+        {
+            Page = request.Page,
+            PageSize = request.PageSize,
+            Search = null,
+            Sorting = sorting,
+            Filters = filters
+        };
+    }
+
+    private static JsonElement? ToElement(object? value) => value switch
+    {
+        null => null,
+        JsonElement element => element,
+        _ => JsonSerializer.SerializeToElement(value)
+    };
 }
 
 /// <summary>Handles <see cref="CreateDataTableExportCommand"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-/// <param name="exposurePolicy">The allow-list of exposed table keys.</param>
+/// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class CreateDataTableExportCommandHandler(
     IDataTableRepository repository,
-    ITableExposurePolicy exposurePolicy)
+    IGridDataProviderRegistry providerRegistry)
     : IRequestHandler<CreateDataTableExportCommand, DataTableExportResponseDto>
 {
     /// <inheritdoc />
@@ -127,7 +208,7 @@ public sealed class CreateDataTableExportCommandHandler(
         CreateDataTableExportCommand request,
         CancellationToken cancellationToken)
     {
-        if (!exposurePolicy.IsExposed(request.Request.TableKey))
+        if (!providerRegistry.IsRegistered(request.Request.TableKey))
         {
             return Result<DataTableExportResponseDto>
                 .Failure(DataTableErrors.TableNotFound(request.Request.TableKey))

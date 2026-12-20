@@ -40,4 +40,40 @@ public static partial class DataTableErrors
     /// <returns>A failure error.</returns>
     [ErrorFactory("EXPORT_ERROR", ErrorType.Failure, "Creating the export failed.")]
     public static partial Error ExportError();
+
+    /// <summary>A sort column is not allowed.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_SORT_COLUMN", ErrorType.Validation, "Sort column '{column}' is not allowed.")]
+    public static partial Error InvalidSortColumn(string column);
+
+    /// <summary>A filter column is not allowed.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_FILTER_COLUMN", ErrorType.Validation, "Filter column '{column}' is not allowed.")]
+    public static partial Error InvalidFilterColumn(string column);
+
+    /// <summary>A filter operator is not allowed for the column.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <param name="operatorId">The operator identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_FILTER_OPERATOR", ErrorType.Validation, "Filter operator '{operatorId}' is not allowed for column '{column}'.")]
+    public static partial Error InvalidFilterOperator(string column, string operatorId);
+
+    /// <summary>A filter value is invalid for the column.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_FILTER_VALUE", ErrorType.Validation, "The filter value for column '{column}' is invalid.")]
+    public static partial Error InvalidFilterValue(string column);
+
+    /// <summary>The table request is structurally invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_TABLE_REQUEST", ErrorType.Validation, "The table request is invalid.")]
+    public static partial Error InvalidTableRequest();
+
+    /// <summary>The requested page size exceeds the definition limit.</summary>
+    /// <param name="maxPageSize">The maximum allowed page size.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("PAGE_SIZE_OUT_OF_RANGE", ErrorType.Validation, "PageSize must be between 1 and {maxPageSize}.")]
+    public static partial Error PageSizeOutOfRange(int maxPageSize);
 }

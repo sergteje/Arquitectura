@@ -179,49 +179,6 @@ public sealed class DataTableRepository(
     }
 
     /// <inheritdoc />
-    public Task<Result<DataResponseDto<Dictionary<string, object>>>> GetTableDataAsync(
-        string tableKey,
-        DataTableRequestDto request,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
-            async (connection, token) =>
-            {
-                var parameters = new
-                {
-                    TableKey = tableKey,
-                    request.Page,
-                    request.PageSize,
-                    SortColumn = request.Sort,
-                    SortDirection = request.Direction,
-                    FiltersJson = JsonSerializer.Serialize(request.Filters)
-                };
-
-                using var multi = await connection.QueryMultipleAsync(new CommandDefinition(
-                    "sp_GetTableData",
-                    parameters,
-                    commandType: CommandType.StoredProcedure,
-                    cancellationToken: token));
-
-                var data = (await multi.ReadAsync<dynamic>()).ToList();
-                var total = await multi.ReadFirstAsync<int>();
-
-                var rows = data
-                    .Select(row => ((IDictionary<string, object>)row)
-                        .ToDictionary(pair => pair.Key, pair => pair.Value))
-                    .ToList();
-
-                return new DataResponseDto<Dictionary<string, object>>
-                {
-                    Data = rows,
-                    Total = total,
-                    Page = request.Page,
-                    PageSize = request.PageSize
-                };
-            },
-            DataTableErrors.DataError,
-            cancellationToken);
-
-    /// <inheritdoc />
     public Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
         int userId,
         DataTableExportRequestDto request,
