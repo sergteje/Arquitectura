@@ -32,7 +32,7 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
                 .Must(sorting => sorting.Count <= DataTableLimits.MaxSorting)
                 .WithMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
             RuleFor(x => x.Request.Sorting)
-                .Must(sorting => sorting.All(item => item is not null))
+                .Must(sorting => sorting!.All(item => item is not null))
                 .WithMessage("Sorting entries must not be null");
             RuleForEach(x => x.Request.Sorting).ChildRules(sorting =>
             {
@@ -53,7 +53,7 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
                 .Must(filters => filters.Count <= DataTableLimits.MaxFilters)
                 .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
             RuleFor(x => x.Request.Filters)
-                .Must(filters => filters.All(item => item is not null))
+                .Must(filters => filters!.All(item => item is not null))
                 .WithMessage("Filter entries must not be null");
             RuleForEach(x => x.Request.Filters).ChildRules(filter =>
             {
@@ -156,18 +156,18 @@ public sealed class SaveDataTablePreferencesCommandValidator : AbstractValidator
 
         When(x => x.Request is not null && x.Request.Preferences is not null, () =>
         {
-            RuleFor(x => x.Request.Preferences.Columns).NotNull().WithMessage("Columns cannot be null");
-            RuleFor(x => x.Request.Preferences.Sorting).NotNull().WithMessage("Sorting cannot be null");
-            RuleFor(x => x.Request.Preferences.Density).NotEmpty().WithMessage("Density is required");
-            RuleFor(x => x.Request.Preferences.PageSize).GreaterThan(0).WithMessage("PageSize must be greater than 0");
+            RuleFor(x => x.Request.Preferences!.Columns).NotNull().WithMessage("Columns cannot be null");
+            RuleFor(x => x.Request.Preferences!.Sorting).NotNull().WithMessage("Sorting cannot be null");
+            RuleFor(x => x.Request.Preferences!.Density).NotEmpty().WithMessage("Density is required");
+            RuleFor(x => x.Request.Preferences!.PageSize).GreaterThan(0).WithMessage("PageSize must be greater than 0");
         });
 
-        When(x => x.Request is not null && x.Request.Preferences is not null && x.Request.Preferences.Columns is not null, () =>
+        When(x => x.Request is not null && x.Request.Preferences is not null && x.Request.Preferences!.Columns is not null, () =>
         {
-            RuleFor(x => x.Request.Preferences.Columns)
-                .Must(columns => columns.All(column => column is not null))
+            RuleFor(x => x.Request.Preferences!.Columns)
+                .Must(columns => columns!.All(column => column is not null))
                 .WithMessage("Column entries must not be null");
-            RuleForEach(x => x.Request.Preferences.Columns).ChildRules(column =>
+            RuleForEach(x => x.Request.Preferences!.Columns).ChildRules(column =>
             {
                 column.RuleFor(item => item.Key)
                     .NotEmpty().WithMessage("Column key is required")
@@ -180,17 +180,153 @@ public sealed class SaveDataTablePreferencesCommandValidator : AbstractValidator
             });
         });
 
-        When(x => x.Request is not null && x.Request.Preferences is not null && x.Request.Preferences.Sorting is not null, () =>
+        When(x => x.Request is not null && x.Request.Preferences is not null && x.Request.Preferences!.Sorting is not null, () =>
         {
-            RuleFor(x => x.Request.Preferences.Sorting)
-                .Must(sorting => sorting.All(item => item is not null))
+            RuleFor(x => x.Request.Preferences!.Sorting)
+                .Must(sorting => sorting!.All(item => item is not null))
                 .WithMessage("Sorting entries must not be null");
-            RuleForEach(x => x.Request.Preferences.Sorting).ChildRules(sorting =>
+            RuleForEach(x => x.Request.Preferences!.Sorting).ChildRules(sorting =>
             {
                 sorting.RuleFor(item => item.Id)
                     .NotEmpty().WithMessage("Sorting id is required")
                     .MaximumLength(100).WithMessage("Sorting id must be at most 100 characters");
             });
         });
+    }
+}
+
+/// <summary>Validates the shared create/update view request shape.</summary>
+public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveDataTableViewRequestDto>
+{
+    /// <summary>Initializes the validator.</summary>
+    public DataTableViewRequestShapeValidator()
+    {
+        RuleFor(x => x.Name).NotEmpty().WithMessage("Name is required")
+            .MaximumLength(100).WithMessage("Name must be at most 100 characters");
+        RuleFor(x => x.Description).MaximumLength(500).WithMessage("Description must be at most 500 characters");
+        RuleFor(x => x.Configuration).NotNull().WithMessage("Configuration is required");
+
+        When(x => x.Configuration is not null, () =>
+        {
+            RuleFor(x => x.Configuration!.SchemaVersion).Equal(1).WithMessage("SchemaVersion must be 1");
+            RuleFor(x => x.Configuration!.PageSize)
+                .GreaterThan(0).When(x => x.Configuration!.PageSize.HasValue)
+                .WithMessage("PageSize must be greater than 0");
+        });
+
+        When(x => x.Configuration is not null && x.Configuration!.Filters is not null, () =>
+        {
+            RuleFor(x => x.Configuration!.Filters)
+                .Must(filters => filters!.All(filter => filter is not null))
+                .WithMessage("Filter entries must not be null");
+            RuleForEach(x => x.Configuration!.Filters).ChildRules(filter =>
+            {
+                filter.RuleFor(item => item.Id).NotEmpty().WithMessage("Filter id is required")
+                    .MaximumLength(100).WithMessage("Filter id must be at most 100 characters");
+                filter.RuleFor(item => item.Operator).NotEmpty().WithMessage("Filter operator is required")
+                    .MaximumLength(50).WithMessage("Filter operator must be at most 50 characters");
+            });
+        });
+
+        When(x => x.Configuration is not null && x.Configuration!.Sorting is not null, () =>
+        {
+            RuleFor(x => x.Configuration!.Sorting)
+                .Must(sorting => sorting!.All(item => item is not null))
+                .WithMessage("Sorting entries must not be null");
+            RuleForEach(x => x.Configuration!.Sorting).ChildRules(sorting =>
+            {
+                sorting.RuleFor(item => item.Id)
+                    .NotEmpty().WithMessage("Sorting id is required")
+                    .MaximumLength(100).WithMessage("Sorting id must be at most 100 characters");
+            });
+        });
+
+        When(x => x.Configuration is not null && x.Configuration!.Columns is not null, () =>
+        {
+            RuleFor(x => x.Configuration!.Columns)
+                .Must(columns => columns!.All(column => column is not null))
+                .WithMessage("Column entries must not be null");
+            RuleForEach(x => x.Configuration!.Columns).ChildRules(column =>
+            {
+                column.RuleFor(item => item.Key)
+                    .NotEmpty().WithMessage("Column key is required")
+                    .MaximumLength(100).WithMessage("Column key must be at most 100 characters");
+                column.RuleFor(item => item.Order)
+                    .GreaterThanOrEqualTo(0).WithMessage("Column order must be zero or greater");
+                column.RuleFor(item => item.Width)
+                    .GreaterThan(0).When(item => item.Width.HasValue)
+                    .WithMessage("Column width must be greater than 0");
+            });
+        });
+    }
+}
+
+/// <summary>Validates <see cref="GetDataTableViewsQuery"/>.</summary>
+public sealed class GetDataTableViewsQueryValidator : AbstractValidator<GetDataTableViewsQuery>
+{
+    /// <summary>Initializes the validator.</summary>
+    public GetDataTableViewsQueryValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+    }
+}
+
+/// <summary>Validates <see cref="GetDataTableViewQuery"/>.</summary>
+public sealed class GetDataTableViewQueryValidator : AbstractValidator<GetDataTableViewQuery>
+{
+    /// <summary>Initializes the validator.</summary>
+    public GetDataTableViewQueryValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than 0");
+    }
+}
+
+/// <summary>Validates <see cref="CreateDataTableViewCommand"/>.</summary>
+public sealed class CreateDataTableViewCommandValidator : AbstractValidator<CreateDataTableViewCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public CreateDataTableViewCommandValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+        RuleFor(x => x.Request).NotNull().WithMessage("Request is required");
+        When(x => x.Request is not null, () =>
+            RuleFor(x => x.Request).SetValidator(new DataTableViewRequestShapeValidator()));
+    }
+}
+
+/// <summary>Validates <see cref="UpdateDataTableViewCommand"/>.</summary>
+public sealed class UpdateDataTableViewCommandValidator : AbstractValidator<UpdateDataTableViewCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public UpdateDataTableViewCommandValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than 0");
+        RuleFor(x => x.Request).NotNull().WithMessage("Request is required");
+        When(x => x.Request is not null, () =>
+            RuleFor(x => x.Request).SetValidator(new DataTableViewRequestShapeValidator()));
+    }
+}
+
+/// <summary>Validates <see cref="DeleteDataTableViewCommand"/>.</summary>
+public sealed class DeleteDataTableViewCommandValidator : AbstractValidator<DeleteDataTableViewCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public DeleteDataTableViewCommandValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than 0");
+    }
+}
+
+/// <summary>Validates <see cref="SetDefaultDataTableViewCommand"/>.</summary>
+public sealed class SetDefaultDataTableViewCommandValidator : AbstractValidator<SetDefaultDataTableViewCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public SetDefaultDataTableViewCommandValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than 0");
     }
 }

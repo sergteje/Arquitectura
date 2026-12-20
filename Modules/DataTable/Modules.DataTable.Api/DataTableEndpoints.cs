@@ -96,6 +96,107 @@ public static class DataTableEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/{tableKey}/views", async (
+                string tableKey,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new GetDataTableViewsQuery(tableKey, userId),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<List<DataTableViewDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{tableKey}/views/{id:int}", async (
+                string tableKey,
+                int id,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new GetDataTableViewQuery(tableKey, userId, id),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTableViewDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{tableKey}/views", async (
+                string tableKey,
+                SaveDataTableViewRequestDto request,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId =>
+                {
+                    var result = await sender.Send(
+                        new CreateDataTableViewCommand(tableKey, userId, request),
+                        cancellationToken);
+
+                    return result.Match<IResult>(
+                        view => Results.Created($"/api/datatable/{tableKey}/views/{view.Id}", view),
+                        error => error.ToProblemHttpResult());
+                },
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTableViewDto>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapPut("/{tableKey}/views/{id:int}/default", async (
+                string tableKey,
+                int id,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new SetDefaultDataTableViewCommand(tableKey, userId, id),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTableViewDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{tableKey}/views/{id:int}", async (
+                string tableKey,
+                int id,
+                SaveDataTableViewRequestDto request,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new UpdateDataTableViewCommand(tableKey, userId, id, request),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTableViewDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapDelete("/{tableKey}/views/{id:int}", async (
+                string tableKey,
+                int id,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new DeleteDataTableViewCommand(tableKey, userId, id),
+                        cancellationToken))
+                    .ToNoContentHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapGet("/{tableKey}", async (
                 string tableKey,
                 ISender sender,

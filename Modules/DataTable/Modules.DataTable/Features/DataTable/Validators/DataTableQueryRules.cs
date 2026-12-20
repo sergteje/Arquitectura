@@ -38,10 +38,25 @@ internal static class DataTableQueryRules
             return DataTableErrors.InvalidTableRequest();
         }
 
-        var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
+        var sortingError = ValidateSorting(request.Sorting, definition);
+        if (sortingError is Error sortFailure)
+        {
+            return sortFailure;
+        }
 
+        return ValidateFilters(request.Filters, definition);
+    }
+
+    /// <summary>Validates sort entries against the resolved definition.</summary>
+    /// <param name="sorting">The sort entries.</param>
+    /// <param name="definition">The resolved table definition.</param>
+    /// <returns>A validation error, or <c>null</c> when valid.</returns>
+    internal static Error? ValidateSorting(IReadOnlyList<DataTableSortDto> sorting, DataTableDefinitionDto definition)
+    {
+        var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
         var sortIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var sort in request.Sorting)
+
+        foreach (var sort in sorting)
         {
             if (sort is null)
             {
@@ -61,7 +76,18 @@ internal static class DataTableQueryRules
             }
         }
 
-        foreach (var filter in request.Filters)
+        return null;
+    }
+
+    /// <summary>Validates filter entries against the resolved definition.</summary>
+    /// <param name="filters">The filter entries.</param>
+    /// <param name="definition">The resolved table definition.</param>
+    /// <returns>A validation error, or <c>null</c> when valid.</returns>
+    internal static Error? ValidateFilters(IReadOnlyList<DataTableFilterDto> filters, DataTableDefinitionDto definition)
+    {
+        var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var filter in filters)
         {
             if (filter is null)
             {

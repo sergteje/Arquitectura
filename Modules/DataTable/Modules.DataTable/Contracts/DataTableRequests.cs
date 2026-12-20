@@ -41,6 +41,48 @@ public record SaveDataTablePreferencesCommand(string TableKey, int UserId, SaveD
 public record DeleteDataTablePreferencesCommand(string TableKey, int UserId)
     : ICommand<Unit>;
 
+/// <summary>Lists one user's personal views for a table.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+public record GetDataTableViewsQuery(string TableKey, int UserId)
+    : IQuery<List<DataTableViewDto>>;
+
+/// <summary>Reads one personal view owned by the user.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+/// <param name="Id">The view identifier.</param>
+public record GetDataTableViewQuery(string TableKey, int UserId, int Id)
+    : IQuery<DataTableViewDto>;
+
+/// <summary>Creates a personal view.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+/// <param name="Request">The view payload.</param>
+public record CreateDataTableViewCommand(string TableKey, int UserId, SaveDataTableViewRequestDto Request)
+    : ICommand<DataTableViewDto>;
+
+/// <summary>Updates a personal view owned by the user.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+/// <param name="Id">The view identifier.</param>
+/// <param name="Request">The view payload.</param>
+public record UpdateDataTableViewCommand(string TableKey, int UserId, int Id, SaveDataTableViewRequestDto Request)
+    : ICommand<DataTableViewDto>;
+
+/// <summary>Deletes a personal view owned by the user.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+/// <param name="Id">The view identifier.</param>
+public record DeleteDataTableViewCommand(string TableKey, int UserId, int Id)
+    : ICommand<Unit>;
+
+/// <summary>Marks a personal view as the user's default for the table.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+/// <param name="Id">The view identifier.</param>
+public record SetDefaultDataTableViewCommand(string TableKey, int UserId, int Id)
+    : ICommand<DataTableViewDto>;
+
 /// <summary>Persists the user's table preferences.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>

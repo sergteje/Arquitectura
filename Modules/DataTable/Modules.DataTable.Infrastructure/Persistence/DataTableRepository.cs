@@ -295,6 +295,200 @@ public sealed class DataTableRepository(
             cancellationToken);
 
     /// <inheritdoc />
+    public Task<Result<List<DataTableViewDto>>> GetUserViewsAsync(
+        int userId,
+        string tableKey,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            async (connection, token) =>
+            {
+                var rows = await connection.QueryAsync(new CommandDefinition(
+                    "sp_GetUserTableViews",
+                    new { UserId = userId, TableKey = tableKey },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                var views = new List<DataTableViewDto>();
+                foreach (dynamic row in rows)
+                {
+                    views.Add(MapView(row));
+                }
+
+                return views;
+            },
+            DataTableErrors.ConfigError,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Result<DataTableViewDto>> GetUserViewByIdAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                var row = await connection.QueryFirstOrDefaultAsync(new CommandDefinition(
+                    "sp_GetUserTableViewById",
+                    new { UserId = userId, Id = id },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                return row is null ? null : MapView(row);
+            },
+            DataTableErrors.ConfigError,
+            cancellationToken);
+
+        return result.Match(
+            view => view is null
+                ? Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())
+                : Result<DataTableViewDto>.Success(view),
+            error => Result<DataTableViewDto>.Failure(error));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<DataTableViewDto>> CreateUserViewAsync(
+        int userId,
+        string tableKey,
+        string name,
+        string? description,
+        DataTableViewConfigurationDto configuration,
+        bool isDefault,
+        CancellationToken cancellationToken = default)
+    {
+        var configurationJson = JsonSerializer.Serialize(configuration, PreferencesJsonOptions);
+
+        var outcomeResult = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                var outcome = await connection.QueryFirstAsync(new CommandDefinition(
+                    "sp_CreateUserTableView",
+                    new
+                    {
+                        UserId = userId,
+                        TableKey = tableKey,
+                        Name = name,
+                        Description = description,
+                        ConfigurationJson = configurationJson,
+                        IsDefault = isDefault
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                return new ViewOutcome((string)outcome.Outcome, (int?)outcome.Id);
+            },
+            DataTableErrors.SaveConfigError,
+            cancellationToken);
+
+        var createdId = outcomeResult.Match(
+            outcome => outcome.Outcome switch
+            {
+                "SAVED" => Result<int>.Success(outcome.Id ?? 0),
+                "NAME_CONFLICT" => Result<int>.Failure(DataTableErrors.ViewNameConflict()),
+                _ => Result<int>.Failure(DataTableErrors.SaveConfigError())
+            },
+            error => Result<int>.Failure(error));
+
+        return await createdId.Match(
+            async id => id <= 0
+                ? Result<DataTableViewDto>.Failure(DataTableErrors.SaveConfigError())
+                : await GetUserViewByIdAsync(userId, id, cancellationToken),
+            error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<DataTableViewDto>> UpdateUserViewAsync(
+        int userId,
+        int id,
+        string name,
+        string? description,
+        DataTableViewConfigurationDto configuration,
+        CancellationToken cancellationToken = default)
+    {
+        var configurationJson = JsonSerializer.Serialize(configuration, PreferencesJsonOptions);
+
+        var outcomeResult = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                var outcome = await connection.QueryFirstAsync(new CommandDefinition(
+                    "sp_UpdateUserTableView",
+                    new
+                    {
+                        UserId = userId,
+                        Id = id,
+                        Name = name,
+                        Description = description,
+                        ConfigurationJson = configurationJson
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                return new ViewOutcome((string)outcome.Outcome, (int?)outcome.Id);
+            },
+            DataTableErrors.SaveConfigError,
+            cancellationToken);
+
+        return await outcomeResult.Match(
+            async outcome => outcome.Outcome switch
+            {
+                "SAVED" => await GetUserViewByIdAsync(userId, id, cancellationToken),
+                "NAME_CONFLICT" => Result<DataTableViewDto>.Failure(DataTableErrors.ViewNameConflict()),
+                "NOT_FOUND" => Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound()),
+                _ => Result<DataTableViewDto>.Failure(DataTableErrors.SaveConfigError())
+            },
+            error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> DeleteUserViewAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            async (connection, token) => await connection.QueryFirstAsync<int>(new CommandDefinition(
+                "sp_DeleteUserTableView",
+                new { UserId = userId, Id = id },
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token)),
+            DataTableErrors.ResetConfigError,
+            cancellationToken);
+
+        return result.Match(
+            deletedRows => deletedRows > 0
+                ? Result.Success()
+                : Result.Failure(DataTableErrors.ViewNotFound()),
+            error => Result.Failure(error));
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<DataTableViewDto>> SetDefaultUserViewAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var outcomeResult = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                var outcome = await connection.QueryFirstAsync(new CommandDefinition(
+                    "sp_SetDefaultUserTableView",
+                    new { UserId = userId, Id = id },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                return (string)outcome.Outcome;
+            },
+            DataTableErrors.ResetConfigError,
+            cancellationToken);
+
+        return await outcomeResult.Match(
+            async outcome => outcome == "SAVED"
+                ? await GetUserViewByIdAsync(userId, id, cancellationToken)
+                : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound()),
+            error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
+    }
+
+    /// <inheritdoc />
     public Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
         int userId,
         DataTableExportRequestDto request,
@@ -424,6 +618,28 @@ public sealed class DataTableRepository(
         columns.Where(column => column.IsFilterVisibleByDefault).Select(column => column.Key).ToList();
 
     private sealed record SavePreferencesOutcome(string Outcome, int? Revision, DateTime? UpdatedAt);
+
+    private sealed record ViewOutcome(string Outcome, int? Id);
+
+    private static DataTableViewDto MapView(dynamic row)
+    {
+        var configurationJson = (string?)row.ConfigurationJson;
+        var configuration = string.IsNullOrWhiteSpace(configurationJson)
+            ? new DataTableViewConfigurationDto()
+            : JsonSerializer.Deserialize<DataTableViewConfigurationDto>(configurationJson, PreferencesJsonOptions)
+                ?? new DataTableViewConfigurationDto();
+
+        return new DataTableViewDto(
+            Id: (int)row.Id,
+            TableKey: (string)row.TableKey,
+            Name: (string)row.Name,
+            Description: (string?)row.Description,
+            Configuration: configuration,
+            IsDefault: (bool)row.IsDefault,
+            IsShared: (bool)row.IsShared,
+            CreatedAt: (DateTime?)row.CreatedAt,
+            UpdatedAt: (DateTime?)row.UpdatedAt);
+    }
 
     private static DataTableDefinitionSummaryDto MapSummary(dynamic row) =>
         new(

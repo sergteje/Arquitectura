@@ -19,6 +19,12 @@ status must not change without updating this document and the frontend.
 | GET | `/api/datatable/{tableKey}/preferences` | bearer | — | 200 `DataTablePreferencesResponseDto` |
 | PUT | `/api/datatable/{tableKey}/preferences` | bearer | `SaveDataTablePreferencesRequestDto` | 200 `DataTablePreferencesResponseDto` |
 | DELETE | `/api/datatable/{tableKey}/preferences` | bearer | — | 204 |
+| GET | `/api/datatable/{tableKey}/views` | bearer | — | 200 `List<DataTableViewDto>` |
+| GET | `/api/datatable/{tableKey}/views/{id:int}` | bearer | — | 200 `DataTableViewDto` |
+| POST | `/api/datatable/{tableKey}/views` | bearer | `SaveDataTableViewRequestDto` | 201 `DataTableViewDto` |
+| PUT | `/api/datatable/{tableKey}/views/{id:int}` | bearer | `SaveDataTableViewRequestDto` | 200 `DataTableViewDto` |
+| DELETE | `/api/datatable/{tableKey}/views/{id:int}` | bearer | — | 204 |
+| PUT | `/api/datatable/{tableKey}/views/{id:int}/default` | bearer | — | 200 `DataTableViewDto` |
 | GET | `/api/datatable/{tableKey}` | bearer | — | 200 `DataTableConfigResponseDto` |
 | POST | `/api/datatable/{tableKey}/config` | bearer | `SaveDataTableConfigRequestDto` | 204 |
 | DELETE | `/api/datatable/{tableKey}/config` | bearer | — | 204 |
@@ -70,6 +76,12 @@ Notes:
   `PREFERENCES_CONFLICT` when the expected revision does not match, with the current revision in `detail`
   (and readable through `GET`). `DELETE` is idempotent and audited. Unknown or unexposed tables answer 404
   `TABLE_NOT_FOUND`.
+- Personal views are user-scoped from the JWT and owned per table: other users' views and views of another
+  table answer 404 `VIEW_NOT_FOUND`. Names are unique per user and table (409 `VIEW_NAME_CONFLICT`).
+  `configuration` is validated against the current definition with the preferences/filter/sorting rules
+  (400 `INVALID_VIEW_CONFIGURATION`); omitted aspects inherit the user's preferences. `POST` creates with
+  `isDefault: false` and `PUT /{id}/default` enforces a single default per user/table transactionally.
+  `isShared: true` is rejected in the MVP with 400 `VIEW_SHARING_NOT_SUPPORTED`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

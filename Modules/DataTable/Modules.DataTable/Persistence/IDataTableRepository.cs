@@ -90,6 +90,80 @@ public interface IDataTableRepository
         string tableKey,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Lists one user's personal views for a table.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The user's views for the table.</returns>
+    Task<Result<List<DataTableViewDto>>> GetUserViewsAsync(
+        int userId,
+        string tableKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Reads one personal view owned by the user.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="id">The view identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The view, or a not-found failure.</returns>
+    Task<Result<DataTableViewDto>> GetUserViewByIdAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Creates a personal view owned by the user.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="name">The view name.</param>
+    /// <param name="description">The optional description.</param>
+    /// <param name="configuration">The view configuration.</param>
+    /// <param name="isDefault">Whether the view becomes the default.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The created view, or a name-conflict failure.</returns>
+    Task<Result<DataTableViewDto>> CreateUserViewAsync(
+        int userId,
+        string tableKey,
+        string name,
+        string? description,
+        DataTableViewConfigurationDto configuration,
+        bool isDefault,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Updates a personal view owned by the user.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="id">The view identifier.</param>
+    /// <param name="name">The view name.</param>
+    /// <param name="description">The optional description.</param>
+    /// <param name="configuration">The view configuration.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The updated view, or a not-found/name-conflict failure.</returns>
+    Task<Result<DataTableViewDto>> UpdateUserViewAsync(
+        int userId,
+        int id,
+        string name,
+        string? description,
+        DataTableViewConfigurationDto configuration,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes a personal view owned by the user.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="id">The view identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>A success or not-found failure.</returns>
+    Task<Result> DeleteUserViewAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Marks a personal view as the user's default for its table.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="id">The view identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The updated view, or a not-found failure.</returns>
+    Task<Result<DataTableViewDto>> SetDefaultUserViewAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Creates an export request.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="request">The export request.</param>

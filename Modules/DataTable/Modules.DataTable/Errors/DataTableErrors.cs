@@ -87,4 +87,24 @@ public static partial class DataTableErrors
     /// <returns>A conflict error.</returns>
     [ErrorFactory("PREFERENCES_CONFLICT", ErrorType.Conflict, "Preferences were modified concurrently. Current revision: {currentRevision}.")]
     public static partial Error PreferencesConflict(int currentRevision);
+
+    /// <summary>The requested view does not exist for the user and table.</summary>
+    /// <returns>A not-found error.</returns>
+    [ErrorFactory("VIEW_NOT_FOUND", ErrorType.NotFound, "View not found.")]
+    public static partial Error ViewNotFound();
+
+    /// <summary>A view with the same name already exists for the user and table.</summary>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("VIEW_NAME_CONFLICT", ErrorType.Conflict, "A view with that name already exists for this table.")]
+    public static partial Error ViewNameConflict();
+
+    /// <summary>Shared views are not supported in the current MVP.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("VIEW_SHARING_NOT_SUPPORTED", ErrorType.Validation, "Shared views are not supported.")]
+    public static partial Error ViewSharingNotSupported();
+
+    /// <summary>The view configuration is invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_VIEW_CONFIGURATION", ErrorType.Validation, "The view configuration is invalid.")]
+    public static partial Error InvalidViewConfiguration();
 }
