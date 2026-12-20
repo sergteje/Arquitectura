@@ -50,6 +50,52 @@ public static class DataTableEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/{tableKey}/preferences", async (
+                string tableKey,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new GetDataTablePreferencesQuery(tableKey, userId),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTablePreferencesResponseDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{tableKey}/preferences", async (
+                string tableKey,
+                SaveDataTablePreferencesRequestDto request,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new SaveDataTablePreferencesCommand(tableKey, userId, request),
+                        cancellationToken))
+                    .ToHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces<DataTablePreferencesResponseDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapDelete("/{tableKey}/preferences", async (
+                string tableKey,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId => (await sender.Send(
+                        new DeleteDataTablePreferencesCommand(tableKey, userId),
+                        cancellationToken))
+                    .ToNoContentHttpResult(),
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapGet("/{tableKey}", async (
                 string tableKey,
                 ISender sender,

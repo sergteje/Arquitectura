@@ -16,6 +16,9 @@ status must not change without updating this document and the frontend.
 | DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204 |
 | GET | `/api/datatable` | bearer | — | 200 `List<DataTableDefinitionSummaryDto>` |
 | GET | `/api/datatable/{tableKey}/definition` | bearer | — | 200 `DataTableDefinitionDto` |
+| GET | `/api/datatable/{tableKey}/preferences` | bearer | — | 200 `DataTablePreferencesResponseDto` |
+| PUT | `/api/datatable/{tableKey}/preferences` | bearer | `SaveDataTablePreferencesRequestDto` | 200 `DataTablePreferencesResponseDto` |
+| DELETE | `/api/datatable/{tableKey}/preferences` | bearer | — | 204 |
 | GET | `/api/datatable/{tableKey}` | bearer | — | 200 `DataTableConfigResponseDto` |
 | POST | `/api/datatable/{tableKey}/config` | bearer | `SaveDataTableConfigRequestDto` | 204 |
 | DELETE | `/api/datatable/{tableKey}/config` | bearer | — | 204 |
@@ -60,6 +63,13 @@ Notes:
   request error code (`INVALID_SORT_COLUMN`, `INVALID_FILTER_COLUMN`, `INVALID_FILTER_OPERATOR`,
   `INVALID_FILTER_VALUE`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`). The legacy data `GET` keeps its
   old request/response shape but executes through the same validated provider path.
+- Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
+  document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
+  `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries
+  `schemaVersion: 1`, `expectedRevision` and `preferences`, returns the saved revision and answers **409**
+  `PREFERENCES_CONFLICT` when the expected revision does not match, with the current revision in `detail`
+  (and readable through `GET`). `DELETE` is idempotent and audited. Unknown or unexposed tables answer 404
+  `TABLE_NOT_FOUND`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

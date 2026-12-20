@@ -76,4 +76,15 @@ public static partial class DataTableErrors
     /// <returns>A validation error.</returns>
     [ErrorFactory("PAGE_SIZE_OUT_OF_RANGE", ErrorType.Validation, "PageSize must be between 1 and {maxPageSize}.")]
     public static partial Error PageSizeOutOfRange(int maxPageSize);
+
+    /// <summary>The preferences payload is invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_PREFERENCES", ErrorType.Validation, "The preferences are invalid.")]
+    public static partial Error InvalidPreferences();
+
+    /// <summary>The preferences were modified concurrently.</summary>
+    /// <param name="currentRevision">The current stored revision.</param>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("PREFERENCES_CONFLICT", ErrorType.Conflict, "Preferences were modified concurrently. Current revision: {currentRevision}.")]
+    public static partial Error PreferencesConflict(int currentRevision);
 }

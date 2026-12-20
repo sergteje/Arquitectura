@@ -22,6 +22,25 @@ public record GetDataTableDefinitionQuery(string TableKey) : IQuery<DataTableDef
 public record GetDataTableConfigQuery(string TableKey, int UserId)
     : IQuery<DataTableConfigResponseDto>;
 
+/// <summary>Reads one user's stored preferences for a table.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+public record GetDataTablePreferencesQuery(string TableKey, int UserId)
+    : IQuery<DataTablePreferencesResponseDto>;
+
+/// <summary>Saves one user's preferences with optimistic concurrency.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+/// <param name="Request">The save request.</param>
+public record SaveDataTablePreferencesCommand(string TableKey, int UserId, SaveDataTablePreferencesRequestDto Request)
+    : ICommand<DataTablePreferencesResponseDto>;
+
+/// <summary>Deletes one user's stored preferences.</summary>
+/// <param name="TableKey">The table key.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+public record DeleteDataTablePreferencesCommand(string TableKey, int UserId)
+    : ICommand<Unit>;
+
 /// <summary>Persists the user's table preferences.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>

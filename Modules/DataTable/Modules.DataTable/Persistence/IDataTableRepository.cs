@@ -54,6 +54,42 @@ public interface IDataTableRepository
         int userId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Reads one user's stored preferences for a table.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The preferences envelope, with revision 0 and null preferences when none is stored.</returns>
+    Task<Result<DataTablePreferencesResponseDto>> GetUserPreferencesAsync(
+        int userId,
+        string tableKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Saves one user's preferences with optimistic concurrency.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="schemaVersion">The document schema version.</param>
+    /// <param name="expectedRevision">The expected current revision.</param>
+    /// <param name="preferences">The preferences document.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>The saved envelope, or a conflict failure with the current revision.</returns>
+    Task<Result<DataTablePreferencesResponseDto>> SaveUserPreferencesAsync(
+        int userId,
+        string tableKey,
+        int schemaVersion,
+        int expectedRevision,
+        DataTablePreferencesDto preferences,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes one user's stored preferences.</summary>
+    /// <param name="userId">The user identifier.</param>
+    /// <param name="tableKey">The table identifier.</param>
+    /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <returns>A success or failure result.</returns>
+    Task<Result> DeleteUserPreferencesAsync(
+        int userId,
+        string tableKey,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Creates an export request.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="request">The export request.</param>

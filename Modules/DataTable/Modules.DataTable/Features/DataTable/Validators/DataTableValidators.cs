@@ -115,3 +115,82 @@ public sealed class GetDataTableDataQueryValidator : AbstractValidator<GetDataTa
             .WithMessage($"PageSize must be between {DataTableLimits.MinPageSize} and {DataTableLimits.MaxPageSize}");
     }
 }
+
+/// <summary>Validates <see cref="GetDataTablePreferencesQuery"/>.</summary>
+public sealed class GetDataTablePreferencesQueryValidator : AbstractValidator<GetDataTablePreferencesQuery>
+{
+    /// <summary>Initializes the validator.</summary>
+    public GetDataTablePreferencesQueryValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+    }
+}
+
+/// <summary>Validates <see cref="DeleteDataTablePreferencesCommand"/>.</summary>
+public sealed class DeleteDataTablePreferencesCommandValidator : AbstractValidator<DeleteDataTablePreferencesCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public DeleteDataTablePreferencesCommandValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+    }
+}
+
+/// <summary>Validates <see cref="SaveDataTablePreferencesCommand"/>.</summary>
+public sealed class SaveDataTablePreferencesCommandValidator : AbstractValidator<SaveDataTablePreferencesCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public SaveDataTablePreferencesCommandValidator()
+    {
+        RuleFor(x => x.TableKey).NotEmpty().WithMessage("TableKey is required");
+        RuleFor(x => x.Request).NotNull().WithMessage("Request is required");
+
+        When(x => x.Request is not null, () =>
+        {
+            RuleFor(x => x.Request.SchemaVersion).Equal(1).WithMessage("SchemaVersion must be 1");
+            RuleFor(x => x.Request.ExpectedRevision)
+                .GreaterThanOrEqualTo(0)
+                .WithMessage("ExpectedRevision must be zero or greater");
+            RuleFor(x => x.Request.Preferences).NotNull().WithMessage("Preferences are required");
+        });
+
+        When(x => x.Request is not null && x.Request.Preferences is not null, () =>
+        {
+            RuleFor(x => x.Request.Preferences.Columns).NotNull().WithMessage("Columns cannot be null");
+            RuleFor(x => x.Request.Preferences.Sorting).NotNull().WithMessage("Sorting cannot be null");
+            RuleFor(x => x.Request.Preferences.Density).NotEmpty().WithMessage("Density is required");
+            RuleFor(x => x.Request.Preferences.PageSize).GreaterThan(0).WithMessage("PageSize must be greater than 0");
+        });
+
+        When(x => x.Request is not null && x.Request.Preferences is not null && x.Request.Preferences.Columns is not null, () =>
+        {
+            RuleFor(x => x.Request.Preferences.Columns)
+                .Must(columns => columns.All(column => column is not null))
+                .WithMessage("Column entries must not be null");
+            RuleForEach(x => x.Request.Preferences.Columns).ChildRules(column =>
+            {
+                column.RuleFor(item => item.Key)
+                    .NotEmpty().WithMessage("Column key is required")
+                    .MaximumLength(100).WithMessage("Column key must be at most 100 characters");
+                column.RuleFor(item => item.Order)
+                    .GreaterThanOrEqualTo(0).WithMessage("Column order must be zero or greater");
+                column.RuleFor(item => item.Width)
+                    .GreaterThan(0).When(item => item.Width.HasValue)
+                    .WithMessage("Column width must be greater than 0");
+            });
+        });
+
+        When(x => x.Request is not null && x.Request.Preferences is not null && x.Request.Preferences.Sorting is not null, () =>
+        {
+            RuleFor(x => x.Request.Preferences.Sorting)
+                .Must(sorting => sorting.All(item => item is not null))
+                .WithMessage("Sorting entries must not be null");
+            RuleForEach(x => x.Request.Preferences.Sorting).ChildRules(sorting =>
+            {
+                sorting.RuleFor(item => item.Id)
+                    .NotEmpty().WithMessage("Sorting id is required")
+                    .MaximumLength(100).WithMessage("Sorting id must be at most 100 characters");
+            });
+        });
+    }
+}

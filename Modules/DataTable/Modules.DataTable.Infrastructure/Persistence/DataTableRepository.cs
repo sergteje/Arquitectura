@@ -23,6 +23,8 @@ public sealed class DataTableRepository(
     IDbConnectionFactory connectionFactory,
     ILogger<DataTableRepository> logger) : IDataTableRepository
 {
+    private static readonly JsonSerializerOptions PreferencesJsonOptions = new(JsonSerializerDefaults.Web);
+
     /// <inheritdoc />
     public async Task<Result<DataTableConfigResponseDto>> GetTableConfigAsync(
         string tableKey,
@@ -179,6 +181,120 @@ public sealed class DataTableRepository(
     }
 
     /// <inheritdoc />
+    public Task<Result<DataTablePreferencesResponseDto>> GetUserPreferencesAsync(
+        int userId,
+        string tableKey,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            async (connection, token) =>
+            {
+                var row = await connection.QueryFirstOrDefaultAsync(new CommandDefinition(
+                    "sp_GetUserTablePreferences",
+                    new { UserId = userId, TableKey = tableKey },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                if (row is null)
+                {
+                    return new DataTablePreferencesResponseDto
+                    {
+                        SchemaVersion = 1,
+                        Revision = 0,
+                        UpdatedAt = null,
+                        Preferences = null
+                    };
+                }
+
+                var preferences = string.IsNullOrWhiteSpace((string?)row.PreferencesJson)
+                    ? null
+                    : JsonSerializer.Deserialize<DataTablePreferencesDto>((string)row.PreferencesJson, PreferencesJsonOptions);
+
+                return new DataTablePreferencesResponseDto
+                {
+                    SchemaVersion = (int)row.SchemaVersion,
+                    Revision = (int)row.Revision,
+                    UpdatedAt = (DateTime?)row.UpdatedAt,
+                    Preferences = preferences
+                };
+            },
+            DataTableErrors.ConfigError,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Result<DataTablePreferencesResponseDto>> SaveUserPreferencesAsync(
+        int userId,
+        string tableKey,
+        int schemaVersion,
+        int expectedRevision,
+        DataTablePreferencesDto preferences,
+        CancellationToken cancellationToken = default)
+    {
+        var document = new
+        {
+            schemaVersion,
+            columns = preferences.Columns,
+            sorting = preferences.Sorting,
+            density = preferences.Density,
+            pageSize = preferences.PageSize
+        };
+        var json = JsonSerializer.Serialize(document, PreferencesJsonOptions);
+
+        var result = await ExecuteAsync(
+            async (connection, token) =>
+            {
+                var outcome = await connection.QueryFirstAsync(new CommandDefinition(
+                    "sp_SaveUserTablePreferences",
+                    new
+                    {
+                        UserId = userId,
+                        TableKey = tableKey,
+                        PreferencesJson = json,
+                        SchemaVersion = schemaVersion,
+                        ExpectedRevision = expectedRevision
+                    },
+                    commandType: CommandType.StoredProcedure,
+                    cancellationToken: token));
+
+                return new SavePreferencesOutcome(
+                    Outcome: (string)outcome.Outcome,
+                    Revision: (int?)outcome.Revision,
+                    UpdatedAt: (DateTime?)outcome.UpdatedAt);
+            },
+            DataTableErrors.SaveConfigError,
+            cancellationToken);
+
+        return result.Match(
+            outcome => outcome.Outcome switch
+            {
+                "SAVED" => Result<DataTablePreferencesResponseDto>.Success(new DataTablePreferencesResponseDto
+                {
+                    SchemaVersion = schemaVersion,
+                    Revision = outcome.Revision ?? 0,
+                    UpdatedAt = outcome.UpdatedAt,
+                    Preferences = preferences
+                }),
+                "CONFLICT" => Result<DataTablePreferencesResponseDto>.Failure(
+                    DataTableErrors.PreferencesConflict(outcome.Revision ?? 0)),
+                _ => Result<DataTablePreferencesResponseDto>.Failure(DataTableErrors.SaveConfigError())
+            },
+            error => Result<DataTablePreferencesResponseDto>.Failure(error));
+    }
+
+    /// <inheritdoc />
+    public Task<Result> DeleteUserPreferencesAsync(
+        int userId,
+        string tableKey,
+        CancellationToken cancellationToken = default) =>
+        ExecuteUnitAsync(
+            (connection, token) => connection.ExecuteAsync(new CommandDefinition(
+                "sp_DeleteUserTablePreferences",
+                new { UserId = userId, TableKey = tableKey },
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token)),
+            DataTableErrors.ResetConfigError,
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
         int userId,
         DataTableExportRequestDto request,
@@ -306,6 +422,8 @@ public sealed class DataTableRepository(
 
     private static List<string> DefaultFilters(List<ColumnConfigDto> columns) =>
         columns.Where(column => column.IsFilterVisibleByDefault).Select(column => column.Key).ToList();
+
+    private sealed record SavePreferencesOutcome(string Outcome, int? Revision, DateTime? UpdatedAt);
 
     private static DataTableDefinitionSummaryDto MapSummary(dynamic row) =>
         new(
