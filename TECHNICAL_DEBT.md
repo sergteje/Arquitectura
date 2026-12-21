@@ -4,29 +4,22 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
 
 ## Open
 
-### 1. Legacy password hashes are upgraded lazily
-- **Where**: `Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs`,
-  `Features/Auth/Handlers/AuthHandlers.cs`.
-- **Context**: new hashes use PBKDF2-HMAC-SHA256 with a random salt. Existing unsalted SHA-256 hashes
-  still verify and are rehashed automatically on the next successful login.
-- **Impact**: accounts that never log in again keep the legacy hash indefinitely.
-- **Fix**: optionally add a one-off background migration that rehashes known credentials, or force a
-  password reset for dormant accounts.
-
-### 2. `DatabaseHealthCheck` hardcodes the Weather table
-- **Where**: `Arquitectura.Host/Web/HealthChecks/DatabaseHealthCheck.cs`.
-- **Impact**: a database check coupled to one module's table.
-- **Fix**: replace with a generic `SELECT 1` connectivity check (the existing `SqlServerHealthCheck`
-  already covers this), or move the table-specific check into the Weather module.
-
-### 3. Health endpoints are public
-- **Where**: `Arquitectura.ServiceDefaults/Extensions.cs`.
-- **Impact**: `/health` and `/alive` are anonymous in every environment. They expose only the aggregate
-  status, never check details, but are reachable.
-- **Fix**: restrict at the network/gateway layer if the deployment requires it.
+None.
 
 ## Resolved
 
+- **Legacy password hashes are upgraded lazily** — a legacy unsalted SHA-256 hash cannot be rehashed
+  without the plain-text password, so the login flow upgrades it on the next successful login
+  (`PasswordHasher.NeedsRehash`). Dormant accounts that never log in again keep the legacy hash; the
+  read-only maintenance query `Arquitectura.Database/Maintenance/20261221_AuditLegacyPasswordHashes.sql`
+  lists them so operators can decide whether to force a reset once the deferred password-reset/email
+  flow (ROADMAP item 2) exists. Accepted risk, documented instead of locking accounts out.
+- **`DatabaseHealthCheck` hardcoded the Weather table** — the check was removed together with its
+  `database` readiness entry; `SqlServerHealthCheck` already covers connectivity with `SELECT 1`.
+  `/health` now runs `sqlserver`, `hangfire` and `redis`.
+- **Health endpoints were public** — `/health` can now require the API key in Production with
+  `Health:RequireApiKey=true` (`ApiKeyMiddleware`); `/alive` stays anonymous for liveness probes and
+  Development bypasses the check. Covered by `Arquitectura.Tests/Host/ApiKeyMiddlewareTests.cs`.
 - **`RedisCacheService` used Newtonsoft.Json** — `RedisCacheService` now serializes with
   `System.Text.Json` and no project references `Newtonsoft.Json` directly. `Hangfire.Core` still
   requires it transitively, so it stays centrally pinned at `13.0.4` to keep the NU1903 advisory

@@ -143,7 +143,7 @@ cd Arquitectura.Client
 npm run test:run   # Vitest + RTL
 npm run lint
 npm run build
-npm run test:e2e   # Playwright (requires the API and SQL Server)
+npm run test:e2e   # Playwright (requires the API at https://localhost:44358 and SQL Server; start the API with RateLimiting__PermitLimit=1000 so the per-IP limiter does not queue the suite)
 ```
 
 Backend tests cover handlers, validators, hashing, caching, result mapping, DataTable SQL/provider
