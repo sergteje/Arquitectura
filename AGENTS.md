@@ -64,9 +64,9 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 ## Build & Packages
 
 - `Directory.Build.props` centralizes `TargetFramework` (net11.0), `Nullable`, `ImplicitUsings`,
-  `LangVersion`, deterministic builds and `TreatWarningsAsErrors` for every C# project; builds must stay
-  warning-free. `Directory.Packages.props` also enables central transitive pinning for patched transitive
-  packages (for example `Microsoft.Bcl.Cryptography`).
+  `LangVersion`, deterministic builds, `TreatWarningsAsErrors` and `Features` `runtime-async=on` for
+  every C# project; builds must stay warning-free. `Directory.Packages.props` also enables central
+  transitive pinning for patched transitive packages (for example `Microsoft.Bcl.Cryptography`).
 - `Directory.Packages.props` enables **Central Package Management**. Never add a `Version` to a
   `PackageReference`; update the version in the central file instead.
 - `global.json` pins SDK `11.0.100` and enables the `Microsoft.Testing.Platform` runner (xunit v3 4.x).

@@ -689,3 +689,8 @@ and usage examples. No slice is done until its gates pass.
   `dotnet test` 386/386, `npm run build` OK, `npm run lint` clean, `npm run test:run` 74/74.
   Risk: item 2 (owner-only file download route with path containment) and item 3 (new public HTTP
   endpoint documented in `ENDPOINT_INVENTORY.md`).
+- **L32** — Enabled .NET 11 runtime async (`<Features>runtime-async=on</Features>`) for every C#
+  project in `Directory.Build.props`, per user request before merging to master. Checks:
+  `dotnet build Arquitectura.Cli.slnf -c Release --no-incremental` 0 warnings/0 errors,
+  `dotnet test` 386/386, compiled assemblies contain no `AsyncStateMachineAttribute` references.
+  Risk: none (compiler/runtime execution model switch; no source behavior change).
