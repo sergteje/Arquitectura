@@ -1,11 +1,9 @@
-using System.Text.Json;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Modules.DataTable.Contracts;
@@ -195,76 +193,6 @@ public static class DataTableEndpoints
                 error => Task.FromResult(error.ToProblemHttpResult())))
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
-        group.MapGet("/{tableKey}", async (
-                string tableKey,
-                ISender sender,
-                ICurrentUser currentUser,
-                CancellationToken cancellationToken) =>
-            await currentUser.UserIdResult.Match(
-                async userId => (await sender.Send(
-                        new GetDataTableConfigQuery(tableKey, userId),
-                        cancellationToken))
-                    .ToHttpResult(),
-                error => Task.FromResult(error.ToProblemHttpResult())))
-            .Produces<DataTableConfigResponseDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
-        group.MapPost("/{tableKey}/config", async (
-                string tableKey,
-                SaveDataTableConfigRequestDto config,
-                ISender sender,
-                ICurrentUser currentUser,
-                CancellationToken cancellationToken) =>
-            await currentUser.UserIdResult.Match(
-                async userId => (await sender.Send(
-                        new SaveDataTableConfigCommand(tableKey, userId, config),
-                        cancellationToken))
-                    .ToNoContentHttpResult(),
-                error => Task.FromResult(error.ToProblemHttpResult())))
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest);
-
-        group.MapDelete("/{tableKey}/config", async (
-                string tableKey,
-                ISender sender,
-                ICurrentUser currentUser,
-                CancellationToken cancellationToken) =>
-            await currentUser.UserIdResult.Match(
-                async userId => (await sender.Send(
-                        new ResetDataTableConfigCommand(tableKey, userId),
-                        cancellationToken))
-                    .ToNoContentHttpResult(),
-                error => Task.FromResult(error.ToProblemHttpResult())))
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status400BadRequest);
-
-        group.MapGet("/{tableKey}/data", async (
-                string tableKey,
-                [FromQuery] int? page,
-                [FromQuery] int? pageSize,
-                [FromQuery] string? sort,
-                [FromQuery] string? direction,
-                [FromQuery] string? filters,
-                ISender sender,
-                CancellationToken cancellationToken) =>
-            {
-                var parsedFilters = JsonSerializer.Deserialize<Dictionary<string, object>>(filters ?? "{}") ?? [];
-
-                var request = new DataTableRequestDto
-                {
-                    Page = page ?? 1,
-                    PageSize = pageSize ?? 10,
-                    Sort = sort,
-                    Direction = direction ?? "asc",
-                    Filters = parsedFilters
-                };
-
-                var result = await sender.Send(new GetDataTableDataQuery(tableKey, request), cancellationToken);
-                return result.ToHttpResult();
-            })
-            .Produces<DataResponseDto<Dictionary<string, object>>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/{tableKey}/export", async (

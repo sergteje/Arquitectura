@@ -22,12 +22,6 @@ public record GetDataTableDefinitionQuery(string TableKey) : IQuery<DataTableDef
 public record GetDataTableExportStatusQuery(Guid RequestId, int UserId)
     : IQuery<DataTableExportStatusDto>;
 
-/// <summary>Reads the table configuration for a user.</summary>
-/// <param name="TableKey">The table key.</param>
-/// <param name="UserId">The authenticated user identifier.</param>
-public record GetDataTableConfigQuery(string TableKey, int UserId)
-    : IQuery<DataTableConfigResponseDto>;
-
 /// <summary>Reads one user's stored preferences for a table.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
@@ -88,25 +82,6 @@ public record DeleteDataTableViewCommand(string TableKey, int UserId, int Id)
 /// <param name="Id">The view identifier.</param>
 public record SetDefaultDataTableViewCommand(string TableKey, int UserId, int Id)
     : ICommand<DataTableViewDto>;
-
-/// <summary>Persists the user's table preferences.</summary>
-/// <param name="TableKey">The table key.</param>
-/// <param name="UserId">The authenticated user identifier.</param>
-/// <param name="Config">The preferences to persist.</param>
-public record SaveDataTableConfigCommand(string TableKey, int UserId, SaveDataTableConfigRequestDto Config)
-    : ICommand<Unit>;
-
-/// <summary>Deletes the user's table preferences.</summary>
-/// <param name="TableKey">The table key.</param>
-/// <param name="UserId">The authenticated user identifier.</param>
-public record ResetDataTableConfigCommand(string TableKey, int UserId)
-    : ICommand<Unit>;
-
-/// <summary>Reads one page of table data.</summary>
-/// <param name="TableKey">The table key.</param>
-/// <param name="Request">The paging, sort and filter request.</param>
-public record GetDataTableDataQuery(string TableKey, DataTableRequestDto Request)
-    : IQuery<DataResponseDto<Dictionary<string, object>>>;
 
 /// <summary>Creates an export request.</summary>
 /// <param name="UserId">The authenticated user identifier.</param>

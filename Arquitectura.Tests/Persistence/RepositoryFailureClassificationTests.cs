@@ -108,7 +108,7 @@ public class RepositoryFailureClassificationTests
         var logger = new RecordingLogger<DataTableRepository>();
         var repository = new DataTableRepository(new ThrowingConnectionFactory(), logger);
 
-        var result = await repository.GetTableConfigAsync("employees", 7, TestContext.Current.CancellationToken);
+        var result = await repository.GetDefinitionsAsync(TestContext.Current.CancellationToken);
 
         var error = result.Match(_ => throw new Xunit.Sdk.XunitException("expected a failure"), captured => captured);
         error.Code.Should().Be("CONFIG_ERROR");

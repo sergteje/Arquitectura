@@ -22,38 +22,6 @@ public interface IDataTableRepository
         string tableKey,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Reads the table configuration for a user.</summary>
-    /// <param name="tableKey">The table key.</param>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The table configuration.</returns>
-    Task<Result<DataTableConfigResponseDto>> GetTableConfigAsync(
-        string tableKey,
-        int userId,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Persists the user's table preferences.</summary>
-    /// <param name="tableKey">The table key.</param>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="config">The preferences to persist.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>A success or failure result.</returns>
-    Task<Result> SaveUserConfigAsync(
-        string tableKey,
-        int userId,
-        SaveDataTableConfigRequestDto config,
-        CancellationToken cancellationToken = default);
-
-    /// <summary>Deletes the user's table preferences.</summary>
-    /// <param name="tableKey">The table key.</param>
-    /// <param name="userId">The user identifier.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>A success or failure result.</returns>
-    Task<Result> ResetUserConfigAsync(
-        string tableKey,
-        int userId,
-        CancellationToken cancellationToken = default);
-
     /// <summary>Reads one user's stored preferences for a table.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="tableKey">The table identifier.</param>

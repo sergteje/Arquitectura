@@ -8,6 +8,7 @@ function normalizeRendererId(id: string): string {
 
 export class RendererRegistry {
   private readonly renderers = new Map<string, GridRenderer>()
+  private readonly columnRenderers = new Map<string, GridRenderer>()
 
   constructor(initial?: Record<string, GridRenderer>) {
     if (initial) {
@@ -27,6 +28,16 @@ export class RendererRegistry {
     return this
   }
 
+  registerColumn(columnKey: string, renderer: GridRenderer): this {
+    const normalized = normalizeRendererId(columnKey)
+    if (normalized === '') {
+      throw new Error('Column key is required')
+    }
+
+    this.columnRenderers.set(normalized, renderer)
+    return this
+  }
+
   unregister(id: string): boolean {
     return this.renderers.delete(normalizeRendererId(id))
   }
@@ -35,7 +46,14 @@ export class RendererRegistry {
     return this.renderers.has(normalizeRendererId(id))
   }
 
-  resolve(id?: string | null): GridRenderer {
+  resolve(id?: string | null, columnKey?: string | null): GridRenderer {
+    if (columnKey) {
+      const columnRenderer = this.columnRenderers.get(normalizeRendererId(columnKey))
+      if (columnRenderer) {
+        return columnRenderer
+      }
+    }
+
     if (id) {
       const renderer = this.renderers.get(normalizeRendererId(id))
       if (renderer) {

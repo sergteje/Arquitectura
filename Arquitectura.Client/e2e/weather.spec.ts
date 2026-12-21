@@ -172,6 +172,103 @@ test.describe('Weather App', () => {
     }
   })
 
+  // ===== GRID SCENARIOS =====
+
+  test('should hide, reorder, pin and resize columns and persist preferences', async ({ page }) => {
+    await registerAndLogin(page)
+
+    await page.getByRole('button', { name: 'Columns' }).click()
+    await page.getByLabel('Toggle Resumen').uncheck()
+    await page.getByRole('button', { name: 'Move Fecha left' }).click()
+    await page.getByLabel('Pin Fecha').selectOption('left')
+    await page.getByLabel('Density').selectOption('compact')
+    await page.getByRole('separator', { name: 'Resize Fecha' }).focus()
+    await page.keyboard.press('ArrowRight')
+    await page.getByRole('button', { name: 'Columns' }).click()
+
+    await page.waitForTimeout(1200)
+    await page.reload()
+
+    await expect(page.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Resumen' })).toHaveCount(0)
+    await expect(page.getByRole('columnheader', { name: 'Fecha' })).toBeVisible()
+    await expect(page.getByLabel('Density')).toHaveValue('compact')
+  })
+
+  test('should load server preferences in a second browser context', async ({ page, browser }) => {
+    const email = `sync-${randomUUID()}@example.com`
+    await page.goto('/login')
+    await page.getByRole('button', { name: 'Register' }).click()
+    await page.getByLabel('First Name').fill('Test')
+    await page.getByLabel('Last Name').fill('User')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill('TestPassword123!')
+    await page.getByRole('button', { name: 'Create Account' }).click()
+    await page.waitForURL('/', { timeout: 10000 })
+
+    await page.getByRole('button', { name: 'Columns' }).click()
+    await page.getByLabel('Toggle Resumen').uncheck()
+    await page.getByRole('button', { name: 'Columns' }).click()
+    await page.waitForTimeout(1200)
+
+    const secondContext = await browser.newContext()
+    const secondPage = await secondContext.newPage()
+    await secondPage.goto('/login')
+    await secondPage.getByLabel('Email').fill(email)
+    await secondPage.getByLabel('Password').fill('TestPassword123!')
+    await secondPage.getByRole('button', { name: 'Sign In' }).click()
+    await secondPage.waitForURL('/', { timeout: 10000 })
+
+    await expect(secondPage.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
+    await expect(secondPage.getByRole('columnheader', { name: 'Resumen' })).toHaveCount(0)
+    await secondContext.close()
+  })
+
+  test('should search, filter and show pagination controls', async ({ page }) => {
+    await registerAndLogin(page)
+
+    await page.getByRole('button', { name: 'Create' }).click()
+    const today = new Date().toISOString().split('T')[0]
+    await page.getByLabel('Date').fill(today)
+    await page.getByLabel('Temperature (°C)').fill('25')
+    await page.getByLabel('Summary').fill('Grid search sunny')
+    await page.getByRole('button', { name: 'Create Forecast' }).click()
+    await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Grid search sunny')).toBeVisible({ timeout: 15000 })
+
+    const search = page.getByLabel('Search')
+    await search.fill('sunny')
+    await page.waitForTimeout(500)
+    await expect(page.getByText('Grid search sunny')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear search' }).click()
+
+    await page.getByRole('button', { name: /Add filter/ }).click()
+    await page.getByLabel('Filter column').selectOption('Summary')
+    await page.getByLabel('Filter operator').selectOption('contains')
+    await page.getByLabel('Filter value').fill('sunny')
+    await page.getByRole('button', { name: 'Apply' }).click()
+    await expect(page.getByText(/Resumen: contains sunny/i)).toBeVisible()
+    await page.getByRole('button', { name: /Clear filters/ }).click()
+
+    await expect(page.getByRole('navigation', { name: 'Pagination' })).toBeVisible()
+  })
+
+  test('should save and apply a view and keep sharing disabled', async ({ page }) => {
+    await registerAndLogin(page)
+
+    await page.getByRole('button', { name: 'Views' }).click()
+    await expect(page.getByLabel('Share view')).toBeDisabled()
+    await page.getByLabel('New view name').fill('My grid view')
+    await page.getByRole('button', { name: 'Save view' }).click()
+
+    await expect(page.getByRole('button', { name: 'Apply view My grid view' })).toBeVisible({
+      timeout: 10000,
+    })
+    await page.getByLabel('Density').selectOption('spacious')
+    await page.getByRole('button', { name: 'Apply view My grid view' }).click()
+    await expect(page.getByLabel('Density')).toHaveValue('comfortable')
+  })
+
   // ===== ACCESS CONTROL TESTS =====
 
   test('should redirect to login when accessing protected route without auth', async ({ page }) => {

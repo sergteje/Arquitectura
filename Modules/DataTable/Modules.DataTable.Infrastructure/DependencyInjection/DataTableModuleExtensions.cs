@@ -28,7 +28,7 @@ public static class DataTableModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var moduleAssembly = typeof(GetDataTableConfigQuery).Assembly;
+        var moduleAssembly = typeof(GetDataTableDefinitionQuery).Assembly;
 
         services.AddRequestHandlersFromAssembly(moduleAssembly);
         services.AddValidatorsFromAssembly(moduleAssembly);

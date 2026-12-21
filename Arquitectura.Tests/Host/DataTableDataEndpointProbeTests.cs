@@ -60,13 +60,6 @@ public class DataTableDataEndpointProbeTests : IClassFixture<DataTableDataEndpoi
     }
 
     [Fact]
-    public async Task LegacyGetData_RequiresAuthentication()
-    {
-        var response = await _client.GetAsync("/api/datatable/WeatherForecasts/data", Token);
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
     public async Task PostData_UnregisteredTable_Returns404TableNotFound()
     {
         var response = await _client.SendAsync(Request(HttpMethod.Post, "/api/datatable/Users/data", "{\"page\":1,\"pageSize\":20}"), Token);
@@ -75,13 +68,18 @@ public class DataTableDataEndpointProbeTests : IClassFixture<DataTableDataEndpoi
         body.Should().Contain("TABLE_NOT_FOUND");
     }
 
-    [Fact]
-    public async Task LegacyGetData_UnregisteredTable_Returns404TableNotFound()
+    [Theory]
+    [InlineData("GET", "/api/datatable/WeatherForecasts", 404)]
+    [InlineData("POST", "/api/datatable/WeatherForecasts/config", 404)]
+    [InlineData("DELETE", "/api/datatable/WeatherForecasts/config", 404)]
+    [InlineData("GET", "/api/datatable/WeatherForecasts/data", 405)]
+    public async Task LegacyRoutes_AreRemoved(string method, string path, int expectedStatus)
     {
-        var response = await _client.SendAsync(Request(HttpMethod.Get, "/api/datatable/Users/data?page=1&pageSize=20"), Token);
-        var body = await response.Content.ReadAsStringAsync(Token);
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
-        body.Should().Contain("TABLE_NOT_FOUND");
+        var response = await _client.SendAsync(
+            Request(new HttpMethod(method), path, method == "POST" ? "{}" : null),
+            Token);
+
+        response.StatusCode.Should().Be((HttpStatusCode)expectedStatus);
     }
 
     [Theory]

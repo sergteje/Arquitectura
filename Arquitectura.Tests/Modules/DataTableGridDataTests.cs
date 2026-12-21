@@ -333,58 +333,6 @@ public class DataTableGridDataTests
     }
 
     [Fact]
-    public async Task LegacyDataQuery_TranslatesSortAndFiltersThroughProvider()
-    {
-        DataTableQueryRequestDto? captured = null;
-        var provider = new Mock<IGridDataProvider>();
-        provider.Setup(x => x.TableKey).Returns("WeatherForecasts");
-        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
-            .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => captured = request)
-            .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
-                PaginatedResponse<Dictionary<string, object>>.Create(
-                    [new Dictionary<string, object> { ["Id"] = 1 }],
-                    1,
-                    10,
-                    4)));
-
-        var registry = new Mock<IGridDataProviderRegistry>();
-        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
-        var handler = new GetDataTableDataQueryHandler(repository.Object, registry.Object);
-
-        var result = await handler.Handle(
-            new GetDataTableDataQuery(
-                "WeatherForecasts",
-                new DataTableRequestDto
-                {
-                    Page = 1,
-                    PageSize = 10,
-                    Sort = "Date",
-                    Direction = "desc",
-                    Filters = new Dictionary<string, object>
-                    {
-                        ["Summary"] = Value("\"sun\""),
-                        ["TemperatureC"] = Value("20")
-                    }
-                }),
-            Token);
-
-        var response = result.ShouldSucceed();
-        response.Data.Should().ContainSingle();
-        response.Total.Should().Be(4);
-        response.Page.Should().Be(1);
-        response.PageSize.Should().Be(10);
-        captured.Should().NotBeNull();
-        captured!.Sorting.Should().ContainSingle();
-        captured.Sorting[0].Id.Should().Be("Date");
-        captured.Sorting[0].Desc.Should().BeTrue();
-        captured.Filters.Should().Contain(filter => filter.Id == "Summary" && filter.Operator == "contains");
-        captured.Filters.Should().Contain(filter => filter.Id == "TemperatureC" && filter.Operator == "equals");
-    }
-
-    [Fact]
     public void GridDataQueryValidator_RejectsInvalidShape()
     {
         var validator = new GetDataTableGridDataQueryValidator();

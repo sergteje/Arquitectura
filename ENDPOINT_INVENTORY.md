@@ -25,11 +25,7 @@ status must not change without updating this document and the frontend.
 | PUT | `/api/datatable/{tableKey}/views/{id:int}` | bearer | `SaveDataTableViewRequestDto` | 200 `DataTableViewDto` |
 | DELETE | `/api/datatable/{tableKey}/views/{id:int}` | bearer | — | 204 |
 | PUT | `/api/datatable/{tableKey}/views/{id:int}/default` | bearer | — | 200 `DataTableViewDto` |
-| GET | `/api/datatable/{tableKey}` | bearer | — | 200 `DataTableConfigResponseDto` |
-| POST | `/api/datatable/{tableKey}/config` | bearer | `SaveDataTableConfigRequestDto` | 204 |
-| DELETE | `/api/datatable/{tableKey}/config` | bearer | — | 204 |
 | POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
-| GET | `/api/datatable/{tableKey}/data` | bearer | `?page&pageSize&sort&direction&filters` | 200 `DataResponseDto<Dictionary<string,object>>` |
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/health` | anonymous | — | 200 (all environments) |
@@ -59,8 +55,9 @@ Notes:
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
 - DataTable endpoints accept only registered table keys (currently `WeatherForecasts`); any other key
   answers 404 `TABLE_NOT_FOUND` before reaching the database, and the seed no longer defines `Users`.
-- `DataTableConfigResponseDto.columns[]` never exposes `filterOptionsSource` or SQL text. Both saving
-  preferences and requesting data validate `pageSize` in the same range, `1..100`.
+- The legacy `/api/datatable/{tableKey}` config endpoints, legacy `GET /api/datatable/{tableKey}/data`
+  projection and `sp_GetTableData` procedure were removed in T12; the React client consumes the definition,
+  grid data, preferences, views and export endpoints through the DataGrid core.
 - Grid definition endpoints (`/api/datatable` and `/api/datatable/{tableKey}/definition`) list only active
   definitions that pass the exposure allow-list; unknown, inactive or unexposed keys answer 404
   `TABLE_NOT_FOUND`. Column payloads expose `allowedOperators` resolved from the data type when no explicit
@@ -68,8 +65,7 @@ Notes:
 - `POST /api/datatable/{tableKey}/data` validates pagination against the definition `maxPageSize`, sortable
   and filterable columns, allowed operators per data type and value shapes; failures answer 400 with the
   request error code (`INVALID_SORT_COLUMN`, `INVALID_FILTER_COLUMN`, `INVALID_FILTER_OPERATOR`,
-  `INVALID_FILTER_VALUE`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`). The legacy data `GET` keeps its
-  old request/response shape but executes through the same validated provider path.
+  `INVALID_FILTER_VALUE`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`).
 - Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
   document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
   `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries
@@ -88,8 +84,8 @@ Notes:
   definition `allowExport` capability (400 `EXPORT_NOT_SUPPORTED`), validates columns, operators and page
   size with the same rules as grid data, persists the request only through stored procedures and queues a
   Hangfire CSV job that streams the selected page or the whole filtered set. The legacy shape maps the
-  object filters with the same operator rules as the legacy `GET /data` endpoint (`contains` for string
-  columns, `equals` otherwise) and exports the whole filtered set using the table's default page size. The status endpoint is
+  object filters with the same operator rules as the legacy data shape (`contains` for string columns,
+  `equals` otherwise) and exports the whole filtered set using the table's default page size. The status endpoint is
   user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; missing or
   foreign requests answer 404 `EXPORT_NOT_FOUND`.
 

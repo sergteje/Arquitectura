@@ -32,6 +32,17 @@ public sealed class DataTableSqlModelTests
     }
 
     [Fact]
+    public void LegacyGetTableDataProcedureIsRemoved()
+    {
+        var databaseRoot = Path.Combine(RepoRoot(), "Arquitectura.Database");
+        var legacyProc = Path.Combine(databaseRoot, "dbo", "Stored Procedures", "sp_GetTableData.sql");
+        var project = File.ReadAllText(Path.Combine(databaseRoot, "Arquitectura.Database.sqlproj"));
+
+        File.Exists(legacyProc).Should().BeFalse();
+        project.Should().NotContain("sp_GetTableData.sql");
+    }
+
+    [Fact]
     public void UserTableViewsHasUserIdTableIdIndex()
     {
         var sql = File.ReadAllText(Path.Combine(

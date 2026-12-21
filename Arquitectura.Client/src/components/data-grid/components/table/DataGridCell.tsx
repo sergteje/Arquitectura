@@ -37,7 +37,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
     )
   }
 
-  const renderer = grid.renderers.resolve(definition.renderer)
+  const renderer = grid.renderers.resolve(definition.renderer, definition.key)
   const width = grid.visual.columnSizing[definition.key] ?? definition.width ?? undefined
 
   return (

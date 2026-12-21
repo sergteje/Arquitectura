@@ -51,7 +51,7 @@ public class EndpointSmokeTests : IClassFixture<WebApplicationFactory<global::Pr
         var normalized = content.ToLowerInvariant();
         normalized.Should().Contain("/api/auth/login");
         normalized.Should().Contain("/api/weatherforecast");
-        normalized.Should().Contain("/api/datatable/{tablekey}");
+        normalized.Should().Contain("/api/datatable/{tablekey}/definition");
     }
 
     [Fact]

@@ -48,58 +48,6 @@ public class DataTableExposureTests
     }
 
     [Fact]
-    public async Task ConfigQuery_ForUnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
-    {
-        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var handler = new GetDataTableConfigQueryHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(new GetDataTableConfigQuery("Users", 7), Token);
-
-        AssertTableNotFound(result);
-        repository.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task SaveConfigCommand_ForUnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
-    {
-        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var handler = new SaveDataTableConfigCommandHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(
-            new SaveDataTableConfigCommand("Users", 7, new SaveDataTableConfigRequestDto { PageSize = 20 }),
-            Token);
-
-        AssertTableNotFound(result);
-        repository.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task ResetConfigCommand_ForUnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
-    {
-        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var handler = new ResetDataTableConfigCommandHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(new ResetDataTableConfigCommand("Users", 7), Token);
-
-        AssertTableNotFound(result);
-        repository.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task DataQuery_ForUnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
-    {
-        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var handler = new GetDataTableDataQueryHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(
-            new GetDataTableDataQuery("Users", new DataTableRequestDto { Page = 1, PageSize = 20 }),
-            Token);
-
-        AssertTableNotFound(result);
-        repository.VerifyNoOtherCalls();
-    }
-
-    [Fact]
     public async Task GridDataQuery_ForUnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
     {
         var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
@@ -128,79 +76,6 @@ public class DataTableExposureTests
 
         AssertTableNotFound(result);
         repository.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task ConfigQuery_ForExposedTable_DelegatesToRepository()
-    {
-        var config = new DataTableConfigResponseDto { PageSize = 20 };
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.GetTableConfigAsync("WeatherForecasts", 7, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<DataTableConfigResponseDto>.Success(config));
-        var handler = new GetDataTableConfigQueryHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(new GetDataTableConfigQuery("WeatherForecasts", 7), Token);
-
-        result.ShouldSucceed().PageSize.Should().Be(20);
-        repository.Verify(x => x.GetTableConfigAsync("WeatherForecasts", 7, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task SaveConfigCommand_ForExposedTable_DelegatesToRepository()
-    {
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.SaveUserConfigAsync(
-                "WeatherForecasts",
-                7,
-                It.IsAny<SaveDataTableConfigRequestDto>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
-        var handler = new SaveDataTableConfigCommandHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(
-            new SaveDataTableConfigCommand("WeatherForecasts", 7, new SaveDataTableConfigRequestDto { PageSize = 20 }),
-            Token);
-
-        result.ShouldSucceed();
-        repository.Verify(
-            x => x.SaveUserConfigAsync(
-                "WeatherForecasts",
-                7,
-                It.IsAny<SaveDataTableConfigRequestDto>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task ResetConfigCommand_ForExposedTable_DelegatesToRepository()
-    {
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.ResetUserConfigAsync("WeatherForecasts", 7, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
-        var handler = new ResetDataTableConfigCommandHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(new ResetDataTableConfigCommand("WeatherForecasts", 7), Token);
-
-        result.ShouldSucceed();
-        repository.Verify(x => x.ResetUserConfigAsync("WeatherForecasts", 7, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task LegacyDataQuery_ForExposedTable_ExecutesThroughProviderPath()
-    {
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(TestGridRegistries.MinimalWeatherDefinition()));
-        var handler = new GetDataTableDataQueryHandler(repository.Object, Registry);
-
-        var result = await handler.Handle(
-            new GetDataTableDataQuery("WeatherForecasts", new DataTableRequestDto { Page = 1, PageSize = 20 }),
-            Token);
-
-        var response = result.ShouldSucceed();
-        response.Total.Should().Be(0);
-        response.Page.Should().Be(1);
-        repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
     [Fact]
