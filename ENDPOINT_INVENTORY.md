@@ -38,7 +38,7 @@ Notes:
 
 - ASP.NET routing is case-insensitive; the canonical OpenAPI/Scalar case is `api/Auth`,
   `api/WeatherForecast`, `api/DataTable`. The lowercase forms above are what the frontend uses.
-- `GET /health` includes SQL Server, Hangfire and Redis checks. `GET /alive` only runs the
+- `GET /health` includes the `self` check plus SQL Server, Hangfire and Redis checks. `GET /alive` only runs the
   `live`-tagged self check. Both are mapped in every environment and expose only the aggregate status;
   with `Health:RequireApiKey=true` the API key middleware requires `X-API-Key` for `/health` in
   Production.
@@ -54,7 +54,9 @@ Notes:
 - An unhandled exception answers 500 with the fixed detail `An unexpected error occurred.` and the code
   `INTERNAL_ERROR`. The exception is logged; exceptions the handler maps to a 4xx (400/401/404/409) keep
   their message in `detail`.
-- Rate limiting uses the fixed window policy `fixed` (100 requests/minute) on all `/api` controllers.
+- Rate limiting uses the fixed window policy `fixed` on all `/api` groups (defaults: 100 requests per
+  60 seconds, queue 10; overridable with `RateLimiting:PermitLimit`, `RateLimiting:WindowSeconds` and
+  `RateLimiting:QueueLimit`).
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
 - DataTable endpoints accept only registered table keys (currently `WeatherForecasts`); any other key
   answers 404 `TABLE_NOT_FOUND` before reaching the database, and the seed no longer defines `Users`.

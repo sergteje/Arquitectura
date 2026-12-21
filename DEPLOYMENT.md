@@ -83,6 +83,6 @@ Deploy it with `sqlpackage` or through Visual Studio. It includes the applicatio
 
 ## Health checks
 
-`GET /health` runs `sqlserver`, `hangfire` and `redis` checks; `GET /alive` runs the `live`-tagged
+`GET /health` runs the `self` check plus `sqlserver`, `hangfire` and `redis` checks; `GET /alive` runs the `live`-tagged
 self check. Both are mapped in every environment and return the aggregate status only. With
 `Health:RequireApiKey=true`, `/health` requires the API key in Production.
