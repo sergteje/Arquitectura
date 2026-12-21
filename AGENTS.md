@@ -66,7 +66,8 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 - `Directory.Build.props` centralizes `TargetFramework` (net11.0), `Nullable`, `ImplicitUsings`,
   `LangVersion`, deterministic builds, `TreatWarningsAsErrors` and `Features` `runtime-async=on` for
   every C# project; builds must stay warning-free. `Directory.Packages.props` also enables central
-  transitive pinning for patched transitive packages (for example `Microsoft.Bcl.Cryptography`).
+  transitive pinning for patched transitive packages (for example `Microsoft.Bcl.Cryptography` and
+  `Newtonsoft.Json`, the latter required transitively by `Hangfire.Core`).
 - `Directory.Packages.props` enables **Central Package Management**. Never add a `Version` to a
   `PackageReference`; update the version in the central file instead.
 - `global.json` pins SDK `11.0.100` and enables the `Microsoft.Testing.Platform` runner (xunit v3 4.x).
@@ -158,5 +159,5 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 ## Known Technical Debt
 
-Tracked in `TECHNICAL_DEBT.md`: lazy rehash of legacy password hashes, `Newtonsoft.Json` in the Redis
-cache, a table-specific database health check, and public health endpoints.
+Tracked in `TECHNICAL_DEBT.md`: lazy rehash of legacy password hashes, a table-specific database
+health check, and public health endpoints.

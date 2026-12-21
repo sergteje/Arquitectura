@@ -11,8 +11,6 @@ import { Background } from '@/components/Background'
 import { Header } from '@/components/Header'
 import { useAuthStore } from '@/stores/authStore'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081'
-
 // Protected route wrapper - uses Zustand store
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
@@ -108,4 +106,3 @@ function App() {
 }
 
 export default App
-export { API_URL }
