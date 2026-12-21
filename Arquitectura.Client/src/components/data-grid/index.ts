@@ -94,6 +94,35 @@ export {
 } from './components'
 
 export {
+  GridDefinitionCache,
+  GridPersistenceManager,
+  GridPreferencesCache,
+  GridRemotePersistenceProvider,
+  arePreferencesEqual,
+  createDefaultPreferences,
+  createGridPersistenceKeys,
+  createIndexedDbProvider,
+  createLocalStorageProvider,
+  createPreferencesCacheRecord,
+  createRemotePersistenceProvider,
+  isPreferencesConflictError,
+  preferencesFromState,
+  reconcilePreferences,
+  type BroadcastChannelLike,
+  type GridDefinitionCacheRecord,
+  type GridPersistenceKeys,
+  type GridPersistenceManagerOptions,
+  type GridPersistenceOption,
+  type GridPersistenceOptions,
+  type GridPersistenceProvider,
+  type GridPreferencesCacheRecord,
+  type GridRemotePersistence,
+  type GridRemotePreferencesProvider,
+  type GridRemoteViewsProvider,
+  type IndexedDbProviderOptions,
+} from './persistence'
+
+export {
   useCreateGridView,
   useDeleteGridView,
   useGridData,

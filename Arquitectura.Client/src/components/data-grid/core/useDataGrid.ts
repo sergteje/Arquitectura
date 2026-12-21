@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   GridDataResponse,
   GridDefinition,
@@ -29,6 +29,13 @@ import {
 } from '../engine'
 import { useDebouncedValue } from '../utils'
 import {
+  arePreferencesEqual,
+  preferencesFromState,
+  reconcilePreferences,
+  useGridPersistenceManager,
+  type GridPersistenceOption,
+} from '../persistence'
+import {
   clampPageSize,
   createDefaultQueryState,
   createDefaultVisualState,
@@ -51,7 +58,7 @@ export interface UseDataGridOptions<TData extends GridRow = GridRow> {
   rowIdKey?: string
   searchDebounceMs?: number
   enabled?: boolean
-  persistence?: unknown
+  persistence?: GridPersistenceOption
 }
 
 export interface UseDataGridResult<TData extends GridRow = GridRow> {
@@ -69,6 +76,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   isFetching: boolean
   error: Error | null
   refetch: () => void
+  resetPreferences: () => Promise<void>
   selectedRowIds: string[]
   selectedRowCount: number
   setPage: (page: number) => void
@@ -103,6 +111,7 @@ interface GridInternalState {
   visual: GridVisualState
   definitionKey: string | null
   preferencesKey: string | null
+  preferencesRevision: number
 }
 
 function normalizeProvidedData<TData extends GridRow>(
@@ -144,72 +153,109 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   } = options
 
   const shouldLoadDefinition = Boolean(tableKey) && !definition && enabled
-  const shouldLoadPreferences = Boolean(tableKey) && !definition && enabled
   const definitionQuery = useGridDefinition(tableKey ?? '', {
     adapter,
     enabled: shouldLoadDefinition,
   })
+  const persistence = useGridPersistenceManager({
+    tableKey: tableKey ?? null,
+    definition: definition ?? definitionQuery.data ?? null,
+    persistence: options.persistence,
+    adapter,
+  })
+  const shouldLoadPreferences =
+    Boolean(tableKey) && !definition && enabled && !persistence.enabled
   const preferencesQuery = useGridPreferences(tableKey ?? '', {
     adapter,
     enabled: shouldLoadPreferences,
   })
 
-  const resolvedDefinition = definition ?? definitionQuery.data ?? null
+  const resolvedDefinition =
+    definition ?? definitionQuery.data ?? persistence.cachedDefinition ?? null
   const definitionKey = resolvedDefinition
     ? `${resolvedDefinition.tableKey}:${resolvedDefinition.definitionVersion}`
     : null
 
+  const preferencesEnvelope = preferencesQuery.data
+  const resolvedPreferences = persistence.enabled
+    ? persistence.externalPreferences?.record?.preferences ?? null
+    : preferencesEnvelope?.preferences ?? null
+  const preferencesKey = persistence.enabled
+    ? persistence.externalPreferences?.version ?? null
+    : preferencesEnvelope
+      ? `${definitionKey}:${preferencesEnvelope.revision}`
+      : null
+  const hasPreferencesEvent = persistence.enabled
+    ? persistence.externalPreferences !== null
+    : preferencesEnvelope !== undefined
+
   const [internalState, setInternalState] = useState<GridInternalState>(() => {
-    const preferencesEnvelope = preferencesQuery.data
-    const preferences = preferencesEnvelope?.preferences ?? null
+    const initialPreferences = persistence.enabled ? null : preferencesEnvelope?.preferences ?? null
     return {
-      query: createDefaultQueryState(resolvedDefinition, preferences, initialQuery),
-      visual: createDefaultVisualState(resolvedDefinition, preferences, initialVisual),
+      query: createDefaultQueryState(resolvedDefinition, initialPreferences, initialQuery),
+      visual: createDefaultVisualState(resolvedDefinition, initialPreferences, initialVisual),
       definitionKey,
-      preferencesKey: preferencesEnvelope
-        ? `${definitionKey}:${preferencesEnvelope.revision}`
-        : null,
+      preferencesKey: persistence.enabled
+        ? null
+        : preferencesEnvelope
+          ? `${definitionKey}:${preferencesEnvelope.revision}`
+          : null,
+      preferencesRevision: 0,
     }
   })
   const [selection, setSelection] = useState<GridSelectionState>({ rowSelection: {} })
   const [view, setView] = useState<GridViewState>({ activeViewId: null, activeViewName: null })
-  const [sync] = useState<GridSyncState>({ status: 'synced', error: null })
 
-  const preferencesEnvelope = preferencesQuery.data
-  const resolvedPreferences = preferencesEnvelope?.preferences ?? null
-  const preferencesKey = preferencesEnvelope
-    ? `${definitionKey}:${preferencesEnvelope.revision}`
-    : null
+  const definitionChanged =
+    resolvedDefinition !== null && internalState.definitionKey !== definitionKey
+  const preferencesEventChanged =
+    resolvedDefinition !== null
+    && hasPreferencesEvent
+    && preferencesKey !== null
+    && internalState.preferencesKey !== preferencesKey
 
-  if (
-    resolvedDefinition
-    && (internalState.definitionKey !== definitionKey
-      || (resolvedPreferences && internalState.preferencesKey !== preferencesKey))
-  ) {
-    const definitionChanged = internalState.definitionKey !== definitionKey
-    const nextQuery = definitionChanged
-      ? createDefaultQueryState(resolvedDefinition, resolvedPreferences, initialQuery)
-      : resolvedPreferences
-        ? {
+  if (resolvedDefinition && (definitionChanged || preferencesEventChanged)) {
+    const reconciled = resolvedPreferences
+      ? reconcilePreferences(resolvedPreferences, resolvedDefinition)
+      : null
+    let nextQuery = internalState.query
+    let nextVisual = internalState.visual
+
+    if (definitionChanged) {
+      nextQuery = createDefaultQueryState(resolvedDefinition, reconciled, initialQuery)
+      nextVisual = createDefaultVisualState(resolvedDefinition, reconciled, initialVisual)
+    } else if (preferencesEventChanged) {
+      if (reconciled) {
+        const current = preferencesFromState(
+          internalState.visual,
+          internalState.query,
+          resolvedDefinition,
+        )
+        if (!arePreferencesEqual(current, reconciled)) {
+          nextQuery = {
             ...internalState.query,
             page: 1,
-            pageSize: clampPageSize(resolvedPreferences.pageSize, resolvedDefinition),
-            sorting: resolvedPreferences.sorting.map((entry) => ({
-              id: entry.id,
-              desc: entry.desc,
-            })),
+            pageSize: reconciled.pageSize,
+            sorting: reconciled.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
           }
-        : internalState.query
-    const nextVisual = definitionChanged
-      ? createDefaultVisualState(resolvedDefinition, resolvedPreferences, initialVisual)
-      : resolvedPreferences
-        ? createDefaultVisualState(resolvedDefinition, resolvedPreferences)
-        : internalState.visual
+          nextVisual = createDefaultVisualState(resolvedDefinition, reconciled)
+        }
+      } else {
+        nextQuery = createDefaultQueryState(resolvedDefinition, null, initialQuery)
+        nextVisual = createDefaultVisualState(resolvedDefinition, null, initialVisual)
+      }
+    }
+
     setInternalState({
+      ...internalState,
       query: nextQuery,
       visual: nextVisual,
       definitionKey,
-      preferencesKey: preferencesKey ?? internalState.preferencesKey,
+      preferencesKey: hasPreferencesEvent
+        ? preferencesKey
+        : definitionChanged
+          ? null
+          : internalState.preferencesKey,
     })
   }
 
@@ -224,6 +270,26 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   const setVisual = useCallback(
     (updater: (previous: GridVisualState) => GridVisualState) => {
       setInternalState((previous) => ({ ...previous, visual: updater(previous.visual) }))
+    },
+    [],
+  )
+  const setQueryAndTouchPreferences = useCallback(
+    (updater: (previous: GridQueryState) => GridQueryState) => {
+      setInternalState((previous) => ({
+        ...previous,
+        query: updater(previous.query),
+        preferencesRevision: previous.preferencesRevision + 1,
+      }))
+    },
+    [],
+  )
+  const setVisualAndTouchPreferences = useCallback(
+    (updater: (previous: GridVisualState) => GridVisualState) => {
+      setInternalState((previous) => ({
+        ...previous,
+        visual: updater(previous.visual),
+        preferencesRevision: previous.preferencesRevision + 1,
+      }))
     },
     [],
   )
@@ -261,13 +327,13 @@ export function useDataGrid<TData extends GridRow = GridRow>(
 
   const setPageSize = useCallback(
     (pageSize: number) => {
-      setQuery((previous) => ({
+      setQueryAndTouchPreferences((previous) => ({
         ...previous,
         page: 1,
         pageSize: clampPageSize(pageSize, resolvedDefinition),
       }))
     },
-    [resolvedDefinition, setQuery],
+    [resolvedDefinition, setQueryAndTouchPreferences],
   )
 
   const setSearch = useCallback((search: string) => {
@@ -275,20 +341,20 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   }, [setQuery])
 
   const setSorting = useCallback((sorting: GridSortEntry[]) => {
-    setQuery((previous) => ({
+    setQueryAndTouchPreferences((previous) => ({
       ...previous,
       page: 1,
       sorting: sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     }))
-  }, [setQuery])
+  }, [setQueryAndTouchPreferences])
 
   const toggleSort = useCallback((columnKey: string, toggleOptions?: ToggleSortOptions) => {
-    setQuery((previous) => ({
+    setQueryAndTouchPreferences((previous) => ({
       ...previous,
       page: 1,
       sorting: toggleSortEntry(previous.sorting, columnKey, toggleOptions),
     }))
-  }, [setQuery])
+  }, [setQueryAndTouchPreferences])
 
   const setFilters = useCallback((filters: GridFilterEntry[]) => {
     setQuery((previous) => ({
@@ -334,12 +400,12 @@ export function useDataGrid<TData extends GridRow = GridRow>(
       }
 
       const nextVisible = column?.alwaysVisible ? true : visible
-      setVisual((previous) => ({
+      setVisualAndTouchPreferences((previous) => ({
         ...previous,
         columnVisibility: { ...previous.columnVisibility, [key]: nextVisible },
       }))
     },
-    [resolvedDefinition, setVisual],
+    [resolvedDefinition, setVisualAndTouchPreferences],
   )
 
   const toggleColumnVisibility = useCallback(
@@ -352,7 +418,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
         return
       }
 
-      setVisual((previous) => ({
+      setVisualAndTouchPreferences((previous) => ({
         ...previous,
         columnVisibility: {
           ...previous.columnVisibility,
@@ -360,13 +426,13 @@ export function useDataGrid<TData extends GridRow = GridRow>(
         },
       }))
     },
-    [resolvedDefinition, setVisual],
+    [resolvedDefinition, setVisualAndTouchPreferences],
   )
 
   const setColumnOrder = useCallback(
     (order: string[]) => {
       if (!resolvedDefinition) {
-        setVisual((previous) => ({ ...previous, columnOrder: [...order] }))
+        setVisualAndTouchPreferences((previous) => ({ ...previous, columnOrder: [...order] }))
         return
       }
 
@@ -377,13 +443,13 @@ export function useDataGrid<TData extends GridRow = GridRow>(
           filtered.push(column.key)
         }
       }
-      setVisual((previous) => ({ ...previous, columnOrder: filtered }))
+      setVisualAndTouchPreferences((previous) => ({ ...previous, columnOrder: filtered }))
     },
-    [resolvedDefinition, setVisual],
+    [resolvedDefinition, setVisualAndTouchPreferences],
   )
 
   const moveColumn = useCallback((key: string, toIndex: number) => {
-    setVisual((previous) => {
+    setVisualAndTouchPreferences((previous) => {
       const fromIndex = previous.columnOrder.indexOf(key)
       if (fromIndex === -1) {
         return previous
@@ -395,7 +461,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
       nextOrder.splice(boundedIndex, 0, key)
       return { ...previous, columnOrder: nextOrder }
     })
-  }, [setVisual])
+  }, [setVisualAndTouchPreferences])
 
   const setColumnWidth = useCallback(
     (key: string, width: number) => {
@@ -410,12 +476,12 @@ export function useDataGrid<TData extends GridRow = GridRow>(
       const minimum = column?.minWidth ?? 40
       const maximum = column?.maxWidth ?? Number.MAX_SAFE_INTEGER
       const clamped = Math.min(Math.max(minimum, Math.round(width)), maximum)
-      setVisual((previous) => ({
+      setVisualAndTouchPreferences((previous) => ({
         ...previous,
         columnSizing: { ...previous.columnSizing, [key]: clamped },
       }))
     },
-    [resolvedDefinition, setVisual],
+    [resolvedDefinition, setVisualAndTouchPreferences],
   )
 
   const setColumnPinned = useCallback(
@@ -428,7 +494,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
         return
       }
 
-      setVisual((previous) => {
+      setVisualAndTouchPreferences((previous) => {
         const left = previous.columnPinning.left.filter((item) => item !== key)
         const right = previous.columnPinning.right.filter((item) => item !== key)
         if (side === 'left') {
@@ -439,12 +505,12 @@ export function useDataGrid<TData extends GridRow = GridRow>(
         return { ...previous, columnPinning: { left, right } }
       })
     },
-    [resolvedDefinition, setVisual],
+    [resolvedDefinition, setVisualAndTouchPreferences],
   )
 
   const setDensity = useCallback((density: GridVisualState['density']) => {
-    setVisual((previous) => ({ ...previous, density }))
-  }, [setVisual])
+    setVisualAndTouchPreferences((previous) => ({ ...previous, density }))
+  }, [setVisualAndTouchPreferences])
 
   const toggleRowSelection = useCallback((rowId: string) => {
     setSelection((previous) => ({
@@ -592,6 +658,30 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     [applyView],
   )
 
+  const persistedPreferencesRevisionRef = useRef(0)
+  const persistenceEnabled = persistence.enabled
+  const savePersistedPreferences = persistence.savePreferences
+  useEffect(() => {
+    if (!persistenceEnabled || !resolvedDefinition) {
+      return
+    }
+
+    const revision = internalState.preferencesRevision
+    if (revision === 0 || persistedPreferencesRevisionRef.current === revision) {
+      return
+    }
+
+    persistedPreferencesRevisionRef.current = revision
+    savePersistedPreferences(preferencesFromState(visual, query, resolvedDefinition))
+  }, [
+    internalState.preferencesRevision,
+    persistenceEnabled,
+    query,
+    resolvedDefinition,
+    savePersistedPreferences,
+    visual,
+  ])
+
   const selectedRowIds = useMemo(() => selectionToIds(selection.rowSelection), [selection.rowSelection])
   const selectedRowCount = useMemo(
     () => countSelectedRows(selection.rowSelection),
@@ -599,11 +689,12 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   )
 
   const isLoading =
-    (!definition && definitionQuery.isLoading)
+    (!resolvedDefinition && definitionQuery.isLoading)
     || (data === undefined && resolvedDefinition !== null && dataQuery.isLoading)
   const isFetching =
     definitionQuery.isFetching || preferencesQuery.isFetching || dataQuery.isFetching
-  const error = definitionQuery.error ?? preferencesQuery.error ?? dataQuery.error ?? null
+  const definitionError = resolvedDefinition ? null : definitionQuery.error
+  const error = definitionError ?? preferencesQuery.error ?? dataQuery.error ?? null
 
   const refetchDefinition = definitionQuery.refetch
   const refetchPreferences = preferencesQuery.refetch
@@ -634,7 +725,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     visual,
     selection,
     view,
-    sync,
+    sync: persistence.sync,
     queryRequest,
     columns,
     renderers,
@@ -642,6 +733,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     isFetching,
     error,
     refetch,
+    resetPreferences: persistence.resetPreferences,
     selectedRowIds,
     selectedRowCount,
     setPage,
