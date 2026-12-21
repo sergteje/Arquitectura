@@ -83,14 +83,16 @@ public sealed class ApiKeyMiddleware(
         await next(context);
     }
 
-    private static bool IsExempt(PathString path) =>
+    private bool IsExempt(PathString path) =>
         path.StartsWithSegments("/swagger")
         || path.StartsWithSegments("/scalar")
         || path.StartsWithSegments("/openapi")
         || path.StartsWithSegments("/hangfire")
-        || path.StartsWithSegments("/health")
+        || (path.StartsWithSegments("/health") && !RequireApiKeyForHealth)
         || path.StartsWithSegments("/alive")
         || path.StartsWithSegments("/metrics");
+
+    private bool RequireApiKeyForHealth => configuration.GetValue<bool>("Health:RequireApiKey");
 
     private static bool IsValidApiKey(string submittedKey, string validKey) =>
         CryptographicOperations.FixedTimeEquals(

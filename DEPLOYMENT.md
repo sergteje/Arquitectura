@@ -27,6 +27,8 @@ The `api` service sets `ASPNETCORE_ENVIRONMENT=Development`, so Scalar and the H
 available. For a production environment, set `ASPNETCORE_ENVIRONMENT=Production` and provide
 `ApiKey__Key`. Health endpoints (`/health`, `/alive`) are mapped in every environment, so the container
 health check keeps working in production; they expose only the aggregate status, never check details.
+Set `Health__RequireApiKey=true` to make `/health` require the `X-API-Key` header in Production
+(`/alive` stays anonymous for liveness probes).
 
 ## Required configuration
 
@@ -38,6 +40,8 @@ health check keeps working in production; they expose only the aggregate status,
 | `Jwt:Issuer` | no | Defaults to `Arquitectura`. |
 | `Jwt:Audience` | no | Defaults to `ArquitecturaClients`. |
 | `ApiKey:Key` | production | Required by `ApiKeyMiddleware` in Production. |
+| `Health:RequireApiKey` | no | `true` makes `/health` require `X-API-Key` in Production; `/alive` stays anonymous. Defaults to `false`. |
+| `RateLimiting:PermitLimit` / `WindowSeconds` / `QueueLimit` | no | Fixed-window limiter applied to every API group. Defaults: `100` requests per `60` seconds, queue `10`. Raise `PermitLimit` (for example `1000`) for automated end-to-end bursts. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | OTLP endpoint for traces and metrics (`http://jaeger:4317`). |
 | `Seq:Url` | no | Enables the Serilog Seq sink. Uses Seq's ingestion URL (`http://seq:5341`), not the UI (`5342`). |
 | `OTEL_TRACES_ENDPOINT` / `SEQ_OTLP_ENDPOINT` | no | Compose-only overrides for the two values above. |
@@ -79,5 +83,6 @@ Deploy it with `sqlpackage` or through Visual Studio. It includes the applicatio
 
 ## Health checks
 
-`GET /health` runs `sqlserver`, `database`, `hangfire` and `redis` checks; `GET /alive` runs the
-`live`-tagged self check. Both are mapped in every environment and return the aggregate status only.
+`GET /health` runs the `self` check plus `sqlserver`, `hangfire` and `redis` checks; `GET /alive` runs the `live`-tagged
+self check. Both are mapped in every environment and return the aggregate status only. With
+`Health:RequireApiKey=true`, `/health` requires the API key in Production.

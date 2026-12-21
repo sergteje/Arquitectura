@@ -49,7 +49,7 @@ npm run lint     # ESLint
 dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj
 ./test-api.ps1   # assumes HTTPS localhost:44358 running
 ./test-auth.ps1
-cd Arquitectura.Client; npm run test:e2e
+cd Arquitectura.Client; npm run test:e2e   # needs the API at https://localhost:44358; run it with RateLimiting__PermitLimit=1000
 ```
 
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test

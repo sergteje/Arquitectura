@@ -94,4 +94,66 @@ stands, and this is the next item after the SQL error classification work.
 
 **Open questions.** Recipients per event type? Digest or per-occurrence? Who owns the SMTP relay?
 
+---
+
+## 4. Jobs API over Hangfire (investigation, not started)
+
+**Finding (2026-12-21).** There is no generic jobs API or jobs module today. Hangfire is wired in
+`Arquitectura.Host`: `AddHangfire` (SQL Server storage, recommended serializer settings) +
+`AddHangfireServer`, the `/hangfire` dashboard (Development only, `HangfireDashboardAuthorizationFilter`
+allows authenticated or loopback requests) and `HangfireHealthCheck` in `/health`. Modules talk to
+Hangfire through their own contracts:
+
+- DataTable: `IExportJobQueue` / `HangfireExportJobQueue` enqueues `DataTableExportJob` through
+  `IBackgroundJobClient`. The HTTP surface is export-specific: `POST /api/datatable/{tableKey}/export`,
+  `GET /api/datatable/exports/{requestId}`, `GET /api/datatable/exports/{requestId}/download`.
+- Weather: `IJobScheduler` / `HangfireJobScheduler` registers four recurring jobs
+  (`cleanup-old-forecasts`, `daily-report`, `weather-check`, `external-sync`) from `Program.cs`, only
+  in Development; the job bodies are placeholders.
+
+`Modules.DataTable.Infrastructure` and `Modules.Weather.Infrastructure` both reference
+`Hangfire.Core` directly. The JWT service can emit a `role` claim, but login never sets one and there
+is no admin role or policy in the application.
+
+**Proposal.**
+
+1. **Module-facing abstraction** in `BuildingBlocks.Abstractions` (for example
+   `IBackgroundJobQueue` and `IRecurringJobScheduler`, with retry/queue options) implemented once over
+   Hangfire in `BuildingBlocks.Infrastructure`. Modules stop referencing `Hangfire.Core`; DataTable
+   export and future jobs (email notifications, Weather) share one path and one place for serializer
+   and retry policy.
+2. **Admin HTTP surface** `GET/POST /api/jobs` backed by Hangfire:
+   - `GET /api/jobs/stats` — `JobStorage.GetMonitoringApi().GetStatistics()` (enqueued, failed,
+     processing, scheduled, succeeded counts and servers).
+   - `GET /api/jobs/recurring` — recurring jobs from `storage.GetConnection().GetRecurringJobs()`
+     (id, cron, next/previous execution, last job state); `POST /api/jobs/recurring/{id}/trigger`
+     through `IRecurringJobManager.Trigger`.
+   - `GET /api/jobs/failed` and `GET /api/jobs/{jobId}` — monitoring API lists/details with job type,
+     state, timestamps and failure reason; `POST /api/jobs/{jobId}/retry` and
+     `DELETE /api/jobs/{jobId}` through `IBackgroundJobClient.ChangeState`.
+   - Never return serialized job arguments or payloads (they can carry user data/PII); expose the
+     job type, state and timestamps only.
+3. **Authorization.** The API is for automation and ops, not end users: protect it with the existing
+   API key middleware in production plus a config flag (`Jobs:Api:Enabled`, default off) and keep
+   Development loopback-only like the dashboard. If an admin role is introduced later, replace the
+   API key gate with `RequireRole("Admin")`.
+4. **Keep the dashboard** for humans; the API covers automation and health tooling.
+
+**Open questions.** API key only or introduce an admin role first? Which operations may be exposed
+safely (read-only first vs trigger/retry/delete)? Should the Weather placeholder jobs be removed or
+kept behind the shared abstraction?
+
+---
+
+## Deferred package upgrades (checked 2026-12-21)
+
+- **TypeScript 7.1.2**: blocked — `typescript-eslint` 8.76 declares the peer range
+  `typescript >=4.8.4 <6.1.0`; revisit when `typescript-eslint` supports TypeScript 7.
+- **`@types/node` 26.6.12**: kept on 24.x because the runtime is Node 24.14; bump together with the
+  runtime major.
+- **OpenTelemetry 1.21.0-beta.1** (`Exporter.Prometheus.AspNetCore`, `Instrumentation.StackExchangeRedis`):
+  no newer version is published on NuGet; the stable OpenTelemetry packages are on 1.22.0.
+
+
+
 

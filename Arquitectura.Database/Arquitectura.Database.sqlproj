@@ -128,10 +128,12 @@
     <Folder Include="dbo\Seed\" />
     <Folder Include="Security\" />
     <Folder Include="Migrations\" />
+    <Folder Include="Maintenance\" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
     <None Include="Migrations\20261221_ExportRequests_ExtendedColumns.sql" />
+    <None Include="Maintenance\20261221_AuditLegacyPasswordHashes.sql" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Tables\TableDefinitions.sql">

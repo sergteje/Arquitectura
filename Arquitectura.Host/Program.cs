@@ -1,6 +1,5 @@
 using System.Text;
 using Arquitectura.Host.Identity;
-using Arquitectura.Host.Web.HealthChecks;
 using Arquitectura.Host.Web.Middleware;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Infrastructure.DependencyInjection;
@@ -76,28 +75,32 @@ builder.Services.AddCors(options =>
         .AllowAnyMethod());
 });
 
+var rateLimitPermit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100);
+var rateLimitWindowSeconds = builder.Configuration.GetValue("RateLimiting:WindowSeconds", 60);
+var rateLimitQueue = builder.Configuration.GetValue("RateLimiting:QueueLimit", 10);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.ContentType = "application/json";
-        context.HttpContext.Response.Headers.RetryAfter = "60";
+        context.HttpContext.Response.Headers.RetryAfter = rateLimitWindowSeconds.ToString();
         await context.HttpContext.Response.WriteAsJsonAsync(new
         {
             type = "https://tools.ietf.org/html/rfc6585#section-4",
             title = "Too Many Requests",
             status = 429,
-            detail = "Rate limit exceeded. Try again in 60 seconds.",
-            retryAfter = 60
+            detail = $"Rate limit exceeded. Try again in {rateLimitWindowSeconds} seconds.",
+            retryAfter = rateLimitWindowSeconds
         }, cancellationToken);
     };
 
     options.AddFixedWindowLimiter("fixed", config =>
     {
-        config.PermitLimit = 100;
-        config.Window = TimeSpan.FromMinutes(1);
-        config.QueueLimit = 10;
+        config.PermitLimit = rateLimitPermit;
+        config.Window = TimeSpan.FromSeconds(rateLimitWindowSeconds);
+        config.QueueLimit = rateLimitQueue;
     });
 });
 
@@ -139,7 +142,6 @@ if (hangfireEnabled)
 
 builder.Services.AddHealthChecks()
     .AddCheck<SqlServerHealthCheck>("sqlserver", tags: ["ready"])
-    .AddCheck<DatabaseHealthCheck>("database", tags: ["ready"])
     .AddCheck<HangfireHealthCheck>("hangfire", tags: ["ready"])
     .AddCheck<RedisHealthCheck>("redis", tags: ["ready"]);
 

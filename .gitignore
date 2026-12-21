@@ -95,3 +95,5 @@ tokens.json
 # appsettings with secrets - use UserSecrets or .env instead
 **/appsettings.*.local.json
 **/appsettings.Development.json
+# Local agent skill installs
+.agents/
