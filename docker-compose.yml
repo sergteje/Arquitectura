@@ -34,7 +34,7 @@ services:
 
   # Frontend React/Vite
   frontend:
-    image: node:20-alpine
+    image: node:26-alpine
     container_name: arquitectura-frontend
     restart: unless-stopped
     working_dir: /app
