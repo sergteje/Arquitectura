@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Table } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -17,6 +17,8 @@ export interface DataGridTableProps {
   emptyDescription?: string
   emptyAction?: ReactNode
   footer?: ReactNode
+  virtualizeThreshold?: number
+  virtualRowHeight?: number
 }
 
 export function DataGridTable({
@@ -27,8 +29,11 @@ export function DataGridTable({
   emptyDescription,
   emptyAction,
   footer,
+  virtualizeThreshold,
+  virtualRowHeight = 44,
 }: DataGridTableProps) {
   const grid = useDataGridContext()
+  const scrollRef = useRef<HTMLDivElement>(null)
   const table = useGridTableEngine({
     definition: grid.definition,
     data: grid.data,
@@ -75,6 +80,8 @@ export function DataGridTable({
 
   const showSelection = Boolean(grid.definition?.capabilities.selection)
   const showActions = Boolean(rowActions)
+  const virtualize =
+    virtualizeThreshold !== undefined && grid.data.items.length >= virtualizeThreshold
 
   return (
     <GridTableContext.Provider value={table as unknown as GridTableInstance}>
@@ -82,21 +89,26 @@ export function DataGridTable({
         className={cn('rounded-md border border-border bg-card text-card-foreground', className)}
         data-density={grid.visual.density}
       >
-        <Table>
-          <DataGridHeader
-            showSelection={showSelection}
-            showActions={showActions}
-            actionsLabel={actionsLabel}
-          />
-          <DataGridBody
-            showSelection={showSelection}
-            rowActions={rowActions}
-            actionsLabel={actionsLabel}
-          />
-          <DataGridFooter showSelection={showSelection} showActions={showActions}>
-            {footer}
-          </DataGridFooter>
-        </Table>
+        <div ref={scrollRef} className={cn(virtualize && 'max-h-[480px] overflow-auto')}>
+          <Table>
+            <DataGridHeader
+              showSelection={showSelection}
+              showActions={showActions}
+              actionsLabel={actionsLabel}
+            />
+            <DataGridBody
+              showSelection={showSelection}
+              rowActions={rowActions}
+              actionsLabel={actionsLabel}
+              virtualize={virtualize}
+              rowHeight={virtualRowHeight}
+              scrollRef={scrollRef}
+            />
+            <DataGridFooter showSelection={showSelection} showActions={showActions}>
+              {footer}
+            </DataGridFooter>
+          </Table>
+        </div>
       </div>
     </GridTableContext.Provider>
   )

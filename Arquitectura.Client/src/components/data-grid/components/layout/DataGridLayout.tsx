@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { DataGridFilters } from '../filters'
 import { DataGridPagination } from '../pagination'
+import type { DataGridBulkSelection } from '../selection'
 import { DataGridTable } from '../table'
 import { DataGridToolbar } from '../toolbar'
 
@@ -13,10 +14,14 @@ export interface DataGridLayoutProps {
   showToolbar?: boolean
   showFilters?: boolean
   showPagination?: boolean
+  showViews?: boolean
+  showExport?: boolean
+  bulkActions?: ReactNode | ((selection: DataGridBulkSelection) => ReactNode)
   footer?: ReactNode
   emptyTitle?: string
   emptyDescription?: string
   emptyAction?: ReactNode
+  virtualizeThreshold?: number
 }
 
 export function DataGridLayout({
@@ -27,14 +32,26 @@ export function DataGridLayout({
   showToolbar = true,
   showFilters = true,
   showPagination = true,
+  showViews,
+  showExport,
+  bulkActions,
   footer,
   emptyTitle,
   emptyDescription,
   emptyAction,
+  virtualizeThreshold,
 }: DataGridLayoutProps) {
   return (
     <div className={cn('space-y-3', className)}>
-      {showToolbar && <DataGridToolbar>{toolbarChildren}</DataGridToolbar>}
+      {showToolbar && (
+        <DataGridToolbar
+          showViews={showViews}
+          showExport={showExport}
+          bulkActions={bulkActions}
+        >
+          {toolbarChildren}
+        </DataGridToolbar>
+      )}
       {showFilters && <DataGridFilters />}
       <DataGridTable
         rowActions={rowActions}
@@ -43,6 +60,7 @@ export function DataGridLayout({
         emptyTitle={emptyTitle}
         emptyDescription={emptyDescription}
         emptyAction={emptyAction}
+        virtualizeThreshold={virtualizeThreshold}
       />
       {showPagination && <DataGridPagination />}
     </div>

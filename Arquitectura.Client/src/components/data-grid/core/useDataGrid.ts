@@ -62,6 +62,8 @@ export interface UseDataGridOptions<TData extends GridRow = GridRow> {
 }
 
 export interface UseDataGridResult<TData extends GridRow = GridRow> {
+  tableKey: string | null
+  adapter?: DataTableRestAdapter
   definition: GridDefinition | null
   data: GridDataResponse<TData> | null
   query: GridQueryState
@@ -719,6 +721,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   ])
 
   return {
+    tableKey: tableKey ?? null,
+    adapter,
     definition: resolvedDefinition,
     data: resolvedData,
     query,

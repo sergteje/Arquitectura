@@ -3,6 +3,7 @@ import { TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { SelectionCheckbox } from '../selection/SelectionCheckbox'
+import { ColumnResizer } from './ColumnResizer'
 import { useGridTableInstance } from './GridTableContext'
 
 export interface DataGridHeaderProps {
@@ -62,9 +63,11 @@ export function DataGridHeader({
           return (
             <TableHead
               key={column.id}
+              aria-label={title}
               aria-sort={ariaSort}
               style={width ? { width: `${width}px` } : undefined}
               className={cn(
+                'relative',
                 definition?.alignment === 'right' && 'text-right',
                 definition?.alignment === 'center' && 'text-center',
               )}
@@ -90,6 +93,7 @@ export function DataGridHeader({
               ) : (
                 <span className="font-medium">{title}</span>
               )}
+              {definition && <ColumnResizer column={definition} />}
             </TableHead>
           )
         })}

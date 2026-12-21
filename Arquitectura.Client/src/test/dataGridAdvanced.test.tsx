@@ -1,0 +1,389 @@
+import type { ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  DataGrid,
+  DataGridTable,
+  DataGridToolbar,
+  useDataGridContext,
+} from '@/components/data-grid'
+import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
+import type { GridDataResponse, GridDefinition, GridView } from '@/components/data-grid/types'
+
+const definition: GridDefinition = {
+  tableKey: 'WeatherForecasts',
+  title: 'Forecasts',
+  description: null,
+  definitionVersion: 1,
+  defaultPageSize: 20,
+  maxPageSize: 100,
+  defaultDensity: 'comfortable',
+  capabilities: {
+    globalSearch: true,
+    columnReorder: true,
+    columnResize: true,
+    columnVisibility: true,
+    columnPinning: true,
+    selection: true,
+    export: true,
+  },
+  columns: [
+    {
+      key: 'Id',
+      title: 'ID',
+      description: null,
+      dataType: 'integer',
+      renderer: 'number',
+      format: null,
+      defaultVisible: true,
+      order: 1,
+      width: 80,
+      minWidth: 60,
+      maxWidth: 120,
+      alignment: 'right',
+      sortable: true,
+      filterable: true,
+      searchable: false,
+      resizable: true,
+      reorderable: true,
+      pinnable: true,
+      alwaysVisible: true,
+      filterType: null,
+      allowedOperators: ['equals'],
+      defaultValue: null,
+      metadata: null,
+    },
+    {
+      key: 'Summary',
+      title: 'Summary',
+      description: null,
+      dataType: 'string',
+      renderer: 'text',
+      format: null,
+      defaultVisible: true,
+      order: 2,
+      width: 160,
+      minWidth: 100,
+      maxWidth: 300,
+      alignment: null,
+      sortable: true,
+      filterable: true,
+      searchable: true,
+      resizable: true,
+      reorderable: true,
+      pinnable: true,
+      alwaysVisible: false,
+      filterType: null,
+      allowedOperators: ['contains'],
+      defaultValue: null,
+      metadata: null,
+    },
+    {
+      key: 'Date',
+      title: 'Date',
+      description: null,
+      dataType: 'date',
+      renderer: 'date',
+      format: null,
+      defaultVisible: true,
+      order: 3,
+      width: 140,
+      minWidth: 100,
+      maxWidth: 260,
+      alignment: null,
+      sortable: true,
+      filterable: true,
+      searchable: false,
+      resizable: true,
+      reorderable: true,
+      pinnable: true,
+      alwaysVisible: false,
+      filterType: null,
+      allowedOperators: ['equals', 'between'],
+      defaultValue: null,
+      metadata: null,
+    },
+  ],
+}
+
+const data: GridDataResponse = {
+  items: [
+    { Id: 1, Summary: 'Warm', Date: '2026-12-20' },
+    { Id: 2, Summary: 'Cold', Date: '2026-12-21' },
+  ],
+  page: 1,
+  pageSize: 20,
+  totalCount: 2,
+  totalPages: 1,
+  hasNextPage: false,
+  hasPreviousPage: false,
+}
+
+function renderWithClient(ui: ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  return render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>)
+}
+
+function Probe() {
+  const grid = useDataGridContext()
+  return (
+    <div data-testid="probe">
+      {JSON.stringify({
+        order: grid.visual.columnOrder,
+        pinning: grid.visual.columnPinning,
+        sizing: grid.visual.columnSizing,
+        search: grid.query.search,
+        density: grid.visual.density,
+        visibility: grid.visual.columnVisibility,
+        selected: grid.selectedRowIds,
+      })}
+    </div>
+  )
+}
+
+describe('DataGrid advanced controls', () => {
+  it('reorders and pins columns from the column menu', async () => {
+    const user = userEvent.setup()
+    renderWithClient(
+      <DataGrid definition={definition} data={data}>
+        <Probe />
+        <DataGridToolbar showViews={false} showExport={false} />
+        <DataGridTable />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Columns' }))
+    await user.click(screen.getByRole('button', { name: 'Move Summary left' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent(
+      '"order":["Summary","Id","Date"]',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Move Summary right' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent(
+      '"order":["Id","Summary","Date"]',
+    )
+
+    await user.selectOptions(screen.getByLabelText('Pin Summary'), 'left')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":["Summary"],"right":[]}')
+    await user.selectOptions(screen.getByLabelText('Pin Summary'), 'right')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":[],"right":["Summary"]}')
+    await user.selectOptions(screen.getByLabelText('Pin Summary'), '')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":[],"right":[]}')
+  })
+
+  it('resizes columns with the keyboard resize separator', () => {
+    renderWithClient(
+      <DataGrid definition={definition} data={data}>
+        <Probe />
+        <DataGridTable />
+      </DataGrid>,
+    )
+
+    const resizer = screen.getByRole('separator', { name: 'Resize Summary' })
+    expect(resizer).toHaveAttribute('aria-valuenow', '160')
+
+    fireEvent.keyDown(resizer, { key: 'ArrowRight' })
+    expect(screen.getByTestId('probe')).toHaveTextContent('"Summary":170')
+    expect(resizer).toHaveAttribute('aria-valuenow', '170')
+
+    fireEvent.keyDown(resizer, { key: 'ArrowLeft' })
+    expect(screen.getByTestId('probe')).toHaveTextContent('"Summary":160')
+
+    fireEvent.keyDown(resizer, { key: 'ArrowRight', shiftKey: true })
+    expect(screen.getByTestId('probe')).toHaveTextContent('"Summary":170')
+  })
+
+  it('renders bulk actions only while rows are selected', async () => {
+    const user = userEvent.setup()
+    renderWithClient(
+      <DataGrid
+        definition={definition}
+        data={data}
+        bulkActions={(selection) => (
+          <button type="button">Delete {selection.count} selected</button>
+        )}
+      />,
+    )
+
+    expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText('Select all rows on page'))
+    expect(screen.getByRole('region', { name: 'Bulk actions' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete 2 selected' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Clear selection/ }))
+    expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
+  })
+
+  it('creates, applies, renames, defaults and deletes views from the views menu', async () => {
+    const user = userEvent.setup()
+    const warmView: GridView = {
+      id: 1,
+      tableKey: 'WeatherForecasts',
+      name: 'Warm',
+      description: null,
+      configuration: {
+        schemaVersion: 1,
+        search: 'sun',
+        density: 'compact',
+        columns: [
+          { key: 'Summary', visible: false, order: 0, width: 160, pinned: null },
+          { key: 'Id', visible: true, order: 1, width: 80, pinned: null },
+          { key: 'Date', visible: true, order: 2, width: 140, pinned: null },
+        ],
+      },
+      isDefault: false,
+      isShared: false,
+      createdAt: null,
+      updatedAt: null,
+    }
+    const adapter = {
+      listViews: vi.fn().mockResolvedValue([warmView]),
+      createView: vi.fn().mockResolvedValue({ ...warmView, id: 2, name: 'Saved view' }),
+      updateView: vi.fn().mockResolvedValue({ ...warmView, name: 'Warm 2' }),
+      deleteView: vi.fn().mockResolvedValue(undefined),
+      setDefaultView: vi.fn().mockResolvedValue({ ...warmView, isDefault: true }),
+    } as unknown as DataTableRestAdapter
+
+    renderWithClient(
+      <DataGrid
+        tableKey="WeatherForecasts"
+        definition={definition}
+        data={data}
+        adapter={adapter}
+      >
+        <Probe />
+        <DataGridToolbar showExport={false} />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Views' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Views' })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Apply view Warm' })).toBeInTheDocument(),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Apply view Warm' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent('"search":"sun"')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"density":"compact"')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"Summary":false')
+
+    await user.type(screen.getByLabelText('New view name'), 'Saved view')
+    expect(screen.getByLabelText('Share view')).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Save view' }))
+    await waitFor(() => expect(adapter.createView).toHaveBeenCalled())
+    const [, createRequest] = (adapter.createView as ReturnType<typeof vi.fn>).mock.calls[0]
+    expect(createRequest).toMatchObject({
+      name: 'Saved view',
+      isShared: false,
+      configuration: {
+        schemaVersion: 1,
+        search: 'sun',
+        density: 'compact',
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Rename view Warm' }))
+    const renameInput = screen.getByLabelText('Rename view Warm')
+    await user.clear(renameInput)
+    await user.type(renameInput, 'Warm 2')
+    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(adapter.updateView).toHaveBeenCalled())
+    expect(adapter.updateView).toHaveBeenCalledWith(
+      'WeatherForecasts',
+      1,
+      expect.objectContaining({ name: 'Warm 2', isShared: false }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Set Warm as default' }))
+    await waitFor(() => expect(adapter.setDefaultView).toHaveBeenCalledWith('WeatherForecasts', 1))
+
+    await user.click(screen.getByRole('button', { name: 'Delete view Warm' }))
+    await waitFor(() => expect(adapter.deleteView).toHaveBeenCalledWith('WeatherForecasts', 1))
+    expect(dialog).toBeInTheDocument()
+  })
+
+  it('exports the current page or all filtered rows and displays export status', async () => {
+    const user = userEvent.setup()
+    const adapter = {
+      createExport: vi.fn().mockResolvedValue({
+        requestId: 'req-1',
+        message: 'Export started',
+        downloadUrl: null,
+        fileName: null,
+      }),
+      getExportStatus: vi.fn().mockResolvedValue({
+        requestId: 'req-1',
+        status: 'Completed',
+        fileName: 'WeatherForecasts.csv',
+        downloadUrl: null,
+        error: null,
+      }),
+    } as unknown as DataTableRestAdapter
+
+    renderWithClient(
+      <DataGrid
+        tableKey="WeatherForecasts"
+        definition={definition}
+        data={data}
+        adapter={adapter}
+      >
+        <Probe />
+        <DataGridToolbar showViews={false} />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export current page' }))
+
+    await waitFor(() => expect(adapter.createExport).toHaveBeenCalled())
+    const [, firstRequest] = (adapter.createExport as ReturnType<typeof vi.fn>).mock.calls[0]
+    expect(firstRequest).toMatchObject({
+      page: 1,
+      pageSize: 20,
+      search: null,
+      sorting: [],
+      filters: [],
+      allFiltered: false,
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Export ready: WeatherForecasts.csv',
+      ),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export all filtered' }))
+    await waitFor(() => expect(adapter.createExport).toHaveBeenCalledTimes(2))
+    const [, secondRequest] = (adapter.createExport as ReturnType<typeof vi.fn>).mock.calls[1]
+    expect(secondRequest).toMatchObject({ allFiltered: true })
+  })
+
+  it('virtualizes rows only when the threshold is reached', () => {
+    const manyRows = Array.from({ length: 50 }, (_, index) => ({
+      Id: index + 1,
+      Summary: `Row ${index + 1}`,
+      Date: '2026-12-20',
+    }))
+    const largeData: GridDataResponse = {
+      ...data,
+      items: manyRows,
+      totalCount: manyRows.length,
+    }
+
+    const { unmount } = renderWithClient(
+      <DataGrid definition={definition} data={largeData} virtualizeThreshold={10} />,
+    )
+    const virtualizedRows = screen.getAllByLabelText(/^Select row /)
+    expect(virtualizedRows.length).toBeGreaterThan(0)
+    expect(virtualizedRows.length).toBeLessThan(50)
+    unmount()
+
+    renderWithClient(
+      <DataGrid definition={definition} data={largeData} virtualizeThreshold={100} />,
+    )
+    expect(screen.getAllByLabelText(/^Select row /)).toHaveLength(50)
+  })
+})

@@ -8,4 +8,6 @@ export const gridQueryKeys = {
   preferences: (tableKey: string) => ['grids', tableKey, 'preferences'] as const,
   views: (tableKey: string) => ['grids', tableKey, 'views'] as const,
   view: (tableKey: string, id: number) => ['grids', tableKey, 'views', id] as const,
+  exportStatus: (tableKey: string, requestId: string) =>
+    ['grids', tableKey, 'exports', requestId] as const,
 }

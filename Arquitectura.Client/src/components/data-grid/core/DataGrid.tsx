@@ -13,10 +13,14 @@ export interface DataGridProps<TData extends GridRow = GridRow>
   showToolbar?: boolean
   showFilters?: boolean
   showPagination?: boolean
+  showViews?: boolean
+  showExport?: boolean
+  bulkActions?: ReactNode | ((selection: { rowIds: string[]; count: number }) => ReactNode)
   footer?: ReactNode
   emptyTitle?: string
   emptyDescription?: string
   emptyAction?: ReactNode
+  virtualizeThreshold?: number
 }
 
 export function DataGrid<TData extends GridRow = GridRow>({
@@ -27,10 +31,14 @@ export function DataGrid<TData extends GridRow = GridRow>({
   showToolbar,
   showFilters,
   showPagination,
+  showViews,
+  showExport,
+  bulkActions,
   footer,
   emptyTitle,
   emptyDescription,
   emptyAction,
+  virtualizeThreshold,
   ...options
 }: DataGridProps<TData>) {
   const grid = useDataGrid<TData>(options)
@@ -45,10 +53,14 @@ export function DataGrid<TData extends GridRow = GridRow>({
             showToolbar={showToolbar}
             showFilters={showFilters}
             showPagination={showPagination}
+            showViews={showViews}
+            showExport={showExport}
+            bulkActions={bulkActions}
             footer={footer}
             emptyTitle={emptyTitle}
             emptyDescription={emptyDescription}
             emptyAction={emptyAction}
+            virtualizeThreshold={virtualizeThreshold}
           />
         )}
       </div>

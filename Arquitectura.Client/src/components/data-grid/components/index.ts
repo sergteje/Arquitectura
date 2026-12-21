@@ -10,11 +10,15 @@ export {
   type DataGridFiltersProps,
   type FilterValueResult,
 } from './filters'
+export { DataGridExportMenu, type DataGridExportMenuProps } from './export'
 export { DataGridLayout, type DataGridLayoutProps } from './layout'
 export { DataGridPagination, type DataGridPaginationProps } from './pagination'
 export {
+  DataGridBulkActions,
   DataGridSelectionBar,
   SelectionCheckbox,
+  type DataGridBulkActionsProps,
+  type DataGridBulkSelection,
   type DataGridSelectionBarProps,
   type SelectionCheckboxProps,
 } from './selection'
@@ -27,12 +31,14 @@ export {
   type DataGridLoadingStateProps,
 } from './states'
 export {
+  ColumnResizer,
   DataGridBody,
   DataGridCell,
   DataGridFooter,
   DataGridHeader,
   DataGridRow,
   DataGridTable,
+  type ColumnResizerProps,
   type DataGridBodyProps,
   type DataGridCellProps,
   type DataGridFooterProps,
@@ -50,3 +56,4 @@ export {
   type DataGridSearchProps,
   type DataGridToolbarProps,
 } from './toolbar'
+export { DataGridViewMenu, type DataGridViewMenuProps } from './views'
