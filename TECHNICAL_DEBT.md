@@ -13,18 +13,13 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
 - **Fix**: optionally add a one-off background migration that rehashes known credentials, or force a
   password reset for dormant accounts.
 
-### 2. `RedisCacheService` uses Newtonsoft.Json
-- **Where**: `BuildingBlocks/BuildingBlocks.Infrastructure/Caching/RedisCacheService.cs`.
-- **Impact**: an extra serializer dependency alongside `System.Text.Json`.
-- **Fix**: migrate to `System.Text.Json` and drop the Newtonsoft reference once no other code needs it.
-
-### 3. `DatabaseHealthCheck` hardcodes the Weather table
+### 2. `DatabaseHealthCheck` hardcodes the Weather table
 - **Where**: `Arquitectura.Host/Web/HealthChecks/DatabaseHealthCheck.cs`.
 - **Impact**: a database check coupled to one module's table.
 - **Fix**: replace with a generic `SELECT 1` connectivity check (the existing `SqlServerHealthCheck`
   already covers this), or move the table-specific check into the Weather module.
 
-### 4. Health endpoints are public
+### 3. Health endpoints are public
 - **Where**: `Arquitectura.ServiceDefaults/Extensions.cs`.
 - **Impact**: `/health` and `/alive` are anonymous in every environment. They expose only the aggregate
   status, never check details, but are reachable.
@@ -32,6 +27,11 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
 
 ## Resolved
 
+- **`RedisCacheService` used Newtonsoft.Json** — `RedisCacheService` now serializes with
+  `System.Text.Json` and no project references `Newtonsoft.Json` directly. `Hangfire.Core` still
+  requires it transitively, so it stays centrally pinned at `13.0.4` to keep the NU1903 advisory
+  closed. Cached payloads keep the same JSON shape (`WeatherForecastDto`, `PaginatedResponse<T>`).
+  Pinned by `Arquitectura.Tests/Caching/RedisCacheServiceTests.cs`.
 - **Unhandled exception details exposed to clients** — `GlobalExceptionHandler` answered
   `exception.Message` in the `detail` of every problem response. The 500 fallback now returns
   `An unexpected error occurred.`; the message still reaches the log through `LogError(exception, ...)`.

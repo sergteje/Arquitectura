@@ -1,7 +1,7 @@
 using System.Text;
+using System.Text.Json;
 using BuildingBlocks.Abstractions.Caching;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
 using StackExchange.Redis;
 
 namespace BuildingBlocks.Infrastructure.Caching;
@@ -27,7 +27,7 @@ public sealed class RedisCacheService(
             var value = await redis.GetDatabase().StringGetAsync(key);
 
             return value.HasValue
-                ? JsonConvert.DeserializeObject<T>(value.ToString())
+                ? JsonSerializer.Deserialize<T>(value.ToString())
                 : default;
         }
         catch (Exception exception)
@@ -46,7 +46,7 @@ public sealed class RedisCacheService(
     {
         try
         {
-            var payload = JsonConvert.SerializeObject(value);
+            var payload = JsonSerializer.Serialize(value);
             await redis.GetDatabase().StringSetAsync(key, payload, expiration ?? DefaultExpiration);
         }
         catch (Exception exception)
