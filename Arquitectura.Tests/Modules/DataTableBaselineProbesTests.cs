@@ -95,7 +95,7 @@ public class DataTableBaselineProbesTests
 
         context.Response.StatusCode.Should().Be(404);
         context.Response.Body.Position = 0;
-        var body = await new StreamReader(context.Response.Body).ReadToEndAsync();
+        var body = await new StreamReader(context.Response.Body).ReadToEndAsync(Token);
         body.Should().Contain("\"code\":\"TABLE_NOT_FOUND\"");
         body.Should().Contain("\"status\":404");
         body.Should().Contain("Table 'Users' not found");
