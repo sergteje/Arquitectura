@@ -15,7 +15,7 @@ import { useCreateForecast, useUpdateForecast } from '@/services/weatherApi'
 import type { WeatherForecast, CreateForecastRequest } from '@/services/weatherApi'
 import { Loader2, Calendar, Thermometer, Cloud } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme'
 
 const forecastSchema = z.object({
   date: z.string().min(1, 'Date is required'),

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Edit2, Trash2, Thermometer, Cloud, Wind, Sun } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { DeleteDialog, PageHeader, StatsGrid } from '@/components/common'
 import {
