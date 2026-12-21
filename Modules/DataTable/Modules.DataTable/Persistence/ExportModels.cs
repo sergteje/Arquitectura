@@ -52,4 +52,5 @@ public sealed record ExportRequestRecord(
     string? FilePath,
     string? ErrorMessage,
     DateTime? CreatedAt,
-    DateTime? CompletedAt);
+    DateTime? CompletedAt,
+    DateTime? ExpiresAt = null);

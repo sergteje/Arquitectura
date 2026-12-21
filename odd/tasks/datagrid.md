@@ -678,3 +678,14 @@ and usage examples. No slice is done until its gates pass.
   Risk: none (documentation + test-runner stabilization). Plain RDD assess over open slice (base
   `6154915`): medium/`under_budget`, `review_due: false`; reviewed boundary did not advance. All T1–T13
   tasks are done.
+- **L31** — Optional export advisories implemented after user request: seed enables `AllowExport` for
+  `WeatherForecasts`; export status returns `downloadUrl` only for completed, non-expired requests;
+  added `GET /api/datatable/exports/{requestId}/download` (owner-only, streams CSV from configured
+  export directory through `ExportFileStorage` with path containment and file-name sanitization;
+  409 `EXPORT_NOT_READY`, 404 `EXPORT_NOT_FOUND`); added idempotent migration
+  `Arquitectura.Database/Migrations/20261221_ExportRequests_ExtendedColumns.sql`; frontend adapter
+  `downloadExport` plus Download CSV button in `DataGridExportMenu`; updated `ENDPOINT_INVENTORY.md`
+  and `docs/datagrid.md`. Checks: `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings/0 errors,
+  `dotnet test` 386/386, `npm run build` OK, `npm run lint` clean, `npm run test:run` 74/74.
+  Risk: item 2 (owner-only file download route with path containment) and item 3 (new public HTTP
+  endpoint documented in `ENDPOINT_INVENTORY.md`).

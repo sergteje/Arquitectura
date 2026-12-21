@@ -117,4 +117,9 @@ public static partial class DataTableErrors
     /// <returns>A not-found error.</returns>
     [ErrorFactory("EXPORT_NOT_FOUND", ErrorType.NotFound, "Export request not found.")]
     public static partial Error ExportNotFound();
+
+    /// <summary>The export request is not completed yet.</summary>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("EXPORT_NOT_READY", ErrorType.Conflict, "The export is not ready yet.")]
+    public static partial Error ExportNotReady();
 }

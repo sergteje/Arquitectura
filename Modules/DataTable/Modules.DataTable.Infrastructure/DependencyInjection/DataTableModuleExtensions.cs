@@ -39,6 +39,7 @@ public static class DataTableModuleExtensions
         services.AddScoped<IGridDataProvider, WeatherForecastGridDataProvider>();
         services.AddScoped<IGridDataProviderRegistry, GridDataProviderRegistry>();
         services.AddScoped<IDataTableRepository, DataTableRepository>();
+        services.AddScoped<IExportFileStorage, ExportFileStorage>();
         services.AddScoped<IExportJobQueue, HangfireExportJobQueue>();
         services.AddScoped<DataTableExportJob>();
 

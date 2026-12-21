@@ -19,7 +19,9 @@ requests; the frontend never adds columns the server did not send.
   Views are user-scoped; `isShared: true` is rejected in the MVP.
 - **Export**: `POST /api/datatable/{tableKey}/export` creates an export request through stored
   procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
-  whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status.
+  whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
+  `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the CSV for
+  the owner. The `WeatherForecasts` seed enables `AllowExport`.
 - **SQL**: all DataTable persistence uses stored procedures; see `ENDPOINT_INVENTORY.md` for the frozen
   HTTP contract and `odd/tasks/datagrid.md` for the complete adapted specification.
 
@@ -187,12 +189,11 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 
 ## Known limitations (MVP)
 
-- The seed sets `AllowExport = 0`, so export returns `400 EXPORT_NOT_SUPPORTED` until the table
-  capability is enabled.
-- Export status currently returns `downloadUrl: null`; a file download endpoint is not part of this
-  slice.
 - Shared views (`isShared: true`) are rejected; views are personal per user and table.
 - Advanced features (grouping, aggregation, inline editing, tree rows, expandable rows, nested filter
   groups) are architectural placeholders only.
-- `ExportRequests` schema changes assume a fresh database publish; add a migration script before
-  upgrading an existing database that already has the table.
+- Export files expire after one day and are streamed from the configured local export directory; a
+  distributed object-storage backend is a later enhancement.
+- Existing databases created before T7 must run
+  `Arquitectura.Database/Migrations/20261221_ExportRequests_ExtendedColumns.sql` before publishing the
+  updated SQL project (the script is idempotent).

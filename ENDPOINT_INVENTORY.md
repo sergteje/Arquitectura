@@ -28,6 +28,7 @@ status must not change without updating this document and the frontend.
 | POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
+| GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` file |
 | GET | `/health` | anonymous | — | 200 (all environments) |
 | GET | `/alive` | anonymous | — | 200 (all environments) |
 | GET | `/openapi/v1.json` | anonymous | — | 200 OpenAPI document |
@@ -86,8 +87,10 @@ Notes:
   Hangfire CSV job that streams the selected page or the whole filtered set. The legacy shape maps the
   object filters with the same operator rules as the legacy data shape (`contains` for string columns,
   `equals` otherwise) and exports the whole filtered set using the table's default page size. The status endpoint is
-  user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; missing or
-  foreign requests answer 404 `EXPORT_NOT_FOUND`.
+  user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; completed
+  non-expired exports expose `downloadUrl` pointing to the owner-only download endpoint, which streams the
+  CSV from the configured export directory. Incomplete requests answer 409 `EXPORT_NOT_READY`; missing,
+  foreign, expired or unavailable files answer 404 `EXPORT_NOT_FOUND`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

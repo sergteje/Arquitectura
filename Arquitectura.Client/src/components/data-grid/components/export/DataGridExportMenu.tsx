@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import type { DataTableRestAdapter } from '../../adapters/rest/dataTableRestAdapter'
+import {
+  dataTableRestAdapter,
+  type DataTableRestAdapter,
+} from '../../adapters/rest/dataTableRestAdapter'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { useCreateGridExport, useGridExportStatus } from '../../hooks'
 
@@ -23,6 +26,7 @@ export function DataGridExportMenu({
   const [open, setOpen] = useState(false)
   const [requestId, setRequestId] = useState('')
   const [createError, setCreateError] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
   const statusQuery = useGridExportStatus(tableKey, requestId, { adapter })
 
   if (!grid.definition?.capabilities.export) {
@@ -43,6 +47,28 @@ export function DataGridExportMenu({
         },
       },
     )
+  }
+
+  const downloadFile = () => {
+    if (!requestId) return
+    setCreateError(null)
+    setDownloading(true)
+    void (adapter ?? dataTableRestAdapter)
+      .downloadExport(requestId)
+      .then((blob) => {
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = statusQuery.data?.fileName ?? 'export.csv'
+        document.body.appendChild(anchor)
+        anchor.click()
+        anchor.remove()
+        URL.revokeObjectURL(url)
+      })
+      .catch((error: unknown) => {
+        setCreateError(error instanceof Error ? error.message : 'Download failed')
+      })
+      .finally(() => setDownloading(false))
   }
 
   const status = statusQuery.data
@@ -102,6 +128,17 @@ export function DataGridExportMenu({
         <span role="status" className="text-xs text-muted-foreground">
           {statusMessage}
         </span>
+      )}
+      {status?.status === 'Completed' && status.downloadUrl && requestId && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={downloadFile}
+          disabled={downloading}
+        >
+          Download CSV
+        </Button>
       )}
     </div>
   )

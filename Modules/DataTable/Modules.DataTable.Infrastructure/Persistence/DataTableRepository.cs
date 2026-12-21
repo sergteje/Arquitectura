@@ -523,7 +523,8 @@ public sealed class DataTableRepository(
             FilePath: (string?)row.FilePath,
             ErrorMessage: (string?)row.ErrorMessage,
             CreatedAt: (DateTime?)row.CreatedAt,
-            CompletedAt: (DateTime?)row.CompletedAt);
+            CompletedAt: (DateTime?)row.CompletedAt,
+            ExpiresAt: (DateTime?)row.ExpiresAt);
 
     private static DataTableViewDto MapView(dynamic row)
     {

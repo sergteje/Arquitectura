@@ -103,6 +103,39 @@ export class DataTableRestAdapter {
     return (await response.json()) as T
   }
 
+  private async requestBlob(
+    path: string,
+    fallbackMessage: string,
+    init: RequestInit = {},
+  ): Promise<Blob> {
+    const headers = new Headers(init.headers)
+    const accessToken = this.getAccessToken()
+    if (accessToken && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${accessToken}`)
+    }
+
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...init,
+      headers,
+    })
+
+    if (!response.ok) {
+      let problem: ProblemDetails | null = null
+      if (isJsonResponse(response)) {
+        problem = (await response.json().catch(() => null)) as ProblemDetails | null
+      }
+
+      throw new GridApiError(problemMessage(problem, fallbackMessage), {
+        status: response.status,
+        code: problem?.code ?? null,
+        errors: problem?.errors ?? null,
+        problem,
+      })
+    }
+
+    return response.blob()
+  }
+
   private tablePath(tableKey: string, suffix: string): string {
     return `/api/datatable/${encodeURIComponent(tableKey)}${suffix}`
   }
@@ -256,6 +289,14 @@ export class DataTableRestAdapter {
     return this.request<GridExportStatus>(
       `/api/datatable/exports/${encodeURIComponent(requestId)}`,
       'Failed to fetch export status',
+      { method: 'GET', signal: options?.signal },
+    )
+  }
+
+  downloadExport(requestId: string, options?: GridRequestOptions): Promise<Blob> {
+    return this.requestBlob(
+      `/api/datatable/exports/${encodeURIComponent(requestId)}/download`,
+      'Failed to download export',
       { method: 'GET', signal: options?.signal },
     )
   }

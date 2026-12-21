@@ -74,6 +74,16 @@ public class DataTableExportEndpointProbeTests : IClassFixture<DataTableExportEn
     }
 
     [Fact]
+    public async Task GetExportDownload_RequiresAuthentication()
+    {
+        var response = await _client.GetAsync(
+            "/api/datatable/exports/11111111-1111-1111-1111-111111111111/download",
+            Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task PostExport_UnregisteredTable_Returns404TableNotFound()
     {
         var response = await _client.SendAsync(

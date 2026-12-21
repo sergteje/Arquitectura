@@ -240,6 +240,26 @@ public static class DataTableEndpoints
             .Produces<DataTableExportStatusDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapGet("/exports/{requestId:guid}/download", async (
+                Guid requestId,
+                ISender sender,
+                ICurrentUser currentUser,
+                CancellationToken cancellationToken) =>
+            await currentUser.UserIdResult.Match(
+                async userId =>
+                {
+                    var result = await sender.Send(
+                        new GetDataTableExportDownloadQuery(requestId, userId),
+                        cancellationToken);
+                    return result.Match<IResult>(
+                        download => Results.File(download.Content, download.ContentType, download.FileName),
+                        error => error.ToProblemHttpResult());
+                },
+                error => Task.FromResult(error.ToProblemHttpResult())))
+            .Produces(StatusCodes.Status200OK, contentType: "text/csv")
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         return app;
     }
 }

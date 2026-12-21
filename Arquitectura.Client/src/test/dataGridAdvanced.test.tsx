@@ -318,9 +318,10 @@ describe('DataGrid advanced controls', () => {
         requestId: 'req-1',
         status: 'Completed',
         fileName: 'WeatherForecasts.csv',
-        downloadUrl: null,
+        downloadUrl: '/api/datatable/exports/req-1/download',
         error: null,
       }),
+      downloadExport: vi.fn().mockResolvedValue(new Blob(['ID\n1\n'], { type: 'text/csv' })),
     } as unknown as DataTableRestAdapter
 
     renderWithClient(
@@ -353,6 +354,17 @@ describe('DataGrid advanced controls', () => {
         'Export ready: WeatherForecasts.csv',
       ),
     )
+
+    const createObjectUrl = vi.fn(() => 'blob:preview')
+    const revokeObjectUrl = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
+    await user.click(screen.getByRole('button', { name: 'Download CSV' }))
+    await waitFor(() =>
+      expect(adapter.downloadExport).toHaveBeenCalledWith('req-1'),
+    )
+    expect(createObjectUrl).toHaveBeenCalled()
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:preview')
 
     await user.click(screen.getByRole('button', { name: 'Export' }))
     await user.click(screen.getByRole('menuitem', { name: 'Export all filtered' }))

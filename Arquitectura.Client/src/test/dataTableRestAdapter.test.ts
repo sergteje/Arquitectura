@@ -198,6 +198,22 @@ describe('DataTableRestAdapter', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('http://api.test/api/datatable/exports/abc')
   })
 
+  it('downloads the export CSV with bearer auth', async () => {
+    const blob = new Blob(['ID\n1\n'], { type: 'text/csv' })
+    fetchMock.mockResolvedValue(new Response(blob, {
+      status: 200,
+      headers: { 'content-type': 'text/csv' },
+    }))
+
+    const result = await adapter().downloadExport('req-1')
+
+    expect(result).toBeInstanceOf(Blob)
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('http://api.test/api/datatable/exports/req-1/download')
+    expect(init.method).toBe('GET')
+    expect(new Headers(init.headers).get('Authorization')).toBe('Bearer token-1')
+  })
+
   it('maps problem details into GridApiError', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(

@@ -10,7 +10,7 @@ INSERT INTO dbo.TableDefinitions
      AllowSelection, AllowExport, IsActive)
 VALUES
     ('WeatherForecasts', N'Pronósticos del tiempo', N'Pronósticos registrados', 20, 100, 'comfortable', 1,
-     1, 1, 1, 1, 1, 1, 0, 1);
+     1, 1, 1, 1, 1, 1, 1, 1);
 
 DECLARE @WFTableId INT = (SELECT SCOPE_IDENTITY());
 

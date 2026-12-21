@@ -131,6 +131,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
+    <None Include="Migrations\20261221_ExportRequests_ExtendedColumns.sql" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Tables\TableDefinitions.sql">

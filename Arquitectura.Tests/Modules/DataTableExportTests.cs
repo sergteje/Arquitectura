@@ -510,7 +510,7 @@ public class DataTableExportTests
         status.RequestId.Should().Be(requestId);
         status.Status.Should().Be("Completed");
         status.FileName.Should().Be("WeatherForecasts.csv");
-        status.DownloadUrl.Should().BeNull();
+        status.DownloadUrl.Should().Be($"/api/datatable/exports/{requestId}/download");
         status.Error.Should().BeNull();
 
         repository.Setup(x => x.GetExportRequestAsync(7, Guid.Empty, It.IsAny<CancellationToken>()))
@@ -519,6 +519,139 @@ public class DataTableExportTests
         var error = missing.ShouldFail();
         error.Error.Code.Should().Be("EXPORT_NOT_FOUND");
         ResultStatus.Map(error.Error).Should().Be(404);
+    }
+
+    [Fact]
+    public async Task ExportStatus_WhenIncompleteOrExpired_HasNoDownloadUrl()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Processing")));
+        var handler = new GetDataTableExportStatusQueryHandler(repository.Object);
+        (await handler.Handle(new GetDataTableExportStatusQuery(requestId, 7), Token))
+            .ShouldSucceed().DownloadUrl.Should().BeNull();
+
+        var expiredId = Guid.NewGuid();
+        repository.Setup(x => x.GetExportRequestAsync(7, expiredId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(expiredId, status: "Completed") with
+            {
+                FileName = "expired.csv",
+                FilePath = "/tmp/expired.csv",
+                ExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+            }));
+        (await handler.Handle(new GetDataTableExportStatusQuery(expiredId, 7), Token))
+            .ShouldSucceed().DownloadUrl.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExportDownload_HandlerCases()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        var storage = new Mock<IExportFileStorage>();
+        var handler = new GetDataTableExportDownloadQueryHandler(repository.Object, storage.Object);
+
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Pending")));
+        var notReady = await handler.Handle(new GetDataTableExportDownloadQuery(requestId, 7), Token);
+        notReady.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_READY");
+        ResultStatus.Map(notReady.ShouldFail().Error).Should().Be(409);
+
+        var expiredId = Guid.NewGuid();
+        repository.Setup(x => x.GetExportRequestAsync(7, expiredId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(expiredId, status: "Completed") with
+            {
+                FilePath = "/tmp/expired.csv",
+                FileName = "expired.csv",
+                ExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+            }));
+        var expired = await handler.Handle(new GetDataTableExportDownloadQuery(expiredId, 7), Token);
+        expired.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
+
+        var missingFileId = Guid.NewGuid();
+        repository.Setup(x => x.GetExportRequestAsync(7, missingFileId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(missingFileId, status: "Completed") with
+            {
+                FilePath = "/tmp/missing.csv",
+                FileName = "missing.csv"
+            }));
+        storage.Setup(x => x.OpenReadAsync("/tmp/missing.csv", "missing.csv", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DataTableExportDownload?)null);
+        var missingFile = await handler.Handle(new GetDataTableExportDownloadQuery(missingFileId, 7), Token);
+        missingFile.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
+
+        var completedId = Guid.NewGuid();
+        repository.Setup(x => x.GetExportRequestAsync(7, completedId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(completedId, status: "Completed") with
+            {
+                FilePath = "/tmp/WeatherForecasts.csv",
+                FileName = "WeatherForecasts.csv"
+            }));
+        await using var content = new MemoryStream("ID\n1\n"u8.ToArray());
+        storage.Setup(x => x.OpenReadAsync("/tmp/WeatherForecasts.csv", "WeatherForecasts.csv", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DataTableExportDownload(content, "WeatherForecasts.csv", "text/csv"));
+        var download = await handler.Handle(new GetDataTableExportDownloadQuery(completedId, 7), Token);
+        var file = download.ShouldSucceed();
+        file.FileName.Should().Be("WeatherForecasts.csv");
+        file.ContentType.Should().Be("text/csv");
+        file.Content.Should().BeSameAs(content);
+
+        repository.Setup(x => x.GetExportRequestAsync(7, Guid.Empty, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Failure(DataTableErrors.ExportNotFound()));
+        var missingRequest = await handler.Handle(new GetDataTableExportDownloadQuery(Guid.Empty, 7), Token);
+        missingRequest.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
+    }
+
+    [Fact]
+    public async Task ExportDownloadValidator_RequiresRequestId()
+    {
+        var validator = new GetDataTableExportDownloadQueryValidator();
+        validator.TestValidate(new GetDataTableExportDownloadQuery(Guid.Empty, 1))
+            .ShouldHaveValidationErrorFor(x => x.RequestId);
+        validator.TestValidate(new GetDataTableExportDownloadQuery(Guid.NewGuid(), 1))
+            .IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExportFileStorage_ValidatesPathAndSanitizesFileName()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "storage-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var insidePath = Path.Combine(tempDir, "export.csv");
+            await File.WriteAllTextAsync(insidePath, "ID\n1\n", Token);
+            var outsideDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "outside-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(outsideDir);
+            var outsidePath = Path.Combine(outsideDir, "secret.csv");
+            await File.WriteAllTextAsync(outsidePath, "secret", Token);
+
+            var storage = new ExportFileStorage(
+                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                new RecordingLogger<ExportFileStorage>());
+
+            var download = await storage.OpenReadAsync(insidePath, "bad\u0001name.csv", Token);
+            download.Should().NotBeNull();
+            download!.FileName.Should().Be("badname.csv");
+            using (var reader = new StreamReader(download.Content))
+            {
+                (await reader.ReadToEndAsync(Token)).Should().Contain("ID");
+            }
+            await download.Content.DisposeAsync();
+
+            (await storage.OpenReadAsync(outsidePath, "secret.csv", Token)).Should().BeNull();
+            (await storage.OpenReadAsync(Path.Combine(tempDir, "missing.csv"), "missing.csv", Token)).Should().BeNull();
+            (await storage.OpenReadAsync(null, "missing.csv", Token)).Should().BeNull();
+            Directory.Delete(outsideDir, recursive: true);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 
     [Fact]

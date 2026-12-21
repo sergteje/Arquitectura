@@ -22,6 +22,12 @@ public record GetDataTableDefinitionQuery(string TableKey) : IQuery<DataTableDef
 public record GetDataTableExportStatusQuery(Guid RequestId, int UserId)
     : IQuery<DataTableExportStatusDto>;
 
+/// <summary>Reads the downloadable CSV of a completed export request owned by the user.</summary>
+/// <param name="RequestId">The export request identifier.</param>
+/// <param name="UserId">The authenticated user identifier.</param>
+public record GetDataTableExportDownloadQuery(Guid RequestId, int UserId)
+    : IQuery<DataTableExportDownload>;
+
 /// <summary>Reads one user's stored preferences for a table.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>

@@ -132,3 +132,9 @@ public class DataTableExportStatusDto
     /// <summary>Gets or sets the failure message when the export failed.</summary>
     public string? Error { get; init; }
 }
+
+/// <summary>Downloadable CSV produced by a completed export request.</summary>
+/// <param name="Content">The file content stream.</param>
+/// <param name="FileName">The download file name.</param>
+/// <param name="ContentType">The response content type.</param>
+public sealed record DataTableExportDownload(Stream Content, string FileName, string ContentType);

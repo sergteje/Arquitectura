@@ -392,6 +392,16 @@ public sealed class GetDataTableExportStatusQueryValidator : AbstractValidator<G
     }
 }
 
+/// <summary>Validates <see cref="GetDataTableExportDownloadQuery"/>.</summary>
+public sealed class GetDataTableExportDownloadQueryValidator : AbstractValidator<GetDataTableExportDownloadQuery>
+{
+    /// <summary>Initializes the validator.</summary>
+    public GetDataTableExportDownloadQueryValidator()
+    {
+        RuleFor(x => x.RequestId).NotEmpty().WithMessage("RequestId is required");
+    }
+}
+
 /// <summary>Validates <see cref="SetDefaultDataTableViewCommand"/>.</summary>
 public sealed class SetDefaultDataTableViewCommandValidator : AbstractValidator<SetDefaultDataTableViewCommand>
 {
