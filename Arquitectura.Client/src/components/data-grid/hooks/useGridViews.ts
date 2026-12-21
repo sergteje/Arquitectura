@@ -4,7 +4,7 @@ import type {
   GridView,
   SaveGridViewRequest,
 } from '../types/grid'
-import { resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export interface UpdateGridViewVariables {
   id: number
@@ -18,8 +18,7 @@ export function useGridViews(tableKey: string, options?: GridHookOptions) {
     queryKey: gridQueryKeys.views(tableKey),
     queryFn: ({ signal }) => adapter.listViews(tableKey, { signal }),
     enabled: (options?.enabled ?? true) && tableKey.trim() !== '',
-    staleTime: options?.staleTime,
-    retry: options?.retry,
+    ...gridQueryOptions(options),
   })
 }
 
@@ -30,8 +29,7 @@ export function useGridView(tableKey: string, id: number, options?: GridHookOpti
     queryKey: gridQueryKeys.view(tableKey, id),
     queryFn: ({ signal }) => adapter.getView(tableKey, id, { signal }),
     enabled: (options?.enabled ?? true) && tableKey.trim() !== '' && id > 0,
-    staleTime: options?.staleTime,
-    retry: options?.retry,
+    ...gridQueryOptions(options),
   })
 }
 

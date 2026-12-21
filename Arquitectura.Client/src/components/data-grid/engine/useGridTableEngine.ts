@@ -19,6 +19,7 @@ export interface UseGridTableEngineOptions<TData extends GridRow = GridRow> {
   visual: GridVisualState
   selection: GridSelectionState
   rowIdKey?: string
+  rowIdResolver?: (row: TData, index: number) => string
   onSortingChange?: (sorting: GridSortEntry[]) => void
   onPaginationChange?: (pagination: GridPagination) => void
   onRowSelectionChange?: (selection: GridRowSelectionState) => void
@@ -42,6 +43,7 @@ export function useGridTableEngine<TData extends GridRow = GridRow>(
     visual,
     selection,
     rowIdKey = 'Id',
+    rowIdResolver,
     onSortingChange,
     onPaginationChange,
     onRowSelectionChange,
@@ -55,7 +57,10 @@ export function useGridTableEngine<TData extends GridRow = GridRow>(
     () => (definition ? createTanStackColumns<TData>(definition) : []),
     [definition],
   )
-  const getRowId = useMemo(() => createRowIdGetter(rowIdKey), [rowIdKey])
+  const getRowId = useMemo(
+    () => rowIdResolver ?? createRowIdGetter(rowIdKey),
+    [rowIdResolver, rowIdKey],
+  )
 
   return useTable<GridTableFeatures, TData>(
     {

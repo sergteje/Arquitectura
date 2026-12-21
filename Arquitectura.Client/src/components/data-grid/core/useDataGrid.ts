@@ -1,5 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
-import type { GridDataResponse, GridDefinition, GridFilterEntry, GridRow, GridSortEntry, GridView } from '../types/grid'
+import type {
+  GridDataResponse,
+  GridDefinition,
+  GridFilterEntry,
+  GridRow,
+  GridRowSelectionState,
+  GridSortEntry,
+  GridView,
+} from '../types/grid'
 import type { DataTableRestAdapter } from '../adapters/rest/dataTableRestAdapter'
 import { defaultRendererRegistry, type RendererRegistry } from '../renderers'
 import { useGridData, useGridDefinition, useGridPreferences } from '../hooks'
@@ -60,6 +68,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   isLoading: boolean
   isFetching: boolean
   error: Error | null
+  refetch: () => void
   selectedRowIds: string[]
   selectedRowCount: number
   setPage: (page: number) => void
@@ -81,6 +90,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   setDensity: (density: GridVisualState['density']) => void
   toggleRowSelection: (rowId: string) => void
   setRowSelected: (rowId: string, selected: boolean) => void
+  setRowSelectionState: (rowSelection: GridRowSelectionState) => void
   selectPageRows: (selected: boolean) => void
   clearSelection: () => void
   getRowId: (row: TData, index: number) => string
@@ -448,6 +458,10 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     }))
   }, [])
 
+  const setRowSelectionState = useCallback((rowSelection: GridRowSelectionState) => {
+    setSelection({ rowSelection: { ...rowSelection } })
+  }, [])
+
   const selectPageRows = useCallback(
     (selected: boolean) => {
       const items = resolvedData?.items ?? []
@@ -591,6 +605,28 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     definitionQuery.isFetching || preferencesQuery.isFetching || dataQuery.isFetching
   const error = definitionQuery.error ?? preferencesQuery.error ?? dataQuery.error ?? null
 
+  const refetchDefinition = definitionQuery.refetch
+  const refetchPreferences = preferencesQuery.refetch
+  const refetchData = dataQuery.refetch
+  const refetch = useCallback(() => {
+    if (shouldLoadDefinition) {
+      void refetchDefinition()
+    }
+    if (shouldLoadPreferences) {
+      void refetchPreferences()
+    }
+    if (shouldLoadData) {
+      void refetchData()
+    }
+  }, [
+    refetchData,
+    refetchDefinition,
+    refetchPreferences,
+    shouldLoadData,
+    shouldLoadDefinition,
+    shouldLoadPreferences,
+  ])
+
   return {
     definition: resolvedDefinition,
     data: resolvedData,
@@ -605,6 +641,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     isLoading,
     isFetching,
     error,
+    refetch,
     selectedRowIds,
     selectedRowCount,
     setPage,
@@ -626,6 +663,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     setDensity,
     toggleRowSelection,
     setRowSelected,
+    setRowSelectionState,
     selectPageRows,
     clearSelection,
     getRowId,

@@ -1,0 +1,82 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { useDataGridContext } from '../../core/DataGridContext'
+
+export interface DataGridPaginationProps {
+  className?: string
+  pageSizeOptions?: number[]
+}
+
+export function DataGridPagination({
+  className,
+  pageSizeOptions = [10, 20, 50, 100],
+}: DataGridPaginationProps) {
+  const grid = useDataGridContext()
+  const data = grid.data
+
+  if (!data) {
+    return null
+  }
+
+  const maxPageSize = grid.definition?.maxPageSize ?? Math.max(...pageSizeOptions)
+  const sizes = Array.from(
+    new Set([
+      ...pageSizeOptions.filter((size) => size <= maxPageSize),
+      ...(grid.definition?.defaultPageSize ? [grid.definition.defaultPageSize] : []),
+      data.pageSize,
+    ]),
+  ).sort((left, right) => left - right)
+  const totalPages = Math.max(1, data.totalPages)
+
+  return (
+    <nav
+      aria-label="Pagination"
+      className={cn('flex flex-wrap items-center justify-between gap-2 text-sm', className)}
+    >
+      <span className="text-muted-foreground">{data.totalCount} rows</span>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Previous page"
+          disabled={!data.hasPreviousPage || grid.query.page <= 1}
+          onClick={() => grid.setPage(grid.query.page - 1)}
+        >
+          <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
+          Previous
+        </Button>
+        <span aria-live="polite">
+          Page {grid.query.page} of {totalPages}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Next page"
+          disabled={!data.hasNextPage}
+          onClick={() => grid.setPage(grid.query.page + 1)}
+        >
+          Next
+          <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
+      <label className="inline-flex items-center gap-2">
+        <span className="text-muted-foreground">Rows per page</span>
+        <select
+          aria-label="Rows per page"
+          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          value={data.pageSize}
+          onChange={(event) => grid.setPageSize(Number(event.target.value))}
+        >
+          {sizes.map((size) => (
+            <option key={size} value={size}>
+              {size}
+            </option>
+          ))}
+        </select>
+      </label>
+    </nav>
+  )
+}

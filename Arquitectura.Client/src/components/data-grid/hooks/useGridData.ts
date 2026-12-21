@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { gridQueryKeys } from '../adapters/query/gridQueryKeys'
 import type { GridDataResponse, GridQueryRequest, GridRow } from '../types/grid'
-import { resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export function useGridData<TData extends GridRow = GridRow>(
   tableKey: string,
@@ -15,7 +15,6 @@ export function useGridData<TData extends GridRow = GridRow>(
     queryFn: ({ signal }) => adapter.getData<TData>(tableKey, request, { signal }),
     enabled: (options?.enabled ?? true) && tableKey.trim() !== '',
     placeholderData: keepPreviousData,
-    staleTime: options?.staleTime,
-    retry: options?.retry,
+    ...gridQueryOptions(options),
   })
 }

@@ -4,7 +4,7 @@ import type {
   GridPreferences,
   GridPreferencesEnvelope,
 } from '../types/grid'
-import { resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export interface SaveGridPreferencesVariables {
   expectedRevision: number
@@ -19,8 +19,7 @@ export function useGridPreferences(tableKey: string, options?: GridHookOptions) 
     queryKey: gridQueryKeys.preferences(tableKey),
     queryFn: ({ signal }) => adapter.getPreferences(tableKey, { signal }),
     enabled: (options?.enabled ?? true) && tableKey.trim() !== '',
-    staleTime: options?.staleTime,
-    retry: options?.retry,
+    ...gridQueryOptions(options),
   })
 }
 
