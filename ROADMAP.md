@@ -149,10 +149,11 @@ kept behind the shared abstraction?
 
 - **TypeScript 7.1.2**: blocked — `typescript-eslint` 8.76 declares the peer range
   `typescript >=4.8.4 <6.1.0`; revisit when `typescript-eslint` supports TypeScript 7.
-- **`@types/node` 26.6.12**: kept on 24.x because the runtime is Node 24.14; bump together with the
-  runtime major.
 - **OpenTelemetry 1.21.0-beta.1** (`Exporter.Prometheus.AspNetCore`, `Instrumentation.StackExchangeRedis`):
   no newer version is published on NuGet; the stable OpenTelemetry packages are on 1.22.0.
+
+Resolved on 2026-12-21: `@types/node` moved to 26.x together with the Node 26 runtime
+(`engines.node >= 26`, compose frontend `node:26-alpine`).
 
 
 

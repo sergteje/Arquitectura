@@ -33,7 +33,7 @@
 ### Prerequisites
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
-- [Node.js 20+](https://nodejs.org/)
+- [Node.js 26+](https://nodejs.org/)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop)
 
 ### Quick Start (Docker)
