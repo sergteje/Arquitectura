@@ -17,7 +17,7 @@ public class ModuleBoundaryTests
 
     private static readonly Assembly AuthContracts = typeof(global::Modules.Auth.Contracts.LoginCommand).Assembly;
     private static readonly Assembly WeatherContracts = typeof(global::Modules.Weather.Contracts.GetWeatherForecastQuery).Assembly;
-    private static readonly Assembly DataTableContracts = typeof(global::Modules.DataTable.Contracts.GetDataTableConfigQuery).Assembly;
+    private static readonly Assembly DataTableContracts = typeof(global::Modules.DataTable.Contracts.GetDataTableDefinitionQuery).Assembly;
     private static readonly Assembly AuthApi = typeof(global::Modules.Auth.Api.AuthEndpoints).Assembly;
     private static readonly Assembly WeatherApi = typeof(global::Modules.Weather.Api.WeatherEndpoints).Assembly;
     private static readonly Assembly DataTableApi = typeof(global::Modules.DataTable.Api.DataTableEndpoints).Assembly;

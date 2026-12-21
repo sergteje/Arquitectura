@@ -1,0 +1,199 @@
+# DataGrid
+
+The Arquitectura DataGrid is a backend-defined, composable React grid built on TanStack Table v9,
+TanStack Virtual, TanStack Query and the existing shadcn/ui primitives. The backend `Modules.DataTable`
+module owns table definitions, validation, data providers, preferences, personal views and export
+requests; the frontend never adds columns the server did not send.
+
+## Backend overview
+
+- **Definitions**: `GET /api/datatable` and `GET /api/datatable/{tableKey}/definition` return active
+  tables and column metadata (`allowedOperators`, `metadata`, capabilities, page size limits).
+- **Grid data**: `POST /api/datatable/{tableKey}/data` validates the S11 request against the definition
+  and delegates to the registered `IGridDataProvider` (`WeatherForecastGridDataProvider` is the first
+  implementation). Provider SQL lives in explicit stored procedures such as
+  `sp_WeatherForecast_GridData`; no client identifier is concatenated into SQL.
+- **Preferences**: `GET|PUT|DELETE /api/datatable/{tableKey}/preferences` store a versioned JSON
+  document with optimistic concurrency (`expectedRevision`, 409 `PREFERENCES_CONFLICT`).
+- **Personal views**: CRUD and `PUT /views/{id}/default` under `/api/datatable/{tableKey}/views`.
+  Views are user-scoped; `isShared: true` is rejected in the MVP.
+- **Export**: `POST /api/datatable/{tableKey}/export` creates an export request through stored
+  procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
+  whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
+  `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the CSV for
+  the owner. The `WeatherForecasts` seed enables `AllowExport`.
+- **SQL**: all DataTable persistence uses stored procedures; see `ENDPOINT_INVENTORY.md` for the frozen
+  HTTP contract and `odd/tasks/datagrid.md` for the complete adapted specification.
+
+## Frontend structure
+
+Everything public lives under `Arquitectura.Client/src/components/data-grid/` and is exported from
+`@/components/data-grid` (no TanStack Table types are exposed):
+
+| Folder | Responsibility |
+|--------|----------------|
+| `core/` | `DataGrid`, `DataGridProvider`, `DataGridContext`, `useDataGrid`, state types |
+| `engine/` | TanStack v9 feature set and column/sorting/filtering/pagination/selection wrappers, internal `useGridTableEngine` |
+| `components/` | table, toolbar, search, column menu, filters, pagination, selection, views, export, states, layout |
+| `adapters/rest/` | `DataTableRestAdapter` with `API_BASE`, bearer token from `useAuthStore`, RFC 9457 `GridApiError` |
+| `adapters/query/` | hierarchical `gridQueryKeys` |
+| `hooks/` | `useGridDefinition`, `useGridData`, preferences, views and export hooks |
+| `renderers/` | `RendererRegistry`, built-in renderers and default registry |
+| `persistence/` | local/IndexedDB/remote providers, caches, reconciliation, sync manager, BroadcastChannel |
+| `types/` | public DTO and state types |
+| `utils/` | formatting, value access and debounce helpers |
+
+## Usage modes
+
+### Declarative
+
+```tsx
+import { DataGrid } from '@/components/data-grid'
+
+export function ForecastsPage() {
+  return <DataGrid tableKey="WeatherForecasts" />
+}
+```
+
+`DataGrid` loads the definition, preferences and data through the hooks, renders the default
+toolbar/filters/table/pagination layout and applies persistence and renderer defaults. Pass `children`
+to compose your own layout inside the same `DataGridProvider` context.
+
+### Composable
+
+```tsx
+import {
+  DataGrid,
+  DataGridFilters,
+  DataGridPagination,
+  DataGridTable,
+  DataGridToolbar,
+  useDataGridContext,
+} from '@/components/data-grid'
+
+function ForecastsTable() {
+  const grid = useDataGridContext()
+  return (
+    <>
+      <DataGridToolbar />
+      <DataGridFilters />
+      <DataGridTable
+        actionsLabel="Actions"
+        rowActions={(row) => <button onClick={() => edit(row)}>Edit</button>}
+        emptyTitle="No forecasts found"
+      />
+      <DataGridPagination />
+      <span>{grid.data?.totalCount ?? 0} rows</span>
+    </>
+  )
+}
+
+export function Page() {
+  return (
+    <DataGrid tableKey="WeatherForecasts">
+      <ForecastsTable />
+    </DataGrid>
+  )
+}
+```
+
+### Headless
+
+```tsx
+import { useDataGrid } from '@/components/data-grid'
+
+const grid = useDataGrid({
+  tableKey: 'WeatherForecasts',
+  // or: definition, data, renderers, adapter, persistence
+})
+
+grid.query.page
+grid.queryRequest // request sent to POST /data (debounced search included)
+grid.setPage(2)
+grid.setFilters([{ id: 'Summary', operator: 'contains', value: 'sun' }])
+grid.applyView(view)
+```
+
+`useDataGrid` exposes query/visual/selection/view/sync state and setters:
+`setPage`, `setPageSize`, `setSearch`, `setSorting`, `toggleSort`, `setFilters`, `addFilter`,
+`updateFilter`, `removeFilter`, `clearFilters`, column visibility/order/size/pin setters,
+`setDensity`, selection helpers, `applyView`, `refetch` and `resetPreferences`. Filter, search,
+sorting and page-size changes reset the page to 1; search requests are debounced (250 ms by default).
+
+## Renderers
+
+`RendererRegistry` resolves semantic renderer ids from `column.renderer` to components and falls back to
+`text` for unknown ids. Built-ins: `text`, `number`, `currency`, `date`, `datetime`, `boolean`,
+`status`, `enum`. `status` reads `metadata.variants` (for example
+`{"variants":{"active":"success"}}`); `enum` and select filters read `metadata.options`.
+
+Override renderers globally or per column:
+
+```tsx
+import { createRendererRegistry } from '@/components/data-grid'
+import type { GridRendererProps } from '@/components/data-grid'
+
+function TemperatureRenderer({ value }: GridRendererProps) {
+  return <span>{Number(value).toFixed(1)} °C</span>
+}
+
+const renderers = createRendererRegistry({ number: TemperatureRenderer })
+  .registerColumn('TemperatureC', TemperatureRenderer)
+  .registerColumn('Summary', ({ value }) => <strong>{String(value ?? '')}</strong>)
+```
+
+Renderers receive `{ value, row, column, context }`; metadata is data only and never executed.
+Column-specific registrations take precedence over semantic renderer ids.
+
+## Persistence and synchronization
+
+Persistence is enabled by default when the user is authenticated and a table key is available; pass
+`persistence={false}` to disable it or an options object to customize providers, debounce, retries or
+the broadcast channel:
+
+```tsx
+<DataGrid
+  tableKey="WeatherForecasts"
+  persistence={{
+    userId: 7,
+    debounceMs: 800,
+    maxRetries: 3,
+    retryDelayMs: 300,
+  }}
+/>
+```
+
+- **Keys**: `datagrid:v1:{userId}:{tableKey}:definition` and
+  `datagrid:v1:{userId}:{tableKey}:preferences`; tokens and credentials are never stored.
+- **Providers**: `createLocalStorageProvider` is the default; `createIndexedDbProvider` is available
+  for larger caches; `GridRemotePersistenceProvider` maps preferences and views to the REST adapter.
+- **Cache-first load**: cached definition/preferences apply immediately while the remote definition and
+  preferences load in the background; the definition cache is refreshed from the remote definition.
+- **Reconciliation**: `reconcilePreferences` drops removed columns, adds new columns with defaults,
+  clamps widths and page size, filters invalid sorting and normalizes column order without discarding
+  the whole configuration.
+- **Writes and sync**: preference changes update memory and local storage immediately, mark
+  `sync.status = 'pending'`, and sync to the server after the debounce with bounded retries. A 409
+  `PREFERENCES_CONFLICT` refreshes the revision and retries; failures surface `sync.status = 'error'`
+  while local preferences keep working.
+- **Cross-tab**: `BroadcastChannel` propagates preference changes between tabs without re-broadcasting
+  received messages or loops.
+- **Reset**: `grid.resetPreferences()` clears local and remote preferences and emits a reset event.
+
+## WeatherList example
+
+`Arquitectura.Client/src/pages/WeatherList.tsx` is the first real consumer: it uses
+`<DataGrid tableKey="WeatherForecasts">` with per-column weather renderers (`Id`, `Date`,
+`TemperatureC`, `Summary`), computes stats from the current page, keeps create/edit/delete on the
+existing weather endpoints and hooks, and invalidates the grid data query after weather mutations.
+
+## Known limitations (MVP)
+
+- Shared views (`isShared: true`) are rejected; views are personal per user and table.
+- Advanced features (grouping, aggregation, inline editing, tree rows, expandable rows, nested filter
+  groups) are architectural placeholders only.
+- Export files expire after one day and are streamed from the configured local export directory; a
+  distributed object-storage backend is a later enhancement.
+- Existing databases created before T7 must run
+  `Arquitectura.Database/Migrations/20261221_ExportRequests_ExtendedColumns.sql` before publishing the
+  updated SQL project (the script is idempotent).

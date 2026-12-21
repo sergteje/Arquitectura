@@ -78,7 +78,7 @@ HTTP request
 
 ## Result pattern
 
-Results use **ResulTus 1.4.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
+Results use **ResulTus 1.5.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
 the business flow composes the single-error `Result<T>` tier and `ToRequestResult` crosses into the
 mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `Message` and an
 `ErrorType`, plus the structured `ValidationErrors` when the request failed validation.
@@ -136,11 +136,28 @@ round-trip through a serializer, so `QueryCachingExtensions.GetOrSetAsync` cache
 payload of a query. Cache invalidation is opt-in through `ICacheInvalidatingRequest`, which only the
 Weather write commands implement. The cache runs on the single shared Redis multiplexer.
 
+## DataTable module and DataGrid
+
+`Modules.DataTable` exposes active table definitions, definition-aware grid queries, versioned user
+preferences with optimistic concurrency, personal views and asynchronous CSV export. Data providers
+implement `IGridDataProvider` and execute explicit stored procedures (for example
+`sp_WeatherForecast_GridData`); the provider registry plus active definition is the data allow-list, and
+client identifiers are never concatenated into SQL. Legacy config/data projections and
+`sp_GetTableData` were retired once the React `DataGrid` replaced the presentational `DataTable`.
+
+The React DataGrid lives in `Arquitectura.Client/src/components/data-grid/`: `core/` owns the headless
+state/provider API, `engine/` wraps TanStack Table v9 with server-side sorting/filtering/pagination,
+`renderers/` maps backend renderer ids to components, `hooks/` wraps TanStack Query, and `persistence/`
+implements cache-first localStorage/IndexedDB caching, reconciliation and debounced remote sync with
+revision conflict handling and BroadcastChannel propagation. See [docs/datagrid.md](docs/datagrid.md).
+
 ## Background jobs
 
 Hangfire is configured in the Host only when a connection string is present. The Weather module
 contributes its recurring jobs through `AddWeatherModuleJobs()`; job registration is skipped when
-Hangfire is disabled so DI validation never fails in environments without a database.
+Hangfire is disabled so DI validation never fails in environments without a database. The DataTable
+module enqueues `DataTableExportJob` through `IExportJobQueue`/`HangfireExportJobQueue`; the job streams
+the selected page or filtered set to CSV and records its state through export stored procedures.
 
 ## Configuration
 

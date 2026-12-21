@@ -14,11 +14,21 @@ status must not change without updating this document and the frontend.
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |
 | PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto` |
 | DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204 |
-| GET | `/api/datatable/{tableKey}` | bearer | — | 200 `DataTableConfigResponseDto` |
-| POST | `/api/datatable/{tableKey}/config` | bearer | `SaveDataTableConfigRequestDto` | 204 |
-| DELETE | `/api/datatable/{tableKey}/config` | bearer | — | 204 |
-| GET | `/api/datatable/{tableKey}/data` | bearer | `?page&pageSize&sort&direction&filters` | 200 `DataResponseDto<Dictionary<string,object>>` |
+| GET | `/api/datatable` | bearer | — | 200 `List<DataTableDefinitionSummaryDto>` |
+| GET | `/api/datatable/{tableKey}/definition` | bearer | — | 200 `DataTableDefinitionDto` |
+| GET | `/api/datatable/{tableKey}/preferences` | bearer | — | 200 `DataTablePreferencesResponseDto` |
+| PUT | `/api/datatable/{tableKey}/preferences` | bearer | `SaveDataTablePreferencesRequestDto` | 200 `DataTablePreferencesResponseDto` |
+| DELETE | `/api/datatable/{tableKey}/preferences` | bearer | — | 204 |
+| GET | `/api/datatable/{tableKey}/views` | bearer | — | 200 `List<DataTableViewDto>` |
+| GET | `/api/datatable/{tableKey}/views/{id:int}` | bearer | — | 200 `DataTableViewDto` |
+| POST | `/api/datatable/{tableKey}/views` | bearer | `SaveDataTableViewRequestDto` | 201 `DataTableViewDto` |
+| PUT | `/api/datatable/{tableKey}/views/{id:int}` | bearer | `SaveDataTableViewRequestDto` | 200 `DataTableViewDto` |
+| DELETE | `/api/datatable/{tableKey}/views/{id:int}` | bearer | — | 204 |
+| PUT | `/api/datatable/{tableKey}/views/{id:int}/default` | bearer | — | 200 `DataTableViewDto` |
+| POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
+| GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
+| GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` file |
 | GET | `/health` | anonymous | — | 200 (all environments) |
 | GET | `/alive` | anonymous | — | 200 (all environments) |
 | GET | `/openapi/v1.json` | anonymous | — | 200 OpenAPI document |
@@ -44,6 +54,43 @@ Notes:
   their message in `detail`.
 - Rate limiting uses the fixed window policy `fixed` (100 requests/minute) on all `/api` controllers.
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
+- DataTable endpoints accept only registered table keys (currently `WeatherForecasts`); any other key
+  answers 404 `TABLE_NOT_FOUND` before reaching the database, and the seed no longer defines `Users`.
+- The legacy `/api/datatable/{tableKey}` config endpoints, legacy `GET /api/datatable/{tableKey}/data`
+  projection and `sp_GetTableData` procedure were removed in T12; the React client consumes the definition,
+  grid data, preferences, views and export endpoints through the DataGrid core.
+- Grid definition endpoints (`/api/datatable` and `/api/datatable/{tableKey}/definition`) list only active
+  definitions that pass the exposure allow-list; unknown, inactive or unexposed keys answer 404
+  `TABLE_NOT_FOUND`. Column payloads expose `allowedOperators` resolved from the data type when no explicit
+  list is configured, and `metadata` as a JSON value (never code and never `filterOptionsSource`).
+- `POST /api/datatable/{tableKey}/data` validates pagination against the definition `maxPageSize`, sortable
+  and filterable columns, allowed operators per data type and value shapes; failures answer 400 with the
+  request error code (`INVALID_SORT_COLUMN`, `INVALID_FILTER_COLUMN`, `INVALID_FILTER_OPERATOR`,
+  `INVALID_FILTER_VALUE`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`).
+- Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
+  document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
+  `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries
+  `schemaVersion: 1`, `expectedRevision` and `preferences`, returns the saved revision and answers **409**
+  `PREFERENCES_CONFLICT` when the expected revision does not match, with the current revision in `detail`
+  (and readable through `GET`). `DELETE` is idempotent and audited. Unknown or unexposed tables answer 404
+  `TABLE_NOT_FOUND`.
+- Personal views are user-scoped from the JWT and owned per table: other users' views and views of another
+  table answer 404 `VIEW_NOT_FOUND`. Names are unique per user and table (409 `VIEW_NAME_CONFLICT`).
+  `configuration` is validated against the current definition with the preferences/filter/sorting rules
+  (400 `INVALID_VIEW_CONFIGURATION`); omitted aspects inherit the user's preferences. `POST` creates with
+  `isDefault: false` and `PUT /{id}/default` enforces a single default per user/table transactionally.
+  `isShared: true` is rejected in the MVP with 400 `VIEW_SHARING_NOT_SUPPORTED`.
+- Export accepts the legacy request shape (object `filters`, `sortColumn`, `sortDirection`) or the S11 query
+  shape (`filters` array, `search`, `sorting`, `page`, `pageSize`) plus `allFiltered`. It requires the
+  definition `allowExport` capability (400 `EXPORT_NOT_SUPPORTED`), validates columns, operators and page
+  size with the same rules as grid data, persists the request only through stored procedures and queues a
+  Hangfire CSV job that streams the selected page or the whole filtered set. The legacy shape maps the
+  object filters with the same operator rules as the legacy data shape (`contains` for string columns,
+  `equals` otherwise) and exports the whole filtered set using the table's default page size. The status endpoint is
+  user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; completed
+  non-expired exports expose `downloadUrl` pointing to the owner-only download endpoint, which streams the
+  CSV from the configured export directory. Incomplete requests answer 409 `EXPORT_NOT_READY`; missing,
+  foreign, expired or unavailable files answer 404 `EXPORT_NOT_FOUND`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

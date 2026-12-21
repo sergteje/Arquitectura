@@ -1,96 +1,143 @@
 import { useState } from 'react'
-import { useWeatherForecasts, useDeleteForecast } from '@/services/weatherApi'
-import type { WeatherForecast } from '@/services/weatherApi'
-import { Thermometer, Cloud, Wind, Sun } from 'lucide-react'
+import { Edit2, Trash2, Thermometer, Cloud, Wind, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTheme } from 'next-themes'
-import { DataTable, StatsGrid, DeleteDialog, PageHeader, DataTableToolbar } from '@/components/common'
-import { useDataTableConfig } from '@/hooks'
-import type { Column } from '@/components/common'
+import { Button } from '@/components/ui/button'
+import { DeleteDialog, PageHeader, StatsGrid } from '@/components/common'
+import {
+  DataGrid,
+  DataGridFilters,
+  DataGridPagination,
+  DataGridTable,
+  DataGridToolbar,
+  useDataGridContext,
+} from '@/components/data-grid'
+import type { GridRow } from '@/components/data-grid'
+import { useDeleteForecast } from '@/services/weatherApi'
+import type { WeatherForecast } from '@/services/weatherApi'
+import { weatherRendererRegistry } from '@/components/weather/weatherRendererRegistry'
 
 interface WeatherListProps {
   onCreate: () => void
   onEdit: (forecast: WeatherForecast) => void
 }
 
+function toWeatherForecast(row: GridRow): WeatherForecast {
+  const temperatureC = Number(row.TemperatureC)
+  const safeTemperature = Number.isFinite(temperatureC) ? temperatureC : 0
+  const rawDate = typeof row.Date === 'string' ? row.Date : ''
+  return {
+    id: Number(row.Id),
+    date: rawDate.slice(0, 10),
+    temperatureC: safeTemperature,
+    temperatureF: Math.round((safeTemperature * 9) / 5 + 32),
+    summary: typeof row.Summary === 'string' ? row.Summary : '',
+  }
+}
+
+interface WeatherGridContentProps {
+  onCreate: () => void
+  onEdit: (forecast: WeatherForecast) => void
+  onDelete: (id: number) => void
+  isDark: boolean
+}
+
+function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridContentProps) {
+  const grid = useDataGridContext()
+  const items = grid.data?.items ?? []
+  const temperatures = items
+    .map((row) => Number(row.TemperatureC))
+    .filter((temperature) => Number.isFinite(temperature))
+
+  const stats = items.length > 0
+    ? [
+        { title: 'Total', value: grid.data?.totalCount ?? items.length, icon: Cloud },
+        {
+          title: 'Avg',
+          value: `${Math.round(temperatures.reduce((acc, value) => acc + value, 0) / Math.max(temperatures.length, 1))}°C`,
+          icon: Thermometer,
+        },
+        {
+          title: 'Warmest',
+          value: `${temperatures.length > 0 ? Math.max(...temperatures) : 0}°C`,
+          icon: Sun,
+        },
+        {
+          title: 'Coolest',
+          value: `${temperatures.length > 0 ? Math.min(...temperatures) : 0}°C`,
+          icon: Wind,
+        },
+      ]
+    : []
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Weather Forecasts"
+        description="Manage your weather data"
+        actionLabel="Create"
+        onAction={onCreate}
+        isDark={isDark}
+      />
+
+      {!grid.isLoading && !grid.error && stats.length > 0 && (
+        <StatsGrid stats={stats} isDark={isDark} />
+      )}
+
+      <div className="space-y-3">
+        <DataGridToolbar />
+        <DataGridFilters />
+        <DataGridTable
+          actionsLabel="Actions"
+          rowActions={(row) => {
+            const forecast = toWeatherForecast(row)
+            return (
+              <div className="flex items-center justify-end gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Edit"
+                  title="Edit"
+                  className="h-8 w-8 text-blue-600 hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-white/10"
+                  onClick={() => onEdit(forecast)}
+                >
+                  <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  name="delete"
+                  aria-label="Delete"
+                  title="Delete"
+                  className="h-8 w-8 text-slate-500 hover:bg-red-50 hover:text-red-500 dark:text-slate-400 dark:hover:bg-red-500/10"
+                  onClick={() => onDelete(forecast.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+            )
+          }}
+          emptyTitle="No forecasts found"
+          emptyDescription="Get started by creating your first forecast."
+          emptyAction={(
+            <Button type="button" variant="outline" size="sm" onClick={onCreate}>
+              Create first forecast
+            </Button>
+          )}
+        />
+        <DataGridPagination />
+      </div>
+    </div>
+  )
+}
+
 export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
-  const [page, setPage] = useState(1)
   const [deleteId, setDeleteId] = useState<number | null>(null)
-  const { data, isLoading, error } = useWeatherForecasts(page, 20)
   const deleteMutation = useDeleteForecast()
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
-
-  // DataTable Config - obtiene columnas del backend
-  const {
-    config: tableColumns,
-    visibleColumnKeys,
-    toggleColumn,
-    saveConfig,
-    resetConfig,
-    hasUnsavedChanges,
-    isSaving,
-    isLoading: isConfigLoading,
-  } = useDataTableConfig({ tableKey: 'WeatherForecasts' })
-
-  // Mapear columnas del backend con los renders del frontend
-  // Normalizar PascalCase (backend) a camelCase (frontend)
-  const getWeatherRender = (key: string) => {
-    const renders: Record<string, (item: WeatherForecast, isDark: boolean) => React.ReactNode> = {
-      id: (item) => <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>#{item.id}</span>,
-      date: (item) => (
-        <span className={isDark ? 'bg-blue-500/20 text-blue-300 px-2 py-1 rounded-md' : 'bg-blue-50 text-blue-700 px-2 py-1 rounded-md'}>
-          {item.date}
-        </span>
-      ),
-      temperatureC: (item) => {
-        const temp = item.temperatureC
-        const getIcon = () => {
-          if (temp >= 30) return '🔥'
-          if (temp >= 20) return '☀️'
-          if (temp >= 10) return '😊'
-          if (temp >= 0) return '😌'
-          if (temp >= -10) return '🥶'
-          return '❄️'
-        }
-        return (
-          <>
-            <span className="mr-1">{getIcon()}</span>
-            <span className={`font-bold text-lg ${
-              temp > 20 ? isDark ? 'text-red-400' : 'text-red-600'
-                : temp < 5 ? isDark ? 'text-blue-400' : 'text-blue-600'
-                : isDark ? 'text-yellow-400' : 'text-yellow-600'
-            }`}>
-              {temp}°C
-            </span>
-            <span className={isDark ? 'text-slate-500' : 'text-slate-400'}> /{item.temperatureF}°F</span>
-          </>
-        )
-      },
-      summary: (item) => item.summary ? (
-        <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>{item.summary}</span>
-      ) : (
-        <span className={isDark ? 'text-slate-500 italic' : 'text-slate-400 italic'}>Sin resumen</span>
-      ),
-    }
-    return renders[key]
-  }
-
-  // Construir columnas filtradas por visibilidad del backend
-  // Convertir PascalCase a camelCase para que matcheen con WeatherForecast
-  const columns: Column<WeatherForecast>[] = visibleColumnKeys
-    .map(key => {
-      const colConfig = tableColumns.find(c => c.key === key)
-      const camelKey = key.charAt(0).toLowerCase() + key.slice(1)
-      const customRender = getWeatherRender(camelKey)
-      return {
-        key: camelKey,
-        header: colConfig?.label || key,
-        render: customRender ? ((item: WeatherForecast) => customRender(item, isDark)) : undefined,
-      }
-    })
-
-  const handleDelete = (id: number) => setDeleteId(id)
 
   const confirmDelete = () => {
     if (deleteId !== null) {
@@ -107,72 +154,27 @@ export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
     }
   }
 
-  // Stats calculation
-  const stats = data?.items.length
-    ? [
-        { title: 'Total', value: data.totalCount, icon: Cloud },
-        { title: 'Avg', value: `${Math.round(data.items.reduce((acc, f) => acc + f.temperatureC, 0) / data.items.length)}°C`, icon: Thermometer },
-        { title: 'Warmest', value: `${Math.max(...data.items.map(f => f.temperatureC))}°C`, icon: Sun },
-        { title: 'Coolest', value: `${Math.min(...data.items.map(f => f.temperatureC))}°C`, icon: Wind },
-      ]
-    : []
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Weather Forecasts"
-        description="Manage your weather data"
-        isDark={isDark}
-      />
+    <>
+      <DataGrid tableKey="WeatherForecasts" renderers={weatherRendererRegistry}>
+        <WeatherGridContent
+          onCreate={onCreate}
+          onEdit={onEdit}
+          onDelete={setDeleteId}
+          isDark={isDark}
+        />
+      </DataGrid>
 
-      {/* Stats */}
-      {!isLoading && !error && data && data.items.length > 0 && (
-        <StatsGrid stats={stats} isDark={isDark} />
-      )}
-
-      {/* Data Table */}
-      <DataTable
-        data={data ?? null}
-        isLoading={isLoading}
-        error={error ?? null}
-        columns={columns}
-        icon={Thermometer}
-        title="Forecast List"
-        description={data ? `${data.totalCount} forecast${data.totalCount !== 1 ? 's' : ''} in total` : undefined}
-        emptyTitle="No forecasts found"
-        emptyDescription="Get started by creating your first forecast."
-        emptyActionLabel="Create first forecast"
-        onCreate={onCreate}
-        onEdit={onEdit}
-        onDelete={handleDelete}
-        getId={(item) => item.id}
-        onPageChange={setPage}
-      />
-
-      {/* DataTable Config Toolbar */}
-      {!isConfigLoading && tableColumns.length > 0 && (
-        <div className="flex justify-end">
-          <DataTableToolbar
-            columns={tableColumns}
-            visibleColumns={visibleColumnKeys}
-            onToggleColumn={toggleColumn}
-            onSaveConfig={saveConfig}
-            onResetConfig={resetConfig}
-            hasUnsavedChanges={hasUnsavedChanges}
-            isSaving={isSaving}
-            isDark={isDark}
-          />
-        </div>
-      )}
-
-      {/* Delete Dialog */}
       <DeleteDialog
         isOpen={deleteId !== null}
         isDark={isDark}
         isPending={deleteMutation.isPending}
+        title="Delete forecast?"
+        description="This action cannot be undone."
+        confirmLabel="Delete"
         onOpenChange={(open) => !open && setDeleteId(null)}
         onConfirm={confirmDelete}
       />
-    </div>
+    </>
   )
 }

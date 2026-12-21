@@ -127,6 +127,7 @@ export function useCreateForecast() {
     mutationFn: (data: CreateForecastRequest) => weatherApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['weatherforecasts'] })
+      queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
       queryClient.refetchQueries({ queryKey: ['weatherforecasts'] })
     },
   })
@@ -139,6 +140,7 @@ export function useUpdateForecast() {
       weatherApi.update(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ['weatherforecasts'] })
+      queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
       queryClient.invalidateQueries({ queryKey: ['weatherforecast', id] })
     },
   })
@@ -150,6 +152,7 @@ export function useDeleteForecast() {
     mutationFn: (id: number) => weatherApi.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['weatherforecasts'] })
+      queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
     },
   })
 }

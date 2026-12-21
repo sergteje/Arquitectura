@@ -64,7 +64,9 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 ## Build & Packages
 
 - `Directory.Build.props` centralizes `TargetFramework` (net11.0), `Nullable`, `ImplicitUsings`,
-  `LangVersion` and deterministic builds for every C# project.
+  `LangVersion`, deterministic builds, `TreatWarningsAsErrors` and `Features` `runtime-async=on` for
+  every C# project; builds must stay warning-free. `Directory.Packages.props` also enables central
+  transitive pinning for patched transitive packages (for example `Microsoft.Bcl.Cryptography`).
 - `Directory.Packages.props` enables **Central Package Management**. Never add a `Version` to a
   `PackageReference`; update the version in the central file instead.
 - `global.json` pins SDK `11.0.100` and enables the `Microsoft.Testing.Platform` runner (xunit v3 4.x).
@@ -114,9 +116,13 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 - Stored procedures in use:
   - Auth: `sp_User_GetByEmail`, `sp_User_GetById`, `sp_User_Create`, `sp_User_Update`, `sp_User_Exists`
   - Weather: `dbo.WeatherForecast_GetAll|GetById|Create|Update|Delete`
-  - DataTable: `sp_GetTableConfig`, `sp_SaveUserTableConfig`, `sp_GetTableData`
-- **Known gap**: none. `sp_DeleteUserTableConfig` records the removed preferences in the audit history
-  and deletes them (see `TECHNICAL_DEBT.md` for the remaining minor items).
+  - DataTable: `sp_GetTableDefinitions`, `sp_GetTableDefinition`, `sp_GetUserTablePreferences`,
+    `sp_SaveUserTablePreferences`, `sp_DeleteUserTablePreferences`, `sp_GetUserTableViews`,
+    `sp_GetUserTableViewById`, `sp_CreateUserTableView`, `sp_UpdateUserTableView`,
+    `sp_DeleteUserTableView`, `sp_SetDefaultUserTableView`, `sp_CreateExportRequest`,
+    `sp_GetExportRequest`, `sp_CompleteExportRequest`, `sp_WeatherForecast_GridData`
+- **Known gap**: none. DataTable persistence (including export) goes through stored procedures only;
+  legacy config/data routes and `sp_GetTableData` were removed in T12.
 - Failures are classified, not forwarded: each repository passes a mapper to `Result.TryAsync`, logs the
   exception with its stack trace, and returns `SqlErrorClassification.Classify(exception)`
   (`BuildingBlocks.Infrastructure/Persistence`). The table maps the SQL Server number to one of ten
@@ -139,10 +145,16 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 ## Frontend
 
 ```
-src/components/  src/pages/  src/lib/constants.ts (API_BASE)
+src/components/data-grid/  src/components/  src/pages/  src/lib/constants.ts (API_BASE)
 ```
 The frontend defaults to `API_BASE = http://localhost:8080` and reads `detail`/`errors` through `src/lib/problem.ts`.
 HTTP contracts are frozen: see `ENDPOINT_INVENTORY.md`.
+
+The reusable DataGrid lives in `src/components/data-grid/` (`core`, `engine`, `components`,
+`adapters`, `renderers`, `hooks`, `persistence`, `types`, `utils`) and is exported from the public
+barrel without TanStack Table types. `WeatherList` consumes it through
+`<DataGrid tableKey="WeatherForecasts">`. Public API, renderer and persistence documentation is in
+[docs/datagrid.md](docs/datagrid.md).
 
 ## Known Technical Debt
 

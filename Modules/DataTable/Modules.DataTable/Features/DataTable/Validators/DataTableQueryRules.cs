@@ -1,0 +1,189 @@
+using System.Globalization;
+using System.Text.Json;
+using Modules.DataTable.Contracts;
+using Modules.DataTable.Errors;
+using ResulTus;
+
+namespace Modules.DataTable.Features.DataTable.Validators;
+
+/// <summary>
+/// Definition-aware validation for grid data requests: paging, capabilities, sortable/filterable columns,
+/// allowed operators and value shapes per data type.
+/// </summary>
+public static class DataTableQueryRules
+{
+    /// <summary>Validates a request against the resolved definition.</summary>
+    /// <param name="request">The grid request to validate.</param>
+    /// <param name="definition">The resolved table definition.</param>
+    /// <returns>A validation error, or <c>null</c> when the request is valid.</returns>
+    public static Error? Validate(DataTableQueryRequestDto request, DataTableDefinitionDto definition)
+    {
+        if (request.Sorting is null || request.Filters is null)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
+
+        if (request.Page < 1)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
+
+        if (request.PageSize < 1 || request.PageSize > definition.MaxPageSize)
+        {
+            return DataTableErrors.PageSizeOutOfRange(definition.MaxPageSize);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Search) && !definition.Capabilities.GlobalSearch)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
+
+        var sortingError = ValidateSorting(request.Sorting, definition);
+        if (sortingError is Error sortFailure)
+        {
+            return sortFailure;
+        }
+
+        return ValidateFilters(request.Filters, definition);
+    }
+
+    /// <summary>Validates sort entries against the resolved definition.</summary>
+    /// <param name="sorting">The sort entries.</param>
+    /// <param name="definition">The resolved table definition.</param>
+    /// <returns>A validation error, or <c>null</c> when valid.</returns>
+    internal static Error? ValidateSorting(IReadOnlyList<DataTableSortDto> sorting, DataTableDefinitionDto definition)
+    {
+        var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
+        var sortIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var sort in sorting)
+        {
+            if (sort is null)
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
+            if (string.IsNullOrWhiteSpace(sort.Id)
+                || !columns.TryGetValue(sort.Id, out var sortColumn)
+                || !sortColumn.Sortable)
+            {
+                return DataTableErrors.InvalidSortColumn(sort.Id ?? string.Empty);
+            }
+
+            if (!sortIds.Add(sort.Id))
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Validates filter entries against the resolved definition.</summary>
+    /// <param name="filters">The filter entries.</param>
+    /// <param name="definition">The resolved table definition.</param>
+    /// <returns>A validation error, or <c>null</c> when valid.</returns>
+    internal static Error? ValidateFilters(IReadOnlyList<DataTableFilterDto> filters, DataTableDefinitionDto definition)
+    {
+        var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var filter in filters)
+        {
+            if (filter is null)
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
+            if (string.IsNullOrWhiteSpace(filter.Id)
+                || !columns.TryGetValue(filter.Id, out var filterColumn)
+                || !filterColumn.Filterable)
+            {
+                return DataTableErrors.InvalidFilterColumn(filter.Id ?? string.Empty);
+            }
+
+            if (string.IsNullOrWhiteSpace(filter.Operator)
+                || !filterColumn.AllowedOperators.Contains(filter.Operator, StringComparer.OrdinalIgnoreCase))
+            {
+                return DataTableErrors.InvalidFilterOperator(filterColumn.Key, filter.Operator ?? string.Empty);
+            }
+
+            if (!IsValidValue(filterColumn.DataType, filter.Operator, filter.Value))
+            {
+                return DataTableErrors.InvalidFilterValue(filterColumn.Key);
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsValidValue(string dataType, string operatorId, JsonElement? value)
+    {
+        var normalizedOperator = operatorId.ToLowerInvariant();
+        if (normalizedOperator is "isempty" or "isnotempty" or "istoday" or "isthismonth" or "istrue" or "isfalse")
+        {
+            return value is null || value.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined;
+        }
+
+        if (value is null || value.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+        {
+            return false;
+        }
+
+        var element = value.Value;
+        return normalizedOperator switch
+        {
+            "between" => IsArray(element, 2, item => IsScalarForType(dataType, item)),
+            "in" or "notin" => IsArray(element, null, item => IsScalarForType(dataType, item), minimumLength: 1),
+            _ => IsScalarForType(dataType, element)
+        };
+    }
+
+    private static bool IsArray(
+        JsonElement element,
+        int? exactLength,
+        Func<JsonElement, bool> predicate,
+        int minimumLength = 0)
+    {
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        var length = element.GetArrayLength();
+        if (exactLength is not null && length != exactLength)
+        {
+            return false;
+        }
+
+        if (length < minimumLength)
+        {
+            return false;
+        }
+
+        foreach (var item in element.EnumerateArray())
+        {
+            if (!predicate(item))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsScalarForType(string dataType, JsonElement value)
+    {
+        return dataType.ToLowerInvariant() switch
+        {
+            "string" or "enum" or "status" => value.ValueKind == JsonValueKind.String,
+            "integer" or "decimal" or "number" or "currency" or "percentage" => value.ValueKind == JsonValueKind.Number,
+            "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "date" or "datetime" => value.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out _),
+            "time" => value.ValueKind == JsonValueKind.String
+                && TimeOnly.TryParse(value.GetString(), CultureInfo.InvariantCulture, out _),
+            "custom" => value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False,
+            _ => false
+        };
+    }
+}

@@ -40,4 +40,86 @@ public static partial class DataTableErrors
     /// <returns>A failure error.</returns>
     [ErrorFactory("EXPORT_ERROR", ErrorType.Failure, "Creating the export failed.")]
     public static partial Error ExportError();
+
+    /// <summary>A sort column is not allowed.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_SORT_COLUMN", ErrorType.Validation, "Sort column '{column}' is not allowed.")]
+    public static partial Error InvalidSortColumn(string column);
+
+    /// <summary>A filter column is not allowed.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_FILTER_COLUMN", ErrorType.Validation, "Filter column '{column}' is not allowed.")]
+    public static partial Error InvalidFilterColumn(string column);
+
+    /// <summary>A filter operator is not allowed for the column.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <param name="operatorId">The operator identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_FILTER_OPERATOR", ErrorType.Validation, "Filter operator '{operatorId}' is not allowed for column '{column}'.")]
+    public static partial Error InvalidFilterOperator(string column, string operatorId);
+
+    /// <summary>A filter value is invalid for the column.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_FILTER_VALUE", ErrorType.Validation, "The filter value for column '{column}' is invalid.")]
+    public static partial Error InvalidFilterValue(string column);
+
+    /// <summary>The table request is structurally invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_TABLE_REQUEST", ErrorType.Validation, "The table request is invalid.")]
+    public static partial Error InvalidTableRequest();
+
+    /// <summary>The requested page size exceeds the definition limit.</summary>
+    /// <param name="maxPageSize">The maximum allowed page size.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("PAGE_SIZE_OUT_OF_RANGE", ErrorType.Validation, "PageSize must be between 1 and {maxPageSize}.")]
+    public static partial Error PageSizeOutOfRange(int maxPageSize);
+
+    /// <summary>The preferences payload is invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_PREFERENCES", ErrorType.Validation, "The preferences are invalid.")]
+    public static partial Error InvalidPreferences();
+
+    /// <summary>The preferences were modified concurrently.</summary>
+    /// <param name="currentRevision">The current stored revision.</param>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("PREFERENCES_CONFLICT", ErrorType.Conflict, "Preferences were modified concurrently. Current revision: {currentRevision}.")]
+    public static partial Error PreferencesConflict(int currentRevision);
+
+    /// <summary>The requested view does not exist for the user and table.</summary>
+    /// <returns>A not-found error.</returns>
+    [ErrorFactory("VIEW_NOT_FOUND", ErrorType.NotFound, "View not found.")]
+    public static partial Error ViewNotFound();
+
+    /// <summary>A view with the same name already exists for the user and table.</summary>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("VIEW_NAME_CONFLICT", ErrorType.Conflict, "A view with that name already exists for this table.")]
+    public static partial Error ViewNameConflict();
+
+    /// <summary>Shared views are not supported in the current MVP.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("VIEW_SHARING_NOT_SUPPORTED", ErrorType.Validation, "Shared views are not supported.")]
+    public static partial Error ViewSharingNotSupported();
+
+    /// <summary>The view configuration is invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_VIEW_CONFIGURATION", ErrorType.Validation, "The view configuration is invalid.")]
+    public static partial Error InvalidViewConfiguration();
+
+    /// <summary>Export is not enabled for the table.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("EXPORT_NOT_SUPPORTED", ErrorType.Validation, "Export is not enabled for this table.")]
+    public static partial Error ExportNotSupported();
+
+    /// <summary>The requested export does not exist for the user.</summary>
+    /// <returns>A not-found error.</returns>
+    [ErrorFactory("EXPORT_NOT_FOUND", ErrorType.NotFound, "Export request not found.")]
+    public static partial Error ExportNotFound();
+
+    /// <summary>The export request is not completed yet.</summary>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("EXPORT_NOT_READY", ErrorType.Conflict, "The export is not ready yet.")]
+    public static partial Error ExportNotReady();
 }

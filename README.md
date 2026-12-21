@@ -8,7 +8,7 @@
 - .NET 11 (ASP.NET Core Minimal API) + Aspire for local orchestration
 - Modular monolith: `Auth`, `Weather`, `DataTable` modules over shared `BuildingBlocks`
 - First-party lightweight mediator (commands, queries, pipeline behaviors)
-- [ResulTus 1.4.0](https://www.nuget.org/packages/ResulTus) result pattern
+- [ResulTus 1.5.0](https://www.nuget.org/packages/ResulTus) result pattern
 - Dapper + SQL Server (stored procedures)
 - JWT bearer authentication with PBKDF2 password hashing
 - Redis distributed cache
@@ -19,8 +19,9 @@
 
 ### Frontend
 - React 19, Vite, TypeScript
-- Zustand, TanStack Query
+- Zustand, TanStack Query, TanStack Table v9, TanStack Virtual
 - shadcn/ui
+- Reusable DataGrid (`src/components/data-grid/`) with renderer registry and cache-first persistence
 
 ### Infrastructure
 - Docker + Docker Compose
@@ -127,6 +128,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES
 - **Results**: `ResulTus` `Result`/`Result<T>` with a typed `Error`; the HTTP mapping is RFC 9457 ProblemDetails (`detail`, `code`, validation `errors`).
 - **Caching**: explicit read-through (`QueryCachingExtensions.GetOrSetAsync`) instead of a behavior, because `Result<T>` is not serializable.
 - **API docs**: native OpenAPI + Scalar (`/openapi/v1.json`, `/scalar`).
+- **DataGrid**: backend-defined definitions, providers, preferences, personal views and async CSV export; see [docs/datagrid.md](docs/datagrid.md) for the frontend API, renderers and persistence.
 
 ## API Endpoints
 
@@ -136,9 +138,17 @@ See [ENDPOINT_INVENTORY.md](ENDPOINT_INVENTORY.md) for the full, authoritative l
 
 ```bash
 dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj
+
+cd Arquitectura.Client
+npm run test:run   # Vitest + RTL
+npm run lint
+npm run build
+npm run test:e2e   # Playwright (requires the API and SQL Server)
 ```
 
-Covers unit tests (handlers, validators, hashing, caching, result mapping), architecture tests (module isolation) and endpoint smoke tests.
+Backend tests cover handlers, validators, hashing, caching, result mapping, DataTable SQL/provider
+contracts, architecture isolation and endpoint smoke tests. Frontend tests cover the DataGrid engine,
+renderers, query hooks, persistence/sync, components and WeatherList.
 
 ## Deployment
 
