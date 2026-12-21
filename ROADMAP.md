@@ -31,6 +31,19 @@ feedback. `.github/workflows/build.yml` is the repository's first workflow: it b
 `Arquitectura.Cli.slnf -c Release` and runs the test project on `windows-latest` for every push and
 pull request to `master`.
 
+### DataTable improvements (was item 3)
+
+Completed in branch `feat/datagrid` (tasks T1–T13; see `odd/tasks/datagrid.md` and
+`docs/datagrid.md`). The backend `Modules.DataTable` now serves active definitions, definition-aware
+provider queries (`IGridDataProvider` + explicit stored procedures such as
+`sp_WeatherForecast_GridData`), versioned preferences with optimistic concurrency, personal views and
+asynchronous CSV export through stored procedures and a Hangfire worker. The React `DataGrid`
+(`Arquitectura.Client/src/components/data-grid/`) provides declarative, composable and headless modes,
+TanStack Table v9/Virtual engine wrappers, a renderer registry, query hooks, cache-first
+localStorage/IndexedDB persistence with reconciliation and debounced sync, views/export UI and the
+migrated `WeatherList`. Legacy config/data routes, `DataResponseDto`, `sp_GetTableData` and the
+presentational `DataTable`/`dataTableApi` were removed; `ENDPOINT_INVENTORY.md` is the frozen contract.
+
 ---
 
 ## 2. Notifications by email — errors and job events
@@ -81,38 +94,4 @@ stands, and this is the next item after the SQL error classification work.
 
 **Open questions.** Recipients per event type? Digest or per-occurrence? Who owns the SMTP relay?
 
----
 
-## 3. DataTable improvements
-
-**Intent.** Turn the DataTable module from a working grid into a real one. Candidates, with the
-evidence that motivates each:
-
-1. **Export is a stub.** `CreateExportRequestAsync` only returns a new `Guid`; `DownloadUrl` and
-   `FileName` are never populated and no worker produces a file.
-   *Where*: `Modules.DataTable.Infrastructure/Persistence/DataTableRepository.cs:143`.
-2. **Sorting and filtering are dynamic inside `sp_GetTableData`.** The stored procedure receives
-   `SortColumn`, `SortDirection` and `FiltersJson` and builds the query itself, so the column
-   whitelist (and the injection boundary) lives in SQL, away from review.
-   *Where*: `DataTableRepository.cs:107-115`.
-3. **Filters are untyped.** `Filters` is `Dictionary<string, object>` serialized to JSON, so the
-   procedure has to infer types. `ColumnConfigDto.FilterType` already exists but nothing validates
-   against it.
-   *Where*: `Contracts/DataTableDtos.cs`, `Features/DataTable/Validators/DataTableValidators.cs`.
-4. **Page size limits disagree.** The data query caps `PageSize` at 100, but the save-config validator
-   only requires `> 0`, so a persisted configuration can produce a 400 on the next data request.
-   *Where*: `DataTableValidators.cs` (both validators).
-5. **Data reads are not authorized per user.** The config is per user (`UserId`), the data query has no
-   user in scope, so any authenticated caller can read any table key.
-   *Where*: `Contracts/DataTableRequests.cs` (`GetDataTableDataQuery`).
-6. **No caching.** The module ignores the distributed cache entirely: every config read hits SQL, while
-   `ICachableQuery` + `ICacheInvalidatingRequest` already exist and the Weather module shows the
-   pattern.
-7. **Filter parsing lives in the endpoint.** `JsonSerializer.Deserialize<Dictionary<string, object>>`
-   runs in the Minimal API lambda; a typed binding or a model binder would keep the endpoint thin.
-   *Where*: `Modules.DataTable.Api/DataTableEndpoints.cs`.
-8. **No `TotalPages`.** `DataResponseDto<T>` exposes `Total` and `PageSize` and leaves the division to
-   the client.
-
-**Open questions.** Which tables are exposed, and by whom? Is export a file download or a background
-job with a link? Does the column whitelist belong to the database or to the module?

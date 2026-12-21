@@ -42,9 +42,9 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
   `DATABASE_OBJECT_MISSING` (208), `DATABASE_CONSTRAINT_VIOLATION` (2627, 2601 → 409),
   `DATABASE_UNAVAILABLE` (53, 4060, 18456) and `DATABASE_ERROR` as the fallback. The repositories log
   the exception with its stack trace and return a fixed message, so no server text reaches the client.
-- **Missing `sp_DeleteUserTableConfig`** — added to `Arquitectura.Database/dbo/Stored Procedures`
-  and wired into the SQL project. `DELETE /api/datatable/{tableKey}/config` now works and records an
-  audit row with `ChangeType = 'DELETE'`.
+- **Legacy DataTable config/data surface** — the legacy `/config` and data routes, their handlers and
+  the legacy config/`sp_GetTableData` procedures were retired in T12; preferences, views, definitions,
+  grid data and export now use the stored-procedure-backed DataTable module and the React DataGrid.
 - **Unsalted SHA-256 password hashing** — replaced by salted PBKDF2-HMAC-SHA256 (210k iterations) with
   transparent rehash on successful login; legacy hashes still verify.
 - **Duplicate Redis connections** — the distributed cache now runs on the single shared

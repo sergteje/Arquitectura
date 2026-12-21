@@ -216,7 +216,7 @@ test.describe('Weather App', () => {
     await secondPage.goto('/login')
     await secondPage.getByLabel('Email').fill(email)
     await secondPage.getByLabel('Password').fill('TestPassword123!')
-    await secondPage.getByRole('button', { name: 'Sign In' }).click()
+    await secondPage.locator('form').getByRole('button', { name: 'Sign In' }).click()
     await secondPage.waitForURL('/', { timeout: 10000 })
 
     await expect(secondPage.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
@@ -227,27 +227,29 @@ test.describe('Weather App', () => {
   test('should search, filter and show pagination controls', async ({ page }) => {
     await registerAndLogin(page)
 
+    const token = randomUUID().slice(0, 8)
+    const summary = `Grid search ${token}`
     await page.getByRole('button', { name: 'Create' }).click()
     const today = new Date().toISOString().split('T')[0]
     await page.getByLabel('Date').fill(today)
     await page.getByLabel('Temperature (°C)').fill('25')
-    await page.getByLabel('Summary').fill('Grid search sunny')
+    await page.getByLabel('Summary').fill(summary)
     await page.getByRole('button', { name: 'Create Forecast' }).click()
     await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
-    await expect(page.getByText('Grid search sunny')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText(summary)).toBeVisible({ timeout: 15000 })
 
     const search = page.getByLabel('Search')
-    await search.fill('sunny')
+    await search.fill(token)
     await page.waitForTimeout(500)
-    await expect(page.getByText('Grid search sunny')).toBeVisible()
+    await expect(page.getByText(summary)).toBeVisible()
     await page.getByRole('button', { name: 'Clear search' }).click()
 
     await page.getByRole('button', { name: /Add filter/ }).click()
     await page.getByLabel('Filter column').selectOption('Summary')
     await page.getByLabel('Filter operator').selectOption('contains')
-    await page.getByLabel('Filter value').fill('sunny')
+    await page.getByLabel('Filter value').selectOption('Warm')
     await page.getByRole('button', { name: 'Apply' }).click()
-    await expect(page.getByText(/Resumen: contains sunny/i)).toBeVisible()
+    await expect(page.getByText(/Resumen: contains Warm/i)).toBeVisible()
     await page.getByRole('button', { name: /Clear filters/ }).click()
 
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toBeVisible()
