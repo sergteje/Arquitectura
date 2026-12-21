@@ -390,7 +390,7 @@ and usage examples. No slice is done until its gates pass.
 | T5 | S7, S15, S17 | inline | done | `436f18c`. GET/PUT/DELETE `/preferences` with revision/409, definition-aware validation, repository over preferences procs and legacy `/config` projection intact; `DataTablePreferencesTests` 28/28, full suite 299/299. |
 | T6 | S8, S16, S17 | inline | done | `c4479c7` + `a4fc337`. Views CRUD/default API with ownership/table guard, shared rejected, config validation; verifier no blockers (47 probes committed); suite 380/380. |
 | T7 | S9, S20 | inline | done | `eb1e199` + `5f39a1f`. Export accepts legacy object filters or S11 query shape + `allFiltered`, enforces definition/capability/owner rules and S11 shape bounds (validator + handler), persists only through `sp_CreateExportRequest`/`sp_GetExportRequest`/`sp_CompleteExportRequest`; Hangfire `DataTableExportJob` streams selected page or filtered set to CSV and records `Processing`/`Completed`/`Failed`; new owner-only `GET /api/datatable/exports/{requestId:guid}` (`EXPORT_NOT_FOUND`); `ENDPOINT_INVENTORY.md` updated. Verifier blocker B1 fixed and recheck resolved; live SQL 2022 + HTTP probes passed; suite 405/405; Release build 0 errors. |
-| T8 | S21–S23 | inline | pending | Frontend core: deps, types, API client, query hooks, provider/context/engines, renderer registry, headless hook + tests |
+| T8 | S21–S23 | inline | done | `b7b5d2d`. Added `@tanstack/react-table@^9.3.3` and `@tanstack/react-virtual@^3.15.4`; created `src/components/data-grid/` structure (`core`, `engine`, `adapters/{rest,query,local}`, `renderers`, `hooks`, `types`, `utils`, placeholders for `components`/`persistence`/`themes`/`locales`, barrel). REST adapter (`API_BASE` + auth token + RFC 9457 `GridApiError`), hierarchical query keys and all 11 S23 query hooks, TanStack v9 feature/engine wrappers (column/sorting/filtering/pagination/selection + internal `useGridTableEngine`), `RendererRegistry` with built-ins/fallback/overrides/status variants, headless `useDataGrid` + `DataGridProvider`/`DataGridContext`/`DataGrid` declarative and low-level modes. Tests: `npm run test:run` 29/29 (7 files), `npm run build` OK, `npm run lint` clean. Risk: none. RDD plain assess (base `6154915`): medium/`under_budget`, `review_due: false`. |
 | T9 | S23, S25 | inline | pending | Frontend components: table, toolbar, search, column menu, filters, pagination, selection, states + tests |
 | T10 | S24 | inline | pending | Persistence: localStorage/IndexedDB/remote providers, cache-first, debounce sync, revision conflicts, reconciliation, BroadcastChannel + tests |
 | T11 | S25 | inline | pending | Views UI, column reorder/resize/pin UI, bulk actions, export UI, optional virtualization + tests |
@@ -588,3 +588,22 @@ and usage examples. No slice is done until its gates pass.
   `AllowExport=0` makes export 400 in a seeded DB until enabled; missing Hangfire client throws after
   inserting the Pending row; status `downloadUrl` is always null (no download route yet); failed job can
   leave a partial CSV; new `ExportRequests` columns assume fresh publish (no migration script).
+- **L25** — T8 implemented in `b7b5d2d`: installed `@tanstack/react-table@^9.3.3` and
+  `@tanstack/react-virtual@^3.15.4` (`package-lock.json` is gitignored in this repo); added the
+  `src/components/data-grid/` tree with public types, REST adapter (`DataTableRestAdapter`/`GridApiError`
+  using `API_BASE`, `useAuthStore` bearer token and `problemMessage`), hierarchical `gridQueryKeys`, all
+  S23 query hooks (`useGridDefinition`, `useGridData` with `keepPreviousData`, `useGridPreferences`,
+  `useSaveGridPreferences`, `useResetGridPreferences`, `useGridViews`, `useGridView`,
+  `useCreateGridView`, `useUpdateGridView`, `useDeleteGridView`, `useSetDefaultGridView`), TanStack Table
+  v9 feature set and engine wrappers (column mapping from definition only, sorting/filtering/pagination/
+  selection helpers, internal `useGridTableEngine` with manual server-side state), `RendererRegistry`
+  (built-ins `text`/`number`/`currency`/`date`/`datetime`/`boolean`/`status`/`enum`, unknown fallback to
+  `text`, overrides, status metadata variants), and `useDataGrid` headless state (query reset rules,
+  debounced search, visual constraints, selection, view application) plus `DataGridProvider`,
+  `DataGridContext`, `DataGrid` declarative/low-level wiring. `persistence`, UI components and
+  themes/locales are scaffolded for T9/T10. Own checks: tests written alongside implementation (no
+  separate RED run); new tests cover adapter, query hooks/keys, engine, renderers and headless hook;
+  `npm run test:run` 29/29 across 7 files, `npm run build` OK (Vite chunk-size advisory only),
+  `npm run lint` clean. Risk: none (additive frontend core, no existing consumer changed). Plain RDD
+  assess over open slice (base `6154915`): medium/`under_budget`, `review_due: false`; reviewed boundary
+  did not advance.
