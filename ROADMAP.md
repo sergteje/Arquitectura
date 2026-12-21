@@ -148,7 +148,8 @@ kept behind the shared abstraction?
 ## Deferred package upgrades (checked 2026-12-21)
 
 - **TypeScript 7.1.2**: blocked — `typescript-eslint` 8.76 declares the peer range
-  `typescript >=4.8.4 <6.1.0`; revisit when `typescript-eslint` supports TypeScript 7.
+  `typescript >=4.8.4 <6.1.0`; the project is on TypeScript 6.0.3 (latest supported; `baseUrl` removed
+  from both tsconfigs). Revisit when `typescript-eslint` supports TypeScript 7.
 - **OpenTelemetry 1.21.0-beta.1** (`Exporter.Prometheus.AspNetCore`, `Instrumentation.StackExchangeRedis`):
   no newer version is published on NuGet; the stable OpenTelemetry packages are on 1.22.0.
 
