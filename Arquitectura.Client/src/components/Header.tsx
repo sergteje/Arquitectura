@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Cloud, LogOut, Menu, X } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
 import { APP_NAME, APP_TAGLINE } from '@/lib/constants'
@@ -11,9 +11,9 @@ interface HeaderProps {
 }
 
 export function Header({ user, onLogout }: HeaderProps) {
-  const { theme } = useTheme()
+  const { resolvedTheme } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
-  const isDark = theme === 'dark'
+  const isDark = resolvedTheme === 'dark'
 
   return (
     <>

@@ -1,15 +1,6 @@
 import { vi } from 'vitest'
 import '@testing-library/jest-dom'
 
-// Mock next-themes
-vi.mock('next-themes', () => ({
-  useTheme: () => ({
-    theme: 'light',
-    resolvedTheme: 'light',
-    setTheme: vi.fn(),
-  }),
-}))
-
 // Mock localStorage
 const localStorageMock = {
   getItem: vi.fn(),
