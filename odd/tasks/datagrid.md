@@ -391,7 +391,7 @@ and usage examples. No slice is done until its gates pass.
 | T6 | S8, S16, S17 | inline | done | `c4479c7` + `a4fc337`. Views CRUD/default API with ownership/table guard, shared rejected, config validation; verifier no blockers (47 probes committed); suite 380/380. |
 | T7 | S9, S20 | inline | done | `eb1e199` + `5f39a1f`. Export accepts legacy object filters or S11 query shape + `allFiltered`, enforces definition/capability/owner rules and S11 shape bounds (validator + handler), persists only through `sp_CreateExportRequest`/`sp_GetExportRequest`/`sp_CompleteExportRequest`; Hangfire `DataTableExportJob` streams selected page or filtered set to CSV and records `Processing`/`Completed`/`Failed`; new owner-only `GET /api/datatable/exports/{requestId:guid}` (`EXPORT_NOT_FOUND`); `ENDPOINT_INVENTORY.md` updated. Verifier blocker B1 fixed and recheck resolved; live SQL 2022 + HTTP probes passed; suite 405/405; Release build 0 errors. |
 | T8 | S21–S23 | inline | done | `b7b5d2d`. Added `@tanstack/react-table@^9.3.3` and `@tanstack/react-virtual@^3.15.4`; created `src/components/data-grid/` structure (`core`, `engine`, `adapters/{rest,query,local}`, `renderers`, `hooks`, `types`, `utils`, placeholders for `components`/`persistence`/`themes`/`locales`, barrel). REST adapter (`API_BASE` + auth token + RFC 9457 `GridApiError`), hierarchical query keys and all 11 S23 query hooks, TanStack v9 feature/engine wrappers (column/sorting/filtering/pagination/selection + internal `useGridTableEngine`), `RendererRegistry` with built-ins/fallback/overrides/status variants, headless `useDataGrid` + `DataGridProvider`/`DataGridContext`/`DataGrid` declarative and low-level modes. Tests: `npm run test:run` 29/29 (7 files), `npm run build` OK, `npm run lint` clean. Risk: none. RDD plain assess (base `6154915`): medium/`under_budget`, `review_due: false`. |
-| T9 | S23, S25 | inline | pending | Frontend components: table, toolbar, search, column menu, filters, pagination, selection, states + tests |
+| T9 | S23, S25 | inline | done | `06c121d`. Components under `src/components/data-grid/components/`: `DataGridTable` with header/body/row/cell/footer, sortable headers (`aria-sort`, indicators, page reset), renderer cells, selection checkbox column and row actions; `DataGridToolbar` with search (clear), column visibility menu (always-visible guard, Escape/outside close), density select and selection summary; `DataGridFilters` (active chips, remove/clear, text/number/date/select/boolean/`between`/`in` inputs, valueless operators); `DataGridPagination` (prev/next/page info/page size); `DataGridLoadingState`/`DataGridEmptyState`/`DataGridErrorState` (retry); default `DataGrid` layout renders toolbar/filters/table/pagination when no children. Headless hook adds `refetch`/`setRowSelectionState`; query hooks conditionally pass `staleTime`/`retry` so client defaults apply. Tests: `npm run test:run` 43/43 (9 files), `npm run build` OK, `npm run lint` clean. Risk: none. RDD plain assess (base `6154915`): medium/`under_budget`, `review_due: false`. |
 | T10 | S24 | inline | pending | Persistence: localStorage/IndexedDB/remote providers, cache-first, debounce sync, revision conflicts, reconciliation, BroadcastChannel + tests |
 | T11 | S25 | inline | pending | Views UI, column reorder/resize/pin UI, bulk actions, export UI, optional virtualization + tests |
 | T12 | S2, S26 | inline | pending | WeatherList migration to DataGrid, Playwright coverage, delete legacy component/hooks/routes/proc and update `ENDPOINT_INVENTORY.md` |
@@ -605,5 +605,21 @@ and usage examples. No slice is done until its gates pass.
   separate RED run); new tests cover adapter, query hooks/keys, engine, renderers and headless hook;
   `npm run test:run` 29/29 across 7 files, `npm run build` OK (Vite chunk-size advisory only),
   `npm run lint` clean. Risk: none (additive frontend core, no existing consumer changed). Plain RDD
+  assess over open slice (base `6154915`): medium/`under_budget`, `review_due: false`; reviewed boundary
+  did not advance.
+- **L26** — T9 implemented in `06c121d`: added table components (`DataGridTable`, `DataGridHeader`,
+  `DataGridBody`, `DataGridRow`, `DataGridCell`, `DataGridFooter`, internal table context) with TanStack
+  v9 engine wiring, renderer-registry cells, `aria-sort`/keyboard-sort headers with indicators, density
+  classes, selection column and row-action slot; toolbar (`DataGridToolbar`, `DataGridSearch`,
+  `DataGridColumnMenu`, `DataGridDensityMenu`), filters (`DataGridFilters`, `DataGridFilterValueInput`,
+  filter value parsing/formatting for text/number/date/select/boolean/`between`/`in`/valueless operators),
+  pagination, selection summary, loading/empty/error states, and `DataGridLayout`; `DataGrid` now renders
+  the default layout when no children are supplied. Headless hook exposes `refetch` and
+  `setRowSelectionState`; engine accepts `rowIdResolver`; query hooks omit undefined `staleTime`/`retry` so
+  client retry defaults apply. Own checks: tests written alongside implementation (no separate RED run);
+  new tests cover table sorting/renderers/row actions, selection, search/column menu/density, filters,
+  pagination, states and declarative error/empty/loading flows; `npm run test:run` 43/43 across 9 files,
+  `npm run build` OK (Vite chunk-size advisory only), `npm run lint` clean. Column reorder/resize/pin UI,
+  views UI, bulk actions and export UI remain T11. Risk: none (additive frontend components). Plain RDD
   assess over open slice (base `6154915`): medium/`under_budget`, `review_due: false`; reviewed boundary
   did not advance.
