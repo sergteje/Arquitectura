@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Dapper" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />

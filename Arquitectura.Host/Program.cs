@@ -6,6 +6,7 @@ using Arquitectura.Host.Web.Notifications;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using BuildingBlocks.Infrastructure.HealthChecks;
+using BuildingBlocks.Infrastructure.Jobs;
 using Hangfire;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
@@ -134,6 +135,7 @@ if (hangfireEnabled)
             }));
 
         builder.Services.AddHangfireServer();
+        builder.Services.AddHangfireJobs();
         builder.Services.AddWeatherModuleJobs();
         builder.Services.AddSingleton<IHangfireJobsStore>(services =>
             new HangfireJobsStore(services.GetService<JobStorage>() ?? JobStorage.Current));

@@ -1,7 +1,9 @@
 using BuildingBlocks.Abstractions.Caching;
+using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Caching;
+using BuildingBlocks.Infrastructure.Jobs;
 using BuildingBlocks.Infrastructure.Notifications;
 using BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -52,6 +54,8 @@ public static class BuildingBlocksServiceCollectionExtensions
 
         services.TryAddScoped<IDistributedCacheService, RedisCacheService>();
         services.TryAddSingleton<IFailureAlertQueue, NullFailureAlertQueue>();
+        services.TryAddSingleton<IBackgroundJobQueue, UnavailableBackgroundJobQueue>();
+        services.TryAddSingleton<IRecurringJobScheduler, UnavailableRecurringJobScheduler>();
 
         services.AddMediator();
 

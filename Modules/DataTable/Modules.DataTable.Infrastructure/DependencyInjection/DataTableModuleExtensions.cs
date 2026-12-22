@@ -40,7 +40,7 @@ public static class DataTableModuleExtensions
         services.AddScoped<IGridDataProviderRegistry, GridDataProviderRegistry>();
         services.AddScoped<IDataTableRepository, DataTableRepository>();
         services.AddScoped<IExportFileStorage, ExportFileStorage>();
-        services.AddScoped<IExportJobQueue, HangfireExportJobQueue>();
+        services.AddScoped<IExportJobQueue, BackgroundJobExportJobQueue>();
         services.AddScoped<DataTableExportJob>();
 
         return services;

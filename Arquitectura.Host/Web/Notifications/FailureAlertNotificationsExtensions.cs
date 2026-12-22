@@ -30,7 +30,7 @@ public static class FailureAlertNotificationsExtensions
         services.TryAddSingleton<EmailTemplateRenderer>();
         services.TryAddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddScoped<SendFailureAlertJob>();
-        services.Replace(ServiceDescriptor.Singleton<IFailureAlertQueue, HangfireFailureAlertQueue>());
+        services.Replace(ServiceDescriptor.Singleton<IFailureAlertQueue, BackgroundJobFailureAlertQueue>());
 
         return services;
     }

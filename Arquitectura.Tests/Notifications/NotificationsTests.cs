@@ -1,18 +1,16 @@
 using Arquitectura.Host.Web.Notifications;
 using BuildingBlocks.Abstractions.Errors;
+using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Infrastructure.Behaviors;
 using BuildingBlocks.Infrastructure.Notifications;
 using FluentAssertions;
-using Hangfire;
-using Hangfire.Common;
-using Hangfire.States;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using ResulTus;
+using System.Linq.Expressions;
 using Xunit;
 
 namespace Arquitectura.Tests.Notifications;
@@ -117,7 +115,7 @@ public class EmailTemplateRendererTests
     }
 }
 
-public class HangfireFailureAlertQueueTests
+public class BackgroundJobFailureAlertQueueTests
 {
     private static FailureAlert CreateAlert(string code = "INTERNAL_ERROR") => new(
         code,
@@ -140,9 +138,32 @@ public class HangfireFailureAlertQueueTests
         public void Advance(TimeSpan delta) => _now += delta;
     }
 
-    private static (HangfireFailureAlertQueue Queue, Mock<IBackgroundJobClient> Client, FakeTimeProvider Clock) CreateQueue(
-        bool enabled = true,
-        bool clientAvailable = true)
+    private sealed class CapturingJobQueue : IBackgroundJobQueue
+    {
+        public List<Expression> Calls { get; } = [];
+
+        public bool Fail { get; set; }
+
+        public string Enqueue<TJob>(Expression<Func<TJob, Task>> methodCall)
+        {
+            if (Fail)
+            {
+                throw new InvalidOperationException("Background job processing is not configured.");
+            }
+
+            Calls.Add(methodCall);
+            return $"job-{Calls.Count}";
+        }
+    }
+
+    private static FailureAlertEmail PayloadOf(Expression expression)
+    {
+        var call = (MethodCallExpression)((LambdaExpression)expression).Body;
+        return (FailureAlertEmail)Expression.Lambda(call.Arguments[0]).Compile().DynamicInvoke()!;
+    }
+
+    private static (BackgroundJobFailureAlertQueue Queue, CapturingJobQueue Jobs, FakeTimeProvider Clock) CreateQueue(
+        bool enabled = true)
     {
         var options = Options.Create(new EmailNotificationOptions
         {
@@ -151,79 +172,52 @@ public class HangfireFailureAlertQueueTests
         });
         var clock = new FakeTimeProvider();
         var deduplicator = new FailureAlertDeduplicator(clock);
-        var provider = new Mock<IServiceProvider>();
-        var client = new Mock<IBackgroundJobClient>();
-        if (clientAvailable)
-        {
-            provider.Setup(x => x.GetService(typeof(IBackgroundJobClient))).Returns(client.Object);
-        }
-
-        var scope = new Mock<IServiceScope>();
-        scope.SetupGet(x => x.ServiceProvider).Returns(provider.Object);
-        var scopeFactory = new Mock<IServiceScopeFactory>();
-        scopeFactory.Setup(x => x.CreateScope()).Returns(scope.Object);
-
-        var queue = new HangfireFailureAlertQueue(
+        var jobs = new CapturingJobQueue();
+        var queue = new BackgroundJobFailureAlertQueue(
             options,
             deduplicator,
-            scopeFactory.Object,
-            NullLogger<HangfireFailureAlertQueue>.Instance);
-        return (queue, client, clock);
+            jobs,
+            NullLogger<BackgroundJobFailureAlertQueue>.Instance);
+        return (queue, jobs, clock);
     }
 
     [Fact]
     public void KillSwitchDisabled_DoesNotEnqueue()
     {
-        var (queue, client, _) = CreateQueue(enabled: false);
+        var (queue, jobs, _) = CreateQueue(enabled: false);
 
         queue.Enqueue(CreateAlert());
 
-        client.Verify(x => x.Create(It.IsAny<Job>(), It.IsAny<IState>()), Times.Never);
+        jobs.Calls.Should().BeEmpty();
     }
 
     [Fact]
-    public void MissingBackgroundJobClient_IsLoggedAndSwallowed()
+    public void EnqueueFailure_IsLoggedAndSwallowed()
     {
-        var (queue, client, _) = CreateQueue(clientAvailable: false);
+        var (queue, jobs, _) = CreateQueue();
+        jobs.Fail = true;
 
         queue.Invoking(q => q.Enqueue(CreateAlert())).Should().NotThrow();
-        client.Verify(x => x.Create(It.IsAny<Job>(), It.IsAny<IState>()), Times.Never);
+        jobs.Calls.Should().BeEmpty();
     }
 
     [Fact]
     public void Enabled_EnqueuesOneJobPerWindowAndCarriesOccurrenceCount()
     {
-        var (queue, client, clock) = CreateQueue();
-        var jobs = new List<Job>();
-        client.Setup(x => x.Create(It.IsAny<Job>(), It.IsAny<IState>()))
-            .Callback<Job, IState>((job, _) => jobs.Add(job))
-            .Returns("job-1");
+        var (queue, jobs, clock) = CreateQueue();
 
         queue.Enqueue(CreateAlert());
         queue.Enqueue(CreateAlert());
         queue.Enqueue(CreateAlert());
 
-        jobs.Should().ContainSingle();
-        jobs[0].Type.Should().Be(typeof(SendFailureAlertJob));
-        jobs[0].Args[0].Should().BeOfType<FailureAlertEmail>()
-            .Which.OccurrenceCount.Should().Be(1);
+        jobs.Calls.Should().ContainSingle();
+        PayloadOf(jobs.Calls[0]).OccurrenceCount.Should().Be(1);
 
         clock.Advance(TimeSpan.FromMinutes(15));
         queue.Enqueue(CreateAlert());
 
-        jobs.Should().HaveCount(2);
-        jobs[1].Args[0].Should().BeOfType<FailureAlertEmail>()
-            .Which.OccurrenceCount.Should().Be(3);
-    }
-
-    [Fact]
-    public void BackgroundJobClientFailure_DoesNotPropagate()
-    {
-        var (queue, client, _) = CreateQueue();
-        client.Setup(x => x.Create(It.IsAny<Job>(), It.IsAny<IState>()))
-            .Throws(new InvalidOperationException("hangfire down"));
-
-        queue.Invoking(q => q.Enqueue(CreateAlert())).Should().NotThrow();
+        jobs.Calls.Should().HaveCount(2);
+        PayloadOf(jobs.Calls[1]).OccurrenceCount.Should().Be(3);
     }
 }
 

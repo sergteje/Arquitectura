@@ -1,5 +1,7 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Arquitectura.Tests.Persistence;
+using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
@@ -982,14 +984,38 @@ public class DataTableExportTests
     }
 
     [Fact]
-    public void HangfireExportJobQueue_WithoutClient_Throws()
+    public void BackgroundJobExportJobQueue_EnqueuesThroughSharedQueue()
     {
-        var queue = new HangfireExportJobQueue(
-            new ServiceCollection().BuildServiceProvider(),
-            new RecordingLogger<HangfireExportJobQueue>());
+        var jobs = new Mock<IBackgroundJobQueue>();
+        var captured = new List<Expression<Func<DataTableExportJob, Task>>>();
+        jobs.Setup(x => x.Enqueue<DataTableExportJob>(It.IsAny<Expression<Func<DataTableExportJob, Task>>>()))
+            .Callback<Expression<Func<DataTableExportJob, Task>>>(expression => captured.Add(expression))
+            .Returns("job-1");
+        var queue = new BackgroundJobExportJobQueue(
+            jobs.Object,
+            new RecordingLogger<BackgroundJobExportJobQueue>());
+        var requestId = Guid.NewGuid();
+
+        queue.Enqueue(requestId, 7);
+
+        captured.Should().ContainSingle();
+        var call = (MethodCallExpression)((LambdaExpression)captured[0]).Body;
+        var args = call.Arguments.Select(argument => Expression.Lambda(argument).Compile().DynamicInvoke()).ToArray();
+        args.Should().Equal(requestId, 7);
+    }
+
+    [Fact]
+    public void BackgroundJobExportJobQueue_WithoutScheduler_LogsWarningAndThrows()
+    {
+        var jobs = new Mock<IBackgroundJobQueue>();
+        jobs.Setup(x => x.Enqueue<DataTableExportJob>(It.IsAny<Expression<Func<DataTableExportJob, Task>>>()))
+            .Throws(new InvalidOperationException("Background job processing is not configured."));
+        var logger = new RecordingLogger<BackgroundJobExportJobQueue>();
+        var queue = new BackgroundJobExportJobQueue(jobs.Object, logger);
 
         var act = () => queue.Enqueue(Guid.NewGuid(), 7);
 
         act.Should().Throw<InvalidOperationException>();
+        logger.Entries.Should().ContainSingle();
     }
 }

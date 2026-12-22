@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using Hangfire;
+using BuildingBlocks.Abstractions.Jobs;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Modules.DataTable.Contracts;
@@ -29,8 +29,8 @@ public sealed class DataTableExportJob(
     /// <summary>Executes the export request and writes the CSV file.</summary>
     /// <param name="requestId">The export request identifier.</param>
     /// <param name="userId">The owner user identifier.</param>
-    [AutomaticRetry(Attempts = 0)]
-    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [BackgroundJobRetry(Attempts = 0)]
+    [DisableConcurrentJobExecution(300)]
     public async Task ExecuteAsync(Guid requestId, int userId)
     {
         var cancellationToken = CancellationToken.None;

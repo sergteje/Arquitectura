@@ -54,10 +54,12 @@ Each module is split into three projects:
 ### BuildingBlocks
 
 - `BuildingBlocks.Abstractions` — technical contracts only: mediator interfaces, `ICurrentUser`,
-  `IDbConnectionFactory`, `IUnitOfWork`, `IDistributedCacheService`, `Entity`, `Specification`,
+  `IDbConnectionFactory`, `IUnitOfWork`, `IDistributedCacheService`, job queue/scheduler contracts
+  (`IBackgroundJobQueue`, `IRecurringJobScheduler` and their attributes), `Entity`, `Specification`,
   pagination, cache/resilience markers. No business logic.
-- `BuildingBlocks.Infrastructure` — the mediator implementation, pipeline behaviors, Dapper/Redis
-  primitives and health checks. It never references a module.
+- `BuildingBlocks.Infrastructure` — the mediator implementation, pipeline behaviors, Hangfire-backed
+  job queue/scheduler (plus unavailable defaults), Dapper/Redis primitives, notifications and health
+  checks. It never references a module.
 - `BuildingBlocks.AspNetCore` — HTTP mapping (`Result`/`Error` → `IResult`, `{code,message,details}`)
   shared by the module endpoint projects. It never references a module.
 
@@ -153,11 +155,22 @@ revision conflict handling and BroadcastChannel propagation. See [docs/datagrid.
 
 ## Background jobs
 
-Hangfire is configured in the Host only when a connection string is present. The Weather module
-contributes its recurring jobs through `AddWeatherModuleJobs()`; job registration is skipped when
-Hangfire is disabled so DI validation never fails in environments without a database. The DataTable
-module enqueues `DataTableExportJob` through `IExportJobQueue`/`HangfireExportJobQueue`; the job streams
-the selected page or filtered set to CSV and records its state through export stored procedures.
+Hangfire is configured in the Host only when a connection string is present. Modules never reference
+`Hangfire.Core`: they enqueue work through `IBackgroundJobQueue` and register recurring jobs through
+`IRecurringJobScheduler` (both in `BuildingBlocks.Abstractions.Jobs`, implemented over Hangfire in
+`BuildingBlocks.Infrastructure.Jobs`). `AddHangfireJobs()` replaces the unavailable defaults with the
+Hangfire implementations and registers the job filter provider when the Host configures Hangfire.
+Job methods declare retry and concurrency rules with `BackgroundJobRetry` /
+`DisableConcurrentJobExecution`, which the filter provider translates into Hangfire filters.
+
+The Weather module contributes its recurring jobs through `AddWeatherModuleJobs()` using
+`IRecurringJobScheduler`; the four placeholder jobs stay behind the shared scheduler, and
+registration is skipped when Hangfire is disabled so DI validation never fails in environments
+without a database. The DataTable module enqueues `DataTableExportJob` through
+`IExportJobQueue`/`BackgroundJobExportJobQueue`; the job streams the selected page or filtered set
+to CSV and records its state through export stored procedures. The Host enqueues failure alert
+emails through the same queue (`BackgroundJobFailureAlertQueue`), and the admin `/api/jobs` surface
+continues to talk to Hangfire directly.
 
 ## Configuration
 
