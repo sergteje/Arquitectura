@@ -162,7 +162,7 @@ BEGIN
         FROM dbo.WeatherForecasts
         WHERE 1 = 1' + @Where + N';';
 
-    EXEC sp_executesql @Sql,
+    EXEC sys.sp_executesql @Sql,
         N'@Offset INT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',
         @Offset = @Offset,
         @PageSize = @PageSize,
