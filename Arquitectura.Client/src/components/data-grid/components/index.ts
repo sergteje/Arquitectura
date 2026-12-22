@@ -49,10 +49,12 @@ export {
 export {
   DataGridColumnMenu,
   DataGridDensityMenu,
+  DataGridGroupMenu,
   DataGridSearch,
   DataGridToolbar,
   type DataGridColumnMenuProps,
   type DataGridDensityMenuProps,
+  type DataGridGroupMenuProps,
   type DataGridSearchProps,
   type DataGridToolbarProps,
 } from './toolbar'

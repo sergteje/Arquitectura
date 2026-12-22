@@ -184,6 +184,7 @@ function QueryProbe() {
         search: grid.query.search,
         sorting: grid.query.sorting,
         filters: grid.query.filters,
+        groupBy: grid.query.groupBy,
         density: grid.visual.density,
         visibility: grid.visual.columnVisibility,
         selected: grid.selectedRowCount,
@@ -277,6 +278,11 @@ describe('DataGrid components', () => {
     await user.selectOptions(screen.getByLabelText('Density'), 'compact')
     expect(screen.getByTestId('probe')).toHaveTextContent('"density":"compact"')
     expect(document.querySelector('tr[data-density="compact"]')).not.toBeNull()
+
+    await user.selectOptions(screen.getByLabelText('Group by'), 'Summary')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":"Summary"')
+    await user.selectOptions(screen.getByLabelText('Group by'), '')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":null')
   })
 
   it('uses toolbar and filters inside the default DataGrid layout', () => {

@@ -80,6 +80,7 @@ export interface GridQueryRequest {
   search: string | null
   sorting: GridSortEntry[]
   filters: GridFilterEntry[]
+  groupBy?: string | null
 }
 
 export interface GridDataResponse<TData extends GridRow = GridRow> {
@@ -125,6 +126,7 @@ export interface GridViewConfiguration {
   filters?: GridFilterEntry[] | null
   search?: string | null
   sorting?: GridSortEntry[] | null
+  groupBy?: string | null
   columns?: GridColumnPreference[] | null
   density?: GridDensity | null
   pageSize?: number | null

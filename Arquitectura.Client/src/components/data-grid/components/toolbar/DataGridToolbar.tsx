@@ -10,6 +10,7 @@ import {
 import { DataGridViewMenu } from '../views'
 import { DataGridColumnMenu } from './DataGridColumnMenu'
 import { DataGridDensityMenu } from './DataGridDensityMenu'
+import { DataGridGroupMenu } from './DataGridGroupMenu'
 import { DataGridSearch } from './DataGridSearch'
 
 export interface DataGridToolbarProps {
@@ -19,6 +20,7 @@ export interface DataGridToolbarProps {
   showSearch?: boolean
   showColumnMenu?: boolean
   showDensity?: boolean
+  showGrouping?: boolean
   showSelectionSummary?: boolean
   showViews?: boolean
   showExport?: boolean
@@ -32,6 +34,7 @@ export function DataGridToolbar({
   showSearch = true,
   showColumnMenu = true,
   showDensity = true,
+  showGrouping = true,
   showSelectionSummary = true,
   showViews = true,
   showExport = true,
@@ -58,6 +61,7 @@ export function DataGridToolbar({
         {showExport && grid.definition?.capabilities.export && (
           <DataGridExportMenu adapter={grid.adapter} />
         )}
+        {showGrouping && <DataGridGroupMenu />}
         {showColumnMenu && <DataGridColumnMenu />}
         {showDensity && <DataGridDensityMenu />}
       </div>

@@ -40,18 +40,31 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const renderer = grid.renderers.resolve(definition.renderer, definition.key)
   const width = grid.visual.columnSizing[definition.key] ?? definition.width ?? undefined
 
+  const isGroupRow = row.original.__count !== undefined
+  const isGroupKey = isGroupRow && grid.query.groupBy === columnId
+  const content = createElement(renderer, {
+    value,
+    row: row.original,
+    column: definition,
+    context: { tableKey: grid.definition?.tableKey },
+  })
+
   return (
     <TableCell
       className={cn(alignmentClass, className)}
       style={width ? { width: `${width}px` } : undefined}
       data-column-key={definition.key}
     >
-      {createElement(renderer, {
-        value,
-        row: row.original,
-        column: definition,
-        context: { tableKey: grid.definition?.tableKey },
-      })}
+      {isGroupKey ? (
+        <span className="inline-flex items-center gap-1.5">
+          {content}
+          <span className="text-xs font-normal text-muted-foreground">
+            ({String(row.original.__count)})
+          </span>
+        </span>
+      ) : (
+        content
+      )}
     </TableCell>
   )
 }
