@@ -97,3 +97,6 @@ tokens.json
 **/appsettings.Development.json
 # Local agent skill installs
 .agents/
+
+# Local ATL skill registry
+.atl/
