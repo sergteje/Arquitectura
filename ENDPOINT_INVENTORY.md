@@ -83,7 +83,11 @@ Notes:
 - `POST /api/datatable/{tableKey}/data` validates pagination against the definition `maxPageSize`, sortable
   and filterable columns, allowed operators per data type and value shapes; failures answer 400 with the
   request error code (`INVALID_SORT_COLUMN`, `INVALID_FILTER_COLUMN`, `INVALID_FILTER_OPERATOR`,
-  `INVALID_FILTER_VALUE`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`).
+  `INVALID_FILTER_VALUE`, `INVALID_GROUP_COLUMN`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`).
+  Optional `groupBy` groups the filtered result set server-side by one column and returns one summary row
+  per group (group value, `__count`, and provider-defined aggregates keyed by column; `WeatherForecasts`
+  returns average `TemperatureC` unless grouped by it and groups date columns by calendar day); pagination
+  and `totalCount` then refer to groups, and sorting is limited to the grouped column.
 - Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
   document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
   `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries
@@ -97,7 +101,9 @@ Notes:
   others). Update, delete and set-default require ownership and answer 404 `VIEW_NOT_FOUND` for
   non-owners and views of another table. Names are unique per user and table (409 `VIEW_NAME_CONFLICT`).
   `configuration` is validated against the current definition with the preferences/filter/sorting rules
-  (400 `INVALID_VIEW_CONFIGURATION`); omitted aspects inherit the user's preferences. `POST` creates with
+  (400 `INVALID_VIEW_CONFIGURATION`); omitted aspects inherit the user's preferences. Optional `groupBy`
+  is stored in the view configuration and must reference a definition column; sorting in a grouped view
+  must reference the grouped column. `POST` creates with
   `isDefault: false` and `PUT /{id}/default` enforces a single default per user/table transactionally.
   `isShared: true` shares the view with all authenticated users of the table; only the owner can toggle
   it on `PUT`.

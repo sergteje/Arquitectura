@@ -45,7 +45,10 @@ migrated `WeatherList`. Legacy config/data routes, `DataResponseDto`, `sp_GetTab
 presentational `DataTable`/`dataTableApi` were removed; `ENDPOINT_INVENTORY.md` is the frozen contract.
 Shared views were added afterwards in branch `feat/shared-views`: `isShared` views are visible
 read-only to all authenticated users of the table, while the owner keeps edit, delete, default and
-sharing controls.
+sharing controls. Grouping and aggregation followed in branch `feat/grid-grouping-aggregation`:
+`POST /api/datatable/{tableKey}/data` accepts optional `groupBy` and returns server-side single-level
+summary rows (group key, `__count`, average `TemperatureC` for `WeatherForecasts`), the toolbar exposes
+a Group by selector, views store `groupBy`, and grouped rows are read-only summary rows.
 
 ---
 

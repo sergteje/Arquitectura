@@ -349,7 +349,9 @@ and explicit ids, selected count) and row/menu actions. The views slice adds the
 delete, default view, and share UI kept disabled in MVP. Bulk actions and export UI wrap the validated
 endpoints; virtualization via TanStack Virtual is optional and enabled only where row counts justify it.
 Advanced items from the draft (grouping, aggregation, inline editing/validation, tree rows, expandable
-rows, context menu, nested filter builder) are architectural placeholders only in MVP. All interactive
+rows, context menu, nested filter builder) are architectural placeholders only in MVP; grouping and
+aggregation were added later in `feat/grid-grouping-aggregation` (single-level server-side summary rows),
+while inline editing, tree/expandable rows and nested filter groups remain placeholders. All interactive
 elements are accessible (keyboard, ARIA on headers/sort state/selection) and theme-aware.
 
 ### S26 — WeatherList migration and legacy retirement
@@ -706,3 +708,15 @@ and usage examples. No slice is done until its gates pass.
   0 warnings/0 errors; backend 470/470; frontend 78/78, lint clean, build OK; live SQL Server probe of
   the updated procs passed (SQL_PROBE_OK). Risk: item 2 (shared view visibility and owner-only
   mutation guards).
+
+- **L34** - Grouping and aggregation delivered in branch `feat/grid-grouping-aggregation` (see
+  `odd/tasks/grid-grouping-aggregation.md`): optional `groupBy` on grid data requests validated against
+  definition columns (`INVALID_GROUP_COLUMN`) with sorting limited to the grouped column; grouped
+  `GET /data` returns one summary row per group with group value, `__count` and average `TemperatureC`
+  (date/datetime grouped by day); `sp_WeatherForecast_GridData` accepts `@GroupBy`; views store optional
+  `groupBy`; frontend exposes Group by selector, group rows with count badge, read-only group rows
+  (no selection/actions), and `setGroupBy` state/query wiring. Verified: Release build 0 warnings/0 errors;
+  backend 477/477; frontend 80/80 + lint clean + build OK; live SQL Server 2022 probe of `sp_WeatherForecast_GridData`
+  passed (ungrouped rows, Summary groups Cool 2/15.00 Warm 1/30.00, pagination by group, Date day grouping,
+  desc summary ordering, filtered grouping, TemperatureC grouping). Risk: none (additive optional request
+  field and UI; no schema or auth change).
