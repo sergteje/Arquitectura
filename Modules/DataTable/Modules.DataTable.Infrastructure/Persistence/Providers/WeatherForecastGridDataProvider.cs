@@ -37,6 +37,7 @@ public sealed class WeatherForecastGridDataProvider(
                     Search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search,
                     SortingJson = JsonSerializer.Serialize(request.Sorting, JsonOptions),
                     FiltersJson = JsonSerializer.Serialize(request.Filters, JsonOptions),
+                    GroupBy = string.IsNullOrWhiteSpace(request.GroupBy) ? null : request.GroupBy.Trim(),
                     request.Page,
                     request.PageSize
                 };

@@ -140,6 +140,7 @@ function Probe() {
         density: grid.visual.density,
         visibility: grid.visual.columnVisibility,
         selected: grid.selectedRowIds,
+        groupBy: grid.query.groupBy,
       })}
     </div>
   )
@@ -304,6 +305,44 @@ describe('DataGrid advanced controls', () => {
     await user.click(screen.getByRole('button', { name: 'Delete view Warm' }))
     await waitFor(() => expect(adapter.deleteView).toHaveBeenCalledWith('WeatherForecasts', 1))
     expect(dialog).toBeInTheDocument()
+  })
+
+  it('renders grouped summary rows as read-only when grouping is active', async () => {
+    const groupedData: GridDataResponse = {
+      items: [
+        { Summary: 'Cool', __count: 2, Date: '2026-12-20', TemperatureC: 15 },
+        { Summary: 'Warm', __count: 1, Date: '2026-12-21', TemperatureC: 30 },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    }
+
+    renderWithClient(
+      <DataGrid
+        definition={definition}
+        data={groupedData}
+        initialQuery={{ groupBy: 'Summary' }}
+      >
+        <Probe />
+        <DataGridToolbar showExport={false} showViews={false} />
+        <DataGridTable
+          rowActions={() => <button type="button">Edit row</button>}
+        />
+      </DataGrid>,
+    )
+
+    expect(screen.getByLabelText('Group by')).toHaveValue('Summary')
+    const groupRows = document.querySelectorAll('tr[data-group-row="true"]')
+    expect(groupRows).toHaveLength(2)
+    expect(groupRows[0]).toHaveTextContent('Cool')
+    expect(groupRows[0]).toHaveTextContent('(2)')
+    expect(groupRows[1]).toHaveTextContent('(1)')
+    expect(screen.queryByLabelText('Select all rows on page')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit row' })).not.toBeInTheDocument()
   })
 
   it('shares views and renders views from other owners as read-only', async () => {

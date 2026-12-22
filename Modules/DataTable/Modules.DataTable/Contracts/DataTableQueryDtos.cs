@@ -19,6 +19,9 @@ public class DataTableQueryRequestDto
 
     /// <summary>Gets or sets the filter entries.</summary>
     public List<DataTableFilterDto> Filters { get; init; } = [];
+
+    /// <summary>Gets or sets the optional column key to group rows by.</summary>
+    public string? GroupBy { get; init; }
 }
 
 /// <summary>One sort entry of a grid data request.</summary>

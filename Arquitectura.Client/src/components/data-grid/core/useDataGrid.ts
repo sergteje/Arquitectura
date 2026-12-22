@@ -91,6 +91,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   updateFilter: (filter: GridFilterEntry) => void
   removeFilter: (id: string) => void
   clearFilters: () => void
+  setGroupBy: (columnKey: string | null) => void
   setColumnVisibility: (key: string, visible: boolean) => void
   toggleColumnVisibility: (key: string) => void
   setColumnOrder: (order: string[]) => void
@@ -343,19 +344,29 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   }, [setQuery])
 
   const setSorting = useCallback((sorting: GridSortEntry[]) => {
-    setQueryAndTouchPreferences((previous) => ({
-      ...previous,
-      page: 1,
-      sorting: sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
-    }))
+    setQueryAndTouchPreferences((previous) => {
+      const nextSorting = previous.groupBy
+        ? sorting.filter((entry) => entry.id === previous.groupBy)
+        : sorting
+      return {
+        ...previous,
+        page: 1,
+        sorting: nextSorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
+      }
+    })
   }, [setQueryAndTouchPreferences])
 
   const toggleSort = useCallback((columnKey: string, toggleOptions?: ToggleSortOptions) => {
-    setQueryAndTouchPreferences((previous) => ({
-      ...previous,
-      page: 1,
-      sorting: toggleSortEntry(previous.sorting, columnKey, toggleOptions),
-    }))
+    setQueryAndTouchPreferences((previous) => {
+      if (previous.groupBy && columnKey !== previous.groupBy) {
+        return previous
+      }
+      return {
+        ...previous,
+        page: 1,
+        sorting: toggleSortEntry(previous.sorting, columnKey, toggleOptions),
+      }
+    })
   }, [setQueryAndTouchPreferences])
 
   const setFilters = useCallback((filters: GridFilterEntry[]) => {
@@ -393,6 +404,22 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   const clearFilters = useCallback(() => {
     setQuery((previous) => ({ ...previous, page: 1, filters: clearFilterEntries() }))
   }, [setQuery])
+
+  const setGroupBy = useCallback((columnKey: string | null) => {
+    const normalized = columnKey?.trim() ?? ''
+    if (normalized !== '' && resolvedDefinition) {
+      const exists = resolvedDefinition.columns.some((column) => column.key === normalized)
+      if (!exists) {
+        return
+      }
+    }
+    setQuery((previous) => ({
+      ...previous,
+      page: 1,
+      sorting: [],
+      groupBy: normalized === '' ? null : normalized,
+    }))
+  }, [resolvedDefinition, setQuery])
 
   const setColumnVisibility = useCallback(
     (key: string, visible: boolean) => {
@@ -553,6 +580,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
         configuration.filters !== undefined
         || configuration.search !== undefined
         || configuration.sorting !== undefined
+        || configuration.groupBy !== undefined
         || configuration.pageSize !== undefined
         || configuration.density !== undefined
         || configuration.columns !== undefined
@@ -571,6 +599,14 @@ export function useDataGrid<TData extends GridRow = GridRow>(
           }
           if (configuration.sorting !== undefined && configuration.sorting !== null) {
             next.sorting = configuration.sorting.map((entry) => ({ id: entry.id, desc: entry.desc }))
+            resetsPage = true
+          }
+          if (configuration.groupBy !== undefined) {
+            const groupBy = configuration.groupBy?.trim() ?? ''
+            next.groupBy = groupBy === '' ? null : groupBy
+            if (next.groupBy) {
+              next.sorting = next.sorting.filter((entry) => entry.id === next.groupBy)
+            }
             resetsPage = true
           }
           if (configuration.pageSize !== undefined && configuration.pageSize !== null) {
@@ -750,6 +786,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     updateFilter,
     removeFilter,
     clearFilters,
+    setGroupBy,
     setColumnVisibility,
     toggleColumnVisibility,
     setColumnOrder,

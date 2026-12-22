@@ -93,6 +93,12 @@ public static partial class DataTableErrors
     [ErrorFactory("VIEW_NOT_FOUND", ErrorType.NotFound, "View not found.")]
     public static partial Error ViewNotFound();
 
+    /// <summary>A group column is not allowed.</summary>
+    /// <param name="column">The column identifier.</param>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("INVALID_GROUP_COLUMN", ErrorType.Validation, "Group column '{column}' is not allowed.")]
+    public static partial Error InvalidGroupColumn(string column);
+
     /// <summary>A view with the same name already exists for the user and table.</summary>
     /// <returns>A conflict error.</returns>
     [ErrorFactory("VIEW_NAME_CONFLICT", ErrorType.Conflict, "A view with that name already exists for this table.")]

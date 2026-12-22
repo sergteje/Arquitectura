@@ -78,8 +78,8 @@ export function DataGridTable({
     )
   }
 
-  const showSelection = Boolean(grid.definition?.capabilities.selection)
-  const showActions = Boolean(rowActions)
+  const showSelection = Boolean(grid.definition?.capabilities.selection) && !grid.query.groupBy
+  const showActions = Boolean(rowActions) && !grid.query.groupBy
   const virtualize =
     virtualizeThreshold !== undefined && grid.data.items.length >= virtualizeThreshold
 
@@ -98,7 +98,7 @@ export function DataGridTable({
             />
             <DataGridBody
               showSelection={showSelection}
-              rowActions={rowActions}
+              rowActions={showActions ? rowActions : undefined}
               actionsLabel={actionsLabel}
               virtualize={virtualize}
               rowHeight={virtualRowHeight}

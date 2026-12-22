@@ -166,6 +166,28 @@ describe('useDataGrid', () => {
     expect(result.current.query.filters).toEqual([])
   })
 
+  it('groups rows by a column, resets sorting and keeps sorting on the group column only', () => {
+    const wrapper = createWrapper()
+    const { result } = renderHook(() => useDataGrid({ definition, data }), { wrapper })
+
+    act(() => result.current.setSorting([{ id: 'Summary', desc: true }]))
+    act(() => result.current.setPage(3))
+    act(() => result.current.setGroupBy('Summary'))
+    expect(result.current.query).toMatchObject({ page: 1, groupBy: 'Summary', sorting: [] })
+    expect(result.current.queryRequest.groupBy).toBe('Summary')
+
+    act(() => result.current.toggleSort('Id'))
+    expect(result.current.query.sorting).toEqual([])
+    act(() => result.current.setSorting([{ id: 'Summary', desc: true }]))
+    expect(result.current.query.sorting).toEqual([{ id: 'Summary', desc: true }])
+
+    act(() => result.current.setGroupBy('Missing'))
+    expect(result.current.query.groupBy).toBe('Summary')
+    act(() => result.current.setGroupBy(null))
+    expect(result.current.query.groupBy).toBeNull()
+    expect(result.current.queryRequest.groupBy).toBeNull()
+  })
+
   it('debounces the search sent to the data request', () => {
     vi.useFakeTimers()
     const wrapper = createWrapper()
@@ -243,6 +265,7 @@ describe('useDataGrid', () => {
         filters: [{ id: 'Summary', operator: 'contains', value: 'Warm' }],
         search: 'wa',
         sorting: [{ id: 'Summary', desc: true }],
+        groupBy: 'Summary',
         pageSize: 50,
         density: 'spacious',
         columns: [
@@ -264,6 +287,7 @@ describe('useDataGrid', () => {
       pageSize: 50,
       search: 'wa',
       sorting: [{ id: 'Summary', desc: true }],
+      groupBy: 'Summary',
     })
     expect(result.current.query.filters).toEqual([
       { id: 'Summary', operator: 'contains', value: 'Warm' },

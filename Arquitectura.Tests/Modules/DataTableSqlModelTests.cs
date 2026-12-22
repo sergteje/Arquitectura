@@ -81,6 +81,23 @@ public sealed class DataTableSqlModelTests
     }
 
     [Fact]
+    public void WeatherForecastGridDataProcedureSupportsGroupingAndAggregation()
+    {
+        var sql = File.ReadAllText(Path.Combine(
+            RepoRoot(),
+            "Arquitectura.Database",
+            "dbo",
+            "Stored Procedures",
+            "sp_WeatherForecast_GridData.sql"));
+
+        sql.Should().Contain("@GroupBy NVARCHAR(100) = NULL")
+            .And.Contain("GROUP BY")
+            .And.Contain("AS [__count]")
+            .And.Contain("AVG(CAST(TemperatureC AS DECIMAL(18,2)))")
+            .And.Contain("OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY");
+    }
+
+    [Fact]
     public void SeedDefinesWeatherForecastsWithoutUsers()
     {
         var seed = File.ReadAllText(Path.Combine(

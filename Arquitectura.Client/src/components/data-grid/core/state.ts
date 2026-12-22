@@ -16,6 +16,7 @@ export interface GridQueryState {
   search: string
   sorting: GridSortEntry[]
   filters: GridFilterEntry[]
+  groupBy: string | null
 }
 
 export interface GridVisualState {
@@ -70,6 +71,7 @@ export function createDefaultQueryState(
     search: initial?.search ?? '',
     sorting: sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     filters: (initial?.filters ?? []).map((entry) => ({ ...entry })),
+    groupBy: initial?.groupBy && initial.groupBy.trim() !== '' ? initial.groupBy : null,
   }
 }
 
@@ -146,5 +148,6 @@ export function toGridQueryRequest(
     search: search === '' ? null : search,
     sorting: query.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     filters: query.filters.map((entry) => ({ ...entry })),
+    groupBy: query.groupBy && query.groupBy.trim() !== '' ? query.groupBy : null,
   }
 }
