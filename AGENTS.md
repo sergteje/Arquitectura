@@ -7,10 +7,10 @@ Arquitectura.slnx
 ├── Backend (.NET 11)
 │   ├── Arquitectura.Host                  # Single entry point: middleware, DI composition, endpoint maps
 │   ├── BuildingBlocks/
-│   │   ├── BuildingBlocks.Abstractions    # Mediator contracts, IDbConnectionFactory, IUnitOfWork,
+│   │   ├── BuildingBlocks.Abstractions    # Mediator contracts, jobs abstraction, IDbConnectionFactory, IUnitOfWork,
 │   │   │                                  # IDistributedCacheService, ICurrentUser, Entity, Specification
 │   │   ├── BuildingBlocks.AspNetCore      # Result → RFC 9457 ProblemDetails mapping
-│   │   └── BuildingBlocks.Infrastructure  # Mediator, behaviors, Dapper/Redis primitives, health checks
+│   │   └── BuildingBlocks.Infrastructure  # Mediator, behaviors, Hangfire jobs, Dapper/Redis primitives, notifications, health checks
 │   ├── Modules/Auth/                      # Modules.Auth + .Api + .Infrastructure
 │   ├── Modules/Weather/                   # Modules.Weather + .Api + .Infrastructure
 │   ├── Modules/DataTable/                 # Modules.DataTable + .Api + .Infrastructure

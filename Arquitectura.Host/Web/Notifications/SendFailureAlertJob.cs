@@ -1,5 +1,5 @@
+using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Infrastructure.Notifications;
-using Hangfire;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -19,7 +19,7 @@ public sealed class SendFailureAlertJob(
     /// <summary>Renders and sends the alert. Throws on failure so Hangfire retries are visible.</summary>
     /// <param name="alert">The alert payload.</param>
     /// <returns>A task that completes when the email was sent.</returns>
-    [AutomaticRetry(Attempts = 3)]
+    [BackgroundJobRetry(Attempts = 3)]
     public async Task ExecuteAsync(FailureAlertEmail alert)
     {
         ArgumentNullException.ThrowIfNull(alert);

@@ -36,8 +36,8 @@ public static class WeatherModuleExtensions
     }
 
     /// <summary>
-    /// Registers the Weather module's recurring jobs. Call this only when Hangfire is configured,
-    /// because the scheduler depends on Hangfire's <c>IRecurringJobManager</c>.
+    /// Registers the Weather module's recurring jobs. Call this only when background job processing
+    /// is configured, because the scheduler depends on the registered <c>IRecurringJobScheduler</c>.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <returns>The same service collection for chaining.</returns>
@@ -46,7 +46,7 @@ public static class WeatherModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddScoped<WeatherForecastJobs>();
-        services.AddScoped<IJobScheduler, HangfireJobScheduler>();
+        services.AddScoped<IJobScheduler, WeatherJobScheduler>();
 
         return services;
     }

@@ -1,4 +1,4 @@
-using Hangfire;
+using BuildingBlocks.Abstractions.Jobs;
 using Microsoft.Extensions.Logging;
 
 namespace Modules.Weather.Infrastructure.Jobs;
@@ -11,7 +11,7 @@ public sealed class WeatherForecastJobs(ILogger<WeatherForecastJobs> logger)
 {
     /// <summary>Removes forecasts older than the retention window.</summary>
     /// <returns>A task that completes when the job finishes.</returns>
-    [AutomaticRetry(Attempts = 3, DelaysInSeconds = new[] { 60, 120, 300 })]
+    [BackgroundJobRetry(Attempts = 3, DelaysInSeconds = new[] { 60, 120, 300 })]
     public async Task CleanupOldForecasts()
     {
         logger.LogInformation("Starting cleanup of old weather forecasts");
@@ -21,7 +21,7 @@ public sealed class WeatherForecastJobs(ILogger<WeatherForecastJobs> logger)
 
     /// <summary>Generates the daily weather report.</summary>
     /// <returns>A task that completes when the job finishes.</returns>
-    [DisableConcurrentExecution(timeoutInSeconds: 300)]
+    [DisableConcurrentJobExecution(300)]
     public async Task GenerateDailyReport()
     {
         logger.LogInformation("Generating daily weather report");
@@ -67,31 +67,31 @@ public interface IJobScheduler
 }
 
 /// <summary>
-/// Hangfire-backed <see cref="IJobScheduler"/>.
+/// Schedules the Weather recurring jobs over the shared <see cref="IRecurringJobScheduler"/>.
 /// </summary>
-/// <param name="recurringJobManager">The Hangfire recurring job manager.</param>
-public sealed class HangfireJobScheduler(IRecurringJobManager recurringJobManager) : IJobScheduler
+/// <param name="scheduler">The recurring job scheduler.</param>
+public sealed class WeatherJobScheduler(IRecurringJobScheduler scheduler) : IJobScheduler
 {
     /// <inheritdoc />
-    public void ScheduleCleanupOldForecasts() => recurringJobManager.AddOrUpdate<WeatherForecastJobs>(
+    public void ScheduleCleanupOldForecasts() => scheduler.AddOrUpdate<WeatherForecastJobs>(
         "cleanup-old-forecasts",
         job => job.CleanupOldForecasts(),
         "0 2 * * *");
 
     /// <inheritdoc />
-    public void ScheduleDailyReport() => recurringJobManager.AddOrUpdate<WeatherForecastJobs>(
+    public void ScheduleDailyReport() => scheduler.AddOrUpdate<WeatherForecastJobs>(
         "daily-report",
         job => job.GenerateDailyReport(),
         "0 8 * * *");
 
     /// <inheritdoc />
-    public void ScheduleWeatherCheck() => recurringJobManager.AddOrUpdate<WeatherForecastJobs>(
+    public void ScheduleWeatherCheck() => scheduler.AddOrUpdate<WeatherForecastJobs>(
         "weather-check",
         job => job.CheckForExtremeWeather(),
         "*/30 * * * *");
 
     /// <inheritdoc />
-    public void ScheduleExternalSync() => recurringJobManager.AddOrUpdate<WeatherForecastJobs>(
+    public void ScheduleExternalSync() => scheduler.AddOrUpdate<WeatherForecastJobs>(
         "external-sync",
         job => job.SyncExternalWeatherData(),
         "0 * * * *");

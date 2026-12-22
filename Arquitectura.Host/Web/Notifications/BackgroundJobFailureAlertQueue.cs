@@ -1,25 +1,25 @@
+using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Infrastructure.Notifications;
-using Hangfire;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Arquitectura.Host.Web.Notifications;
 
 /// <summary>
-/// Hangfire-backed failure alert queue. Honors the kill switch, deduplicates per failure key and
-/// never throws into the request or logging path: a failed enqueue is logged and dropped.
+/// Failure alert queue over the shared background job abstraction. Honors the kill switch,
+/// deduplicates per failure key and never throws into the request or logging path: a failed enqueue
+/// is logged and dropped.
 /// </summary>
 /// <param name="options">The email notification options.</param>
 /// <param name="deduplicator">The in-memory deduplicator.</param>
-/// <param name="scopeFactory">Creates a scope to resolve Hangfire's background job client.</param>
+/// <param name="jobs">The shared background job queue.</param>
 /// <param name="logger">The logger.</param>
-public sealed class HangfireFailureAlertQueue(
+public sealed class BackgroundJobFailureAlertQueue(
     IOptions<EmailNotificationOptions> options,
     FailureAlertDeduplicator deduplicator,
-    IServiceScopeFactory scopeFactory,
-    ILogger<HangfireFailureAlertQueue> logger) : IFailureAlertQueue
+    IBackgroundJobQueue jobs,
+    ILogger<BackgroundJobFailureAlertQueue> logger) : IFailureAlertQueue
 {
     /// <inheritdoc />
     public void Enqueue(FailureAlert alert)
@@ -45,16 +45,6 @@ public sealed class HangfireFailureAlertQueue(
                 return;
             }
 
-            using var scope = scopeFactory.CreateScope();
-            var client = scope.ServiceProvider.GetService<IBackgroundJobClient>();
-            if (client is null)
-            {
-                logger.LogWarning(
-                    "Background job processing is not configured; failure alert {Code} was not enqueued.",
-                    alert.Code);
-                return;
-            }
-
             var payload = new FailureAlertEmail(
                 alert.Code,
                 alert.Type.ToString(),
@@ -68,7 +58,7 @@ public sealed class HangfireFailureAlertQueue(
                 alert.OccurredAt,
                 decision.OccurrenceCount);
 
-            client.Enqueue<SendFailureAlertJob>(job => job.ExecuteAsync(payload));
+            jobs.Enqueue<SendFailureAlertJob>(job => job.ExecuteAsync(payload));
         }
         catch (Exception exception)
         {

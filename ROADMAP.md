@@ -93,7 +93,7 @@ per-occurrence remain open; this slice uses one list and per-window alerts with 
 
 ---
 
-## 4. Jobs API over Hangfire (admin API delivered 2026-12-22)
+## 4. Jobs API over Hangfire (delivered 2026-12-22)
 
 **Delivered (slice 1).** The admin HTTP surface is implemented in `Arquitectura.Host/Web/Jobs` and
 documented in `ENDPOINT_INVENTORY.md`: `GET /api/jobs/stats`, `GET /api/jobs/recurring`,
@@ -103,53 +103,19 @@ documented in `ENDPOINT_INVENTORY.md`: `GET /api/jobs/stats`, `GET /api/jobs/rec
 Production, returns 503 `JOBS_UNAVAILABLE` when Hangfire storage is not configured, and never
 returns job arguments, invocation data, exception text or state data.
 
-**Still open.** The module-facing abstraction (`IBackgroundJobQueue`/`IRecurringJobScheduler`) was not
-part of this slice: DataTable and Weather still reference `Hangfire.Core` directly, and the Weather
-placeholder recurring jobs remain as-is.
+**Delivered (slice 2).** The module-facing abstraction lives in `BuildingBlocks.Abstractions.Jobs`
+(`IBackgroundJobQueue`, `IRecurringJobScheduler`, `BackgroundJobRetry`,
+`DisableConcurrentJobExecution`) with the Hangfire implementation in `BuildingBlocks.Infrastructure.Jobs`
+(including a job filter provider that translates the attributes and unavailable defaults).
+`AddHangfireJobs()` swaps the defaults when the Host configures Hangfire. DataTable export, failure
+alert emails and the Weather recurring scheduler use the shared contracts, and neither
+`Modules.DataTable.Infrastructure` nor `Modules.Weather.Infrastructure` references `Hangfire.Core`
+anymore. The four Weather placeholder recurring jobs were kept behind the shared scheduler.
 
-**Finding (2026-12-21).** There is no generic jobs API or jobs module today. Hangfire is wired in
-`Arquitectura.Host`: `AddHangfire` (SQL Server storage, recommended serializer settings) +
-`AddHangfireServer`, the `/hangfire` dashboard (Development only, `HangfireDashboardAuthorizationFilter`
-allows authenticated or loopback requests) and `HangfireHealthCheck` in `/health`. Modules talk to
-Hangfire through their own contracts:
-
-- DataTable: `IExportJobQueue` / `HangfireExportJobQueue` enqueues `DataTableExportJob` through
-  `IBackgroundJobClient`. The HTTP surface is export-specific: `POST /api/datatable/{tableKey}/export`,
-  `GET /api/datatable/exports/{requestId}`, `GET /api/datatable/exports/{requestId}/download`.
-- Weather: `IJobScheduler` / `HangfireJobScheduler` registers four recurring jobs
-  (`cleanup-old-forecasts`, `daily-report`, `weather-check`, `external-sync`) from `Program.cs`, only
-  in Development; the job bodies are placeholders.
-
-`Modules.DataTable.Infrastructure` and `Modules.Weather.Infrastructure` both reference
-`Hangfire.Core` directly. The JWT service can emit a `role` claim, but login never sets one and there
-is no admin role or policy in the application.
-
-**Proposal.**
-
-1. **Module-facing abstraction** in `BuildingBlocks.Abstractions` (for example
-   `IBackgroundJobQueue` and `IRecurringJobScheduler`, with retry/queue options) implemented once over
-   Hangfire in `BuildingBlocks.Infrastructure`. Modules stop referencing `Hangfire.Core`; DataTable
-   export and future jobs (email notifications, Weather) share one path and one place for serializer
-   and retry policy.
-2. **Admin HTTP surface** `GET/POST /api/jobs` backed by Hangfire:
-   - `GET /api/jobs/stats` — `JobStorage.GetMonitoringApi().GetStatistics()` (enqueued, failed,
-     processing, scheduled, succeeded counts and servers).
-   - `GET /api/jobs/recurring` — recurring jobs from `storage.GetConnection().GetRecurringJobs()`
-     (id, cron, next/previous execution, last job state); `POST /api/jobs/recurring/{id}/trigger`
-     through `IRecurringJobManager.Trigger`.
-   - `GET /api/jobs/failed` and `GET /api/jobs/{jobId}` — monitoring API lists/details with job type,
-     state, timestamps and failure reason; `POST /api/jobs/{jobId}/retry` and
-     `DELETE /api/jobs/{jobId}` through `IBackgroundJobClient.ChangeState`.
-   - Never return serialized job arguments or payloads (they can carry user data/PII); expose the
-     job type, state and timestamps only.
-3. **Authorization.** The API is for automation and ops, not end users: protect it with the existing
-   API key middleware in production plus a config flag (`Jobs:Api:Enabled`, default off) and keep
-   Development loopback-only like the dashboard. If an admin role is introduced later, replace the
-   API key gate with `RequireRole("Admin")`.
-4. **Keep the dashboard** for humans; the API covers automation and health tooling.
-
-**Open questions.** Should the module-facing abstraction be delivered next, and should the Weather
-placeholder jobs be removed or kept behind it?
+**History.** The 2026-12-21 investigation found no generic jobs API: DataTable used
+`IExportJobQueue`/`HangfireExportJobQueue` and Weather used `IJobScheduler`/`HangfireJobScheduler`,
+both referencing `Hangfire.Core` directly. Both slices above replaced those paths; the admin API
+remains the only Host-level Hangfire surface.
 
 ---
 
