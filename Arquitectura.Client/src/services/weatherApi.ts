@@ -1,9 +1,8 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { API_BASE } from '@/lib/constants'
 import { useAuthStore } from '@/stores/authStore'
 
 import { problemMessage } from '@/lib/problem'
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8081'
 
 async function ensureOk(res: Response, fallback: string): Promise<void> {
   if (res.ok) return
@@ -20,16 +19,6 @@ export interface WeatherForecast {
   summary: string
 }
 
-export interface PaginatedResponse<T> {
-  items: T[]
-  page: number
-  pageSize: number
-  totalCount: number
-  totalPages: number
-  hasNextPage: boolean
-  hasPreviousPage: boolean
-}
-
 export interface CreateForecastRequest {
   date: string
   temperatureC: number
@@ -38,35 +27,6 @@ export interface CreateForecastRequest {
 
 // API functions
 export const weatherApi = {
-  getAll: async (page = 1, pageSize = 20): Promise<PaginatedResponse<WeatherForecast>> => {
-    const accessToken = useAuthStore.getState().accessToken
-    const res = await fetch(`${API_BASE}/api/weatherforecast?page=${page}&pageSize=${pageSize}`, {
-      headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
-    })
-    if (res.status === 204) {
-      return {
-        items: [],
-        page,
-        pageSize,
-        totalCount: 0,
-        totalPages: 0,
-        hasNextPage: false,
-        hasPreviousPage: false
-      }
-    }
-    await ensureOk(res, 'Failed to fetch forecasts')
-    return res.json()
-  },
-
-  getById: async (id: number): Promise<WeatherForecast> => {
-    const accessToken = useAuthStore.getState().accessToken
-    const res = await fetch(`${API_BASE}/api/weatherforecast/${id}`, {
-      headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
-    })
-    await ensureOk(res, 'Failed to fetch forecast')
-    return res.json()
-  },
-
   create: async (data: CreateForecastRequest): Promise<WeatherForecast> => {
     const accessToken = useAuthStore.getState().accessToken
     const res = await fetch(`${API_BASE}/api/weatherforecast`, {
@@ -106,29 +66,12 @@ export const weatherApi = {
 }
 
 // Hooks
-export function useWeatherForecasts(page = 1, pageSize = 20) {
-  return useQuery({
-    queryKey: ['weatherforecasts', page, pageSize],
-    queryFn: () => weatherApi.getAll(page, pageSize),
-  })
-}
-
-export function useWeatherForecast(id: number) {
-  return useQuery({
-    queryKey: ['weatherforecast', id],
-    queryFn: () => weatherApi.getById(id),
-    enabled: !!id,
-  })
-}
-
 export function useCreateForecast() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (data: CreateForecastRequest) => weatherApi.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['weatherforecasts'] })
       queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
-      queryClient.refetchQueries({ queryKey: ['weatherforecasts'] })
     },
   })
 }
@@ -138,10 +81,8 @@ export function useUpdateForecast() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: CreateForecastRequest }) =>
       weatherApi.update(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: ['weatherforecasts'] })
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
-      queryClient.invalidateQueries({ queryKey: ['weatherforecast', id] })
     },
   })
 }
@@ -151,7 +92,6 @@ export function useDeleteForecast() {
   return useMutation({
     mutationFn: (id: number) => weatherApi.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['weatherforecasts'] })
       queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
     },
   })

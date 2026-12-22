@@ -33,7 +33,7 @@ public sealed class GetDataTableGridDataQueryHandler(
     }
 }
 
-/// <summary>Shared execution path for grid data queries and the legacy data projection.</summary>
+/// <summary>Shared execution path for grid data queries.</summary>
 internal static class DataTableGridQueryExecutor
 {
     /// <summary>Resolves the provider and definition, validates the request and executes the provider.</summary>
