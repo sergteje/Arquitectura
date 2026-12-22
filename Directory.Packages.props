@@ -29,8 +29,9 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
-    <!-- Transitive pin for Hangfire.Core; no project references Newtonsoft.Json directly. -->
+    <!-- Transitive pins; no project references these packages directly. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Polly" Version="8.9.1" />
   </ItemGroup>
 
