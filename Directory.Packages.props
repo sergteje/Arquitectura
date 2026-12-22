@@ -38,7 +38,7 @@
   <ItemGroup Label="Validation and mapping">
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-    <PackageVersion Include="Mapster" Version="10.0.15" />
+    <PackageVersion Include="Mapster" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Label="Notifications">
