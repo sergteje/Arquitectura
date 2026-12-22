@@ -7,7 +7,8 @@ CREATE PROCEDURE [dbo].[sp_UpdateUserTableView]
     @Id INT,
     @Name NVARCHAR(100),
     @Description NVARCHAR(500) = NULL,
-    @ConfigurationJson NVARCHAR(MAX)
+    @ConfigurationJson NVARCHAR(MAX),
+    @IsShared BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -45,6 +46,7 @@ BEGIN
     SET Name = @Name,
         Description = @Description,
         ConfigurationJson = @ConfigurationJson,
+        IsShared = @IsShared,
         UpdatedAt = GETUTCDATE()
     WHERE Id = @Id AND UserId = @UserId;
 

@@ -138,6 +138,7 @@ export interface GridView {
   configuration: GridViewConfiguration
   isDefault: boolean
   isShared: boolean
+  isOwner: boolean
   createdAt: string | null
   updatedAt: string | null
 }

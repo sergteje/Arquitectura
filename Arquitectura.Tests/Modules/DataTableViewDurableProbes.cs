@@ -151,24 +151,6 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task SharedTrue_IsRejected400_OnPostAndPut()
-    {
-        const string shared = "{\"name\":\"View A\",\"configuration\":{\"schemaVersion\":1},\"isShared\":true}";
-        foreach (var (method, path) in new[]
-                 {
-                     (HttpMethod.Post, "/api/datatable/WeatherForecasts/views"),
-                     (HttpMethod.Put, "/api/datatable/WeatherForecasts/views/1")
-                 })
-        {
-            var response = await _client.SendAsync(Req(method, path, shared), Token);
-            var text = await response.Content.ReadAsStringAsync(Token);
-            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, text);
-            response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
-            text.Should().Contain("VIEW_SHARING_NOT_SUPPORTED");
-        }
-    }
-
     private static JsonElement J(string json) => JsonDocument.Parse(json).RootElement.Clone();
 
     private static DataTableDefinitionDto Definition(bool globalSearch = true) =>
@@ -189,7 +171,7 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
             null, null);
 
     private static DataTableViewDto View(string tableKey = "WeatherForecasts") =>
-        new(5, tableKey, "View A", "d", new DataTableViewConfigurationDto(), false, false,
+        new(5, tableKey, "View A", "d", new DataTableViewConfigurationDto(), false, false, true,
             DateTime.UnixEpoch, DateTime.UnixEpoch);
 
     private static (Mock<IDataTableRepository> Repo, Mock<IGridDataProviderRegistry> Registry) Mocks(bool withDefinition = true)
@@ -245,7 +227,7 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
         var error = result.ShouldFail().Error;
         error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
         ResultStatus.Map(error).Should().Be(400);
-        repo.Verify(x => x.CreateUserViewAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        repo.Verify(x => x.CreateUserViewAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
@@ -255,7 +237,7 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
     public async Task Create_AcceptedBoundaries_Saves(int pageSize, string density, string? pinned, int? expectedWidth)
     {
         var (repo, registry) = Mocks();
-        repo.Setup(x => x.CreateUserViewAsync(7, "WeatherForecasts", "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, It.IsAny<CancellationToken>()))
+        repo.Setup(x => x.CreateUserViewAsync(7, "WeatherForecasts", "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableViewDto>.Success(View()));
         var handler = new CreateDataTableViewCommandHandler(repo.Object, registry.Object);
         var config = new DataTableViewConfigurationDto
@@ -269,7 +251,7 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
         var result = await handler.Handle(new CreateDataTableViewCommand("WeatherForecasts", 7, BodyOf(config)), Token);
 
         result.ShouldSucceed();
-        repo.Verify(x => x.CreateUserViewAsync(7, "WeatherForecasts", "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, It.IsAny<CancellationToken>()), Times.Once);
+        repo.Verify(x => x.CreateUserViewAsync(7, "WeatherForecasts", "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, false, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -293,25 +275,30 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
         var emptyHandler = new CreateDataTableViewCommandHandler(repoEmpty.Object, registryEmpty.Object);
         (await emptyHandler.Handle(new CreateDataTableViewCommand("WeatherForecasts", 7, BodyOf()), Token))
             .ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
-        repoEmpty.Verify(x => x.CreateUserViewAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        repoEmpty.Verify(x => x.CreateUserViewAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task SharedCreateAndUpdate_Reject400_WithZeroRepositoryCalls()
+    public async Task SharedCreateAndUpdate_DelegateToRepository()
     {
-        var repo = new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var registry = new Mock<IGridDataProviderRegistry>();
-        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        var (repo, registry) = Mocks();
+        var sharedView = View() with { IsShared = true };
+        repo.Setup(x => x.CreateUserViewAsync(7, "WeatherForecasts", "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(sharedView));
+        repo.Setup(x => x.GetUserViewByIdAsync(7, 5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(sharedView));
+        repo.Setup(x => x.UpdateUserViewAsync(7, 5, "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(sharedView));
 
         var create = await new CreateDataTableViewCommandHandler(repo.Object, registry.Object)
             .Handle(new CreateDataTableViewCommand("WeatherForecasts", 7, BodyOf(shared: true)), Token);
         var update = await new UpdateDataTableViewCommandHandler(repo.Object, registry.Object)
             .Handle(new UpdateDataTableViewCommand("WeatherForecasts", 7, 5, BodyOf(shared: true)), Token);
 
-        create.ShouldFail().Error.Code.Should().Be("VIEW_SHARING_NOT_SUPPORTED");
-        update.ShouldFail().Error.Code.Should().Be("VIEW_SHARING_NOT_SUPPORTED");
-        ResultStatus.Map(create.ShouldFail().Error).Should().Be(400);
-        repo.VerifyNoOtherCalls();
+        create.ShouldSucceed().IsShared.Should().BeTrue();
+        update.ShouldSucceed().IsShared.Should().BeTrue();
+        repo.Verify(x => x.CreateUserViewAsync(7, "WeatherForecasts", "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, true, It.IsAny<CancellationToken>()), Times.Once);
+        repo.Verify(x => x.UpdateUserViewAsync(7, 5, "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -335,7 +322,7 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
                 .ShouldFail().Error.Code.Should().Be("VIEW_NOT_FOUND");
         }
 
-        repo.Verify(x => x.UpdateUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        repo.Verify(x => x.UpdateUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         repo.Verify(x => x.DeleteUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         repo.Verify(x => x.SetDefaultUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         repo.Verify(x => x.GetDefinitionAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -351,12 +338,12 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
         var invalid = await handler.Handle(new UpdateDataTableViewCommand("WeatherForecasts", 7, 5,
             BodyOf(new DataTableViewConfigurationDto { PageSize = 101 })), Token);
         invalid.ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
-        repo.Verify(x => x.UpdateUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        repo.Verify(x => x.UpdateUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        repo.Setup(x => x.UpdateUserViewAsync(7, 5, "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<CancellationToken>()))
+        repo.Setup(x => x.UpdateUserViewAsync(7, 5, "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableViewDto>.Success(View()));
         (await handler.Handle(new UpdateDataTableViewCommand("WeatherForecasts", 7, 5, BodyOf()), Token)).ShouldSucceed();
-        repo.Verify(x => x.UpdateUserViewAsync(7, 5, "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), It.IsAny<CancellationToken>()), Times.Once);
+        repo.Verify(x => x.UpdateUserViewAsync(7, 5, "View A", "d", It.IsAny<DataTableViewConfigurationDto>(), false, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -364,17 +351,15 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
     {
         DataTableErrors.ViewNotFound().Code.Should().Be("VIEW_NOT_FOUND");
         DataTableErrors.ViewNameConflict().Code.Should().Be("VIEW_NAME_CONFLICT");
-        DataTableErrors.ViewSharingNotSupported().Code.Should().Be("VIEW_SHARING_NOT_SUPPORTED");
         DataTableErrors.InvalidViewConfiguration().Code.Should().Be("INVALID_VIEW_CONFIGURATION");
         ResultStatus.Map(DataTableErrors.ViewNotFound()).Should().Be(404);
         ResultStatus.Map(DataTableErrors.ViewNameConflict()).Should().Be(409);
-        ResultStatus.Map(DataTableErrors.ViewSharingNotSupported()).Should().Be(400);
         ResultStatus.Map(DataTableErrors.InvalidViewConfiguration()).Should().Be(400);
 
         var json = JsonSerializer.Serialize(View(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         using var doc = JsonDocument.Parse(json);
         doc.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(x => x).Should().BeEquivalentTo(
-            ["configuration", "createdAt", "description", "id", "isDefault", "isShared", "name", "tableKey", "updatedAt"]);
+            ["configuration", "createdAt", "description", "id", "isDefault", "isOwner", "isShared", "name", "tableKey", "updatedAt"]);
         doc.RootElement.GetProperty("configuration").EnumerateObject().Select(p => p.Name).OrderBy(x => x).Should().BeEquivalentTo(
             ["columns", "density", "filters", "pageSize", "schemaVersion", "search", "sorting"]);
         json.Should().NotContainEquivalentOf("filterOptionsSource");

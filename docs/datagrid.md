@@ -2,7 +2,7 @@
 
 The Arquitectura DataGrid is a backend-defined, composable React grid built on TanStack Table v9,
 TanStack Virtual, TanStack Query and the existing shadcn/ui primitives. The backend `Modules.DataTable`
-module owns table definitions, validation, data providers, preferences, personal views and export
+module owns table definitions, validation, data providers, preferences, views and export
 requests; the frontend never adds columns the server did not send.
 
 ## Backend overview
@@ -15,8 +15,9 @@ requests; the frontend never adds columns the server did not send.
   `sp_WeatherForecast_GridData`; no client identifier is concatenated into SQL.
 - **Preferences**: `GET|PUT|DELETE /api/datatable/{tableKey}/preferences` store a versioned JSON
   document with optimistic concurrency (`expectedRevision`, 409 `PREFERENCES_CONFLICT`).
-- **Personal views**: CRUD and `PUT /views/{id}/default` under `/api/datatable/{tableKey}/views`.
-  Views are user-scoped; `isShared: true` is rejected in the MVP.
+- **Views**: CRUD and `PUT /views/{id}/default` under `/api/datatable/{tableKey}/views`. Views are
+  visible to the owner or, when `isShared` is true, read-only to all authenticated users of the same
+  table; only the owner can update, delete, set default or toggle sharing.
 - **Export**: `POST /api/datatable/{tableKey}/export` creates an export request through stored
   procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
   whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
@@ -189,7 +190,8 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 
 ## Known limitations (MVP)
 
-- Shared views (`isShared: true`) are rejected; views are personal per user and table.
+- Shared views are visible to all authenticated users of the same table; non-owners have read-only
+  access and cannot set someone else's view as their default.
 - Advanced features (grouping, aggregation, inline editing, tree rows, expandable rows, nested filter
   groups) are architectural placeholders only.
 - Export files expire after one day and are streamed from the configured local export directory; a

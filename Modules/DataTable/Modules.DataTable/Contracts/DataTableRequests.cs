@@ -47,27 +47,27 @@ public record SaveDataTablePreferencesCommand(string TableKey, int UserId, SaveD
 public record DeleteDataTablePreferencesCommand(string TableKey, int UserId)
     : ICommand<Unit>;
 
-/// <summary>Lists one user's personal views for a table.</summary>
+/// <summary>Lists the views accessible to the user for a table: owned views plus shared views.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
 public record GetDataTableViewsQuery(string TableKey, int UserId)
     : IQuery<List<DataTableViewDto>>;
 
-/// <summary>Reads one personal view owned by the user.</summary>
+/// <summary>Reads one view owned by the user or shared with them.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
 /// <param name="Id">The view identifier.</param>
 public record GetDataTableViewQuery(string TableKey, int UserId, int Id)
     : IQuery<DataTableViewDto>;
 
-/// <summary>Creates a personal view.</summary>
+/// <summary>Creates a view; it is shared with all authenticated users when IsShared is true.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
 /// <param name="Request">The view payload.</param>
 public record CreateDataTableViewCommand(string TableKey, int UserId, SaveDataTableViewRequestDto Request)
     : ICommand<DataTableViewDto>;
 
-/// <summary>Updates a personal view owned by the user.</summary>
+/// <summary>Updates a view owned by the user, including its sharing flag.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
 /// <param name="Id">The view identifier.</param>
@@ -75,14 +75,14 @@ public record CreateDataTableViewCommand(string TableKey, int UserId, SaveDataTa
 public record UpdateDataTableViewCommand(string TableKey, int UserId, int Id, SaveDataTableViewRequestDto Request)
     : ICommand<DataTableViewDto>;
 
-/// <summary>Deletes a personal view owned by the user.</summary>
+/// <summary>Deletes a view owned by the user.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
 /// <param name="Id">The view identifier.</param>
 public record DeleteDataTableViewCommand(string TableKey, int UserId, int Id)
     : ICommand<Unit>;
 
-/// <summary>Marks a personal view as the user's default for the table.</summary>
+/// <summary>Marks a view owned by the user as the user's default for the table.</summary>
 /// <param name="TableKey">The table key.</param>
 /// <param name="UserId">The authenticated user identifier.</param>
 /// <param name="Id">The view identifier.</param>

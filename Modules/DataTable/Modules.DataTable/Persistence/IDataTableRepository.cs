@@ -58,17 +58,17 @@ public interface IDataTableRepository
         string tableKey,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Lists one user's personal views for a table.</summary>
+    /// <summary>Lists the views accessible to the user for a table: owned views plus shared views.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="tableKey">The table identifier.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The user's views for the table.</returns>
+    /// <returns>The accessible views for the table.</returns>
     Task<Result<List<DataTableViewDto>>> GetUserViewsAsync(
         int userId,
         string tableKey,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Reads one personal view owned by the user.</summary>
+    /// <summary>Reads one view owned by the user or shared with them.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="id">The view identifier.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
@@ -78,13 +78,14 @@ public interface IDataTableRepository
         int id,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Creates a personal view owned by the user.</summary>
+    /// <summary>Creates a view owned by the user, optionally shared.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="tableKey">The table identifier.</param>
     /// <param name="name">The view name.</param>
     /// <param name="description">The optional description.</param>
     /// <param name="configuration">The view configuration.</param>
     /// <param name="isDefault">Whether the view becomes the default.</param>
+    /// <param name="isShared">Whether the view is shared with all authenticated users of the table.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The created view, or a name-conflict failure.</returns>
     Task<Result<DataTableViewDto>> CreateUserViewAsync(
@@ -94,14 +95,16 @@ public interface IDataTableRepository
         string? description,
         DataTableViewConfigurationDto configuration,
         bool isDefault,
+        bool isShared,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Updates a personal view owned by the user.</summary>
+    /// <summary>Updates a view owned by the user, including its sharing flag.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="id">The view identifier.</param>
     /// <param name="name">The view name.</param>
     /// <param name="description">The optional description.</param>
     /// <param name="configuration">The view configuration.</param>
+    /// <param name="isShared">Whether the view is shared with all authenticated users of the table.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The updated view, or a not-found/name-conflict failure.</returns>
     Task<Result<DataTableViewDto>> UpdateUserViewAsync(
@@ -110,9 +113,10 @@ public interface IDataTableRepository
         string name,
         string? description,
         DataTableViewConfigurationDto configuration,
+        bool isShared,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes a personal view owned by the user.</summary>
+    /// <summary>Deletes a view owned by the user.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="id">The view identifier.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

@@ -1,6 +1,6 @@
 -- =============================================
 -- sp_CreateUserTableView
--- Creates a personal view; Outcome: SAVED | NAME_CONFLICT
+-- Creates a personal view, optionally shared with all users; Outcome: SAVED | NAME_CONFLICT
 -- =============================================
 CREATE PROCEDURE [dbo].[sp_CreateUserTableView]
     @UserId INT,
@@ -8,7 +8,8 @@ CREATE PROCEDURE [dbo].[sp_CreateUserTableView]
     @Name NVARCHAR(100),
     @Description NVARCHAR(500) = NULL,
     @ConfigurationJson NVARCHAR(MAX),
-    @IsDefault BIT = 0
+    @IsDefault BIT = 0,
+    @IsShared BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -51,7 +52,7 @@ BEGIN
         INSERT INTO dbo.UserTableViews
             (UserId, TableId, Name, Description, ConfigurationJson, IsDefault, IsShared, CreatedAt, UpdatedAt)
         VALUES
-            (@UserId, @TableId, @Name, @Description, @ConfigurationJson, @IsDefault, 0, @Now, @Now);
+            (@UserId, @TableId, @Name, @Description, @ConfigurationJson, @IsDefault, @IsShared, @Now, @Now);
 
         DECLARE @NewId INT = SCOPE_IDENTITY();
 

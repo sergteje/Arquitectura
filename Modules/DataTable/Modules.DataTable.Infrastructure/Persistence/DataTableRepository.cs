@@ -268,6 +268,13 @@ public sealed class DataTableRepository(
             error => Result<DataTableViewDto>.Failure(error));
     }
 
+    /// <summary>Re-reads saved views through sp_GetUserTableViewById for computed IsOwner and viewer-scoped IsDefault.</summary>
+    private Task<Result<DataTableViewDto>> ReloadSavedViewAsync(
+        int userId,
+        int id,
+        CancellationToken cancellationToken) =>
+        GetUserViewByIdAsync(userId, id, cancellationToken);
+
     /// <inheritdoc />
     public async Task<Result<DataTableViewDto>> CreateUserViewAsync(
         int userId,
@@ -276,6 +283,7 @@ public sealed class DataTableRepository(
         string? description,
         DataTableViewConfigurationDto configuration,
         bool isDefault,
+        bool isShared,
         CancellationToken cancellationToken = default)
     {
         var configurationJson = JsonSerializer.Serialize(configuration, PreferencesJsonOptions);
@@ -292,7 +300,8 @@ public sealed class DataTableRepository(
                         Name = name,
                         Description = description,
                         ConfigurationJson = configurationJson,
-                        IsDefault = isDefault
+                        IsDefault = isDefault,
+                        IsShared = isShared
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
@@ -314,7 +323,7 @@ public sealed class DataTableRepository(
         return await createdId.Match(
             async id => id <= 0
                 ? Result<DataTableViewDto>.Failure(DataTableErrors.SaveConfigError())
-                : await GetUserViewByIdAsync(userId, id, cancellationToken),
+                : await ReloadSavedViewAsync(userId, id, cancellationToken),
             error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
     }
 
@@ -325,6 +334,7 @@ public sealed class DataTableRepository(
         string name,
         string? description,
         DataTableViewConfigurationDto configuration,
+        bool isShared,
         CancellationToken cancellationToken = default)
     {
         var configurationJson = JsonSerializer.Serialize(configuration, PreferencesJsonOptions);
@@ -340,7 +350,8 @@ public sealed class DataTableRepository(
                         Id = id,
                         Name = name,
                         Description = description,
-                        ConfigurationJson = configurationJson
+                        ConfigurationJson = configurationJson,
+                        IsShared = isShared
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
@@ -353,7 +364,7 @@ public sealed class DataTableRepository(
         return await outcomeResult.Match(
             async outcome => outcome.Outcome switch
             {
-                "SAVED" => await GetUserViewByIdAsync(userId, id, cancellationToken),
+                "SAVED" => await ReloadSavedViewAsync(userId, id, cancellationToken),
                 "NAME_CONFLICT" => Result<DataTableViewDto>.Failure(DataTableErrors.ViewNameConflict()),
                 "NOT_FOUND" => Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound()),
                 _ => Result<DataTableViewDto>.Failure(DataTableErrors.SaveConfigError())
@@ -405,7 +416,7 @@ public sealed class DataTableRepository(
 
         return await outcomeResult.Match(
             async outcome => outcome == "SAVED"
-                ? await GetUserViewByIdAsync(userId, id, cancellationToken)
+                ? await ReloadSavedViewAsync(userId, id, cancellationToken)
                 : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound()),
             error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
     }
@@ -542,6 +553,7 @@ public sealed class DataTableRepository(
             Configuration: configuration,
             IsDefault: (bool)row.IsDefault,
             IsShared: (bool)row.IsShared,
+            IsOwner: (bool)row.IsOwner,
             CreatedAt: (DateTime?)row.CreatedAt,
             UpdatedAt: (DateTime?)row.UpdatedAt);
     }
