@@ -20,6 +20,9 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
             RuleFor(x => x.Request.Search)
                 .MaximumLength(DataTableLimits.MaxSearchLength)
                 .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
+            RuleFor(x => x.Request.GroupBy)
+                .MaximumLength(100)
+                .WithMessage("GroupBy must be at most 100 characters");
         });
 
         When(x => x.Request is not null, () =>
@@ -268,6 +271,9 @@ public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveD
             RuleFor(x => x.Configuration!.Search)
                 .MaximumLength(DataTableLimits.MaxSearchLength)
                 .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
+            RuleFor(x => x.Configuration!.GroupBy)
+                .MaximumLength(100)
+                .WithMessage("GroupBy must be at most 100 characters");
         });
 
         When(x => x.Configuration is not null && x.Configuration!.Filters is not null, () =>

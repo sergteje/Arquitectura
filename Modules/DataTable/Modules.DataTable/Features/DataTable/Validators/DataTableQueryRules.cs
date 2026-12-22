@@ -38,7 +38,13 @@ public static class DataTableQueryRules
             return DataTableErrors.InvalidTableRequest();
         }
 
-        var sortingError = ValidateSorting(request.Sorting, definition);
+        var groupError = ValidateGroupBy(request.GroupBy, definition);
+        if (groupError is Error groupFailure)
+        {
+            return groupFailure;
+        }
+
+        var sortingError = ValidateSorting(request.Sorting, definition, request.GroupBy);
         if (sortingError is Error sortFailure)
         {
             return sortFailure;
@@ -47,11 +53,34 @@ public static class DataTableQueryRules
         return ValidateFilters(request.Filters, definition);
     }
 
+    /// <summary>Validates the optional group column against the resolved definition.</summary>
+    /// <param name="groupBy">The requested group column key.</param>
+    /// <param name="definition">The resolved table definition.</param>
+    /// <returns>A validation error, or <c>null</c> when valid.</returns>
+    internal static Error? ValidateGroupBy(string? groupBy, DataTableDefinitionDto definition)
+    {
+        if (string.IsNullOrWhiteSpace(groupBy))
+        {
+            return null;
+        }
+
+        var column = definition.Columns.FirstOrDefault(
+            candidate => string.Equals(candidate.Key, groupBy.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        return column is null
+            ? DataTableErrors.InvalidGroupColumn(groupBy.Trim())
+            : null;
+    }
+
     /// <summary>Validates sort entries against the resolved definition.</summary>
     /// <param name="sorting">The sort entries.</param>
     /// <param name="definition">The resolved table definition.</param>
+    /// <param name="groupBy">The optional grouped column key.</param>
     /// <returns>A validation error, or <c>null</c> when valid.</returns>
-    internal static Error? ValidateSorting(IReadOnlyList<DataTableSortDto> sorting, DataTableDefinitionDto definition)
+    internal static Error? ValidateSorting(
+        IReadOnlyList<DataTableSortDto> sorting,
+        DataTableDefinitionDto definition,
+        string? groupBy = null)
     {
         var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
         var sortIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -73,6 +102,12 @@ public static class DataTableQueryRules
             if (!sortIds.Add(sort.Id))
             {
                 return DataTableErrors.InvalidTableRequest();
+            }
+
+            if (!string.IsNullOrWhiteSpace(groupBy)
+                && !string.Equals(sort.Id, groupBy.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return DataTableErrors.InvalidSortColumn(sort.Id);
             }
         }
 

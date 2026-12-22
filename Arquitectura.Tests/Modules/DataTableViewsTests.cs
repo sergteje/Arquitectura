@@ -405,6 +405,12 @@ public class DataTableViewsTests
     {
         yield return [new DataTableViewConfigurationDto { SchemaVersion = 2 }];
         yield return [new DataTableViewConfigurationDto { Density = "dense" }];
+        yield return [new DataTableViewConfigurationDto { GroupBy = "Missing" }];
+        yield return [new DataTableViewConfigurationDto
+        {
+            GroupBy = "Summary",
+            Sorting = [new DataTableSortDto { Id = "Date" }]
+        }];
         yield return [new DataTableViewConfigurationDto { PageSize = 0 }];
         yield return [new DataTableViewConfigurationDto { PageSize = 101 }];
         yield return [new DataTableViewConfigurationDto { Filters = [null!] }];
@@ -465,6 +471,36 @@ public class DataTableViewsTests
             Token);
 
         result.ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
+    }
+
+    [Fact]
+    public async Task CreateView_GroupByWithGroupSort_IsValid()
+    {
+        var (repository, registry) = Mocks(Definition());
+        repository.Setup(x => x.CreateUserViewAsync(
+                7,
+                "WeatherForecasts",
+                "My view",
+                "desc",
+                It.IsAny<DataTableViewConfigurationDto>(),
+                false,
+                false,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView()));
+        var handler = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableViewCommand(
+                "WeatherForecasts",
+                7,
+                SaveRequest(configuration: new DataTableViewConfigurationDto
+                {
+                    GroupBy = "Summary",
+                    Sorting = [new DataTableSortDto { Id = "Summary", Desc = true }]
+                })),
+            Token);
+
+        result.ShouldSucceed();
     }
 
     [Fact]

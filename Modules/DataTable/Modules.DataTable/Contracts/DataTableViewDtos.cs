@@ -15,6 +15,9 @@ public class DataTableViewConfigurationDto
     /// <summary>Gets or sets the optional preferred sorting.</summary>
     public List<DataTableSortDto>? Sorting { get; init; }
 
+    /// <summary>Gets or sets the optional group column key.</summary>
+    public string? GroupBy { get; init; }
+
     /// <summary>Gets or sets the optional column preferences.</summary>
     public List<DataTableColumnPreferenceDto>? Columns { get; init; }
 

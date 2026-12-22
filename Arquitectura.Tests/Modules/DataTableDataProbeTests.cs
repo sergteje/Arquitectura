@@ -104,6 +104,8 @@ public class DataTableDataProbeTests
         Valid(true, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = new string('a', 100), Operator = new string('o', 50) }] });
         Valid(false, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = new string('a', 101), Operator = "equals" }] });
         Valid(false, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = "Summary", Operator = new string('o', 51) }] });
+        Valid(true, new DataTableQueryRequestDto { GroupBy = new string('g', 100) });
+        Valid(false, new DataTableQueryRequestDto { GroupBy = new string('g', 101) });
     }
 
     [Fact]
@@ -124,6 +126,7 @@ public class DataTableDataProbeTests
         ResultStatus.Map(DataTableErrors.InvalidFilterColumn("x")).Should().Be(400);
         ResultStatus.Map(DataTableErrors.InvalidFilterOperator("x", "y")).Should().Be(400);
         ResultStatus.Map(DataTableErrors.InvalidFilterValue("x")).Should().Be(400);
+        ResultStatus.Map(DataTableErrors.InvalidGroupColumn("x")).Should().Be(400);
         ResultStatus.Map(DataTableErrors.InvalidTableRequest()).Should().Be(400);
         ResultStatus.Map(DataTableErrors.PageSizeOutOfRange(100)).Should().Be(400);
         ResultStatus.Map(DataTableErrors.TableNotFound("x")).Should().Be(404);

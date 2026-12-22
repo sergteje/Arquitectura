@@ -8,6 +8,7 @@ CREATE PROCEDURE [dbo].[sp_WeatherForecast_GridData]
     @Search NVARCHAR(200) = NULL,
     @SortingJson NVARCHAR(MAX) = '[]',
     @FiltersJson NVARCHAR(MAX) = '[]',
+    @GroupBy NVARCHAR(100) = NULL,
     @Page INT = 1,
     @PageSize INT = 20
 AS
@@ -151,7 +152,63 @@ BEGIN
     IF @Search IS NOT NULL AND LTRIM(RTRIM(@Search)) <> N''
         SET @Where = @Where + N' AND (Summary LIKE (N''%'' + @Search + N''%''))';
 
-    DECLARE @Sql NVARCHAR(MAX) = N'
+    DECLARE @GroupColumn NVARCHAR(50) = NULL;
+    IF @GroupBy IS NOT NULL AND LTRIM(RTRIM(@GroupBy)) <> N''
+    BEGIN
+        SET @GroupColumn = CASE LOWER(LTRIM(RTRIM(@GroupBy)))
+            WHEN N'id' THEN N'Id'
+            WHEN N'date' THEN N'Date'
+            WHEN N'temperaturec' THEN N'TemperatureC'
+            WHEN N'summary' THEN N'Summary'
+            WHEN N'createdat' THEN N'CreatedAt'
+            WHEN N'updatedat' THEN N'UpdatedAt'
+            WHEN N'createdby' THEN N'CreatedBy'
+            WHEN N'updatedby' THEN N'UpdatedBy'
+        END;
+    END
+
+    DECLARE @Sql NVARCHAR(MAX);
+
+    IF @GroupColumn IS NOT NULL
+    BEGIN
+        DECLARE @GroupExpr NVARCHAR(100) = CASE
+            WHEN @GroupColumn IN (N'Date', N'CreatedAt', N'UpdatedAt') THEN N'CAST(' + @GroupColumn + N' AS DATE)'
+            ELSE @GroupColumn
+        END;
+
+        DECLARE @GroupDesc BIT = 0;
+        IF @SortingJson IS NOT NULL AND ISJSON(@SortingJson) = 1
+        BEGIN
+            SELECT TOP (1) @GroupDesc = CASE
+                WHEN LOWER(ISNULL(JSON_VALUE([value], '$.id'), N'')) = LOWER(@GroupColumn)
+                     AND LOWER(ISNULL(JSON_VALUE([value], '$.desc'), N'false')) IN (N'true', N'1')
+                THEN 1 ELSE 0 END
+            FROM OPENJSON(@SortingJson);
+        END
+
+        DECLARE @GroupSelect NVARCHAR(MAX) = N'SELECT ' + @GroupExpr + N' AS [' + @GroupColumn + N'], COUNT(*) AS [__count]'
+            + CASE WHEN @GroupColumn <> N'TemperatureC'
+                   THEN N', CAST(AVG(CAST(TemperatureC AS DECIMAL(18,2))) AS DECIMAL(18,2)) AS [TemperatureC]'
+                   ELSE N'' END;
+
+        SET @Sql = @GroupSelect + N'
+        FROM dbo.WeatherForecasts
+        WHERE 1 = 1' + @Where + N'
+        GROUP BY ' + @GroupExpr + N'
+        ORDER BY ' + @GroupExpr + CASE WHEN @GroupDesc = 1 THEN N' DESC' ELSE N' ASC' END + N'
+        OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;
+
+        SELECT COUNT(*) AS TotalCount
+        FROM (
+            SELECT ' + @GroupExpr + N' AS [GroupKey]
+            FROM dbo.WeatherForecasts
+            WHERE 1 = 1' + @Where + N'
+            GROUP BY ' + @GroupExpr + N'
+        ) AS grouped;';
+    END
+    ELSE
+    BEGIN
+        SET @Sql = N'
         SELECT Id, Date, TemperatureC, Summary, CreatedAt, UpdatedAt, CreatedBy, UpdatedBy
         FROM dbo.WeatherForecasts
         WHERE 1 = 1' + @Where + N'
@@ -161,6 +218,7 @@ BEGIN
         SELECT COUNT(*) AS TotalCount
         FROM dbo.WeatherForecasts
         WHERE 1 = 1' + @Where + N';';
+    END
 
     EXEC sys.sp_executesql @Sql,
         N'@Offset INT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',

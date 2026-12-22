@@ -361,7 +361,7 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
         doc.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(x => x).Should().BeEquivalentTo(
             ["configuration", "createdAt", "description", "id", "isDefault", "isOwner", "isShared", "name", "tableKey", "updatedAt"]);
         doc.RootElement.GetProperty("configuration").EnumerateObject().Select(p => p.Name).OrderBy(x => x).Should().BeEquivalentTo(
-            ["columns", "density", "filters", "pageSize", "schemaVersion", "search", "sorting"]);
+            ["columns", "density", "filters", "groupBy", "pageSize", "schemaVersion", "search", "sorting"]);
         json.Should().NotContainEquivalentOf("filterOptionsSource");
     }
 

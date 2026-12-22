@@ -44,6 +44,25 @@ internal static class DataTableViewRules
             return DataTableErrors.InvalidViewConfiguration();
         }
 
+        if (!string.IsNullOrWhiteSpace(configuration.GroupBy)
+            && !definition.Columns.Any(column => string.Equals(
+                column.Key,
+                configuration.GroupBy.Trim(),
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            return DataTableErrors.InvalidViewConfiguration();
+        }
+
+        if (!string.IsNullOrWhiteSpace(configuration.GroupBy)
+            && configuration.Sorting is { Count: > 0 }
+            && configuration.Sorting.Any(sort => !string.Equals(
+                sort.Id,
+                configuration.GroupBy.Trim(),
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            return DataTableErrors.InvalidViewConfiguration();
+        }
+
         if (configuration.Columns is not null)
         {
             var columnsByKey = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);

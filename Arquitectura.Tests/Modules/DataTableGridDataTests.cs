@@ -139,6 +139,56 @@ public class DataTableGridDataTests
     }
 
     [Fact]
+    public async Task Handle_GroupByValidColumn_ExecutesProviderWithGrouping()
+    {
+        var (handler, provider, _) = CreateHandler(Definition());
+        var request = new DataTableQueryRequestDto
+        {
+            GroupBy = "Summary",
+            Sorting = [new DataTableSortDto { Id = "Summary", Desc = true }]
+        };
+
+        var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", request), Token);
+
+        result.ShouldSucceed();
+        provider.Verify(x => x.ExecuteAsync(request, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_InvalidGroupColumn_ReturnsInvalidGroupColumnWithoutProviderCall()
+    {
+        var (handler, provider, _) = CreateHandler(Definition());
+
+        var result = await handler.Handle(
+            new GetDataTableGridDataQuery(
+                "WeatherForecasts",
+                new DataTableQueryRequestDto { GroupBy = "Missing" }),
+            Token);
+
+        result.ShouldFail().Error.Code.Should().Be("INVALID_GROUP_COLUMN");
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_GroupedSortingByOtherColumn_ReturnsInvalidSortColumnWithoutProviderCall()
+    {
+        var (handler, provider, _) = CreateHandler(Definition());
+
+        var result = await handler.Handle(
+            new GetDataTableGridDataQuery(
+                "WeatherForecasts",
+                new DataTableQueryRequestDto
+                {
+                    GroupBy = "Summary",
+                    Sorting = [new DataTableSortDto { Id = "Date", Desc = true }]
+                }),
+            Token);
+
+        result.ShouldFail().Error.Code.Should().Be("INVALID_SORT_COLUMN");
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_UnregisteredTable_ReturnsNotFoundWithoutCallingRepository()
     {
         var registry = new Mock<IGridDataProviderRegistry>();
