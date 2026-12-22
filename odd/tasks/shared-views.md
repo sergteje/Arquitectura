@@ -78,3 +78,11 @@ users or limited to roles/allowlist; it selects all authenticated users with own
   frontend 78/78, `npm run lint` clean, `npm run build` OK; live SQL Server 2022 probe on a scratch
   database executing the updated procedures passed (`SQL_PROBE_OK`) and scratch DB/container cleaned up.
 - Risk: item 2 (shared view visibility and owner-only mutation guards).
+
+### L3 - independent verification and probes (2026-12-22)
+
+- Independent `gentle-ai-verify` verdict: S1-S5 met, no blockers. Advisories addressed with
+  regression probes: SQL model assertions for `sp_GetUserTableViewById`'s viewer-scoped `IsDefault`
+  case and `sp_SetDefaultUserTableView` owner scope; frontend rename test asserts an owned shared
+  view keeps `isShared=true`.
+- Re-ran backend (470/470) and frontend (78/78, lint clean, build OK) after the probes.

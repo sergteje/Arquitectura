@@ -327,11 +327,17 @@ describe('DataGrid advanced controls', () => {
       isShared: true,
       isOwner: false,
     }
+    const ownedSharedView: GridView = {
+      ...ownedView,
+      id: 3,
+      name: 'OwnedShared',
+      isShared: true,
+    }
     const adapter = {
-      listViews: vi.fn().mockResolvedValue([ownedView, sharedView]),
+      listViews: vi.fn().mockResolvedValue([ownedView, ownedSharedView, sharedView]),
       createView: vi
         .fn()
-        .mockResolvedValue({ ...ownedView, id: 3, name: 'Shared view', isShared: true }),
+        .mockResolvedValue({ ...ownedView, id: 4, name: 'Shared view', isShared: true }),
       updateView: vi.fn().mockResolvedValue({ ...ownedView, isShared: true }),
       deleteView: vi.fn().mockResolvedValue(undefined),
       setDefaultView: vi.fn().mockResolvedValue({ ...ownedView, isDefault: true }),
@@ -368,6 +374,19 @@ describe('DataGrid advanced controls', () => {
         'WeatherForecasts',
         1,
         expect.objectContaining({ name: 'Warm', isShared: true }),
+      ),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Rename view OwnedShared' }))
+    const renameInput = screen.getByLabelText('Rename view OwnedShared')
+    await user.clear(renameInput)
+    await user.type(renameInput, 'OwnedShared 2')
+    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    await waitFor(() =>
+      expect(adapter.updateView).toHaveBeenCalledWith(
+        'WeatherForecasts',
+        3,
+        expect.objectContaining({ name: 'OwnedShared 2', isShared: true }),
       ),
     )
 

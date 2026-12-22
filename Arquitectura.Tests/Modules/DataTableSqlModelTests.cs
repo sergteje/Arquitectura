@@ -68,7 +68,9 @@ public sealed class DataTableSqlModelTests
             .And.Contain("THEN v.IsDefault ELSE 0");
         Read("sp_GetUserTableViewById.sql").Should()
             .Contain("v.UserId = @UserId OR v.IsShared = 1")
+            .And.Contain("CASE WHEN v.UserId = @UserId THEN v.IsDefault ELSE 0 END")
             .And.Contain("AS IsOwner");
+        Read("sp_SetDefaultUserTableView.sql").Should().Contain("WHERE Id = @Id AND UserId = @UserId");
         Read("sp_CreateUserTableView.sql").Should()
             .Contain("@IsShared BIT = 0")
             .And.Contain("@IsShared, @Now");
