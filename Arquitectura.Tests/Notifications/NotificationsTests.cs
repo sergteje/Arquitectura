@@ -6,10 +6,15 @@ using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Infrastructure.Behaviors;
 using BuildingBlocks.Infrastructure.Notifications;
 using FluentAssertions;
+using Hangfire;
+using Hangfire.Common;
+using Hangfire.States;
+using Hangfire.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using ResulTus;
+using StackExchange.Redis;
 using System.Linq.Expressions;
 using Xunit;
 
@@ -368,5 +373,442 @@ public class LoggingBehaviorAlertTests
         _ = await HandleAsync(Result<string, RequestError>.Success("ok"), queue);
 
         queue.Alerts.Should().BeEmpty();
+    }
+}
+
+public class EmailNotificationOptionsTests
+{
+    [Fact]
+    public void Recipients_UseEventOverrideOrFallbackAndEmptyDisables()
+    {
+        var options = new EmailNotificationOptions
+        {
+            Recipients = ["default@example.com"],
+            EventRecipients = new NotificationEventRecipients
+            {
+                FailureAlert = ["alerts@example.com"],
+                JobSucceeded = [],
+                JobFailed = ["jobs@example.com"]
+            }
+        };
+
+        options.ResolveRecipients(NotificationEventKind.FailureAlert).Should().Equal("alerts@example.com");
+        options.ResolveRecipients(NotificationEventKind.JobSucceeded).Should().BeEmpty();
+        options.ResolveRecipients(NotificationEventKind.JobFailed).Should().Equal("jobs@example.com");
+        options.IsEventEnabled(NotificationEventKind.FailureAlert).Should().BeTrue();
+        options.IsEventEnabled(NotificationEventKind.JobSucceeded).Should().BeFalse();
+        options.IsEventEnabled(NotificationEventKind.JobFailed).Should().BeTrue();
+
+        var defaults = new EmailNotificationOptions { Recipients = ["default@example.com"] };
+        defaults.ResolveRecipients(NotificationEventKind.FailureAlert).Should().Equal("default@example.com");
+        defaults.IsEventEnabled(NotificationEventKind.FailureAlert).Should().BeTrue();
+        defaults.JobEventWindowMinutes.Should().Be(60);
+        defaults.UseSharedDeduplication.Should().BeFalse();
+    }
+}
+
+public class JobLifecycleEmailTests
+{
+    [Fact]
+    public void RenderJobLifecycle_EncodesHtmlAndOmitsPayloads()
+    {
+        var renderer = new EmailTemplateRenderer();
+        var email = new JobLifecycleEmail(
+            "42",
+            "Sample.Job<b>",
+            "RunAsync",
+            "exports",
+            "Failed",
+            new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero),
+            1234,
+            "System.InvalidOperationException",
+            2);
+
+        var rendered = renderer.RenderJobLifecycle(email);
+
+        rendered.Subject.Should().Be("Background job failed: Sample.Job<b>.RunAsync (42)");
+        rendered.HtmlBody.Should().Contain("Sample.Job&lt;b&gt;");
+        rendered.HtmlBody.Should().NotContain("<b>");
+        rendered.HtmlBody.Should().Contain("System.InvalidOperationException");
+        rendered.HtmlBody.Should().Contain(">2<");
+        rendered.TextBody.Should().Contain("Job type: Sample.Job<b>");
+        rendered.TextBody.Should().Contain("Duration (ms): 1234");
+        rendered.TextBody.Should().Contain("Occurrences since previous alert: 2");
+    }
+}
+
+public class BackgroundJobJobLifecycleEventQueueTests
+{
+    private static JobLifecycleEvent CreateEvent(
+        JobLifecycleOutcome outcome = JobLifecycleOutcome.Succeeded,
+        string jobType = "Sample.Job",
+        string method = "RunAsync") => new(
+        "42",
+        jobType,
+        method,
+        "exports",
+        outcome,
+        DateTimeOffset.Parse("2026-12-22T10:00:00Z"),
+        outcome == JobLifecycleOutcome.Succeeded ? 250 : null,
+        outcome == JobLifecycleOutcome.Failed ? "System.InvalidOperationException" : null);
+
+    private sealed class FakeTimeProvider : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.Parse("2026-12-22T10:00:00Z");
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan delta) => _now += delta;
+    }
+
+    private sealed class CapturingJobQueue : IBackgroundJobQueue
+    {
+        public List<Expression> Calls { get; } = [];
+
+        public bool Fail { get; set; }
+
+        public string Enqueue<TJob>(Expression<Func<TJob, Task>> methodCall)
+        {
+            if (Fail)
+            {
+                throw new InvalidOperationException("Background job processing is not configured.");
+            }
+
+            Calls.Add(methodCall);
+            return $"job-{Calls.Count}";
+        }
+    }
+
+    private static JobLifecycleEmail PayloadOf(Expression expression)
+    {
+        var call = (MethodCallExpression)((LambdaExpression)expression).Body;
+        return (JobLifecycleEmail)Expression.Lambda(call.Arguments[0]).Compile().DynamicInvoke()!;
+    }
+
+    private static (BackgroundJobJobLifecycleEventQueue Queue, CapturingJobQueue Jobs, FakeTimeProvider Clock) CreateQueue(
+        bool enabled = true,
+        NotificationEventRecipients? eventRecipients = null)
+    {
+        var options = Options.Create(new EmailNotificationOptions
+        {
+            Enabled = enabled,
+            Recipients = ["ops@example.com"],
+            JobEventWindowMinutes = 15,
+            EventRecipients = eventRecipients ?? new NotificationEventRecipients()
+        });
+        var clock = new FakeTimeProvider();
+        var deduplicator = new FailureAlertDeduplicator(clock);
+        var jobs = new CapturingJobQueue();
+        var queue = new BackgroundJobJobLifecycleEventQueue(
+            options,
+            deduplicator,
+            jobs,
+            NullLogger<BackgroundJobJobLifecycleEventQueue>.Instance);
+        return (queue, jobs, clock);
+    }
+
+    [Fact]
+    public void KillSwitchDisabled_DoesNotEnqueue()
+    {
+        var (queue, jobs, _) = CreateQueue(enabled: false);
+
+        queue.Enqueue(CreateEvent());
+
+        jobs.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void EmptyEventRecipients_DisablesOnlyThatOutcome()
+    {
+        var (queue, jobs, _) = CreateQueue(
+            eventRecipients: new NotificationEventRecipients { JobSucceeded = [], JobFailed = null });
+
+        queue.Enqueue(CreateEvent(JobLifecycleOutcome.Succeeded));
+        queue.Enqueue(CreateEvent(JobLifecycleOutcome.Failed));
+
+        jobs.Calls.Should().ContainSingle();
+        PayloadOf(jobs.Calls[0]).Outcome.Should().Be("Failed");
+    }
+
+    [Fact]
+    public void RepeatedOutcome_DigestsPerWindowAndKeepsSuccessAndFailureSeparate()
+    {
+        var (queue, jobs, clock) = CreateQueue();
+
+        queue.Enqueue(CreateEvent());
+        queue.Enqueue(CreateEvent());
+        jobs.Calls.Should().ContainSingle();
+        PayloadOf(jobs.Calls[0]).OccurrenceCount.Should().Be(1);
+        PayloadOf(jobs.Calls[0]).DurationMilliseconds.Should().Be(250);
+        PayloadOf(jobs.Calls[0]).Queue.Should().Be("exports");
+
+        queue.Enqueue(CreateEvent(JobLifecycleOutcome.Failed));
+        jobs.Calls.Should().HaveCount(2);
+        var failed = PayloadOf(jobs.Calls[1]);
+        failed.Outcome.Should().Be("Failed");
+        failed.ExceptionType.Should().Be("System.InvalidOperationException");
+        failed.DurationMilliseconds.Should().BeNull();
+
+        clock.Advance(TimeSpan.FromMinutes(15));
+        queue.Enqueue(CreateEvent());
+        jobs.Calls.Should().HaveCount(3);
+        PayloadOf(jobs.Calls[2]).OccurrenceCount.Should().Be(2);
+    }
+
+    [Fact]
+    public void EnqueueFailure_IsLoggedAndSwallowed()
+    {
+        var (queue, jobs, _) = CreateQueue();
+        jobs.Fail = true;
+
+        queue.Invoking(q => q.Enqueue(CreateEvent())).Should().NotThrow();
+        jobs.Calls.Should().BeEmpty();
+    }
+}
+
+public class SendJobLifecycleEventJobTests
+{
+    private static JobLifecycleEmail CreateEmail(string outcome) => new(
+        "42",
+        "Sample.Job",
+        "RunAsync",
+        "exports",
+        outcome,
+        DateTimeOffset.Parse("2026-12-22T10:00:00Z"),
+        250,
+        outcome == "Failed" ? "System.InvalidOperationException" : null,
+        1);
+
+    [Fact]
+    public async Task Enabled_RoutesRecipientsPerOutcome()
+    {
+        var sender = new Mock<IEmailSender>();
+        var recipients = new List<string[]>();
+        sender.Setup(x => x.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .Callback<EmailMessage, CancellationToken>((message, _) => recipients.Add(message.Recipients.ToArray()))
+            .Returns(Task.CompletedTask);
+        var options = Options.Create(new EmailNotificationOptions
+        {
+            Enabled = true,
+            Recipients = ["default@example.com"],
+            EventRecipients = new NotificationEventRecipients
+            {
+                JobSucceeded = ["ok@example.com"],
+                JobFailed = ["fail@example.com"]
+            }
+        });
+        var job = new SendJobLifecycleEventJob(
+            sender.Object,
+            new EmailTemplateRenderer(),
+            options,
+            NullLogger<SendJobLifecycleEventJob>.Instance);
+
+        await job.ExecuteAsync(CreateEmail("Succeeded"));
+        await job.ExecuteAsync(CreateEmail("Failed"));
+
+        recipients.Should().HaveCount(2);
+        recipients[0].Should().Equal("ok@example.com");
+        recipients[1].Should().Equal("fail@example.com");
+    }
+
+    [Fact]
+    public async Task DisabledOrEventDisabled_SkipsSending()
+    {
+        var sender = new Mock<IEmailSender>();
+        var enabledJob = new SendJobLifecycleEventJob(
+            sender.Object,
+            new EmailTemplateRenderer(),
+            Options.Create(new EmailNotificationOptions
+            {
+                Enabled = true,
+                Recipients = ["ops@example.com"],
+                EventRecipients = new NotificationEventRecipients { JobSucceeded = [] }
+            }),
+            NullLogger<SendJobLifecycleEventJob>.Instance);
+
+        await enabledJob.ExecuteAsync(CreateEmail("Succeeded"));
+
+        sender.Verify(x => x.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SenderFailure_PropagatesForHangfireRetries()
+    {
+        var sender = new Mock<IEmailSender>();
+        sender.Setup(x => x.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("smtp down"));
+        var job = new SendJobLifecycleEventJob(
+            sender.Object,
+            new EmailTemplateRenderer(),
+            Options.Create(new EmailNotificationOptions { Enabled = true, Recipients = ["ops@example.com"] }),
+            NullLogger<SendJobLifecycleEventJob>.Instance);
+
+        var act = () => job.ExecuteAsync(CreateEmail("Failed"));
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+}
+
+public class JobLifecycleNotificationFilterTests
+{
+    public static class TestJobs
+    {
+        public static Task NotifiableAsync() => Task.CompletedTask;
+
+        [BackgroundJobEventExcluded]
+        public static Task ExcludedAsync() => Task.CompletedTask;
+    }
+
+    private sealed class CapturingQueue : IJobLifecycleEventQueue
+    {
+        public List<JobLifecycleEvent> Events { get; } = [];
+
+        public bool Fail { get; set; }
+
+        public void Enqueue(JobLifecycleEvent jobEvent)
+        {
+            if (Fail)
+            {
+                throw new InvalidOperationException("queue down");
+            }
+
+            Events.Add(jobEvent);
+        }
+    }
+
+    private sealed class FakeJobStorage : JobStorage
+    {
+        public override Hangfire.Storage.IMonitoringApi GetMonitoringApi() => throw new NotSupportedException();
+
+        public override IStorageConnection GetConnection() => throw new NotSupportedException();
+    }
+
+    private static ApplyStateContext Context(
+        string methodName,
+        IState state,
+        string queue = "exports")
+    {
+        var method = typeof(TestJobs).GetMethod(methodName, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
+        var job = new Hangfire.Common.Job(typeof(TestJobs), method, Array.Empty<object>());
+        var backgroundJob = new BackgroundJob(
+            "42",
+            job,
+            DateTime.UtcNow,
+            new Dictionary<string, string> { ["Queue"] = queue });
+        return new ApplyStateContext(
+            new FakeJobStorage(),
+            Mock.Of<IStorageConnection>(),
+            Mock.Of<IWriteOnlyTransaction>(),
+            backgroundJob,
+            state,
+            "Processing");
+    }
+
+    [Fact]
+    public void SucceededState_EnqueuesSucceededEvent()
+    {
+        var queue = new CapturingQueue();
+        var filter = new JobLifecycleNotificationFilter(queue, NullLogger<JobLifecycleNotificationFilter>.Instance);
+        var context = Context("NotifiableAsync", new SucceededState(null, 10, 250));
+
+        filter.OnStateApplied(context, Mock.Of<IWriteOnlyTransaction>());
+
+        var lifecycle = queue.Events.Should().ContainSingle().Subject;
+        lifecycle.JobId.Should().Be("42");
+        lifecycle.JobType.Should().Be(typeof(TestJobs).FullName);
+        lifecycle.Method.Should().Be(nameof(TestJobs.NotifiableAsync));
+        lifecycle.Queue.Should().Be("exports");
+        lifecycle.Outcome.Should().Be(JobLifecycleOutcome.Succeeded);
+        lifecycle.DurationMilliseconds.Should().Be(250);
+        lifecycle.ExceptionType.Should().BeNull();
+    }
+
+    [Fact]
+    public void FailedState_EnqueuesFailedEventWithExceptionTypeOnly()
+    {
+        var queue = new CapturingQueue();
+        var filter = new JobLifecycleNotificationFilter(queue, NullLogger<JobLifecycleNotificationFilter>.Instance);
+        var context = Context("NotifiableAsync", new FailedState(new InvalidOperationException("secret")));
+
+        filter.OnStateApplied(context, Mock.Of<IWriteOnlyTransaction>());
+
+        var lifecycle = queue.Events.Should().ContainSingle().Subject;
+        lifecycle.Outcome.Should().Be(JobLifecycleOutcome.Failed);
+        lifecycle.ExceptionType.Should().Be(typeof(InvalidOperationException).FullName);
+        lifecycle.DurationMilliseconds.Should().BeNull();
+    }
+
+    [Fact]
+    public void ExcludedMethodAndNonTerminalState_AreIgnored()
+    {
+        var queue = new CapturingQueue();
+        var filter = new JobLifecycleNotificationFilter(queue, NullLogger<JobLifecycleNotificationFilter>.Instance);
+
+        filter.OnStateApplied(
+            Context("ExcludedAsync", new SucceededState(null, 10, 250)),
+            Mock.Of<IWriteOnlyTransaction>());
+        filter.OnStateApplied(
+            Context("NotifiableAsync", new EnqueuedState()),
+            Mock.Of<IWriteOnlyTransaction>());
+
+        queue.Events.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void QueueFailure_IsLoggedAndConstructingEventsDoesNotThrow()
+    {
+        var queue = new CapturingQueue { Fail = true };
+        var filter = new JobLifecycleNotificationFilter(queue, NullLogger<JobLifecycleNotificationFilter>.Instance);
+        var context = Context("NotifiableAsync", new SucceededState(null, 10, 250));
+
+        filter.Invoking(f => f.OnStateApplied(context, Mock.Of<IWriteOnlyTransaction>()))
+            .Should().NotThrow();
+    }
+
+    [Fact]
+    public void FilterProvider_SkipsExcludedMethods()
+    {
+        var filter = new JobLifecycleNotificationFilter(
+            new CapturingQueue(),
+            NullLogger<JobLifecycleNotificationFilter>.Instance);
+        var provider = new JobLifecycleNotificationFilterProvider(filter);
+        var excludedMethod = typeof(TestJobs).GetMethod(nameof(TestJobs.ExcludedAsync))!;
+        var method = typeof(TestJobs).GetMethod(nameof(TestJobs.NotifiableAsync))!;
+
+        provider.GetFilters(new Hangfire.Common.Job(typeof(TestJobs), method, Array.Empty<object>())).Should().ContainSingle();
+        provider.GetFilters(new Hangfire.Common.Job(typeof(TestJobs), excludedMethod, Array.Empty<object>())).Should().BeEmpty();
+    }
+}
+
+public class RedisFailureAlertDeduplicatorTests
+{
+    private sealed class FakeTimeProvider : TimeProvider
+    {
+        private DateTimeOffset _now = DateTimeOffset.Parse("2026-12-22T10:00:00Z");
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan delta) => _now += delta;
+    }
+
+    [Fact]
+    public void RedisFailure_FallsBackToInMemoryDeduplication()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>();
+        multiplexer.Setup(x => x.GetDatabase(It.IsAny<int>(), It.IsAny<object?>()))
+            .Throws(new InvalidOperationException("redis down"));
+        var deduplicator = new RedisFailureAlertDeduplicator(
+            multiplexer.Object,
+            new FakeTimeProvider(),
+            NullLogger<RedisFailureAlertDeduplicator>.Instance);
+        var window = TimeSpan.FromMinutes(15);
+
+        var first = deduplicator.Register("INTERNAL_ERROR|at Foo()", window);
+        var second = deduplicator.Register("INTERNAL_ERROR|at Foo()", window);
+
+        first.ShouldSend.Should().BeTrue();
+        first.OccurrenceCount.Should().Be(1);
+        second.ShouldSend.Should().BeFalse();
+        second.OccurrenceCount.Should().Be(2);
     }
 }

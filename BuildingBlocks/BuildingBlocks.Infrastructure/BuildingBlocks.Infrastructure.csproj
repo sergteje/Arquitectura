@@ -26,6 +26,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Notifications\Templates\failure-alert.html" />
     <EmbeddedResource Include="Notifications\Templates\failure-alert.txt" />
+    <EmbeddedResource Include="Notifications\Templates\job-lifecycle.html" />
+    <EmbeddedResource Include="Notifications\Templates\job-lifecycle.txt" />
   </ItemGroup>
 
   <ItemGroup>

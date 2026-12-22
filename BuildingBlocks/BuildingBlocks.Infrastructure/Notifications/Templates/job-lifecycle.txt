@@ -1,0 +1,15 @@
+Background job {{Outcome}}: {{JobType}}.{{Method}}
+
+The application recorded a background job lifecycle event.
+
+Outcome: {{Outcome}}
+Job id: {{JobId}}
+Job type: {{JobType}}
+Method: {{Method}}
+Queue: {{Queue}}
+Occurred at (UTC): {{OccurredAt}}
+Duration (ms): {{DurationMilliseconds}}
+Exception type: {{ExceptionType}}
+Occurrences since previous alert: {{OccurrenceCount}}
+
+Job arguments, payloads, exception messages and stack traces are never included.

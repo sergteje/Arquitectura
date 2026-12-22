@@ -4,10 +4,12 @@ using Arquitectura.Host.Web.Jobs;
 using Arquitectura.Host.Web.Middleware;
 using Arquitectura.Host.Web.Notifications;
 using BuildingBlocks.Abstractions.Identity;
+using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using BuildingBlocks.Infrastructure.HealthChecks;
 using BuildingBlocks.Infrastructure.Jobs;
 using Hangfire;
+using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
@@ -165,6 +167,15 @@ builder.Services.AddHealthChecks()
     .AddCheck<RedisHealthCheck>("redis", tags: ["ready"]);
 
 var app = builder.Build();
+
+if (hangfireEnabled
+    && !JobFilterProviders.Providers.OfType<JobLifecycleNotificationFilterProvider>().Any())
+{
+    var jobLifecycleFilter = new JobLifecycleNotificationFilter(
+        app.Services.GetRequiredService<IJobLifecycleEventQueue>(),
+        app.Services.GetRequiredService<ILogger<JobLifecycleNotificationFilter>>());
+    JobFilterProviders.Providers.Add(new JobLifecycleNotificationFilterProvider(jobLifecycleFilter));
+}
 
 app.UseOpenTelemetryPrometheusScrapingEndpoint();
 

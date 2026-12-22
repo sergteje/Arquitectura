@@ -21,10 +21,10 @@ public sealed class SmtpEmailSender(
 
         if (string.IsNullOrWhiteSpace(settings.Host)
             || string.IsNullOrWhiteSpace(settings.From)
-            || settings.Recipients.Length == 0)
+            || message.Recipients.Count == 0)
         {
             throw new InvalidOperationException(
-                "Notifications are enabled but Notifications:Email:Host, From and Recipients are not configured.");
+                "Notifications are enabled but Notifications:Email:Host, From or the recipients for this event are not configured.");
         }
 
         var mime = new MimeMessage();

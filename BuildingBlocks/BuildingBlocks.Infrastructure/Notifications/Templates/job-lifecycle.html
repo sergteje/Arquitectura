@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, Helvetica, sans-serif; color: #1f2937;">
+  <h2 style="color: {{HeadingColor}};">Background job {{Outcome}}: {{JobType}}.{{Method}}</h2>
+  <p>The application recorded a background job lifecycle event.</p>
+  <table cellpadding="4" cellspacing="0" style="border-collapse: collapse; font-size: 14px;">
+    <tr><td><strong>Outcome</strong></td><td>{{Outcome}}</td></tr>
+    <tr><td><strong>Job id</strong></td><td>{{JobId}}</td></tr>
+    <tr><td><strong>Job type</strong></td><td>{{JobType}}</td></tr>
+    <tr><td><strong>Method</strong></td><td>{{Method}}</td></tr>
+    <tr><td><strong>Queue</strong></td><td>{{Queue}}</td></tr>
+    <tr><td><strong>Occurred at (UTC)</strong></td><td>{{OccurredAt}}</td></tr>
+    <tr><td><strong>Duration (ms)</strong></td><td>{{DurationMilliseconds}}</td></tr>
+    <tr><td><strong>Exception type</strong></td><td>{{ExceptionType}}</td></tr>
+    <tr><td><strong>Occurrences since previous alert</strong></td><td>{{OccurrenceCount}}</td></tr>
+  </table>
+  <p style="font-size: 12px; color: #6b7280;">Job arguments, payloads, exception messages and stack traces are never included.</p>
+</body>
+</html>
