@@ -43,6 +43,11 @@ Set `Health__RequireApiKey=true` to make `/health` require the `X-API-Key` heade
 | `Health:RequireApiKey` | no | `true` makes `/health` require `X-API-Key` in Production; `/alive` stays anonymous. Defaults to `false`. |
 | `RateLimiting:PermitLimit` / `WindowSeconds` / `QueueLimit` | no | Fixed-window limiter applied to every API group. Defaults: `100` requests per `60` seconds, queue `10`. Raise `PermitLimit` (for example `1000`) for automated end-to-end bursts. |
 | `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires `X-API-Key`; non-Production is loopback-only. |
+| `Notifications:Email:Enabled` | no | Kill switch for failure alert emails. Default `false`: nothing is enqueued or sent. |
+| `Notifications:Email:Host` / `Port` | when enabled | SMTP endpoint. Port defaults to `587`; MailKit uses `SecureSocketOptions.Auto`. |
+| `Notifications:Email:UserName` / `Password` | no | SMTP credentials when the relay requires authentication. Keep them in environment variables/user secrets, never in `appsettings.json`. |
+| `Notifications:Email:From` / `Recipients` | when enabled | Sender address and recipient list (`Notifications__Email__Recipients__0`, `...__1`, ...). |
+| `Notifications:Email:DeduplicationWindowMinutes` | no | Deduplication window per `(Error.Code, first stack frame)` in minutes. Default `15`; suppressed occurrences are reported on the next alert. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | OTLP endpoint for traces and metrics (`http://jaeger:4317`). |
 | `Seq:Url` | no | Enables the Serilog Seq sink. Uses Seq's ingestion URL (`http://seq:5341`), not the UI (`5342`). |
 | `OTEL_TRACES_ENDPOINT` / `SEQ_OTLP_ENDPOINT` | no | Compose-only overrides for the two values above. |
@@ -81,6 +86,19 @@ The AppHost orchestrates `Arquitectura.Host` (health checked at `/health`) and t
 MSBuild SSDT — `dotnet build` on the CLI cannot import `Microsoft.Data.Tools.Schema.SqlTasks.targets`.
 Deploy it with `sqlpackage` or through Visual Studio. It includes the application tables, the
 `sp_User_*`, `WeatherForecast_*` and DataTable stored procedures (including `sp_DeleteUserTableConfig`).
+
+## Failure alert emails
+
+With `Notifications:Email:Enabled=true`, actionable failures (mediator results with `ErrorType`
+`Failure`, `Timeout` or `Unexpected`, and unhandled exceptions that answer 5xx) enqueue a Hangfire
+job (`SendFailureAlertJob`) that renders the embedded HTML and text templates and sends them through
+MailKit. The request/logging path only enqueues: an enqueue failure is logged and swallowed. Alerts
+are deduplicated per `(Error.Code, first stack frame)` — result failures without a stack use the
+request name/HTTP source — within `DeduplicationWindowMinutes`; later occurrences are suppressed and
+their count is reported on the next alert. The email carries structured metadata only (code, type,
+source, first stack frame, HTTP method/path, user id, correlation id, trace id, timestamp,
+occurrence count) and never request/response bodies, tokens or exception messages. Deduplication is
+in-memory per process (single-instance MVP).
 
 ## Health checks
 

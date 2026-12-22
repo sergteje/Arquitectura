@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, Helvetica, sans-serif; color: #1f2937;">
+  <h2 style="color: #b91c1c;">Failure alert: {{Code}}</h2>
+  <p>The application recorded an actionable failure.</p>
+  <table cellpadding="4" cellspacing="0" style="border-collapse: collapse; font-size: 14px;">
+    <tr><td><strong>Error code</strong></td><td>{{Code}}</td></tr>
+    <tr><td><strong>Error type</strong></td><td>{{Type}}</td></tr>
+    <tr><td><strong>Source</strong></td><td>{{Source}}</td></tr>
+    <tr><td><strong>First stack frame</strong></td><td>{{StackFrame}}</td></tr>
+    <tr><td><strong>HTTP method</strong></td><td>{{Method}}</td></tr>
+    <tr><td><strong>HTTP path</strong></td><td>{{Path}}</td></tr>
+    <tr><td><strong>User id</strong></td><td>{{UserId}}</td></tr>
+    <tr><td><strong>Correlation id</strong></td><td>{{CorrelationId}}</td></tr>
+    <tr><td><strong>Trace id</strong></td><td>{{TraceId}}</td></tr>
+    <tr><td><strong>Occurred at (UTC)</strong></td><td>{{OccurredAt}}</td></tr>
+    <tr><td><strong>Occurrences since previous alert</strong></td><td>{{OccurrenceCount}}</td></tr>
+  </table>
+  <p style="font-size: 12px; color: #6b7280;">Request and response bodies, tokens and exception messages are never included.</p>
+</body>
+</html>

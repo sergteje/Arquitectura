@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Abstractions.Notifications;
 using Microsoft.Extensions.Logging;
 using ResulTus;
 using ResulTus.Logging;
@@ -17,7 +18,10 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
 /// <param name="logger">The logger.</param>
-public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior<TRequest, TResponse>> logger)
+/// <param name="alertQueue">The failure alert queue (a no-op default when notifications are not wired).</param>
+public sealed class LoggingBehavior<TRequest, TResponse>(
+    ILogger<LoggingBehavior<TRequest, TResponse>> logger,
+    IFailureAlertQueue alertQueue)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
@@ -52,6 +56,23 @@ public sealed class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior
                         or ErrorType.Validation
                         ? LogLevel.Information
                         : LogLevel.Error);
+
+                if (requestError.Error.Type is ErrorType.Failure
+                    or ErrorType.Timeout
+                    or ErrorType.Unexpected)
+                {
+                    alertQueue.Enqueue(new FailureAlert(
+                        requestError.Error.Code,
+                        requestError.Error.Type,
+                        requestName,
+                        StackFrame: null,
+                        Method: null,
+                        Path: null,
+                        UserId: null,
+                        CorrelationId: null,
+                        TraceId: Activity.Current?.TraceId.ToString(),
+                        OccurredAt: DateTimeOffset.UtcNow));
+                }
             }
             else
             {

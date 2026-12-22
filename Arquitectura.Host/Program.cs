@@ -2,6 +2,7 @@ using System.Text;
 using Arquitectura.Host.Identity;
 using Arquitectura.Host.Web.Jobs;
 using Arquitectura.Host.Web.Middleware;
+using Arquitectura.Host.Web.Notifications;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using BuildingBlocks.Infrastructure.HealthChecks;
@@ -24,6 +25,7 @@ builder.AddServiceDefaults();
 
 // Shared technical infrastructure: mediator, Dapper, unit of work and Redis.
 builder.Services.AddBuildingBlocksInfrastructure(builder.Configuration);
+builder.Services.AddFailureAlertEmails(builder.Configuration);
 
 // The host resolves the authenticated caller from the transport.
 builder.Services.AddHttpContextAccessor();
