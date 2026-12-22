@@ -80,7 +80,7 @@ HTTP request
 
 ## Result pattern
 
-Results use **ResulTus 1.5.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
+Results use **ResulTus 1.7.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
 the business flow composes the single-error `Result<T>` tier and `ToRequestResult` crosses into the
 mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `Message` and an
 `ErrorType`, plus the structured `ValidationErrors` when the request failed validation.
@@ -88,7 +88,7 @@ mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `
 `BuildingBlocks.AspNetCore.ResultStatus` maps results to HTTP:
 
 - legacy codes keep their historical status (`NOT_FOUND` → 404, `VALIDATION_ERROR` → 400,
-  `RETRY_EXHAUSTED` → 503, `TIMEOUT` → 504);
+  `RETRY_EXHAUSTED` => 503, `JOBS_UNAVAILABLE` => 503, `TIMEOUT` => 504);
 - a generic `ErrorType.Failure` stays 400 (the old default for database failures);
 - every other category delegates to `ResulTus.AspNetCore`'s `ResultHttpStatus.GetStatusCode`;
 - the body is RFC 9457 ProblemDetails (`{ type, title, status, detail, code }`); validation failures
@@ -97,7 +97,7 @@ mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `
 The result pipeline dogfoods the whole ResulTus suite: `Extensions` (`Ensure`), `AspNetCore`
 (ProblemDetails), `Validation` + `Validation.FluentValidation` (structured field errors),
 `SourceGenerators` (`[ResultErrors]` factories), `Logging` (pipeline behavior through `IResultOutcome`), `Diagnostics` (spans and result metrics),
-`Testing` (assertions) and
+`Resilience` (result-aware retry policy in `ResilienceBehavior`), `Testing` (assertions) and
 `Analyzers` (build-time checks).
 
 Handlers stay railway-oriented: they compose `Result` with `Bind`, `Ensure`, `Map` and `MapError`,

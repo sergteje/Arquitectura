@@ -199,6 +199,7 @@ package family. The goal is to exercise the packages in production-shaped code, 
 | `ResulTus.Validation.FluentValidation` | `ValidateAsync` inside the mediator validation behavior |
 | `ResulTus.SourceGenerators` | `[ResultErrors]`/`[ErrorFactory]` error factories per module |
 | `ResulTus.Logging` | `LogAll` in `LoggingBehavior` through `IResultOutcome` |
+| `ResulTus.Resilience` | Result-aware retry policy in `ResilienceBehavior` (replaces Polly) |
 | `ResulTus.Testing` | `ShouldSucceed`/`ShouldFail` in handler tests |
 | `ResulTus.Analyzers` | `RESULT001..008` as build-time warnings on every project |
 

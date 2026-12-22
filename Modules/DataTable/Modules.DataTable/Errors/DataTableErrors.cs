@@ -122,4 +122,24 @@ public static partial class DataTableErrors
     /// <returns>A conflict error.</returns>
     [ErrorFactory("EXPORT_NOT_READY", ErrorType.Conflict, "The export is not ready yet.")]
     public static partial Error ExportNotReady();
+
+    /// <summary>The table definition needed by an export job no longer exists.</summary>
+    /// <returns>A not-found error.</returns>
+    [ErrorFactory("EXPORT_DEFINITION_NOT_FOUND", ErrorType.NotFound, "Table definition not found.")]
+    public static partial Error ExportDefinitionNotFound();
+
+    /// <summary>The stored export request payload is invalid.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("EXPORT_REQUEST_INVALID", ErrorType.Validation, "The export request is invalid.")]
+    public static partial Error ExportRequestInvalid();
+
+    /// <summary>Reading the pages of the grid provider failed during an export job.</summary>
+    /// <returns>A failure error.</returns>
+    [ErrorFactory("EXPORT_DATA_READ_FAILED", ErrorType.Failure, "Reading the export data failed.")]
+    public static partial Error ExportDataReadFailed();
+
+    /// <summary>An export job failed unexpectedly.</summary>
+    /// <returns>A failure error.</returns>
+    [ErrorFactory("EXPORT_FAILED", ErrorType.Failure, "Export failed.")]
+    public static partial Error ExportFailed();
 }

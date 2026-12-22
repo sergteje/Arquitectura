@@ -18,6 +18,7 @@
     <PackageVersion Include="ResulTus.Diagnostics" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Extensions" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Logging" Version="1.7.0" />
+    <PackageVersion Include="ResulTus.Resilience" Version="0.1.0" />
     <PackageVersion Include="ResulTus.SourceGenerators" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Testing" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Validation" Version="1.7.0" />
@@ -32,7 +33,6 @@
     <!-- Transitive pins; no project references these packages directly. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
-    <PackageVersion Include="Polly" Version="8.9.1" />
   </ItemGroup>
 
   <ItemGroup Label="Validation and mapping">

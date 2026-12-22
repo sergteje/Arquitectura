@@ -22,6 +22,7 @@ public static class ResultStatus
         "NOT_FOUND" => StatusCodes.Status404NotFound,
         "VALIDATION_ERROR" => StatusCodes.Status400BadRequest,
         "RETRY_EXHAUSTED" => StatusCodes.Status503ServiceUnavailable,
+        "JOBS_UNAVAILABLE" => StatusCodes.Status503ServiceUnavailable,
         "TIMEOUT" => StatusCodes.Status504GatewayTimeout,
         _ => error.Type == ErrorType.Failure
             ? StatusCodes.Status400BadRequest

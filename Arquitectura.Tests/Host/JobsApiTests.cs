@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Arquitectura.Host.Web.Jobs;
+using BuildingBlocks.Abstractions.Errors;
+using BuildingBlocks.Abstractions.Mediator;
 using FluentAssertions;
 using Hangfire;
 using Hangfire.Common;
@@ -16,6 +18,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Moq;
+using ResulTus;
+using ResulTus.Testing;
+using ResulTus.Validation;
 using Xunit;
 
 namespace Arquitectura.Tests.Host;
@@ -209,12 +214,28 @@ public class HangfireJobsServiceTests
         store.Setup(x => x.GetFailedJobs(0, 20)).Returns(failed);
         store.Setup(x => x.GetJob("42")).Returns(Details());
 
-        service.GetStats().Should().BeSameAs(stats);
-        service.GetRecurringJobs().Should().BeSameAs(recurring);
-        service.GetFailedJobs(0, 20).Should().BeSameAs(failed);
-        service.GetJob("42").Should().NotBeNull();
-        service.GetJob("not-numeric").Should().BeNull();
+        service.GetStats().ShouldSucceed().Should().BeSameAs(stats);
+        service.GetRecurringJobs().ShouldSucceed().Should().BeSameAs(recurring);
+        service.GetFailedJobs(0, 20).ShouldSucceed().Should().BeSameAs(failed);
+        service.GetJob("42").ShouldSucceed().Should().NotBeNull();
+        service.GetJob("not-numeric").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
         store.Verify(x => x.GetJob("not-numeric"), Times.Never);
+    }
+
+    [Fact]
+    public void GetFailedJobs_ValidatesPagingBeforeReadingTheStore()
+    {
+        var (service, store, _, _) = CreateService();
+
+        var failure = service.GetFailedJobs(-1, 0).ShouldFail();
+
+        failure.Error.Code.Should().Be("VALIDATION_ERROR");
+        failure.ValidationErrors!.Issues.Select(issue => issue.Field).Should().Equal("from", "count");
+        store.Verify(x => x.GetFailedJobs(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+
+        store.Setup(x => x.GetFailedJobs(0, 20)).Returns(new FailedJobsPageDto(0, 0, 20, []));
+        service.GetFailedJobs(0, 20).ShouldSucceed().Total.Should().Be(0);
+        store.Verify(x => x.GetFailedJobs(0, 20), Times.Once);
     }
 
     [Fact]
@@ -226,13 +247,14 @@ public class HangfireJobsServiceTests
             new RecurringJobSummaryDto("cleanup", "0 2 * * *", "default", "Type", "Method", null, null, null, null, null, "UTC", false)
         ]);
 
-        service.TriggerRecurringJob("cleanup").Should().BeTrue();
+        service.TriggerRecurringJob("cleanup").ShouldSucceed()
+            .Should().Be(new JobActionResponse("cleanup", "Triggered"));
         recurring.Verify(x => x.Trigger("cleanup"), Times.Once);
 
-        service.TriggerRecurringJob("missing").Should().BeFalse();
+        service.TriggerRecurringJob("missing").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
         recurring.Verify(x => x.Trigger("missing"), Times.Never);
 
-        service.TriggerRecurringJob(" ").Should().BeFalse();
+        service.TriggerRecurringJob(" ").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
     }
 
     [Fact]
@@ -245,7 +267,7 @@ public class HangfireJobsServiceTests
             .Returns(true);
         store.Setup(x => x.GetJob("42")).Returns(Details("critical"));
 
-        service.RetryJob("42").Should().BeTrue();
+        service.RetryJob("42").ShouldSucceed().Should().Be(new JobActionResponse("42", "Enqueued"));
         captured.Should().BeOfType<EnqueuedState>().Which.Queue.Should().Be("critical");
 
         store.Setup(x => x.GetJob("43")).Returns(Details(queue: null));
@@ -253,7 +275,7 @@ public class HangfireJobsServiceTests
             .Callback<string, IState, string>((_, state, _) => captured = state)
             .Returns(true);
 
-        service.RetryJob("43").Should().BeTrue();
+        service.RetryJob("43").ShouldSucceed().Should().Be(new JobActionResponse("43", "Enqueued"));
         captured.Should().BeOfType<EnqueuedState>().Which.Queue.Should().Be("default");
     }
 
@@ -262,13 +284,13 @@ public class HangfireJobsServiceTests
     {
         var (service, store, _, client) = CreateService();
 
-        service.RetryJob("missing").Should().BeFalse();
-        service.DeleteJob("missing").Should().BeFalse();
+        service.RetryJob("missing").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
+        service.DeleteJob("missing").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
         store.Verify(x => x.GetJob("missing"), Times.Never);
 
         store.Setup(x => x.GetJob("42")).Returns((JobDetailsSummaryDto?)null);
-        service.RetryJob("42").Should().BeFalse();
-        service.DeleteJob("42").Should().BeFalse();
+        service.RetryJob("42").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
+        service.DeleteJob("42").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
         client.Verify(
             x => x.ChangeState(It.IsAny<string>(), It.IsAny<IState>(), It.IsAny<string>()),
             Times.Never);
@@ -281,7 +303,7 @@ public class HangfireJobsServiceTests
         store.Setup(x => x.GetJob("42")).Returns(Details());
         client.Setup(x => x.ChangeState("42", It.IsAny<DeletedState>(), It.IsAny<string>())).Returns(true);
 
-        service.DeleteJob("42").Should().BeTrue();
+        service.DeleteJob("42").ShouldSucceed();
         client.Verify(x => x.ChangeState("42", It.IsAny<DeletedState>(), It.IsAny<string>()), Times.Once);
     }
 
@@ -290,8 +312,13 @@ public class HangfireJobsServiceTests
     {
         var service = new DisabledHangfireJobsService();
 
-        service.IsAvailable.Should().BeFalse();
-        service.Invoking(x => x.GetStats()).Should().Throw<InvalidOperationException>();
+        service.GetStats().ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
+        service.GetRecurringJobs().ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
+        service.TriggerRecurringJob("cleanup").ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
+        service.GetFailedJobs(0, 20).ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
+        service.GetJob("42").ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
+        service.RetryJob("42").ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
+        service.DeleteJob("42").ShouldFail().Error.Code.Should().Be("JOBS_UNAVAILABLE");
     }
 }
 
@@ -358,31 +385,56 @@ public class JobsApiEndpointProbeTests
 
     private sealed class FakeJobsService : IHangfireJobsService
     {
-        public bool IsAvailable { get; init; } = true;
+        public Result<JobStatsDto, RequestError> GetStats() =>
+            Result<JobStatsDto, RequestError>.Success(
+                new JobStatsDto(1, 4, 2, 1, 0, 0, 5, 1, 0, [new JobQueueDto("default", 2)]));
 
-        public JobStatsDto GetStats() => new(1, 4, 2, 1, 0, 0, 5, 1, 0, [new JobQueueDto("default", 2)]);
+        public Result<IReadOnlyList<RecurringJobSummaryDto>, RequestError> GetRecurringJobs() =>
+            Result<IReadOnlyList<RecurringJobSummaryDto>, RequestError>.Success(
+            [
+                new("cleanup", "0 2 * * *", "default", "Modules.Weather.Infrastructure.Jobs.WeatherForecastJobs",
+                    "CleanupOldForecasts", null, null, null, null, null, "UTC", false)
+            ]);
 
-        public IReadOnlyList<RecurringJobSummaryDto> GetRecurringJobs() =>
-        [
-            new("cleanup", "0 2 * * *", "default", "Modules.Weather.Infrastructure.Jobs.WeatherForecastJobs",
-                "CleanupOldForecasts", null, null, null, null, null, "UTC", false)
-        ];
+        public Result<JobActionResponse, RequestError> TriggerRecurringJob(string id) =>
+            id == "missing"
+                ? Failure<JobActionResponse>(JobsErrors.RecurringJobNotFound(id))
+                : Result<JobActionResponse, RequestError>.Success(new JobActionResponse(id, "Triggered"));
 
-        public bool TriggerRecurringJob(string id) => id != "missing";
+        public Result<FailedJobsPageDto, RequestError> GetFailedJobs(int from, int count)
+        {
+            var validationErrors = JobQueryRules.ValidateFailedJobs(from, count);
+            if (validationErrors is not null)
+            {
+                return Result<FailedJobsPageDto, RequestError>.Failure(
+                    new RequestError(CommonErrors.ValidationError(), validationErrors));
+            }
 
-        public FailedJobsPageDto GetFailedJobs(int from, int count) => new(
-            1,
-            from,
-            count,
-            [new FailedJobSummaryDto("job-1", "Type", "Method", null, "Failed!", "System.Exception")]);
+            return Result<FailedJobsPageDto, RequestError>.Success(new FailedJobsPageDto(
+                1,
+                from,
+                count,
+                [new FailedJobSummaryDto("job-1", "Type", "Method", null, "Failed!", "System.Exception")]));
+        }
 
-        public JobDetailsSummaryDto? GetJob(string jobId) => jobId == "missing"
-            ? null
-            : new JobDetailsSummaryDto("job-1", "Type", "Method", "default", null, null, "Failed", []);
+        public Result<JobDetailsSummaryDto, RequestError> GetJob(string jobId) =>
+            jobId == "missing"
+                ? Failure<JobDetailsSummaryDto>(JobsErrors.JobNotFound(jobId))
+                : Result<JobDetailsSummaryDto, RequestError>.Success(
+                    new JobDetailsSummaryDto("job-1", "Type", "Method", "default", null, null, "Failed", []));
 
-        public bool RetryJob(string jobId) => jobId != "missing";
+        public Result<JobActionResponse, RequestError> RetryJob(string jobId) =>
+            jobId == "missing"
+                ? Failure<JobActionResponse>(JobsErrors.JobNotFound(jobId))
+                : Result<JobActionResponse, RequestError>.Success(new JobActionResponse(jobId, "Enqueued"));
 
-        public bool DeleteJob(string jobId) => jobId != "missing";
+        public Result<Unit, RequestError> DeleteJob(string jobId) =>
+            jobId == "missing"
+                ? Failure<Unit>(JobsErrors.JobNotFound(jobId))
+                : Result<Unit, RequestError>.Success(Unit.Value);
+
+        private static Result<T, RequestError> Failure<T>(Error error) =>
+            Result<T, RequestError>.Failure(RequestError.From(error));
     }
 
     private sealed class LoopbackStartupFilter : IStartupFilter
@@ -474,6 +526,12 @@ public class JobsApiEndpointProbeTests
 
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         (await response.Content.ReadAsStringAsync(Token)).Should().Contain("JOBS_UNAVAILABLE");
+
+        var invalidPaging = await client.SendAsync(
+            WithApiKey(HttpMethod.Get, "/api/jobs/failed?count=0"),
+            Token);
+        invalidPaging.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        (await invalidPaging.Content.ReadAsStringAsync(Token)).Should().Contain("JOBS_UNAVAILABLE");
     }
 
     [Fact]
@@ -508,5 +566,22 @@ public class JobsApiEndpointProbeTests
             .Should().Be(HttpStatusCode.Accepted);
         (await client.DeleteAsync("/api/jobs/job-1", Token)).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Development_Loopback_ErrorsCarryTheRfc9457CodesAndFields()
+    {
+        var client = CreateClient("Development", jobsApiEnabled: true, service: new FakeJobsService(), loopback: true);
+
+        var missing = await client.GetAsync("/api/jobs/missing", Token);
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await missing.Content.ReadAsStringAsync(Token)).Should().Contain("\"code\":\"JOB_NOT_FOUND\"");
+
+        var invalid = await client.GetAsync("/api/jobs/failed?from=-1&count=0", Token);
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await invalid.Content.ReadAsStringAsync(Token);
+        body.Should().Contain("\"errors\"");
+        body.Should().Contain("from");
+        body.Should().Contain("count");
     }
 }

@@ -1,3 +1,4 @@
+using BuildingBlocks.Abstractions.Errors;
 using ResulTus;
 
 namespace BuildingBlocks.Abstractions.Identity;
@@ -28,5 +29,5 @@ public interface ICurrentUser
     /// </summary>
     Result<int> UserIdResult => UserId is { } id
         ? Result<int>.Success(id)
-        : Result<int>.Failure(Error.Unauthorized("AUTH_REQUIRED", "Authentication is required."));
+        : Result<int>.Failure(CommonErrors.AuthRequired());
 }

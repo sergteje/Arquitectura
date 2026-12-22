@@ -36,7 +36,7 @@ public sealed class DataTableExportJob(
         var cancellationToken = CancellationToken.None;
 
         var recordResult = await repository.GetExportRequestAsync(userId, requestId, cancellationToken);
-        if (!TryRead(recordResult, out var record))
+        if (!recordResult.TryGetValue(out var record) || record is null)
         {
             logger.LogWarning("Export request {RequestId} was not found for user {UserId}.", requestId, userId);
             return;
@@ -51,13 +51,13 @@ public sealed class DataTableExportJob(
             return;
         }
 
-        var started = Succeeded(await repository.CompleteExportRequestAsync(
+        var started = (await repository.CompleteExportRequestAsync(
             requestId,
             "Processing",
             null,
             null,
             null,
-            cancellationToken));
+            cancellationToken)).IsSuccess;
         if (!started)
         {
             logger.LogWarning("Export request {RequestId} could not be marked as processing.", requestId);
@@ -67,68 +67,67 @@ public sealed class DataTableExportJob(
         try
         {
             var outcome = await RunAsync(record, cancellationToken);
-            if (outcome.Error is { } error)
+            if (outcome.TryGetValue(out var export) && export is not null)
             {
-                if (!Succeeded(await repository.CompleteExportRequestAsync(
+                if (!(await repository.CompleteExportRequestAsync(
                         requestId,
-                        "Failed",
+                        "Completed",
+                        export.FilePath,
+                        export.FileName,
                         null,
-                        null,
-                        error,
-                        cancellationToken)))
+                        cancellationToken)).IsSuccess)
                 {
-                    logger.LogWarning("Export request {RequestId} could not be marked as failed.", requestId);
+                    logger.LogWarning("Export request {RequestId} could not be marked as completed.", requestId);
                 }
 
                 return;
             }
 
-            if (!Succeeded(await repository.CompleteExportRequestAsync(
+            outcome.TryGetError(out var error);
+            if (!(await repository.CompleteExportRequestAsync(
                     requestId,
-                    "Completed",
-                    outcome.FilePath,
-                    outcome.FileName,
+                    "Failed",
                     null,
-                    cancellationToken)))
+                    null,
+                    error.Message ?? DataTableErrors.ExportRequestInvalid().Message,
+                    cancellationToken)).IsSuccess)
             {
-                logger.LogWarning("Export request {RequestId} could not be marked as completed.", requestId);
+                logger.LogWarning("Export request {RequestId} could not be marked as failed.", requestId);
             }
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Export request {RequestId} failed unexpectedly.", requestId);
-            if (!Succeeded(await repository.CompleteExportRequestAsync(
+            if (!(await repository.CompleteExportRequestAsync(
                     requestId,
                     "Failed",
                     null,
                     null,
-                    "Export failed.",
-                    cancellationToken)))
+                    DataTableErrors.ExportFailed().Message,
+                    cancellationToken)).IsSuccess)
             {
                 logger.LogWarning("Export request {RequestId} could not be marked as failed.", requestId);
             }
         }
     }
 
-    private static bool Succeeded(Result result) => result.Match(() => true, _ => false);
-
-    private async Task<JobOutcome> RunAsync(ExportRequestRecord record, CancellationToken cancellationToken)
+    private async Task<Result<ExportFile>> RunAsync(ExportRequestRecord record, CancellationToken cancellationToken)
     {
-        if (!TryRead(await repository.GetDefinitionAsync(record.TableKey, cancellationToken), out var definition)
-            || definition.Columns.Count == 0)
+        var definitionResult = await repository.GetDefinitionAsync(record.TableKey, cancellationToken);
+        if (!definitionResult.TryGetValue(out var definition) || definition is null || definition.Columns.Count == 0)
         {
-            return JobOutcome.Failed("Table definition not found.");
+            return Result<ExportFile>.Failure(DataTableErrors.ExportDefinitionNotFound());
         }
 
         if (!definition.Capabilities.Export)
         {
-            return JobOutcome.Failed("Export is not enabled for this table.");
+            return Result<ExportFile>.Failure(DataTableErrors.ExportNotSupported());
         }
 
         var provider = providerRegistry.Resolve(record.TableKey);
         if (provider is null)
         {
-            return JobOutcome.Failed("Table definition not found.");
+            return Result<ExportFile>.Failure(DataTableErrors.ExportDefinitionNotFound());
         }
 
         List<DataTableFilterDto> filters;
@@ -144,7 +143,7 @@ public sealed class DataTableExportJob(
         }
         catch (JsonException)
         {
-            return JobOutcome.Failed("The export request is invalid.");
+            return Result<ExportFile>.Failure(DataTableErrors.ExportRequestInvalid());
         }
 
         var baseQuery = new DataTableQueryRequestDto
@@ -158,7 +157,7 @@ public sealed class DataTableExportJob(
 
         if (DataTableQueryRules.Validate(baseQuery, definition) is Error validationError)
         {
-            return JobOutcome.Failed(validationError.Message ?? "The export request is invalid.");
+            return Result<ExportFile>.Failure(validationError);
         }
 
         var columns = definition.Columns.OrderBy(column => column.Order).ToList();
@@ -199,9 +198,10 @@ public sealed class DataTableExportJob(
                     Filters = filters
                 };
 
-                if (!TryRead(await provider.ExecuteAsync(pageRequest, cancellationToken), out var page))
+                var pageResult = await provider.ExecuteAsync(pageRequest, cancellationToken);
+                if (!pageResult.TryGetValue(out var page) || page is null)
                 {
-                    return JobOutcome.Failed("Reading the export data failed.");
+                    return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
                 }
 
                 foreach (var row in page.Items)
@@ -219,9 +219,10 @@ public sealed class DataTableExportJob(
         }
         else
         {
-            if (!TryRead(await provider.ExecuteAsync(baseQuery, cancellationToken), out var page))
+            var pageResult = await provider.ExecuteAsync(baseQuery, cancellationToken);
+            if (!pageResult.TryGetValue(out var page) || page is null)
             {
-                return JobOutcome.Failed("Reading the export data failed.");
+                return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
             }
 
             foreach (var row in page.Items)
@@ -231,22 +232,7 @@ public sealed class DataTableExportJob(
         }
 
         await writer.FlushAsync(cancellationToken);
-        return new JobOutcome(filePath, fileName, null);
-    }
-
-    private static bool TryRead<T>(Result<T> result, out T value)
-    {
-        T? captured = default;
-        var succeeded = result.Match(
-            success =>
-            {
-                captured = success;
-                return true;
-            },
-            _ => false);
-
-        value = captured!;
-        return succeeded;
+        return Result<ExportFile>.Success(new ExportFile(filePath, fileName));
     }
 
     private static string BuildLine(
@@ -301,8 +287,5 @@ public sealed class DataTableExportJob(
         return "\"" + text.Replace("\"", "\"\"") + "\"";
     }
 
-    private sealed record JobOutcome(string? FilePath, string? FileName, string? Error)
-    {
-        public static JobOutcome Failed(string error) => new(null, null, error);
-    }
+    private sealed record ExportFile(string FilePath, string FileName);
 }

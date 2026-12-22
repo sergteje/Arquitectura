@@ -1,4 +1,5 @@
 using Modules.DataTable.Contracts;
+using ResulTus;
 
 namespace Modules.DataTable.Persistence;
 
@@ -9,8 +10,8 @@ public interface IExportFileStorage
     /// <param name="filePath">The persisted file path.</param>
     /// <param name="fileName">The persisted download file name.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The downloadable file, or <c>null</c> when the path is missing, unsafe or unavailable.</returns>
-    Task<DataTableExportDownload?> OpenReadAsync(
+    /// <returns>The downloadable file, or a not-found failure when the path is missing, unsafe or unavailable.</returns>
+    Task<Result<DataTableExportDownload>> OpenReadAsync(
         string? filePath,
         string? fileName,
         CancellationToken cancellationToken = default);

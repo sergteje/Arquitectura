@@ -7,6 +7,7 @@ using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
@@ -35,66 +36,64 @@ public sealed class CreateDataTableExportCommandHandler(
                 .ToRequestResult();
         }
 
-        if (!providerRegistry.IsRegistered(exportRequest.TableKey))
-        {
-            return Result<DataTableExportResponseDto>
-                .Failure(DataTableErrors.TableNotFound(exportRequest.TableKey))
-                .ToRequestResult();
-        }
-
-        var definitionResult = await repository.GetDefinitionAsync(exportRequest.TableKey, cancellationToken);
-
-        return await definitionResult.Match(
-            async definition =>
-            {
-                if (definition.Columns.Count == 0)
-                {
-                    return Result<DataTableExportResponseDto>
-                        .Failure(DataTableErrors.TableNotFound(exportRequest.TableKey))
-                        .ToRequestResult();
-                }
-
-                if (!definition.Capabilities.Export)
-                {
-                    return Result<DataTableExportResponseDto>
-                        .Failure(DataTableErrors.ExportNotSupported())
-                        .ToRequestResult();
-                }
-
-                if (!TryBuildPayload(exportRequest, definition, out var payload, out var validationError))
-                {
-                    var failure = validationError is Error error
-                        ? error
-                        : DataTableErrors.InvalidTableRequest();
-                    return Result<DataTableExportResponseDto>.Failure(failure).ToRequestResult();
-                }
-
-                var exportResult = await repository.CreateExportRequestAsync(
+        var result = await LoadDefinitionAsync(exportRequest.TableKey, cancellationToken)
+            .BindAsync(
+                (definition, _) => ValueTask.FromResult(BuildPayload(exportRequest, definition)),
+                cancellationToken)
+            .BindAsync(
+                (payload, token) => PersistAndEnqueueAsync(
                     request.UserId,
                     exportRequest.TableKey,
                     payload,
-                    cancellationToken);
+                    token),
+                cancellationToken);
 
-                return exportResult.Match(
-                    response =>
-                    {
-                        exportJobQueue.Enqueue(response.RequestId, request.UserId);
-                        return Result<DataTableExportResponseDto>.Success(response).ToRequestResult();
-                    },
-                    error => Result<DataTableExportResponseDto>.Failure(error).ToRequestResult());
-            },
-            error => Task.FromResult(
-                Result<DataTableExportResponseDto>.Failure(error).ToRequestResult()));
+        return result.ToRequestResult();
     }
 
-    private static bool TryBuildPayload(
-        DataTableExportRequestDto exportRequest,
-        DataTableDefinitionDto definition,
-        out ExportRequestPayload payload,
-        out Error? validationError)
+    private async ValueTask<Result<DataTableDefinitionDto>> LoadDefinitionAsync(
+        string tableKey,
+        CancellationToken cancellationToken)
     {
-        payload = null!;
-        validationError = null;
+        if (!providerRegistry.IsRegistered(tableKey))
+        {
+            return Result<DataTableDefinitionDto>.Failure(DataTableErrors.TableNotFound(tableKey));
+        }
+
+        var definitionResult = await repository.GetDefinitionAsync(tableKey, cancellationToken);
+
+        return definitionResult.Ensure(
+            definition => definition.Columns.Count > 0,
+            DataTableErrors.TableNotFound(tableKey));
+    }
+
+    private async ValueTask<Result<DataTableExportResponseDto>> PersistAndEnqueueAsync(
+        int userId,
+        string tableKey,
+        ExportRequestPayload payload,
+        CancellationToken cancellationToken)
+    {
+        var exportResult = await repository.CreateExportRequestAsync(
+            userId,
+            tableKey,
+            payload,
+            cancellationToken);
+
+        return exportResult.Map(response =>
+        {
+            exportJobQueue.Enqueue(response.RequestId, userId);
+            return response;
+        });
+    }
+
+    private static Result<ExportRequestPayload> BuildPayload(
+        DataTableExportRequestDto exportRequest,
+        DataTableDefinitionDto definition)
+    {
+        if (!definition.Capabilities.Export)
+        {
+            return Result<ExportRequestPayload>.Failure(DataTableErrors.ExportNotSupported());
+        }
 
         var isLegacy = !DataTableExportShapeRules.IsQueryShape(exportRequest);
 
@@ -106,8 +105,7 @@ public sealed class CreateDataTableExportCommandHandler(
             if (exportRequest.Filters is { } legacyFiltersCheck
                 && legacyFiltersCheck.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null or JsonValueKind.Undefined))
             {
-                validationError = DataTableErrors.InvalidTableRequest();
-                return false;
+                return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
             }
 
             var sorting = new List<DataTableSortDto>();
@@ -165,15 +163,13 @@ public sealed class CreateDataTableExportCommandHandler(
                 || exportRequest.Sorting is null
                 || exportRequest.Filters is null)
             {
-                validationError = DataTableErrors.InvalidTableRequest();
-                return false;
+                return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
             }
 
             var rawFilters = exportRequest.Filters.Value;
             if (rawFilters.ValueKind != JsonValueKind.Array)
             {
-                validationError = DataTableErrors.InvalidTableRequest();
-                return false;
+                return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
             }
 
             List<DataTableFilterDto> filters;
@@ -183,8 +179,7 @@ public sealed class CreateDataTableExportCommandHandler(
             }
             catch (JsonException)
             {
-                validationError = DataTableErrors.InvalidTableRequest();
-                return false;
+                return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
             }
 
             query = new DataTableQueryRequestDto
@@ -207,21 +202,18 @@ public sealed class CreateDataTableExportCommandHandler(
                 SortDirection: null);
         }
 
-        if ((query.Search is { Length: > DataTableLimits.MaxSearchLength })
+        if (query.Search is { Length: > DataTableLimits.MaxSearchLength }
             || query.Sorting.Count > DataTableLimits.MaxSorting
             || query.Filters.Count > DataTableLimits.MaxFilters)
         {
-            validationError = DataTableErrors.InvalidTableRequest();
-            return false;
+            return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
         }
 
         if (DataTableQueryRules.Validate(query, definition) is Error error)
         {
-            validationError = error;
-            return false;
+            return Result<ExportRequestPayload>.Failure(error);
         }
 
-        payload = builtPayload;
-        return true;
+        return Result<ExportRequestPayload>.Success(builtPayload);
     }
 }
