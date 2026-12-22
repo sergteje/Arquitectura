@@ -5,6 +5,7 @@ using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
@@ -20,11 +21,9 @@ internal static class DataTableViewOwnership
     {
         var viewResult = await repository.GetUserViewByIdAsync(userId, id, cancellationToken);
 
-        return await viewResult.Match(
-            view => Task.FromResult(string.Equals(view.TableKey, tableKey, StringComparison.OrdinalIgnoreCase)
-                ? Result<DataTableViewDto>.Success(view)
-                : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())),
-            error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
+        return viewResult.Ensure(
+            view => string.Equals(view.TableKey, tableKey, StringComparison.OrdinalIgnoreCase),
+            DataTableErrors.ViewNotFound());
     }
 }
 
@@ -120,37 +119,44 @@ public sealed class CreateDataTableViewCommandHandler(
                 .ToRequestResult();
         }
 
-        var definitionResult = await repository.GetDefinitionAsync(request.TableKey, cancellationToken);
+        var configuration = payload.Configuration;
+        var result = await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
+            .EnsureAsync(
+                (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
+                DataTableErrors.TableNotFound(request.TableKey),
+                cancellationToken)
+            .BindAsync(
+                (definition, _) => ValidateConfiguration(configuration, definition),
+                cancellationToken)
+            .BindAsync(
+                (_, token) => CreateAsync(request.UserId, request.TableKey, payload, configuration, token),
+                cancellationToken);
 
-        return await definitionResult.Match(
-            async definition =>
-            {
-                if (definition.Columns.Count == 0)
-                {
-                    return Result<DataTableViewDto>
-                        .Failure(DataTableErrors.TableNotFound(request.TableKey))
-                        .ToRequestResult();
-                }
-
-                var validationError = DataTableViewRules.Validate(payload.Configuration, definition);
-                if (validationError is Error error)
-                {
-                    return Result<DataTableViewDto>.Failure(error).ToRequestResult();
-                }
-
-                var result = await repository.CreateUserViewAsync(
-                    request.UserId,
-                    request.TableKey,
-                    payload.Name,
-                    payload.Description,
-                    payload.Configuration,
-                    isDefault: false,
-                    cancellationToken);
-
-                return result.ToRequestResult();
-            },
-            error => Task.FromResult(Result<DataTableViewDto>.Failure(error).ToRequestResult()));
+        return result.ToRequestResult();
     }
+
+    private static ValueTask<Result<DataTableDefinitionDto>> ValidateConfiguration(
+        DataTableViewConfigurationDto configuration,
+        DataTableDefinitionDto definition) =>
+        ValueTask.FromResult(
+            DataTableViewRules.Validate(configuration, definition) is Error error
+                ? Result<DataTableDefinitionDto>.Failure(error)
+                : Result<DataTableDefinitionDto>.Success(definition));
+
+    private async ValueTask<Result<DataTableViewDto>> CreateAsync(
+        int userId,
+        string tableKey,
+        SaveDataTableViewRequestDto payload,
+        DataTableViewConfigurationDto configuration,
+        CancellationToken cancellationToken) =>
+        await repository.CreateUserViewAsync(
+            userId,
+            tableKey,
+            payload.Name,
+            payload.Description,
+            configuration,
+            isDefault: false,
+            cancellationToken);
 }
 
 /// <summary>Handles <see cref="UpdateDataTableViewCommand"/>.</summary>
@@ -188,48 +194,51 @@ public sealed class UpdateDataTableViewCommandHandler(
                 .ToRequestResult();
         }
 
-        var ownedResult = await DataTableViewOwnership.LoadOwnedAsync(
-            repository,
-            request.TableKey,
-            request.UserId,
-            request.Id,
-            cancellationToken);
+        var configuration = payload.Configuration;
+        var result = await DataTableViewOwnership.LoadOwnedAsync(
+                repository,
+                request.TableKey,
+                request.UserId,
+                request.Id,
+                cancellationToken)
+            .BindAsync(
+                async (_, token) => await repository.GetDefinitionAsync(request.TableKey, token),
+                cancellationToken)
+            .EnsureAsync(
+                (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
+                DataTableErrors.TableNotFound(request.TableKey),
+                cancellationToken)
+            .BindAsync(
+                (definition, _) => ValidateConfiguration(configuration, definition),
+                cancellationToken)
+            .BindAsync(
+                (_, token) => UpdateAsync(request.UserId, request.Id, payload, configuration, token),
+                cancellationToken);
 
-        return await ownedResult.Match(
-            async _ =>
-            {
-                var definitionResult = await repository.GetDefinitionAsync(request.TableKey, cancellationToken);
-
-                return await definitionResult.Match(
-                    async definition =>
-                    {
-                        if (definition.Columns.Count == 0)
-                        {
-                            return Result<DataTableViewDto>
-                                .Failure(DataTableErrors.TableNotFound(request.TableKey))
-                                .ToRequestResult();
-                        }
-
-                        var validationError = DataTableViewRules.Validate(payload.Configuration, definition);
-                        if (validationError is Error error)
-                        {
-                            return Result<DataTableViewDto>.Failure(error).ToRequestResult();
-                        }
-
-                        var result = await repository.UpdateUserViewAsync(
-                            request.UserId,
-                            request.Id,
-                            payload.Name,
-                            payload.Description,
-                            payload.Configuration,
-                            cancellationToken);
-
-                        return result.ToRequestResult();
-                    },
-                    error => Task.FromResult(Result<DataTableViewDto>.Failure(error).ToRequestResult()));
-            },
-            error => Task.FromResult(Result<DataTableViewDto>.Failure(error).ToRequestResult()));
+        return result.ToRequestResult();
     }
+
+    private static ValueTask<Result<DataTableDefinitionDto>> ValidateConfiguration(
+        DataTableViewConfigurationDto configuration,
+        DataTableDefinitionDto definition) =>
+        ValueTask.FromResult(
+            DataTableViewRules.Validate(configuration, definition) is Error error
+                ? Result<DataTableDefinitionDto>.Failure(error)
+                : Result<DataTableDefinitionDto>.Success(definition));
+
+    private async ValueTask<Result<DataTableViewDto>> UpdateAsync(
+        int userId,
+        int id,
+        SaveDataTableViewRequestDto payload,
+        DataTableViewConfigurationDto configuration,
+        CancellationToken cancellationToken) =>
+        await repository.UpdateUserViewAsync(
+            userId,
+            id,
+            payload.Name,
+            payload.Description,
+            configuration,
+            cancellationToken);
 }
 
 /// <summary>Handles <see cref="DeleteDataTableViewCommand"/>.</summary>
@@ -250,17 +259,23 @@ public sealed class DeleteDataTableViewCommandHandler(
             return Result.Failure(DataTableErrors.TableNotFound(request.TableKey)).ToUnitRequestResult();
         }
 
-        var owned = await DataTableViewOwnership.LoadOwnedAsync(
-            repository,
-            request.TableKey,
-            request.UserId,
-            request.Id,
-            cancellationToken);
+        var result = await DataTableViewOwnership.LoadOwnedAsync(
+                repository,
+                request.TableKey,
+                request.UserId,
+                request.Id,
+                cancellationToken)
+            .BindAsync(
+                (_, token) => DeleteAsync(request.UserId, request.Id, token),
+                cancellationToken);
 
-        return await owned.Match(
-            async _ => (await repository.DeleteUserViewAsync(request.UserId, request.Id, cancellationToken))
-                .ToUnitRequestResult(),
-            error => Task.FromResult(Result.Failure(error).ToUnitRequestResult()));
+        return result.ToRequestResult();
+    }
+
+    private async ValueTask<Result<Unit>> DeleteAsync(int userId, int id, CancellationToken cancellationToken)
+    {
+        var result = await repository.DeleteUserViewAsync(userId, id, cancellationToken);
+        return result.Map(static () => Unit.Value);
     }
 }
 
@@ -284,16 +299,16 @@ public sealed class SetDefaultDataTableViewCommandHandler(
                 .ToRequestResult();
         }
 
-        var owned = await DataTableViewOwnership.LoadOwnedAsync(
-            repository,
-            request.TableKey,
-            request.UserId,
-            request.Id,
-            cancellationToken);
+        var result = await DataTableViewOwnership.LoadOwnedAsync(
+                repository,
+                request.TableKey,
+                request.UserId,
+                request.Id,
+                cancellationToken)
+            .BindAsync(
+                async (_, token) => await repository.SetDefaultUserViewAsync(request.UserId, request.Id, token),
+                cancellationToken);
 
-        return await owned.Match(
-            async _ => (await repository.SetDefaultUserViewAsync(request.UserId, request.Id, cancellationToken))
-                .ToRequestResult(),
-            error => Task.FromResult(Result<DataTableViewDto>.Failure(error).ToRequestResult()));
+        return result.ToRequestResult();
     }
 }

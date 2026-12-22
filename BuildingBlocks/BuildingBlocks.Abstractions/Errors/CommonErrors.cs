@@ -75,4 +75,14 @@ public static partial class CommonErrors
     /// <returns>A validation error.</returns>
     [ErrorFactory("DATABASE_DATA_INVALID", ErrorType.Validation, "The supplied data is not valid for the database.")]
     public static partial Error DatabaseDataInvalid();
+
+    /// <summary>The request is anonymous and needs an authenticated caller.</summary>
+    /// <returns>An unauthorized error.</returns>
+    [ErrorFactory("AUTH_REQUIRED", ErrorType.Unauthorized, "Authentication is required.")]
+    public static partial Error AuthRequired();
+
+    /// <summary>Request validation found one or more invalid fields.</summary>
+    /// <returns>A validation error.</returns>
+    [ErrorFactory("VALIDATION_ERROR", ErrorType.Validation, "One or more validation errors occurred.")]
+    public static partial Error ValidationError();
 }

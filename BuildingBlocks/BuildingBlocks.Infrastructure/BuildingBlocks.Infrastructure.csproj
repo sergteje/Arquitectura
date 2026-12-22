@@ -14,10 +14,10 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
     <PackageReference Include="MimeKit" />
-    <PackageReference Include="Polly" />
     <PackageReference Include="ResulTus" />
     <PackageReference Include="ResulTus.Diagnostics" />
     <PackageReference Include="ResulTus.Logging" />
+    <PackageReference Include="ResulTus.Resilience" />
     <PackageReference Include="ResulTus.Validation.FluentValidation" />
     <PackageReference Include="StackExchange.Redis" />
   </ItemGroup>

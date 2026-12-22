@@ -1,3 +1,4 @@
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
 using FluentValidation;
 using Microsoft.Extensions.Logging;
@@ -59,7 +60,7 @@ public sealed class ValidationBehavior<TRequest, TResponse>(
                 string.Join(", ", issues.Select(issue => issue.Field).Distinct()));
 
             return Result<TResponse, RequestError>.Failure(new RequestError(
-                Error.Validation("VALIDATION_ERROR", "One or more validation errors occurred."),
+                CommonErrors.ValidationError(),
                 new ValidationErrors(issues)));
         }
 

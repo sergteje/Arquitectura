@@ -8,11 +8,11 @@
 - .NET 11 (ASP.NET Core Minimal API) + Aspire for local orchestration
 - Modular monolith: `Auth`, `Weather`, `DataTable` modules over shared `BuildingBlocks`
 - First-party lightweight mediator (commands, queries, pipeline behaviors)
-- [ResulTus 1.5.0](https://www.nuget.org/packages/ResulTus) result pattern
+- [ResulTus 1.7.0](https://www.nuget.org/packages/ResulTus) result pattern
 - Dapper + SQL Server (stored procedures)
 - JWT bearer authentication with PBKDF2 password hashing
 - Redis distributed cache
-- Polly resilience, FluentValidation, Mapster
+- ResulTus resilience, FluentValidation, Mapster
 - Hangfire background jobs
 - OpenTelemetry, health checks, Serilog
 - OpenAPI + Scalar API reference

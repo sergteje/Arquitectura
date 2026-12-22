@@ -3,6 +3,7 @@ using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
@@ -18,24 +19,23 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
     {
         var result = await repository.GetExportRequestAsync(request.UserId, request.RequestId, cancellationToken);
 
-        return result.Match(
-            record =>
+        return result.Map(record =>
+        {
+            var ready = record.Status == "Completed"
+                && !string.IsNullOrWhiteSpace(record.FilePath)
+                && (record.ExpiresAt is null || record.ExpiresAt >= DateTime.UtcNow);
+
+            return new DataTableExportStatusDto
             {
-                var ready = record.Status == "Completed"
-                    && !string.IsNullOrWhiteSpace(record.FilePath)
-                    && (record.ExpiresAt is null || record.ExpiresAt >= DateTime.UtcNow);
-                return Result<DataTableExportStatusDto>.Success(new DataTableExportStatusDto
-                {
-                    RequestId = record.RequestId,
-                    Status = record.Status,
-                    FileName = record.FileName,
-                    DownloadUrl = ready
-                        ? $"/api/datatable/exports/{record.RequestId}/download"
-                        : null,
-                    Error = record.ErrorMessage
-                });
-            },
-            error => Result<DataTableExportStatusDto>.Failure(error)).ToRequestResult();
+                RequestId = record.RequestId,
+                Status = record.Status,
+                FileName = record.FileName,
+                DownloadUrl = ready
+                    ? $"/api/datatable/exports/{record.RequestId}/download"
+                    : null,
+                Error = record.ErrorMessage
+            };
+        }).ToRequestResult();
     }
 }
 
@@ -52,42 +52,25 @@ public sealed class GetDataTableExportDownloadQueryHandler(
         GetDataTableExportDownloadQuery request,
         CancellationToken cancellationToken)
     {
-        var recordResult = await repository.GetExportRequestAsync(
-            request.UserId,
-            request.RequestId,
-            cancellationToken);
-
-        return await recordResult.Match(
-            async record =>
-            {
-                if (record.Status != "Completed")
-                {
-                    return Result<DataTableExportDownload>
-                        .Failure(DataTableErrors.ExportNotReady())
-                        .ToRequestResult();
-                }
-
-                if (record.ExpiresAt is not null && record.ExpiresAt < DateTime.UtcNow)
-                {
-                    return Result<DataTableExportDownload>
-                        .Failure(DataTableErrors.ExportNotFound())
-                        .ToRequestResult();
-                }
-
-                var download = await fileStorage.OpenReadAsync(
+        var result = await repository.GetExportRequestAsync(
+                request.UserId,
+                request.RequestId,
+                cancellationToken)
+            .EnsureAsync(
+                (record, _) => ValueTask.FromResult(record.Status == "Completed"),
+                DataTableErrors.ExportNotReady(),
+                cancellationToken)
+            .EnsureAsync(
+                (record, _) => ValueTask.FromResult(record.ExpiresAt is null || record.ExpiresAt >= DateTime.UtcNow),
+                DataTableErrors.ExportNotFound(),
+                cancellationToken)
+            .BindAsync(
+                async (record, token) => await fileStorage.OpenReadAsync(
                     record.FilePath,
                     record.FileName,
-                    cancellationToken);
-                if (download is null)
-                {
-                    return Result<DataTableExportDownload>
-                        .Failure(DataTableErrors.ExportNotFound())
-                        .ToRequestResult();
-                }
+                    token),
+                cancellationToken);
 
-                return Result<DataTableExportDownload>.Success(download).ToRequestResult();
-            },
-            error => Task.FromResult(
-                Result<DataTableExportDownload>.Failure(error).ToRequestResult()));
+        return result.ToRequestResult();
     }
 }

@@ -53,8 +53,9 @@ cd Arquitectura.Client; npm run test:e2e   # needs the API at https://localhost:
 ```
 
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
-project on every push and pull request to `master`. The SQL project and the React client are outside
-that filter and outside the workflow.
+project on every push and pull request to `master`, plus a `frontend` job on Node 26 that runs
+`npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. The SQL
+project stays outside both workflows because it needs SSDT or `sqlpackage`.
 
 ### Docker
 ```powershell

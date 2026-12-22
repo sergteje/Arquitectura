@@ -6,6 +6,7 @@ using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
@@ -57,25 +58,19 @@ internal static class DataTableGridQueryExecutor
                 DataTableErrors.TableNotFound(tableKey));
         }
 
-        var definitionResult = await repository.GetDefinitionAsync(tableKey, cancellationToken);
-
-        return await definitionResult.Match(
-            async definition =>
-            {
-                if (definition.Columns.Count == 0)
-                {
-                    return Result<PaginatedResponse<Dictionary<string, object>>>.Failure(
-                        DataTableErrors.TableNotFound(tableKey));
-                }
-
-                var validationError = DataTableQueryRules.Validate(request, definition);
-                if (validationError is Error error)
-                {
-                    return Result<PaginatedResponse<Dictionary<string, object>>>.Failure(error);
-                }
-
-                return await provider.ExecuteAsync(request, cancellationToken);
-            },
-            error => Task.FromResult(Result<PaginatedResponse<Dictionary<string, object>>>.Failure(error)));
+        return await repository.GetDefinitionAsync(tableKey, cancellationToken)
+            .EnsureAsync(
+                (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
+                DataTableErrors.TableNotFound(tableKey),
+                cancellationToken)
+            .BindAsync(
+                (definition, _) => ValueTask.FromResult(
+                    DataTableQueryRules.Validate(request, definition) is Error error
+                        ? Result<DataTableDefinitionDto>.Failure(error)
+                        : Result<DataTableDefinitionDto>.Success(definition)),
+                cancellationToken)
+            .BindAsync(
+                async (_, token) => await provider.ExecuteAsync(request, token),
+                cancellationToken);
     }
 }

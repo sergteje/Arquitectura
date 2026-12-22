@@ -39,6 +39,7 @@ public class ValidationBehaviorTests
 
         var requestError = result.ShouldFail();
         requestError.Error.Type.Should().Be(ErrorType.Validation);
+        requestError.Error.Code.Should().Be("VALIDATION_ERROR");
         requestError.ValidationErrors.Should().NotBeNull();
         requestError.ValidationErrors!.Issues.Should().NotBeEmpty();
         requestError.ValidationErrors.Issues[0].Field.Should().Contain("Name");

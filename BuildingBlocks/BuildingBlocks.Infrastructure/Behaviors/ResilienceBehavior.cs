@@ -1,9 +1,8 @@
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.Extensions.Logging;
-using Polly;
-using Polly.Retry;
 using ResulTus;
+using ResulTus.Resilience;
 
 namespace BuildingBlocks.Infrastructure.Behaviors;
 
@@ -18,7 +17,7 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// authentication or not-found failure short-circuits immediately.
 /// <para>
 /// The category alone is not enough. A database fault whose cause is the deployed schema or a missing
-/// grant is permanent — <c>SqlErrorClassification.IsPermanent</c> answers that — and retrying it only
+/// grant is permanent - <c>SqlErrorClassification.IsPermanent</c> answers that - and retrying it only
 /// doubles the latency and the log noise, so it short-circuits as well. An unknown code is still
 /// retried, because guessing "permanent" would hide a failure that a second attempt could survive.
 /// </para>
@@ -28,10 +27,11 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
-    private const int MaxRetryAttempts = 2;
+    private const int MaxAttempts = 3;
+    private static readonly TimeSpan BaseDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly ILogger<ResilienceBehavior<TRequest, TResponse>> _logger;
-    private readonly AsyncRetryPolicy<Result<TResponse, RequestError>> _retryPolicy;
+    private readonly ResiliencePolicy _policy;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ResilienceBehavior{TRequest,TResponse}"/> class.
@@ -41,20 +41,10 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
     {
         _logger = logger;
 
-        _retryPolicy = Policy<Result<TResponse, RequestError>>
-            .HandleResult(IsTransient)
-            .WaitAndRetryAsync(
-                retryCount: MaxRetryAttempts,
-                sleepDurationProvider: attempt => TimeSpan.FromMilliseconds(200 * Math.Pow(2, attempt)),
-                onRetry: (outcome, delay, retryCount, _) =>
-                {
-                    _logger.LogWarning(
-                        "Retry {RetryCount} for {RequestName} in {DelayMilliseconds}ms due to {ErrorCode}",
-                        retryCount,
-                        typeof(TRequest).Name,
-                        delay.TotalMilliseconds,
-                        Describe(outcome.Result));
-                });
+        _policy = new ResiliencePolicyBuilder()
+            .Retry(maxAttempts: MaxAttempts, baseDelay: BaseDelay, backoffFactor: 2)
+            .WithTransientClassifier(error => IsTransient(RequestError.From(error)))
+            .Build();
     }
 
     /// <inheritdoc />
@@ -68,25 +58,45 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
             return await next(cancellationToken);
         }
 
-        var result = await _retryPolicy.ExecuteAsync(_ => next(cancellationToken), new Context());
+        var attempt = 0;
+        var result = await _policy.ExecuteAsync<TResponse, RequestError>(
+            async attemptToken =>
+            {
+                attempt++;
+                if (attempt > 1)
+                {
+                    _logger.LogWarning(
+                        "Retry {RetryCount} for {RequestName} after a transient failure",
+                        attempt - 1,
+                        typeof(TRequest).Name);
+                }
+
+                return await next(attemptToken);
+            },
+            policyErrorFactory: RequestError.From,
+            isRetryable: error => IsTransient(error),
+            cancellationToken: cancellationToken);
 
         if (IsTransient(result))
         {
             _logger.LogError(
-                "Retries exhausted for {RequestName} after {MaxRetryAttempts} attempts due to {ErrorCode}",
+                "Retries exhausted for {RequestName} after {MaxAttempts} attempts due to {ErrorCode}",
                 typeof(TRequest).Name,
-                MaxRetryAttempts,
+                MaxAttempts,
                 Describe(result));
         }
 
         return result;
     }
 
+    private static bool IsTransient(RequestError requestError) =>
+        requestError.Error.Type is ErrorType.Failure or ErrorType.Timeout or ErrorType.Unexpected
+        && !SqlErrorClassification.IsPermanent(requestError.Error);
+
     private static bool IsTransient(Result<TResponse, RequestError> result) =>
         result.TryGetError(out var requestError)
         && requestError is not null
-        && requestError.Error.Type is ErrorType.Failure or ErrorType.Timeout or ErrorType.Unexpected
-        && !SqlErrorClassification.IsPermanent(requestError.Error);
+        && IsTransient(requestError);
 
     private static string Describe(Result<TResponse, RequestError> result) =>
         result.TryGetError(out var requestError) && requestError is not null

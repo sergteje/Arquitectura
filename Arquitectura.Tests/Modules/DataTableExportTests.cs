@@ -579,7 +579,7 @@ public class DataTableExportTests
                 FileName = "missing.csv"
             }));
         storage.Setup(x => x.OpenReadAsync("/tmp/missing.csv", "missing.csv", It.IsAny<CancellationToken>()))
-            .ReturnsAsync((DataTableExportDownload?)null);
+            .ReturnsAsync(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
         var missingFile = await handler.Handle(new GetDataTableExportDownloadQuery(missingFileId, 7), Token);
         missingFile.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
 
@@ -592,7 +592,8 @@ public class DataTableExportTests
             }));
         await using var content = new MemoryStream("ID\n1\n"u8.ToArray());
         storage.Setup(x => x.OpenReadAsync("/tmp/WeatherForecasts.csv", "WeatherForecasts.csv", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new DataTableExportDownload(content, "WeatherForecasts.csv", "text/csv"));
+            .ReturnsAsync(Result<DataTableExportDownload>.Success(
+                new DataTableExportDownload(content, "WeatherForecasts.csv", "text/csv")));
         var download = await handler.Handle(new GetDataTableExportDownloadQuery(completedId, 7), Token);
         var file = download.ShouldSucceed();
         file.FileName.Should().Be("WeatherForecasts.csv");
@@ -633,18 +634,18 @@ public class DataTableExportTests
                 Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
                 new RecordingLogger<ExportFileStorage>());
 
-            var download = await storage.OpenReadAsync(insidePath, "bad\u0001name.csv", Token);
-            download.Should().NotBeNull();
-            download!.FileName.Should().Be("badname.csv");
+            var downloadResult = await storage.OpenReadAsync(insidePath, "bad\u0001name.csv", Token);
+            var download = downloadResult.ShouldSucceed();
+            download.FileName.Should().Be("badname.csv");
             using (var reader = new StreamReader(download.Content))
             {
                 (await reader.ReadToEndAsync(Token)).Should().Contain("ID");
             }
             await download.Content.DisposeAsync();
 
-            (await storage.OpenReadAsync(outsidePath, "secret.csv", Token)).Should().BeNull();
-            (await storage.OpenReadAsync(Path.Combine(tempDir, "missing.csv"), "missing.csv", Token)).Should().BeNull();
-            (await storage.OpenReadAsync(null, "missing.csv", Token)).Should().BeNull();
+            (await storage.OpenReadAsync(outsidePath, "secret.csv", Token)).ShouldFail().Code.Should().Be("EXPORT_NOT_FOUND");
+            (await storage.OpenReadAsync(Path.Combine(tempDir, "missing.csv"), "missing.csv", Token)).ShouldFail().Code.Should().Be("EXPORT_NOT_FOUND");
+            (await storage.OpenReadAsync(null, "missing.csv", Token)).ShouldFail().Code.Should().Be("EXPORT_NOT_FOUND");
             Directory.Delete(outsideDir, recursive: true);
         }
         finally

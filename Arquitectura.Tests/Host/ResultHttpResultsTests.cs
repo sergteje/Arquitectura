@@ -35,6 +35,7 @@ public class ResultHttpResultsTests
     [InlineData("NOT_FOUND", 404)]
     [InlineData("VALIDATION_ERROR", 400)]
     [InlineData("RETRY_EXHAUSTED", 503)]
+    [InlineData("JOBS_UNAVAILABLE", 503)]
     [InlineData("TIMEOUT", 504)]
     public void Map_LegacyCodes_KeepTheirStatus(string code, int expected)
     {

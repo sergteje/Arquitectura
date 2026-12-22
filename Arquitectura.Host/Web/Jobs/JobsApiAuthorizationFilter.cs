@@ -1,4 +1,5 @@
 using System.Net;
+using BuildingBlocks.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
 
 namespace Arquitectura.Host.Web.Jobs;
@@ -20,11 +21,7 @@ public sealed class JobsApiAuthorizationFilter(IHostEnvironment environment) : I
             var remoteIp = context.HttpContext.Connection.RemoteIpAddress;
             if (remoteIp is null || !IPAddress.IsLoopback(remoteIp))
             {
-                return Results.Problem(
-                    statusCode: StatusCodes.Status403Forbidden,
-                    title: "Forbidden",
-                    detail: "The jobs API is only available from the local machine outside Production.",
-                    extensions: new Dictionary<string, object?> { ["code"] = "JOBS_API_FORBIDDEN" });
+                return JobsErrors.Forbidden().ToProblemHttpResult();
             }
         }
 

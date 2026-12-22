@@ -4,6 +4,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
@@ -22,11 +23,9 @@ public sealed class GetDataTableDefinitionsQueryHandler(
     {
         var result = await repository.GetDefinitionsAsync(cancellationToken);
 
-        return result.Match(
-            definitions => Result<List<DataTableDefinitionSummaryDto>>
-                .Success(definitions.Where(definition => providerRegistry.IsRegistered(definition.TableKey)).ToList())
-                .ToRequestResult(),
-            error => Result<List<DataTableDefinitionSummaryDto>>.Failure(error).ToRequestResult());
+        return result
+            .Map(definitions => definitions.Where(definition => providerRegistry.IsRegistered(definition.TableKey)).ToList())
+            .ToRequestResult();
     }
 }
 
@@ -43,14 +42,9 @@ public sealed class GetDataTableDefinitionQueryHandler(
         GetDataTableDefinitionQuery request,
         CancellationToken cancellationToken)
     {
-        if (!providerRegistry.IsRegistered(request.TableKey))
-        {
-            return Result<DataTableDefinitionDto>
-                .Failure(DataTableErrors.TableNotFound(request.TableKey))
-                .ToRequestResult();
-        }
-
-        var result = await repository.GetDefinitionAsync(request.TableKey, cancellationToken);
+        var result = providerRegistry.IsRegistered(request.TableKey)
+            ? await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
+            : Result<DataTableDefinitionDto>.Failure(DataTableErrors.TableNotFound(request.TableKey));
 
         return result.ToRequestResult();
     }
