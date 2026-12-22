@@ -78,21 +78,18 @@ finishes or fails. The event catalogue is open: error alerts today, job results 
 `Error.Code`, `Error.Type`, `CorrelationId`, `TraceId` (Jaeger link), `RequestName`, HTTP method/path,
 user id, deployment version, and the validation field names.
 
-**Status.** Deferred by the owner on 2026-12-01. Nothing is implemented yet; every decision above still
-stands, and this is the next item after the SQL error classification work.
+**Status.** First slice delivered on 2026-12-22 (`feat/email-notifications`): error alerts only.
+MailKit/MimeKit SMTP behind `IEmailSender`, `SendFailureAlertJob` enqueued through Hangfire with
+automatic retries, in-memory deduplication by `(Error.Code, first stack frame)` (request name/HTTP
+source when no stack frame exists) with a configurable window and suppressed occurrence count on the
+next alert, kill switch `Notifications:Email:Enabled`, embedded HTML and plain-text templates, and
+observation in `LoggingBehavior` (actionable failed results only) plus `GlobalExceptionHandler` (5xx
+only). One recipient list and one sender through `Notifications:Email:*`; SMTP credentials stay out
+of `appsettings.json`; sending never runs on the request path.
 
-**Proposed first slice** (the shape to build first; the open questions still block it):
-
-- Error alerts only. Job events wait for a later slice.
-- One configurable recipient list and one sender, both through `Notifications:Email:*`.
-- The alert is enqueued where a failed result is already observed, never from the request path.
-- Deduplicated by `(Error.Code, first stack frame)` with a configurable window and the occurrence count
-  in the body.
-- Kill switch in `Notifications:Email:Enabled`, and the SMTP credentials in user secrets
-  (`AGENTS.md` rule 10) rather than in `appsettings.json`.
-- Templates as embedded HTML plus a plain-text alternative.
-
-**Open questions.** Recipients per event type? Digest or per-occurrence? Who owns the SMTP relay?
+**Still open (later slice).** Job lifecycle events (finished/failed Hangfire jobs) and a shared dedup
+store if the API runs on more than one instance. Recipients per event type and digest vs
+per-occurrence remain open; this slice uses one list and per-window alerts with the suppressed count.
 
 ---
 

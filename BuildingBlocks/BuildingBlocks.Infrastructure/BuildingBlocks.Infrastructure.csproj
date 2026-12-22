@@ -8,15 +8,22 @@
   <ItemGroup>
     <PackageReference Include="Dapper" />
     <PackageReference Include="FluentValidation" />
+    <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
+    <PackageReference Include="MimeKit" />
     <PackageReference Include="Polly" />
     <PackageReference Include="ResulTus" />
     <PackageReference Include="ResulTus.Diagnostics" />
     <PackageReference Include="ResulTus.Logging" />
     <PackageReference Include="ResulTus.Validation.FluentValidation" />
     <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Notifications\Templates\failure-alert.html" />
+    <EmbeddedResource Include="Notifications\Templates\failure-alert.txt" />
   </ItemGroup>
 
   <ItemGroup>

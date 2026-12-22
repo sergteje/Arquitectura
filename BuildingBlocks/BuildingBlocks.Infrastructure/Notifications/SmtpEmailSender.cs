@@ -1,0 +1,60 @@
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using MimeKit;
+
+namespace BuildingBlocks.Infrastructure.Notifications;
+
+/// <summary>MailKit SMTP implementation of <see cref="IEmailSender"/>.</summary>
+/// <param name="options">The email notification options.</param>
+/// <param name="logger">The logger.</param>
+public sealed class SmtpEmailSender(
+    IOptions<EmailNotificationOptions> options,
+    ILogger<SmtpEmailSender> logger) : IEmailSender
+{
+    /// <inheritdoc />
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var settings = options.Value;
+
+        if (string.IsNullOrWhiteSpace(settings.Host)
+            || string.IsNullOrWhiteSpace(settings.From)
+            || settings.Recipients.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Notifications are enabled but Notifications:Email:Host, From and Recipients are not configured.");
+        }
+
+        var mime = new MimeMessage();
+        mime.From.Add(MailboxAddress.Parse(settings.From));
+        foreach (var recipient in message.Recipients)
+        {
+            mime.To.Add(MailboxAddress.Parse(recipient));
+        }
+
+        mime.Subject = message.Subject;
+        mime.Body = new BodyBuilder
+        {
+            HtmlBody = message.HtmlBody,
+            TextBody = message.TextBody
+        }.ToMessageBody();
+
+        using var client = new SmtpClient();
+        await client.ConnectAsync(settings.Host, settings.Port, SecureSocketOptions.Auto, cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(settings.UserName))
+        {
+            await client.AuthenticateAsync(
+                System.Text.Encoding.UTF8,
+                new System.Net.NetworkCredential(settings.UserName, settings.Password),
+                cancellationToken);
+        }
+
+        await client.SendAsync(FormatOptions.Default, new SmtpSendRequest(mime), cancellationToken);
+        await client.DisconnectAsync(quit: true, cancellationToken);
+
+        logger.LogInformation("Email sent to {RecipientCount} recipients", message.Recipients.Count);
+    }
+}

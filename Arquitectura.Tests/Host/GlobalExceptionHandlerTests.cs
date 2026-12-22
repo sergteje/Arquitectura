@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Arquitectura.Host.Web.Middleware;
+using BuildingBlocks.Abstractions.Notifications;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -24,13 +25,24 @@ public class GlobalExceptionHandlerTests
         .AddOptions()
         .BuildServiceProvider();
 
+    private sealed class CapturingAlertQueue : IFailureAlertQueue
+    {
+        public List<FailureAlert> Alerts { get; } = [];
+
+        public void Enqueue(FailureAlert alert) => Alerts.Add(alert);
+    }
+
     private static async Task<(int StatusCode, ProblemDetails Problem)> ExecuteAsync(
         Exception exception,
-        ILogger<GlobalExceptionHandler>? logger = null)
+        ILogger<GlobalExceptionHandler>? logger = null,
+        IFailureAlertQueue? alertQueue = null,
+        HttpContext? httpContext = null)
     {
         var handler = new GlobalExceptionHandler(
-            logger ?? NullLogger<GlobalExceptionHandler>.Instance);
-        var context = new DefaultHttpContext { RequestServices = Services };
+            logger ?? NullLogger<GlobalExceptionHandler>.Instance,
+            alertQueue);
+        var context = httpContext ?? new DefaultHttpContext { RequestServices = Services };
+        context.RequestServices = Services;
         var body = new MemoryStream();
         context.Response.Body = body;
 
@@ -138,5 +150,41 @@ public class GlobalExceptionHandlerTests
         status.Should().Be(StatusCodes.Status400BadRequest);
         problem.Detail.Should().Be("Email is required.; Password is required.");
         problem.Extensions["code"]!.ToString().Should().Be("BAD_REQUEST");
+    }
+
+    [Fact]
+    public async Task UnexpectedException_EnqueuesFailureAlertWithRequestMetadata()
+    {
+        var queue = new CapturingAlertQueue();
+        var context = new DefaultHttpContext();
+        context.Request.Method = "GET";
+        context.Request.Path = "/boom";
+        context.User = new System.Security.Claims.ClaimsPrincipal(
+            new System.Security.Claims.ClaimsIdentity(
+                [new System.Security.Claims.Claim("sub", "42")], "test"));
+        var exception = new InvalidCastException("boom");
+
+        var (status, _) = await ExecuteAsync(exception, alertQueue: queue, httpContext: context);
+
+        status.Should().Be(StatusCodes.Status500InternalServerError);
+        queue.Alerts.Should().ContainSingle();
+        var alert = queue.Alerts[0];
+        alert.Code.Should().Be("INTERNAL_ERROR");
+        alert.Type.Should().Be(ResulTus.ErrorType.Unexpected);
+        alert.Source.Should().Be("GET /boom");
+        alert.Method.Should().Be("GET");
+        alert.Path.Should().Be("/boom");
+        alert.UserId.Should().Be(42);
+        alert.CorrelationId.Should().Be(context.TraceIdentifier);
+    }
+
+    [Fact]
+    public async Task ClientMappedException_DoesNotEnqueueFailureAlert()
+    {
+        var queue = new CapturingAlertQueue();
+
+        await ExecuteAsync(new ArgumentException("bad"), alertQueue: queue);
+
+        queue.Alerts.Should().BeEmpty();
     }
 }

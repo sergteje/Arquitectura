@@ -1,0 +1,17 @@
+Failure alert: {{Code}}
+
+The application recorded an actionable failure.
+
+Error code: {{Code}}
+Error type: {{Type}}
+Source: {{Source}}
+First stack frame: {{StackFrame}}
+HTTP method: {{Method}}
+HTTP path: {{Path}}
+User id: {{UserId}}
+Correlation id: {{CorrelationId}}
+Trace id: {{TraceId}}
+Occurred at (UTC): {{OccurredAt}}
+Occurrences since previous alert: {{OccurrenceCount}}
+
+Request and response bodies, tokens and exception messages are never included.

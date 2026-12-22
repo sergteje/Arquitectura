@@ -1,7 +1,11 @@
+using System.Diagnostics;
+using System.Security.Claims;
+using BuildingBlocks.Abstractions.Notifications;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using ResulTus;
 
 namespace Arquitectura.Host.Web.Middleware;
 
@@ -18,7 +22,10 @@ namespace Arquitectura.Host.Web.Middleware;
 /// </para>
 /// </remarks>
 /// <param name="logger">The logger.</param>
-public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+/// <param name="alertQueue">The optional failure alert queue (a no-op default when notifications are not wired).</param>
+public sealed class GlobalExceptionHandler(
+    ILogger<GlobalExceptionHandler> logger,
+    IFailureAlertQueue? alertQueue = null) : IExceptionHandler
 {
     /// <inheritdoc />
     public async ValueTask<bool> TryHandleAsync(
@@ -30,6 +37,11 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
 
         var problemDetails = CreateProblemDetails(exception, httpContext.TraceIdentifier);
 
+        if ((problemDetails.Status ?? StatusCodes.Status500InternalServerError) >= StatusCodes.Status500InternalServerError)
+        {
+            EnqueueAlert(httpContext, exception, problemDetails);
+        }
+
         httpContext.Response.StatusCode = problemDetails.Status ?? StatusCodes.Status500InternalServerError;
         httpContext.Response.ContentType = "application/problem+json";
 
@@ -37,6 +49,31 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
 
         return true;
     }
+
+    private void EnqueueAlert(HttpContext httpContext, Exception exception, ProblemDetails problemDetails)
+    {
+        var status = problemDetails.Status ?? StatusCodes.Status500InternalServerError;
+        alertQueue?.Enqueue(new FailureAlert(
+            Code: GetErrorCode(status),
+            Type: ErrorType.Unexpected,
+            Source: $"{httpContext.Request.Method} {httpContext.Request.Path}",
+            StackFrame: FirstStackFrame(exception),
+            Method: httpContext.Request.Method,
+            Path: httpContext.Request.Path,
+            UserId: int.TryParse(
+                (httpContext.User.FindFirst("sub") ?? httpContext.User.FindFirst(ClaimTypes.NameIdentifier))?.Value,
+                out var userId)
+                ? userId
+                : null,
+            CorrelationId: httpContext.TraceIdentifier,
+            TraceId: Activity.Current?.TraceId.ToString(),
+            OccurredAt: DateTimeOffset.UtcNow));
+    }
+
+    private static string? FirstStackFrame(Exception exception) =>
+        exception.StackTrace?
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault();
 
     private static ProblemDetails CreateProblemDetails(Exception exception, string traceId)
     {

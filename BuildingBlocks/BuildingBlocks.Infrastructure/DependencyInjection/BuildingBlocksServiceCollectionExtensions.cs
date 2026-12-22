@@ -1,6 +1,8 @@
 using BuildingBlocks.Abstractions.Caching;
+using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Caching;
+using BuildingBlocks.Infrastructure.Notifications;
 using BuildingBlocks.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,7 @@ public static class BuildingBlocksServiceCollectionExtensions
         });
 
         services.TryAddScoped<IDistributedCacheService, RedisCacheService>();
+        services.TryAddSingleton<IFailureAlertQueue, NullFailureAlertQueue>();
 
         services.AddMediator();
 
