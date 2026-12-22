@@ -29,6 +29,13 @@ status must not change without updating this document and the frontend.
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` file |
+| GET | `/api/jobs/stats` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ servers, recurring, enqueued, queues, scheduled, processing, succeeded, failed, deleted, queueDetails }` |
+| GET | `/api/jobs/recurring` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `[{ id, cron, queue, jobType, method, nextExecution, lastExecution, lastJobId, lastJobState, error, timeZoneId, removed }]` |
+| POST | `/api/jobs/recurring/{id}/trigger` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
+| GET | `/api/jobs/failed` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | `?from&count` | 200 `{ total, from, count, items }` |
+| GET | `/api/jobs/{jobId}` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ id, jobType, method, createdAt, expireAt, currentState, history }` |
+| POST | `/api/jobs/{jobId}/retry` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
+| DELETE | `/api/jobs/{jobId}` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 204 |
 | GET | `/health` | anonymous, optional API key (`Health:RequireApiKey`) | - | 200 (all environments) |
 | GET | `/alive` | anonymous | — | 200 (all environments) |
 | GET | `/openapi/v1.json` | anonymous | — | 200 OpenAPI document |
@@ -54,6 +61,12 @@ Notes:
 - An unhandled exception answers 500 with the fixed detail `An unexpected error occurred.` and the code
   `INTERNAL_ERROR`. The exception is logged; exceptions the handler maps to a 4xx (400/401/404/409) keep
   their message in `detail`.
+- The jobs API is mapped only when `Jobs:Api:Enabled=true` (default `false`, otherwise 404). In
+  Production the existing API key middleware requires `X-API-Key`; outside Production only loopback
+  requests are accepted (403 `JOBS_API_FORBIDDEN`). When Hangfire storage is not configured every
+  route answers 503 `JOBS_UNAVAILABLE`; unknown recurring/job ids answer 404 `JOB_NOT_FOUND`.
+  `GET /api/jobs/failed` accepts `from >= 0` and `count` between 1 and 200 (defaults 0 and 20).
+  DTOs never include job arguments, invocation data, exception messages/details or state data.
 - Rate limiting uses the fixed window policy `fixed` on all `/api` groups (defaults: 100 requests per
   60 seconds, queue 10; overridable with `RateLimiting:PermitLimit`, `RateLimiting:WindowSeconds` and
   `RateLimiting:QueueLimit`).
