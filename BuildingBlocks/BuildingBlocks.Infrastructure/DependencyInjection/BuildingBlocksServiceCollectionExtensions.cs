@@ -54,6 +54,7 @@ public static class BuildingBlocksServiceCollectionExtensions
 
         services.TryAddScoped<IDistributedCacheService, RedisCacheService>();
         services.TryAddSingleton<IFailureAlertQueue, NullFailureAlertQueue>();
+        services.TryAddSingleton<IJobLifecycleEventQueue, NullJobLifecycleEventQueue>();
         services.TryAddSingleton<IBackgroundJobQueue, UnavailableBackgroundJobQueue>();
         services.TryAddSingleton<IRecurringJobScheduler, UnavailableRecurringJobScheduler>();
 

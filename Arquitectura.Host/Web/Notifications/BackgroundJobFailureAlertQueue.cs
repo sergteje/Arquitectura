@@ -17,7 +17,7 @@ namespace Arquitectura.Host.Web.Notifications;
 /// <param name="logger">The logger.</param>
 public sealed class BackgroundJobFailureAlertQueue(
     IOptions<EmailNotificationOptions> options,
-    FailureAlertDeduplicator deduplicator,
+    IFailureAlertDeduplicator deduplicator,
     IBackgroundJobQueue jobs,
     ILogger<BackgroundJobFailureAlertQueue> logger) : IFailureAlertQueue
 {
@@ -34,8 +34,13 @@ public sealed class BackgroundJobFailureAlertQueue(
                 return;
             }
 
+            if (!settings.IsEventEnabled(NotificationEventKind.FailureAlert))
+            {
+                return;
+            }
+
             var window = TimeSpan.FromMinutes(Math.Max(1, settings.DeduplicationWindowMinutes));
-            var decision = deduplicator.Register(alert, window);
+            var decision = deduplicator.Register(FailureAlertDeduplicator.KeyFor(alert), window);
             if (!decision.ShouldSend)
             {
                 logger.LogDebug(

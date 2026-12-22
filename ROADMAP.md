@@ -78,7 +78,7 @@ finishes or fails. The event catalogue is open: error alerts today, job results 
 `Error.Code`, `Error.Type`, `CorrelationId`, `TraceId` (Jaeger link), `RequestName`, HTTP method/path,
 user id, deployment version, and the validation field names.
 
-**Status.** First slice delivered on 2026-12-22 (`feat/email-notifications`): error alerts only.
+**Status.** Slice 1 delivered on 2026-12-22 (`feat/email-notifications`): error alerts only.
 MailKit/MimeKit SMTP behind `IEmailSender`, `SendFailureAlertJob` enqueued through Hangfire with
 automatic retries, in-memory deduplication by `(Error.Code, first stack frame)` (request name/HTTP
 source when no stack frame exists) with a configurable window and suppressed occurrence count on the
@@ -87,9 +87,13 @@ observation in `LoggingBehavior` (actionable failed results only) plus `GlobalEx
 only). One recipient list and one sender through `Notifications:Email:*`; SMTP credentials stay out
 of `appsettings.json`; sending never runs on the request path.
 
-**Still open (later slice).** Job lifecycle events (finished/failed Hangfire jobs) and a shared dedup
-store if the API runs on more than one instance. Recipients per event type and digest vs
-per-occurrence remain open; this slice uses one list and per-window alerts with the suppressed count.
+**Status (slice 2).** Slice 2 delivered on 2026-12-22 (`feat/notifications-slice-2`): Hangfire terminal
+`Succeeded`/`Failed` job lifecycle events through an `IApplyStateFilter` (`JobLifecycleNotificationFilter`,
+`[BackgroundJobEventExcluded]` for notification jobs), per-event recipient overrides
+(`EventRecipients:FailureAlert/JobSucceeded/JobFailed`; null falls back to `Recipients`, empty disables),
+per-window digest for job events keyed by `(JobType, Method, Outcome)`, and the opt-in Redis shared
+deduplication store (`UseSharedDeduplication=true`, fallback to in-memory on Redis failure). Emails
+never carry job arguments, payloads, exception messages or stack traces. Both slices close this item.
 
 ---
 

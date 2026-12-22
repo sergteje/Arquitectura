@@ -19,6 +19,8 @@ public sealed class EmailTemplateRenderer
     private static readonly Regex PlaceholderPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled);
     private static readonly Lazy<string> HtmlTemplate = new(() => LoadTemplate("failure-alert.html"));
     private static readonly Lazy<string> TextTemplate = new(() => LoadTemplate("failure-alert.txt"));
+    private static readonly Lazy<string> JobLifecycleHtmlTemplate = new(() => LoadTemplate("job-lifecycle.html"));
+    private static readonly Lazy<string> JobLifecycleTextTemplate = new(() => LoadTemplate("job-lifecycle.txt"));
 
     /// <summary>Renders the failure alert email.</summary>
     /// <param name="alert">The alert payload.</param>
@@ -46,6 +48,34 @@ public sealed class EmailTemplateRenderer
             $"Failure alert: {alert.Code} ({alert.Source})",
             Render(HtmlTemplate.Value, values, htmlEncode: true),
             Render(TextTemplate.Value, values, htmlEncode: false));
+    }
+
+    /// <summary>Renders a background job lifecycle email.</summary>
+    /// <param name="email">The job lifecycle payload.</param>
+    /// <returns>The subject, HTML body and text body.</returns>
+    public RenderedEmail RenderJobLifecycle(JobLifecycleEmail email)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        var succeeded = string.Equals(email.Outcome, "Succeeded", StringComparison.OrdinalIgnoreCase);
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["JobId"] = email.JobId,
+            ["JobType"] = email.JobType,
+            ["Method"] = email.Method,
+            ["Queue"] = email.Queue,
+            ["Outcome"] = email.Outcome,
+            ["OccurredAt"] = email.OccurredAt.ToString("O", CultureInfo.InvariantCulture),
+            ["DurationMilliseconds"] = email.DurationMilliseconds?.ToString(CultureInfo.InvariantCulture) ?? "n/a",
+            ["ExceptionType"] = email.ExceptionType ?? "n/a",
+            ["OccurrenceCount"] = email.OccurrenceCount.ToString(CultureInfo.InvariantCulture),
+            ["HeadingColor"] = succeeded ? "#15803d" : "#b91c1c"
+        };
+
+        return new RenderedEmail(
+            $"Background job {email.Outcome.ToLowerInvariant()}: {email.JobType}.{email.Method} ({email.JobId})",
+            Render(JobLifecycleHtmlTemplate.Value, values, htmlEncode: true),
+            Render(JobLifecycleTextTemplate.Value, values, htmlEncode: false));
     }
 
     private static string Render(string template, IReadOnlyDictionary<string, string> values, bool htmlEncode) =>

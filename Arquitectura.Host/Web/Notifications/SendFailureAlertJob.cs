@@ -20,12 +20,14 @@ public sealed class SendFailureAlertJob(
     /// <param name="alert">The alert payload.</param>
     /// <returns>A task that completes when the email was sent.</returns>
     [BackgroundJobRetry(Attempts = 3)]
+    [BackgroundJobEventExcluded]
     public async Task ExecuteAsync(FailureAlertEmail alert)
     {
         ArgumentNullException.ThrowIfNull(alert);
         var settings = options.Value;
+        var eventKind = NotificationEventKind.FailureAlert;
 
-        if (!settings.Enabled)
+        if (!settings.Enabled || !settings.IsEventEnabled(eventKind))
         {
             logger.LogDebug("Failure alert {Code} skipped because notifications are disabled.", alert.Code);
             return;
@@ -33,7 +35,7 @@ public sealed class SendFailureAlertJob(
 
         var rendered = renderer.RenderFailureAlert(alert);
         var message = new EmailMessage(
-            settings.Recipients.ToList(),
+            settings.ResolveRecipients(eventKind).ToList(),
             rendered.Subject,
             rendered.HtmlBody,
             rendered.TextBody);

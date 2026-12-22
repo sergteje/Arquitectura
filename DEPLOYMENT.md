@@ -43,11 +43,14 @@ Set `Health__RequireApiKey=true` to make `/health` require the `X-API-Key` heade
 | `Health:RequireApiKey` | no | `true` makes `/health` require `X-API-Key` in Production; `/alive` stays anonymous. Defaults to `false`. |
 | `RateLimiting:PermitLimit` / `WindowSeconds` / `QueueLimit` | no | Fixed-window limiter applied to every API group. Defaults: `100` requests per `60` seconds, queue `10`. Raise `PermitLimit` (for example `1000`) for automated end-to-end bursts. |
 | `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires `X-API-Key`; non-Production is loopback-only. |
-| `Notifications:Email:Enabled` | no | Kill switch for failure alert emails. Default `false`: nothing is enqueued or sent. |
+| `Notifications:Email:Enabled` | no | Kill switch for notification emails. Default `false`: nothing is enqueued or sent. |
 | `Notifications:Email:Host` / `Port` | when enabled | SMTP endpoint. Port defaults to `587`; MailKit uses `SecureSocketOptions.Auto`. |
 | `Notifications:Email:UserName` / `Password` | no | SMTP credentials when the relay requires authentication. Keep them in environment variables/user secrets, never in `appsettings.json`. |
-| `Notifications:Email:From` / `Recipients` | when enabled | Sender address and recipient list (`Notifications__Email__Recipients__0`, `...__1`, ...). |
+| `Notifications:Email:From` / `Recipients` | when enabled | Sender address and default recipient list (`Notifications__Email__Recipients__0`, `...__1`, ...). |
+| `Notifications:Email:EventRecipients:FailureAlert` / `JobSucceeded` / `JobFailed` | no | Optional per-event recipient lists; `null`/omitted falls back to `Recipients`; an explicitly empty list disables that event type. |
 | `Notifications:Email:DeduplicationWindowMinutes` | no | Deduplication window per `(Error.Code, first stack frame)` in minutes. Default `15`; suppressed occurrences are reported on the next alert. |
+| `Notifications:Email:JobEventWindowMinutes` | no | Digest window per `(JobType, Method, Outcome)` in minutes. Default `60`; suppressed occurrences are reported on the next alert. |
+| `Notifications:Email:UseSharedDeduplication` | no | `true` uses the Redis shared deduplication store (`arquitectura:notifications:dedup:`), required for multiple API instances; Redis failures log and fall back to the in-memory store. Default `false`. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | OTLP endpoint for traces and metrics (`http://jaeger:4317`). |
 | `Seq:Url` | no | Enables the Serilog Seq sink. Uses Seq's ingestion URL (`http://seq:5341`), not the UI (`5342`). |
 | `OTEL_TRACES_ENDPOINT` / `SEQ_OTLP_ENDPOINT` | no | Compose-only overrides for the two values above. |
@@ -87,18 +90,31 @@ MSBuild SSDT — `dotnet build` on the CLI cannot import `Microsoft.Data.Tools.S
 Deploy it with `sqlpackage` or through Visual Studio. It includes the application tables, the
 `sp_User_*`, `WeatherForecast_*` and DataTable stored procedures (including `sp_DeleteUserTableConfig`).
 
-## Failure alert emails
+## Notification emails
 
-With `Notifications:Email:Enabled=true`, actionable failures (mediator results with `ErrorType`
-`Failure`, `Timeout` or `Unexpected`, and unhandled exceptions that answer 5xx) enqueue a Hangfire
-job (`SendFailureAlertJob`) that renders the embedded HTML and text templates and sends them through
-MailKit. The request/logging path only enqueues: an enqueue failure is logged and swallowed. Alerts
-are deduplicated per `(Error.Code, first stack frame)` — result failures without a stack use the
-request name/HTTP source — within `DeduplicationWindowMinutes`; later occurrences are suppressed and
-their count is reported on the next alert. The email carries structured metadata only (code, type,
-source, first stack frame, HTTP method/path, user id, correlation id, trace id, timestamp,
-occurrence count) and never request/response bodies, tokens or exception messages. Deduplication is
-in-memory per process (single-instance MVP).
+With `Notifications:Email:Enabled=true`, two event families are delivered through Hangfire jobs that
+render embedded HTML/text templates and send through MailKit (`IEmailSender`):
+
+- **Failure alerts.** Actionable failures (mediator results with `ErrorType` `Failure`, `Timeout` or
+  `Unexpected`, and unhandled exceptions that answer 5xx) enqueue `SendFailureAlertJob`. The
+  request/logging path only enqueues: an enqueue failure is logged and swallowed. Alerts are
+  deduplicated per `(Error.Code, first stack frame)` (request name/HTTP source when no stack frame
+  exists) over `Notifications:Email:DeduplicationWindowMinutes`; duplicates are suppressed and
+  their count is reported on the next alert. The email carries structured metadata only (code, type,
+  source, first stack frame, HTTP method/path, user id, correlation id, trace id, timestamp,
+  occurrence count) and never request/response bodies, tokens or exception messages.
+- **Job lifecycle events.** The Host's Hangfire `IApplyStateFilter` observes succeeded and failed
+  background jobs and enqueues `SendJobLifecycleEventJob` with job id, type, method, queue, outcome,
+  timestamp, succeeded duration and failed exception type only; it never carries arguments, payloads,
+  exception messages or stack traces. Notification jobs are excluded with
+  `[BackgroundJobEventExcluded]`. Events are digested per `(JobType, Method, Outcome)` over
+  `Notifications:Email:JobEventWindowMinutes` using the same immediate-first/suppressed-count
+  semantics as failure alerts.
+
+`Recipients` is the default list; `EventRecipients:FailureAlert`, `EventRecipients:JobSucceeded` and
+`EventRecipients:JobFailed` override it per event type (an explicitly empty list disables that event).
+Deduplication is in-memory per process by default; set `UseSharedDeduplication=true` to use the Redis
+store shared across instances (Redis failures log and fall back to the in-memory store).
 
 ## Health checks
 
