@@ -21,21 +21,22 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <typeparam name="TResponse">The success payload type.</typeparam>
 /// <param name="validators">The validators registered for the request type.</param>
 /// <param name="logger">The logger that records which fields were rejected.</param>
+[ResulTus.Mediator.PipelineBehavior(10)]
 public sealed class ValidationBehavior<TRequest, TResponse>(
     IEnumerable<IValidator<TRequest>> validators,
     ILogger<ValidationBehavior<TRequest, TResponse>> logger)
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
+    where TRequest : IRequest<TResponse>
 {
     /// <inheritdoc />
-    public async Task<Result<TResponse, RequestError>> Handle(
+    public async ValueTask<Result<TResponse, RequestError>> Handle(
         TRequest request,
-        RequestHandlerDelegate<TResponse> next,
+        ResulTus.Mediator.RequestHandlerDelegate<TRequest, Result<TResponse, RequestError>> next,
         CancellationToken cancellationToken)
     {
         if (!validators.Any())
         {
-            return await next(cancellationToken);
+            return await next(request, cancellationToken);
         }
 
         var issues = new List<ValidationIssue>();
@@ -64,6 +65,6 @@ public sealed class ValidationBehavior<TRequest, TResponse>(
                 new ValidationErrors(issues)));
         }
 
-        return await next(cancellationToken);
+        return await next(request, cancellationToken);
     }
 }

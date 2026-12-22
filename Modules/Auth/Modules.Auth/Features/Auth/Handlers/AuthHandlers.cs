@@ -21,7 +21,7 @@ public sealed class LoginCommandHandler(
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
 
     /// <inheritdoc />
-    public async Task<Result<AuthResponse, RequestError>> Handle(
+    public async ValueTask<Result<AuthResponse, RequestError>> Handle(
         LoginCommand request,
         CancellationToken cancellationToken)
     {
@@ -84,7 +84,7 @@ public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtT
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
 
     /// <inheritdoc />
-    public async Task<Result<AuthResponse, RequestError>> Handle(
+    public async ValueTask<Result<AuthResponse, RequestError>> Handle(
         RegisterCommand request,
         CancellationToken cancellationToken)
     {
@@ -146,7 +146,7 @@ public sealed class RefreshTokenCommandHandler(IUserRepository userRepository, I
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
 
     /// <inheritdoc />
-    public async Task<Result<RefreshTokenResponse, RequestError>> Handle(
+    public async ValueTask<Result<RefreshTokenResponse, RequestError>> Handle(
         RefreshTokenCommand request,
         CancellationToken cancellationToken)
     {
@@ -199,7 +199,7 @@ public sealed class LogoutCommandHandler(IUserRepository userRepository)
     : IRequestHandler<LogoutCommand, Unit>
 {
     /// <inheritdoc />
-    public async Task<Result<Unit, RequestError>> Handle(
+    public async ValueTask<Result<Unit, RequestError>> Handle(
         LogoutCommand request,
         CancellationToken cancellationToken)
     {

@@ -16,6 +16,8 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" />
     <PackageReference Include="ResulTus.AspNetCore" />
+    <PackageReference Include="ResulTus.Mediator" />
+    <PackageReference Include="ResulTus.Mediator.SourceGenerators" PrivateAssets="all" />
     <PackageReference Include="ResulTus.SourceGenerators" />
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>

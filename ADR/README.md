@@ -18,6 +18,7 @@ Consequences**.
 | ADR-011 | Railway-oriented handlers, no exceptions in the application layer | Accepted |
 | ADR-012 | Result diagnostics, and logs that never carry a credential | Accepted |
 | ADR-013 | Classify SQL failures by their error number | Accepted |
+| ADR-014 | ResulTus.Mediator replaces the first-party mediator | Accepted |
 
 ---
 
@@ -339,3 +340,27 @@ pinned by tests, including the projection to HTTP, the absence of server text, a
 transient list.
 
 **Supersedes.** None. Complements ADR-011.
+
+---
+
+## ADR-014 - ResulTus.Mediator replaces the first-party mediator
+
+**Context.** The first-party mediator dispatched requests through `MakeGenericType` over request
+handler wrappers and discovered handlers by scanning module assemblies. ResulTus.Mediator 1.8.0
+added wrapped-response behavior and decorator templates, so an open generic behavior over
+`(TRequest, TSuccess, TError)` can target `Result<TResponse, RequestError>` without reflection.
+
+**Decision.** Reference `ResulTus.Mediator` and `ResulTus.Mediator.SourceGenerators` `1.8.0`.
+`BuildingBlocks.Abstractions` maps `IRequest<T>`, `IRequestHandler<,>` and `IPipelineBehavior<,>` onto
+the ResulTus mediator contracts with `Result<T, RequestError>`; handlers return
+`ValueTask<Result<TResponse, RequestError>>`. The generator runs in `Arquitectura.Host` and emits one
+closed dispatcher covering the 24 public module handlers and the five public behaviors. Behaviors
+keep their order through `[PipelineBehavior]` (`Diagnostics 0`, `Validation 10`, `Logging 20`,
+`Resilience 30`, `CacheInvalidation 40`). `ISender` remains as a thin adapter over the generated
+`IMediator`; the custom mediator, handler wrapper and assembly scanning are removed. Module DI
+extensions register validators and services only; `Host` calls `AddResulTusMediator()`.
+
+**Consequences.** Request dispatch is compile-time generated and reflection-free, with the typed
+`RequestError` and structured `ValidationErrors` intact. Adding a request still adds its contract and
+handler in the module; the composition root regenerates the dispatcher at build time. Tests pin the
+handler/behavior coverage, behavior ordering and the existing HTTP contracts.

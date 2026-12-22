@@ -24,7 +24,7 @@ public class ModuleBoundaryTests
     private static readonly Assembly Abstractions = typeof(IRequest<>).Assembly;
     private static readonly Assembly AspNetCoreBlocks = typeof(BuildingBlocks.AspNetCore.ResultStatus).Assembly;
     private static readonly Assembly BuildingBlocksInfrastructure =
-        typeof(BuildingBlocks.Infrastructure.Mediator.Mediator).Assembly;
+        typeof(BuildingBlocks.Infrastructure.DependencyInjection.BuildingBlocksServiceCollectionExtensions).Assembly;
 
     [Fact]
     public void AuthModule_DoesNotReferenceOtherModules()

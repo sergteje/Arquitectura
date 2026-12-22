@@ -3,23 +3,15 @@ using ResulTus;
 namespace BuildingBlocks.Abstractions.Mediator;
 
 /// <summary>
-/// A cross-cutting step wrapped around a request handler. Behaviors run in registration order:
-/// the first registered behavior is the outermost one.
+/// A cross-cutting step wrapped around a request handler. Behaviors run in ascending
+/// <c>[PipelineBehavior(order)]</c> order: the lower order is the outermost step. The
+/// <c>ResulTus.Mediator</c> source generator closes the open generic behavior against each
+/// handler's <see cref="Result{TResponse, RequestError}"/> response template.
 /// </summary>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
-public interface IPipelineBehavior<in TRequest, TResponse>
-    where TRequest : notnull
+public interface IPipelineBehavior<TRequest, TResponse>
+    : ResulTus.Mediator.IPipelineBehavior<TRequest, Result<TResponse, RequestError>>
+    where TRequest : IRequest<TResponse>
 {
-    /// <summary>
-    /// Runs the behavior and either continues the pipeline through <paramref name="next"/> or short-circuits it.
-    /// </summary>
-    /// <param name="request">The request instance.</param>
-    /// <param name="next">Continuation of the pipeline.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The result produced by the pipeline.</returns>
-    Task<Result<TResponse, RequestError>> Handle(
-        TRequest request,
-        RequestHandlerDelegate<TResponse> next,
-        CancellationToken cancellationToken);
 }

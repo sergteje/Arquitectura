@@ -36,7 +36,7 @@ public sealed class GetDataTableViewsQueryHandler(
     : IRequestHandler<GetDataTableViewsQuery, List<DataTableViewDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<List<DataTableViewDto>, RequestError>> Handle(
+    public async ValueTask<Result<List<DataTableViewDto>, RequestError>> Handle(
         GetDataTableViewsQuery request,
         CancellationToken cancellationToken)
     {
@@ -62,7 +62,7 @@ public sealed class GetDataTableViewQueryHandler(
     : IRequestHandler<GetDataTableViewQuery, DataTableViewDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableViewDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableViewDto, RequestError>> Handle(
         GetDataTableViewQuery request,
         CancellationToken cancellationToken)
     {
@@ -93,7 +93,7 @@ public sealed class CreateDataTableViewCommandHandler(
     : IRequestHandler<CreateDataTableViewCommand, DataTableViewDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableViewDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableViewDto, RequestError>> Handle(
         CreateDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
@@ -168,7 +168,7 @@ public sealed class UpdateDataTableViewCommandHandler(
     : IRequestHandler<UpdateDataTableViewCommand, DataTableViewDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableViewDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableViewDto, RequestError>> Handle(
         UpdateDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
@@ -250,7 +250,7 @@ public sealed class DeleteDataTableViewCommandHandler(
     : IRequestHandler<DeleteDataTableViewCommand, Unit>
 {
     /// <inheritdoc />
-    public async Task<Result<Unit, RequestError>> Handle(
+    public async ValueTask<Result<Unit, RequestError>> Handle(
         DeleteDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
@@ -288,7 +288,7 @@ public sealed class SetDefaultDataTableViewCommandHandler(
     : IRequestHandler<SetDefaultDataTableViewCommand, DataTableViewDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableViewDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableViewDto, RequestError>> Handle(
         SetDefaultDataTableViewCommand request,
         CancellationToken cancellationToken)
     {

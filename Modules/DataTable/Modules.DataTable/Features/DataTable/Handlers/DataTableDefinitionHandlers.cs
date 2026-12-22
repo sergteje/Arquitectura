@@ -17,7 +17,7 @@ public sealed class GetDataTableDefinitionsQueryHandler(
     : IRequestHandler<GetDataTableDefinitionsQuery, List<DataTableDefinitionSummaryDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<List<DataTableDefinitionSummaryDto>, RequestError>> Handle(
+    public async ValueTask<Result<List<DataTableDefinitionSummaryDto>, RequestError>> Handle(
         GetDataTableDefinitionsQuery request,
         CancellationToken cancellationToken)
     {
@@ -38,7 +38,7 @@ public sealed class GetDataTableDefinitionQueryHandler(
     : IRequestHandler<GetDataTableDefinitionQuery, DataTableDefinitionDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableDefinitionDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableDefinitionDto, RequestError>> Handle(
         GetDataTableDefinitionQuery request,
         CancellationToken cancellationToken)
     {

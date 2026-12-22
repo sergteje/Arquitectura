@@ -19,16 +19,17 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <typeparam name="TResponse">The success payload type.</typeparam>
 /// <param name="logger">The logger.</param>
 /// <param name="alertQueue">The failure alert queue (a no-op default when notifications are not wired).</param>
+[ResulTus.Mediator.PipelineBehavior(20)]
 public sealed class LoggingBehavior<TRequest, TResponse>(
     ILogger<LoggingBehavior<TRequest, TResponse>> logger,
     IFailureAlertQueue alertQueue)
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
+    where TRequest : IRequest<TResponse>
 {
     /// <inheritdoc />
-    public async Task<Result<TResponse, RequestError>> Handle(
+    public async ValueTask<Result<TResponse, RequestError>> Handle(
         TRequest request,
-        RequestHandlerDelegate<TResponse> next,
+        ResulTus.Mediator.RequestHandlerDelegate<TRequest, Result<TResponse, RequestError>> next,
         CancellationToken cancellationToken)
     {
         var requestName = typeof(TRequest).Name;
@@ -38,7 +39,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
 
         try
         {
-            var response = await next(cancellationToken);
+            var response = await next(request, cancellationToken);
             stopwatch.Stop();
 
             if (response.TryGetError(out var requestError) && requestError is not null)

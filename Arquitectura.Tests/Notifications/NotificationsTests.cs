@@ -317,7 +317,7 @@ public class SmtpEmailSenderTests
 
 public class LoggingBehaviorAlertTests
 {
-    private sealed class TestRequest
+    private sealed class TestRequest : IRequest<string>
     {
     }
 
@@ -338,7 +338,7 @@ public class LoggingBehaviorAlertTests
 
         return await behavior.Handle(
             new TestRequest(),
-            _ => Task.FromResult(result),
+            (_, _) => ValueTask.FromResult(result),
             TestContext.Current.CancellationToken);
     }
 

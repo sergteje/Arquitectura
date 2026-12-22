@@ -1,4 +1,3 @@
-using BuildingBlocks.Infrastructure.DependencyInjection;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +27,6 @@ public static class AuthModuleExtensions
 
         var moduleAssembly = typeof(LoginCommand).Assembly;
 
-        services.AddRequestHandlersFromAssembly(moduleAssembly);
         services.AddValidatorsFromAssembly(moduleAssembly);
 
         services.AddOptions<JwtOptions>()

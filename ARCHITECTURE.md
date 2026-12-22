@@ -53,13 +53,15 @@ Each module is split into three projects:
 
 ### BuildingBlocks
 
-- `BuildingBlocks.Abstractions` — technical contracts only: mediator interfaces, `ICurrentUser`,
+- `BuildingBlocks.Abstractions` - technical contracts only: executor contracts over `ResulTus.Mediator`, `ICurrentUser`,
   `IDbConnectionFactory`, `IUnitOfWork`, `IDistributedCacheService`, job queue/scheduler contracts
   (`IBackgroundJobQueue`, `IRecurringJobScheduler` and their attributes), `Entity`, `Specification`,
   pagination, cache/resilience markers. No business logic.
-- `BuildingBlocks.Infrastructure` — the mediator implementation, pipeline behaviors, Hangfire-backed
-  job queue/scheduler (plus unavailable defaults), Dapper/Redis primitives, notifications and health
-  checks. It never references a module.
+- `BuildingBlocks.Infrastructure` - the `ISender` adapter and pipeline behaviors over the
+  source-generated `ResulTus.Mediator` dispatcher, Hangfire-backed job queue/scheduler (plus
+  unavailable defaults), Dapper/Redis primitives, notifications and health checks. It never
+  references a module. `Arquitectura.Host` is the composition root that runs the
+  `ResulTus.Mediator.SourceGenerators` generator over Host, module and infrastructure assemblies.
 - `BuildingBlocks.AspNetCore` — HTTP mapping (`Result`/`Error` → `IResult`, `{code,message,details}`)
   shared by the module endpoint projects. It never references a module.
 
@@ -96,7 +98,9 @@ mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `
 
 The result pipeline dogfoods the whole ResulTus suite: `Extensions` (`Ensure`), `AspNetCore`
 (ProblemDetails), `Validation` + `Validation.FluentValidation` (structured field errors),
-`SourceGenerators` (`[ResultErrors]` factories), `Logging` (pipeline behavior through `IResultOutcome`), `Diagnostics` (spans and result metrics),
+`SourceGenerators` (`[ResultErrors]` factories), `Mediator` + `Mediator.SourceGenerators`
+(reflection-free dispatcher with wrapped-response behaviors generated in `Arquitectura.Host`),
+`Logging` (pipeline behavior through `IResultOutcome`), `Diagnostics` (spans and result metrics),
 `Resilience` (result-aware retry policy in `ResilienceBehavior`), `Testing` (assertions) and
 `Analyzers` (build-time checks).
 

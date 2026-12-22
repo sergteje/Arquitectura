@@ -25,8 +25,9 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// </remarks>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
+[ResulTus.Mediator.PipelineBehavior(0)]
 public sealed class DiagnosticsBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
+    where TRequest : IRequest<TResponse>
 {
     private const string RequestTag = "mediator.request";
     private const string SuccessTag = "resul_tus.success";
@@ -34,9 +35,9 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse> : IPipelineBehavior
     private const string ErrorCodeTag = "resul_tus.error_code";
 
     /// <inheritdoc />
-    public async Task<Result<TResponse, RequestError>> Handle(
+    public async ValueTask<Result<TResponse, RequestError>> Handle(
         TRequest request,
-        RequestHandlerDelegate<TResponse> next,
+        ResulTus.Mediator.RequestHandlerDelegate<TRequest, Result<TResponse, RequestError>> next,
         CancellationToken cancellationToken)
     {
         var requestName = typeof(TRequest).Name;
@@ -48,7 +49,7 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse> : IPipelineBehavior
         activity?.SetTag(RequestTag, requestName);
 
         var stopwatch = Stopwatch.StartNew();
-        var result = await next(cancellationToken);
+        var result = await next(request, cancellationToken);
         stopwatch.Stop();
 
         result.TryGetError(out var requestError);

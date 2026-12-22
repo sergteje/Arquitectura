@@ -1,4 +1,3 @@
-using BuildingBlocks.Infrastructure.DependencyInjection;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +29,6 @@ public static class DataTableModuleExtensions
 
         var moduleAssembly = typeof(GetDataTableDefinitionQuery).Assembly;
 
-        services.AddRequestHandlersFromAssembly(moduleAssembly);
         services.AddValidatorsFromAssembly(moduleAssembly);
 
         services.AddOptions<DataTableExportOptions>()

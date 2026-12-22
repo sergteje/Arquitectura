@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
@@ -24,7 +24,7 @@ public sealed class CreateDataTableExportCommandHandler(
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     /// <inheritdoc />
-    public async Task<Result<DataTableExportResponseDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableExportResponseDto, RequestError>> Handle(
         CreateDataTableExportCommand request,
         CancellationToken cancellationToken)
     {
