@@ -119,6 +119,61 @@ remains the only Host-level Hangfire surface.
 
 ---
 
+## ResulTus package follow-ups (waiting on package releases, noted 2026-12-22)
+
+**Context.** Arquitectura is on `ResulTus.Mediator` / `SourceGenerators` `1.8.0` after PR #29.
+Another agent is preparing the rest of the ResulTus packages; adopt these in Arquitectura once the
+corresponding package versions are published. Do not start a slice until its package version ships;
+check the package changelog/version on NuGet first.
+
+**Priority 1 - remove existing workarounds in Arquitectura**
+
+- **`ResulTus.Logging`**: typed `Result<TSuccess, TError>` overloads with a `Func<TError, Error>`
+  selector and `ValueTask` async overloads; then `LoggingBehavior` logs directly instead of
+  projecting `Result.Failure(error)`.
+- **`ResulTus.Diagnostics`**: typed `Measure`/`MeasureAsync` plus `ValueTask` overloads with an error
+  projector and a metrics API that does not need an `Error`; then `DiagnosticsBehavior` uses the
+  package instead of manual `Activity`/`Stopwatch`/`ResultMetrics.Record`.
+- **`ResulTus.AspNetCore`**: typed-result overloads with an error mapper and validation mapping,
+  `204/201/202` helpers and a value-dependent `Created` location; move
+  `BuildingBlocks.AspNetCore.RequestResultHttpResults`/`ResultStatus` into the package where possible.
+- **`ResulTus.Resilience` + `.DependencyInjection`**: `OnRetry` hook/metadata, options/config binding
+  and a stable `1.x`; adopt a named policy in `ResilienceBehavior` and remove the hardcoded
+  `MaxAttempts`/`BaseDelay`.
+
+**Priority 2 - dogfooding replacements**
+
+- **`ResulTus.Mapper` `1.0` + benchmarks**: replace Mapster's two `Adapt<WeatherForecastDto>()` calls
+  with a generated mapper and remove Mapster once the package is stable.
+- **`ResulTus.Serialization`**: evaluate only for a real payload (jobs/cache/outbound). Needs
+  `RequestError`/`ValidationErrors` round-trip tests and an AOT/`JsonSerializerOptions` registration
+  helper; caching failures stays out of scope.
+- **`ResulTus.Contracts` / `.Contracts.Mediator`**: needs async rules, DI-injected rules,
+  localization/parity with FluentValidation and a `RequestError` bridge (`CommonErrors.ValidationError`
+  + `ValidationErrors`) before replacing FluentValidation.
+- **`ResulTus.SourceGenerators` / `ResulTus.Analyzers`**: validate `[ResultErrors]` placeholders and
+  duplicate codes, generate code constants, and add an analyzer against inline `Error.X` outside
+  generated factories.
+- **`ResulTus.Mediator.SourceGenerators`**: constraint-aware closure — skip or report a behavior whose
+  generic constraint fails for a matching handler instead of failing inside generated code.
+
+**Priority 3 - only when a real use appears**
+
+- **`ResulTus.Collections`**: batch/multi-result flows; needs all-errors aggregation and `ValueTask`
+  overloads. No current use site.
+- **`ResulTus.HttpClient`**: when Weather `ExternalSync` or another outbound integration exists; needs
+  `IHttpClientFactory`/DI integration, `HttpClientError`/ProblemDetails -> `Error`/`RequestError`
+  mapping and empty/204 response handling.
+- **`ResulTus.Workflow`**: when a compensable multi-step flow exists; needs typed error,
+  Mediator/OTel integration and a stable API.
+- **`ResulTus.Union`**: no concrete use site.
+
+**Verification per adopted slice.** Update central packages and remove the workaround in the same PR;
+run Release build, full tests and the frontend CI job; update `README.md`, `ARCHITECTURE.md`, ADR and
+this roadmap.
+
+---
+
 ## Deferred package upgrades (checked 2026-12-21)
 
 - **TypeScript 7.1.2**: blocked — `typescript-eslint` 8.76 declares the peer range
