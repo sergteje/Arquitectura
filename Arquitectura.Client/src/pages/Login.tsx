@@ -43,7 +43,7 @@ export default function Login() {
   // Zustand store
   const login = useAuthStore((state) => state.login)
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setLoading(true)
     try {
@@ -76,7 +76,7 @@ export default function Login() {
     }
   }
 
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleRegister = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setLoading(true)
     try {
