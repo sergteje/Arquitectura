@@ -57,6 +57,28 @@ public sealed class DataTableSqlModelTests
     }
 
     [Fact]
+    public void ViewProceduresSupportSharedVisibilityAndOwnership()
+    {
+        var folder = Path.Combine(RepoRoot(), "Arquitectura.Database", "dbo", "Stored Procedures");
+        string Read(string name) => File.ReadAllText(Path.Combine(folder, name));
+
+        Read("sp_GetUserTableViews.sql").Should()
+            .Contain("v.UserId = @UserId OR v.IsShared = 1")
+            .And.Contain("AS IsOwner")
+            .And.Contain("THEN v.IsDefault ELSE 0");
+        Read("sp_GetUserTableViewById.sql").Should()
+            .Contain("v.UserId = @UserId OR v.IsShared = 1")
+            .And.Contain("AS IsOwner");
+        Read("sp_CreateUserTableView.sql").Should()
+            .Contain("@IsShared BIT = 0")
+            .And.Contain("@IsShared, @Now");
+        Read("sp_UpdateUserTableView.sql").Should()
+            .Contain("@IsShared BIT = 0")
+            .And.Contain("IsShared = @IsShared");
+        Read("sp_DeleteUserTableView.sql").Should().Contain("WHERE Id = @Id AND UserId = @UserId");
+    }
+
+    [Fact]
     public void SeedDefinesWeatherForecastsWithoutUsers()
     {
         var seed = File.ReadAllText(Path.Combine(

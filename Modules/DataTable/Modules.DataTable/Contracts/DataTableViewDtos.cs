@@ -31,8 +31,9 @@ public class DataTableViewConfigurationDto
 /// <param name="Name">The view name.</param>
 /// <param name="Description">The optional description.</param>
 /// <param name="Configuration">The stored view configuration.</param>
-/// <param name="IsDefault">Whether this view is the user's default for the table.</param>
-/// <param name="IsShared">Whether the view is shared (always false in the current MVP).</param>
+/// <param name="IsDefault">Whether this view is the requesting user's default for the table (false for views owned by others).</param>
+/// <param name="IsShared">Whether the view is shared with all authenticated users of the table.</param>
+/// <param name="IsOwner">Whether the requesting user owns the view; non-owners have read-only access.</param>
 /// <param name="CreatedAt">The creation instant (UTC).</param>
 /// <param name="UpdatedAt">The last update instant (UTC).</param>
 public record DataTableViewDto(
@@ -43,10 +44,11 @@ public record DataTableViewDto(
     DataTableViewConfigurationDto Configuration,
     bool IsDefault,
     bool IsShared,
+    bool IsOwner,
     DateTime? CreatedAt,
     DateTime? UpdatedAt);
 
-/// <summary>POST/PUT body for creating or updating a personal view.</summary>
+/// <summary>POST/PUT body for creating or updating a view.</summary>
 public class SaveDataTableViewRequestDto
 {
     /// <summary>Gets or sets the view name (unique per user and table).</summary>
@@ -58,6 +60,6 @@ public class SaveDataTableViewRequestDto
     /// <summary>Gets or sets the view configuration.</summary>
     public DataTableViewConfigurationDto? Configuration { get; init; }
 
-    /// <summary>Gets or sets a value indicating whether the view is shared (rejected in the MVP).</summary>
+    /// <summary>Gets or sets a value indicating whether the view is shared with all authenticated users of the table.</summary>
     public bool IsShared { get; init; }
 }

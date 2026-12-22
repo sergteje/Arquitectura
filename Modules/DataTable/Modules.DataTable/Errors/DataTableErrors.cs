@@ -98,11 +98,6 @@ public static partial class DataTableErrors
     [ErrorFactory("VIEW_NAME_CONFLICT", ErrorType.Conflict, "A view with that name already exists for this table.")]
     public static partial Error ViewNameConflict();
 
-    /// <summary>Shared views are not supported in the current MVP.</summary>
-    /// <returns>A validation error.</returns>
-    [ErrorFactory("VIEW_SHARING_NOT_SUPPORTED", ErrorType.Validation, "Shared views are not supported.")]
-    public static partial Error ViewSharingNotSupported();
-
     /// <summary>The view configuration is invalid.</summary>
     /// <returns>A validation error.</returns>
     [ErrorFactory("INVALID_VIEW_CONFIGURATION", ErrorType.Validation, "The view configuration is invalid.")]

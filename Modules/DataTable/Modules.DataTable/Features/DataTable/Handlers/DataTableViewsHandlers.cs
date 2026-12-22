@@ -9,10 +9,10 @@ using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
-/// <summary>Shared ownership check: the view must belong to the user and to the routed table.</summary>
+/// <summary>Access checks for views: readable when owned or shared with the user; mutated only by the owner.</summary>
 internal static class DataTableViewOwnership
 {
-    public static async Task<Result<DataTableViewDto>> LoadOwnedAsync(
+    public static async Task<Result<DataTableViewDto>> LoadAccessibleAsync(
         IDataTableRepository repository,
         string tableKey,
         int userId,
@@ -25,6 +25,15 @@ internal static class DataTableViewOwnership
             view => string.Equals(view.TableKey, tableKey, StringComparison.OrdinalIgnoreCase),
             DataTableErrors.ViewNotFound());
     }
+
+    public static async Task<Result<DataTableViewDto>> LoadOwnedAsync(
+        IDataTableRepository repository,
+        string tableKey,
+        int userId,
+        int id,
+        CancellationToken cancellationToken) =>
+        (await LoadAccessibleAsync(repository, tableKey, userId, id, cancellationToken))
+            .Ensure(view => view.IsOwner, DataTableErrors.ViewNotFound());
 }
 
 /// <summary>Handles <see cref="GetDataTableViewsQuery"/>.</summary>
@@ -73,14 +82,14 @@ public sealed class GetDataTableViewQueryHandler(
                 .ToRequestResult();
         }
 
-        var owned = await DataTableViewOwnership.LoadOwnedAsync(
+        var accessible = await DataTableViewOwnership.LoadAccessibleAsync(
             repository,
             request.TableKey,
             request.UserId,
             request.Id,
             cancellationToken);
 
-        return owned.ToRequestResult();
+        return accessible.ToRequestResult();
     }
 }
 
@@ -109,13 +118,6 @@ public sealed class CreateDataTableViewCommandHandler(
         {
             return Result<DataTableViewDto>
                 .Failure(DataTableErrors.InvalidViewConfiguration())
-                .ToRequestResult();
-        }
-
-        if (payload.IsShared)
-        {
-            return Result<DataTableViewDto>
-                .Failure(DataTableErrors.ViewSharingNotSupported())
                 .ToRequestResult();
         }
 
@@ -156,6 +158,7 @@ public sealed class CreateDataTableViewCommandHandler(
             payload.Description,
             configuration,
             isDefault: false,
+            isShared: payload.IsShared,
             cancellationToken);
 }
 
@@ -184,13 +187,6 @@ public sealed class UpdateDataTableViewCommandHandler(
         {
             return Result<DataTableViewDto>
                 .Failure(DataTableErrors.InvalidViewConfiguration())
-                .ToRequestResult();
-        }
-
-        if (payload.IsShared)
-        {
-            return Result<DataTableViewDto>
-                .Failure(DataTableErrors.ViewSharingNotSupported())
                 .ToRequestResult();
         }
 
@@ -238,6 +234,7 @@ public sealed class UpdateDataTableViewCommandHandler(
             payload.Name,
             payload.Description,
             configuration,
+            payload.IsShared,
             cancellationToken);
 }
 

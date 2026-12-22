@@ -276,6 +276,7 @@ public sealed class DataTableRepository(
         string? description,
         DataTableViewConfigurationDto configuration,
         bool isDefault,
+        bool isShared,
         CancellationToken cancellationToken = default)
     {
         var configurationJson = JsonSerializer.Serialize(configuration, PreferencesJsonOptions);
@@ -292,7 +293,8 @@ public sealed class DataTableRepository(
                         Name = name,
                         Description = description,
                         ConfigurationJson = configurationJson,
-                        IsDefault = isDefault
+                        IsDefault = isDefault,
+                        IsShared = isShared
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
@@ -325,6 +327,7 @@ public sealed class DataTableRepository(
         string name,
         string? description,
         DataTableViewConfigurationDto configuration,
+        bool isShared,
         CancellationToken cancellationToken = default)
     {
         var configurationJson = JsonSerializer.Serialize(configuration, PreferencesJsonOptions);
@@ -340,7 +343,8 @@ public sealed class DataTableRepository(
                         Id = id,
                         Name = name,
                         Description = description,
-                        ConfigurationJson = configurationJson
+                        ConfigurationJson = configurationJson,
+                        IsShared = isShared
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
@@ -542,6 +546,7 @@ public sealed class DataTableRepository(
             Configuration: configuration,
             IsDefault: (bool)row.IsDefault,
             IsShared: (bool)row.IsShared,
+            IsOwner: (bool)row.IsOwner,
             CreatedAt: (DateTime?)row.CreatedAt,
             UpdatedAt: (DateTime?)row.UpdatedAt);
     }

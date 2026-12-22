@@ -99,7 +99,9 @@ public class DataTableViewsTests
         int id = 5,
         string tableKey = "WeatherForecasts",
         bool isDefault = false,
-        DataTableViewConfigurationDto? configuration = null) =>
+        DataTableViewConfigurationDto? configuration = null,
+        bool isShared = false,
+        bool isOwner = true) =>
         new(
             Id: id,
             TableKey: tableKey,
@@ -107,7 +109,8 @@ public class DataTableViewsTests
             Description: "desc",
             Configuration: configuration ?? ValidConfiguration(),
             IsDefault: isDefault,
-            IsShared: false,
+            IsShared: isShared,
+            IsOwner: isOwner,
             CreatedAt: new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc),
             UpdatedAt: new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc));
 
@@ -317,6 +320,20 @@ public class DataTableViewsTests
     }
 
     [Fact]
+    public async Task GetViewById_ReturnsSharedViewOwnedByAnotherUserAsReadOnly()
+    {
+        var (repository, registry) = Mocks();
+        repository.Setup(x => x.GetUserViewByIdAsync(7, 8, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(
+                SampleView(id: 8, isShared: true, isOwner: false)));
+        var handler = new GetDataTableViewQueryHandler(repository.Object, registry.Object);
+
+        var result = await handler.Handle(new GetDataTableViewQuery("WeatherForecasts", 7, 8), Token);
+
+        result.ShouldSucceed().Should().BeEquivalentTo(new { Id = 8, IsShared = true, IsOwner = false });
+    }
+
+    [Fact]
     public async Task CreateView_ValidPayload_DelegatesWithOwnershipData()
     {
         var (repository, registry) = Mocks(Definition());
@@ -326,6 +343,7 @@ public class DataTableViewsTests
                 "My view",
                 "desc",
                 It.IsAny<DataTableViewConfigurationDto>(),
+                false,
                 false,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView()));
@@ -344,27 +362,43 @@ public class DataTableViewsTests
                 "desc",
                 It.IsAny<DataTableViewConfigurationDto>(),
                 false,
+                false,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     [Fact]
-    public async Task CreateView_SharedPayload_ReturnsSharingNotSupportedWithoutRepository()
+    public async Task CreateView_SharedPayload_SavesSharedView()
     {
-        var registry = new Mock<IGridDataProviderRegistry>();
-        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
-        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var (repository, registry) = Mocks(Definition());
+        repository.Setup(x => x.CreateUserViewAsync(
+                7,
+                "WeatherForecasts",
+                "My view",
+                "desc",
+                It.IsAny<DataTableViewConfigurationDto>(),
+                false,
+                true,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView(isShared: true)));
         var handler = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
 
         var result = await handler.Handle(
             new CreateDataTableViewCommand("WeatherForecasts", 7, SaveRequest(isShared: true)),
             Token);
 
-        var error = result.ShouldFail();
-        error.Error.Code.Should().Be("VIEW_SHARING_NOT_SUPPORTED");
-        error.Error.Type.Should().Be(ErrorType.Validation);
-        ResultStatus.Map(error.Error).Should().Be(400);
-        repository.VerifyNoOtherCalls();
+        result.ShouldSucceed().IsShared.Should().BeTrue("POST must persist isShared=true");
+        repository.Verify(
+            x => x.CreateUserViewAsync(
+                7,
+                "WeatherForecasts",
+                "My view",
+                "desc",
+                It.IsAny<DataTableViewConfigurationDto>(),
+                false,
+                true,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     public static IEnumerable<object[]> InvalidViewConfigurations()
@@ -412,6 +446,7 @@ public class DataTableViewsTests
                 It.IsAny<string?>(),
                 It.IsAny<DataTableViewConfigurationDto>(),
                 It.IsAny<bool>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -443,6 +478,7 @@ public class DataTableViewsTests
                 "desc",
                 It.IsAny<DataTableViewConfigurationDto>(),
                 false,
+                false,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView(configuration: new DataTableViewConfigurationDto())));
         var handler = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
@@ -469,6 +505,7 @@ public class DataTableViewsTests
                 "My view",
                 "desc",
                 It.IsAny<DataTableViewConfigurationDto>(),
+                false,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView()));
         var handler = new UpdateDataTableViewCommandHandler(repository.Object, registry.Object);
@@ -485,8 +522,75 @@ public class DataTableViewsTests
                 "My view",
                 "desc",
                 It.IsAny<DataTableViewConfigurationDto>(),
+                false,
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateView_OwnerTogglesSharing_PersistsIsShared()
+    {
+        var (repository, registry) = Mocks(Definition());
+        repository.Setup(x => x.GetUserViewByIdAsync(7, 5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView(isShared: true)));
+        repository.Setup(x => x.UpdateUserViewAsync(
+                7,
+                5,
+                "My view",
+                "desc",
+                It.IsAny<DataTableViewConfigurationDto>(),
+                true,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView(isShared: true)));
+        var handler = new UpdateDataTableViewCommandHandler(repository.Object, registry.Object);
+
+        var result = await handler.Handle(
+            new UpdateDataTableViewCommand("WeatherForecasts", 7, 5, SaveRequest(isShared: true)),
+            Token);
+
+        result.ShouldSucceed().IsShared.Should().BeTrue("PUT must persist isShared=true");
+        repository.Verify(
+            x => x.UpdateUserViewAsync(
+                7,
+                5,
+                "My view",
+                "desc",
+                It.IsAny<DataTableViewConfigurationDto>(),
+                true,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task MutationHandlers_SharedViewOwnedByAnotherUser_ReturnViewNotFoundWithoutMutation()
+    {
+        var (repository, registry) = Mocks(Definition());
+        repository.Setup(x => x.GetUserViewByIdAsync(7, 8, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(
+                SampleView(id: 8, isShared: true, isOwner: false)));
+
+        var update = await new UpdateDataTableViewCommandHandler(repository.Object, registry.Object)
+            .Handle(new UpdateDataTableViewCommand("WeatherForecasts", 7, 8, SaveRequest()), Token);
+        var delete = await new DeleteDataTableViewCommandHandler(repository.Object, registry.Object)
+            .Handle(new DeleteDataTableViewCommand("WeatherForecasts", 7, 8), Token);
+        var setDefault = await new SetDefaultDataTableViewCommandHandler(repository.Object, registry.Object)
+            .Handle(new SetDefaultDataTableViewCommand("WeatherForecasts", 7, 8), Token);
+
+        update.ShouldFail().Error.Code.Should().Be("VIEW_NOT_FOUND");
+        delete.ShouldFail().Error.Code.Should().Be("VIEW_NOT_FOUND");
+        setDefault.ShouldFail().Error.Code.Should().Be("VIEW_NOT_FOUND");
+        repository.Verify(
+            x => x.UpdateUserViewAsync(
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<DataTableViewConfigurationDto>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        repository.Verify(x => x.DeleteUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(x => x.SetDefaultUserViewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -509,6 +613,7 @@ public class DataTableViewsTests
                 It.IsAny<string>(),
                 It.IsAny<string?>(),
                 It.IsAny<DataTableViewConfigurationDto>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -561,7 +666,6 @@ public class DataTableViewsTests
     {
         ResultStatus.Map(DataTableErrors.ViewNotFound()).Should().Be(404);
         ResultStatus.Map(DataTableErrors.ViewNameConflict()).Should().Be(409);
-        ResultStatus.Map(DataTableErrors.ViewSharingNotSupported()).Should().Be(400);
         ResultStatus.Map(DataTableErrors.InvalidViewConfiguration()).Should().Be(400);
         DataTableErrors.ViewNameConflict().Type.Should().Be(ErrorType.Conflict);
         DataTableErrors.ViewNotFound().Type.Should().Be(ErrorType.NotFound);
@@ -579,6 +683,7 @@ public class DataTableViewsTests
         root.GetProperty("name").GetString().Should().Be("My view");
         root.GetProperty("isDefault").GetBoolean().Should().BeFalse();
         root.GetProperty("isShared").GetBoolean().Should().BeFalse();
+        root.GetProperty("isOwner").GetBoolean().Should().BeTrue();
         var configuration = root.GetProperty("configuration");
         configuration.GetProperty("schemaVersion").GetInt32().Should().Be(1);
         configuration.GetProperty("search").GetString().Should().Be("sun");
@@ -604,6 +709,7 @@ public class DataTableViewsTests
             "v",
             null,
             ValidConfiguration(),
+            false,
             false,
             Token);
         createResult.ShouldFail().Code.Should().Be("SAVE_CONFIG_ERROR");
