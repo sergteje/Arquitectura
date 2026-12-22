@@ -96,7 +96,19 @@ stands, and this is the next item after the SQL error classification work.
 
 ---
 
-## 4. Jobs API over Hangfire (investigation, not started)
+## 4. Jobs API over Hangfire (admin API delivered 2026-12-22)
+
+**Delivered (slice 1).** The admin HTTP surface is implemented in `Arquitectura.Host/Web/Jobs` and
+documented in `ENDPOINT_INVENTORY.md`: `GET /api/jobs/stats`, `GET /api/jobs/recurring`,
+`POST /api/jobs/recurring/{id}/trigger`, `GET /api/jobs/failed`, `GET /api/jobs/{jobId}`,
+`POST /api/jobs/{jobId}/retry` and `DELETE /api/jobs/{jobId}`. It is mapped only when
+`Jobs:Api:Enabled=true`, protected by the production API key middleware and loopback-only outside
+Production, returns 503 `JOBS_UNAVAILABLE` when Hangfire storage is not configured, and never
+returns job arguments, invocation data, exception text or state data.
+
+**Still open.** The module-facing abstraction (`IBackgroundJobQueue`/`IRecurringJobScheduler`) was not
+part of this slice: DataTable and Weather still reference `Hangfire.Core` directly, and the Weather
+placeholder recurring jobs remain as-is.
 
 **Finding (2026-12-21).** There is no generic jobs API or jobs module today. Hangfire is wired in
 `Arquitectura.Host`: `AddHangfire` (SQL Server storage, recommended serializer settings) +
@@ -139,9 +151,8 @@ is no admin role or policy in the application.
    API key gate with `RequireRole("Admin")`.
 4. **Keep the dashboard** for humans; the API covers automation and health tooling.
 
-**Open questions.** API key only or introduce an admin role first? Which operations may be exposed
-safely (read-only first vs trigger/retry/delete)? Should the Weather placeholder jobs be removed or
-kept behind the shared abstraction?
+**Open questions.** Should the module-facing abstraction be delivered next, and should the Weather
+placeholder jobs be removed or kept behind it?
 
 ---
 

@@ -1,5 +1,6 @@
 using System.Text;
 using Arquitectura.Host.Identity;
+using Arquitectura.Host.Web.Jobs;
 using Arquitectura.Host.Web.Middleware;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Infrastructure.DependencyInjection;
@@ -132,12 +133,23 @@ if (hangfireEnabled)
 
         builder.Services.AddHangfireServer();
         builder.Services.AddWeatherModuleJobs();
+        builder.Services.AddSingleton<IHangfireJobsStore>(services =>
+            new HangfireJobsStore(services.GetService<JobStorage>() ?? JobStorage.Current));
+        builder.Services.AddScoped<IHangfireJobsService>(services => new HangfireJobsService(
+            services.GetRequiredService<IHangfireJobsStore>(),
+            services.GetRequiredService<IRecurringJobManager>(),
+            services.GetRequiredService<IBackgroundJobClient>()));
     }
     catch (Exception exception)
     {
         hangfireEnabled = false;
         Console.Error.WriteLine($"Hangfire could not be configured and will be disabled: {exception.Message}");
     }
+}
+
+if (!hangfireEnabled)
+{
+    builder.Services.AddScoped<IHangfireJobsService, DisabledHangfireJobsService>();
 }
 
 builder.Services.AddHealthChecks()
@@ -190,6 +202,11 @@ app.MapDataTableEndpoints();
 app.MapOpenApi();
 app.MapScalarApiReference();
 app.MapDefaultEndpoints();
+
+if (app.Configuration.GetValue<bool>("Jobs:Api:Enabled"))
+{
+    app.MapJobsEndpoints();
+}
 
 app.Run();
 
