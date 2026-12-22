@@ -60,6 +60,7 @@ const view: GridView = {
   configuration: { schemaVersion: 1 },
   isDefault: false,
   isShared: false,
+  isOwner: true,
   createdAt: null,
   updatedAt: null,
 }

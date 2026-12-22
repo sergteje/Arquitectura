@@ -236,6 +236,7 @@ describe('DataGrid advanced controls', () => {
       },
       isDefault: false,
       isShared: false,
+      isOwner: true,
       createdAt: null,
       updatedAt: null,
     }
@@ -271,7 +272,7 @@ describe('DataGrid advanced controls', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('"Summary":false')
 
     await user.type(screen.getByLabelText('New view name'), 'Saved view')
-    expect(screen.getByLabelText('Share view')).toBeDisabled()
+    expect(screen.getByLabelText('Share view')).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Save view' }))
     await waitFor(() => expect(adapter.createView).toHaveBeenCalled())
     const [, createRequest] = (adapter.createView as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -303,6 +304,79 @@ describe('DataGrid advanced controls', () => {
     await user.click(screen.getByRole('button', { name: 'Delete view Warm' }))
     await waitFor(() => expect(adapter.deleteView).toHaveBeenCalledWith('WeatherForecasts', 1))
     expect(dialog).toBeInTheDocument()
+  })
+
+  it('shares views and renders views from other owners as read-only', async () => {
+    const user = userEvent.setup()
+    const ownedView: GridView = {
+      id: 1,
+      tableKey: 'WeatherForecasts',
+      name: 'Warm',
+      description: null,
+      configuration: { schemaVersion: 1 },
+      isDefault: false,
+      isShared: false,
+      isOwner: true,
+      createdAt: null,
+      updatedAt: null,
+    }
+    const sharedView: GridView = {
+      ...ownedView,
+      id: 2,
+      name: 'Team',
+      isShared: true,
+      isOwner: false,
+    }
+    const adapter = {
+      listViews: vi.fn().mockResolvedValue([ownedView, sharedView]),
+      createView: vi
+        .fn()
+        .mockResolvedValue({ ...ownedView, id: 3, name: 'Shared view', isShared: true }),
+      updateView: vi.fn().mockResolvedValue({ ...ownedView, isShared: true }),
+      deleteView: vi.fn().mockResolvedValue(undefined),
+      setDefaultView: vi.fn().mockResolvedValue({ ...ownedView, isDefault: true }),
+    } as unknown as DataTableRestAdapter
+
+    renderWithClient(
+      <DataGrid
+        tableKey="WeatherForecasts"
+        definition={definition}
+        data={data}
+        adapter={adapter}
+      >
+        <Probe />
+        <DataGridToolbar showExport={false} />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Views' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Apply view Team' })).toBeInTheDocument(),
+    )
+
+    expect(screen.getByText('Shared · read-only')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rename view Team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete view Team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set Team as default' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Share view Team')).not.toBeInTheDocument()
+
+    const shareToggle = screen.getByLabelText('Share view Warm')
+    expect(shareToggle).not.toBeChecked()
+    await user.click(shareToggle)
+    await waitFor(() =>
+      expect(adapter.updateView).toHaveBeenCalledWith(
+        'WeatherForecasts',
+        1,
+        expect.objectContaining({ name: 'Warm', isShared: true }),
+      ),
+    )
+
+    await user.type(screen.getByLabelText('New view name'), 'Shared view')
+    await user.click(screen.getByLabelText('Share view'))
+    await user.click(screen.getByRole('button', { name: 'Save view' }))
+    await waitFor(() => expect(adapter.createView).toHaveBeenCalled())
+    const [, createRequest] = (adapter.createView as ReturnType<typeof vi.fn>).mock.calls[0]
+    expect(createRequest).toMatchObject({ name: 'Shared view', isShared: true })
   })
 
   it('exports the current page or all filtered rows and displays export status', async () => {

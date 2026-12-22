@@ -252,6 +252,7 @@ describe('useDataGrid', () => {
       },
       isDefault: false,
       isShared: false,
+      isOwner: true,
       createdAt: null,
       updatedAt: null,
     }

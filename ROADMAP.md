@@ -43,6 +43,9 @@ TanStack Table v9/Virtual engine wrappers, a renderer registry, query hooks, cac
 localStorage/IndexedDB persistence with reconciliation and debounced sync, views/export UI and the
 migrated `WeatherList`. Legacy config/data routes, `DataResponseDto`, `sp_GetTableData` and the
 presentational `DataTable`/`dataTableApi` were removed; `ENDPOINT_INVENTORY.md` is the frozen contract.
+Shared views were added afterwards in branch `feat/shared-views`: `isShared` views are visible
+read-only to all authenticated users of the table, while the owner keeps edit, delete, default and
+sharing controls.
 
 ---
 

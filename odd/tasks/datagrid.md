@@ -17,7 +17,7 @@ Branch `feat/datagrid`, base `master` @ `6154915`. Delivery: work-unit commits, 
 | "Result existente" | ResulTus 1.5.0: handlers return `Result<T, RequestError>`, repositories/providers return `Result<T>`, errors come from `[ResultErrors]` factories in `DataTableErrors`. |
 | "API actual contiene endpoints `[AllowAnonymous]`" | All `/api/datatable` endpoints already carry `RequireAuthorization()` and `RequireRateLimiting("fixed")`. |
 | `GridKey` / `/api/grids` / `GridDefinitions` tables | Identifier stays `tableKey`; routes stay under `/api/datatable`; existing tables `TableDefinitions`, `TableColumns`, `UserTablePreferences` are extended in place and `UserTableViews` is added. No parallel `/api/grids` surface. |
-| `IdCompany` isolation and shared views | No company/tenant concept exists (no column, no JWT claim). MVP is user-scoped (`UserId` from JWT `sub`). Shared views, company scoping and role/row-level authorization are deferred; `isShared` is rejected as `true` in MVP. |
+| `IdCompany` isolation and shared views | No company/tenant concept exists (no column, no JWT claim). MVP is user-scoped (`UserId` from JWT `sub`). Shared views were added later (`feat/shared-views`): shared views are visible read-only to every authenticated user of the table and managed only by their owner. Company scoping and role/row-level authorization remain deferred. |
 | `FilterOptionsSource` SQL text in metadata | Never executed and never returned to clients. Static option lists live in `Column.MetadataJson` (`options: [{ value, label }]`) for MVP; dynamic options are a later provider endpoint. |
 | `sp_GetTableData` generic dynamic-table query | Replaced by per-grid providers with explicit stored procedures and explicit column lists, never `SELECT *` and never client-supplied identifiers. The legacy proc is retired once its last caller is gone. |
 | Export | Async Hangfire job writing CSV first (Excel later), all DB access through stored procedures. |
@@ -235,19 +235,21 @@ returns stored data untouched on read and validates on write.
 
 Under `/api/datatable/{tableKey}/views`: `GET` list, `GET /{id}`, `POST` (201), `PUT /{id}` (200),
 `DELETE /{id}` (204), `PUT /{id}/default` (200). DTO: `{ id, tableKey, name, description, configuration,
-isDefault, isShared, createdAt, updatedAt }`; `configuration` is a typed object matching the S8 schema.
-Rules: name required and unique per user/table (409 `VIEW_NAME_CONFLICT`); owned views only, other users'
-views answer 404 (no existence leak); `configuration` is validated against the current definition with the
-same rules as preferences and S11 filters/sorting; only one default per user/table; `isShared: true` is
-rejected 400 in MVP (`VIEW_SHARING_NOT_SUPPORTED`). Applying a view overrides only the aspects present in its
-configuration and keeps the user's preferences for omitted aspects.
+isDefault, isShared, isOwner, createdAt, updatedAt }`; `configuration` is a typed object matching the S8 schema.
+Rules: name required and unique per user/table (409 `VIEW_NAME_CONFLICT`); list/read returns owned views plus
+shared views of the same table with viewer-scoped `isOwner`/`isDefault`, while update/delete/default require
+ownership and answer 404 for non-owners (no existence leak); `configuration` is validated against the current
+definition with the same rules as preferences and S11 filters/sorting; only one default per user/table;
+`isShared` shares the view with all authenticated users of the table and only the owner can toggle it on
+`PUT`. Applying a view overrides only the aspects present in its configuration and keeps the user's
+preferences for omitted aspects.
 
 ### S17 — Error taxonomy and HTTP mapping
 
 New `DataTableErrors` factories (generated): `TableNotFound` (existing), `InvalidSortColumn`,
 `InvalidFilterColumn`, `InvalidFilterOperator`, `InvalidFilterValue`, `InvalidTableRequest`, `PageSizeOutOfRange`,
 `PreferencesConflict` (Conflict → 409), `ViewNotFound` (NotFound), `ViewNameConflict` (Conflict),
-`ViewSharingNotSupported` (Validation). Invalid definition keys still answer 404 `TABLE_NOT_FOUND`. Shape
+`ViewSharingNotSupported` (Validation, retired when shared views shipped). Invalid definition keys still answer 404 `TABLE_NOT_FOUND`. Shape
 validation uses FluentValidation → 400 with `errors`. Database failures keep the existing classification and
 Module fallback; server text never reaches the response. `ENDPOINT_INVENTORY.md` lists every route and its
 statuses/body notes.
@@ -694,3 +696,13 @@ and usage examples. No slice is done until its gates pass.
   `dotnet build Arquitectura.Cli.slnf -c Release --no-incremental` 0 warnings/0 errors,
   `dotnet test` 386/386, compiled assemblies contain no `AsyncStateMachineAttribute` references.
   Risk: none (compiler/runtime execution model switch; no source behavior change).
+- **L33** - Shared views delivered in branch `feat/shared-views` (see `odd/tasks/shared-views.md`):
+  `DataTableViewDto` adds `isOwner`; list/read return owned plus shared views of the table with
+  viewer-scoped `isOwner`/`isDefault`; update/delete/default remain owner-only (404 for non-owners);
+  `POST`/`PUT` persist `isShared`; `VIEW_SHARING_NOT_SUPPORTED` retired; view stored procedures expose
+  shared visibility and ownership while delete/default stay owner-scoped; views menu adds a working
+  share checkbox and read-only state for non-owners. Requirement change recorded from user decision:
+  "Solo lectura para quien no es dueño, el dueño las puede editar/borrar etc". Checks: Release build
+  0 warnings/0 errors; backend 470/470; frontend 78/78, lint clean, build OK; live SQL Server probe of
+  the updated procs passed (SQL_PROBE_OK). Risk: item 2 (shared view visibility and owner-only
+  mutation guards).

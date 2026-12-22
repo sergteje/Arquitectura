@@ -38,6 +38,7 @@ export function DataGridViewMenu({
 
   const [open, setOpen] = useState(false)
   const [newName, setNewName] = useState('')
+  const [newIsShared, setNewIsShared] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -88,11 +89,12 @@ export function DataGridViewMenu({
         name,
         description: null,
         configuration: buildConfiguration(),
-        isShared: false,
+        isShared: newIsShared,
       },
       {
         onSuccess: (created) => {
           setNewName('')
+          setNewIsShared(false)
           grid.applyView(created)
         },
       },
@@ -114,11 +116,23 @@ export function DataGridViewMenu({
           name,
           description: view.description,
           configuration: view.configuration,
-          isShared: false,
+          isShared: view.isShared,
         },
       },
       { onSuccess: () => setEditingId(null) },
     )
+  }
+
+  const handleShareChange = (view: GridView, isShared: boolean) => {
+    updateView.mutate({
+      id: view.id,
+      request: {
+        name: view.name,
+        description: view.description,
+        configuration: view.configuration,
+        isShared,
+      },
+    })
   }
 
   return (
@@ -155,7 +169,7 @@ export function DataGridViewMenu({
             <ul className="mb-3 space-y-1">
               {views.map((view) => (
                 <li key={view.id} className="rounded-sm border border-border/60 p-1.5">
-                  {editingId === view.id ? (
+                  {view.isOwner && editingId === view.id ? (
                     <form
                       className="flex flex-wrap items-center gap-1"
                       onSubmit={(event) => {
@@ -193,44 +207,59 @@ export function DataGridViewMenu({
                       >
                         {view.name}
                       </Button>
-                      {view.isDefault && (
+                      {!view.isOwner && (
+                        <span className="text-xs text-muted-foreground">Shared · read-only</span>
+                      )}
+                      {view.isOwner && view.isDefault && (
                         <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
                           <Star className="h-3 w-3" aria-hidden="true" />
                           Default
                         </span>
                       )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8"
-                        aria-label={`Rename view ${view.name}`}
-                        onClick={() => beginRename(view)}
-                      >
-                        Rename
-                      </Button>
-                      {!view.isDefault && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-8"
-                          aria-label={`Set ${view.name} as default`}
-                          onClick={() => setDefaultView.mutate(view.id)}
-                        >
-                          Default
-                        </Button>
+                      {view.isOwner && (
+                        <>
+                          <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <Checkbox
+                              checked={view.isShared}
+                              onCheckedChange={(checked) => handleShareChange(view, checked)}
+                              aria-label={`Share view ${view.name}`}
+                            />
+                            Shared
+                          </label>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8"
+                            aria-label={`Rename view ${view.name}`}
+                            onClick={() => beginRename(view)}
+                          >
+                            Rename
+                          </Button>
+                          {!view.isDefault && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8"
+                              aria-label={`Set ${view.name} as default`}
+                              onClick={() => setDefaultView.mutate(view.id)}
+                            >
+                              Default
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 text-red-600 dark:text-red-400"
+                            aria-label={`Delete view ${view.name}`}
+                            onClick={() => deleteView.mutate(view.id)}
+                          >
+                            Delete
+                          </Button>
+                        </>
                       )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 text-red-600 dark:text-red-400"
-                        aria-label={`Delete view ${view.name}`}
-                        onClick={() => deleteView.mutate(view.id)}
-                      >
-                        Delete
-                      </Button>
                     </div>
                   )}
                 </li>
@@ -266,8 +295,12 @@ export function DataGridViewMenu({
               </Button>
             </div>
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Checkbox checked={false} disabled aria-label="Share view" />
-              Share view (disabled in MVP)
+              <Checkbox
+                checked={newIsShared}
+                onCheckedChange={(checked) => setNewIsShared(checked)}
+                aria-label="Share view"
+              />
+              Share view
             </label>
           </form>
 
