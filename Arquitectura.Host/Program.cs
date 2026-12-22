@@ -37,6 +37,9 @@ builder.Services.AddAuthModule(builder.Configuration);
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);
 
+// The ResulTus.Mediator source generator emits the closed dispatcher, handlers and behaviors here.
+builder.Services.AddResulTusMediator();
+
 // JWT bearer validation. There is no hardcoded fallback secret.
 var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey))

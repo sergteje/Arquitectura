@@ -14,9 +14,9 @@ namespace Arquitectura.Tests.Mediator;
 /// </summary>
 public class ResilienceBehaviorTests
 {
-    private sealed record ProbeRequest : IResilientRequest;
+    private sealed record ProbeRequest : IRequest<string>, IResilientRequest;
 
-    private sealed record NonIdempotentRequest;
+    private sealed record NonIdempotentRequest : IRequest<string>;
 
     /// <summary>
     /// Runs the behavior until the delegate succeeds at <paramref name="succeedAt"/> or the policy gives
@@ -26,7 +26,7 @@ public class ResilienceBehaviorTests
         TRequest request,
         Error error,
         int succeedAt = int.MaxValue)
-        where TRequest : notnull
+        where TRequest : IRequest<string>
     {
         var calls = 0;
         var behavior = new ResilienceBehavior<TRequest, string>(
@@ -34,10 +34,10 @@ public class ResilienceBehaviorTests
 
         var result = await behavior.Handle(
             request,
-            _ =>
+            (_, _) =>
             {
                 calls++;
-                return Task.FromResult(calls >= succeedAt
+                return ValueTask.FromResult(calls >= succeedAt
                     ? Result<string, RequestError>.Success("ok")
                     : Result<string, RequestError>.Failure(RequestError.From(error)));
             },

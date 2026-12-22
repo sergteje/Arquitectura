@@ -30,10 +30,10 @@ public class ValidationBehaviorTests
 
         var result = await behavior.Handle(
             new SampleRequest(string.Empty),
-            _ =>
+            (request, _) =>
             {
                 nextCalled = true;
-                return Task.FromResult(Result<string, RequestError>.Success("ok"));
+                return ValueTask.FromResult(Result<string, RequestError>.Success("ok"));
             },
             TestContext.Current.CancellationToken);
 
@@ -53,7 +53,7 @@ public class ValidationBehaviorTests
 
         var result = await behavior.Handle(
             new SampleRequest("Ada"),
-            _ => Task.FromResult(Result<string, RequestError>.Success("ok")),
+            (_, _) => ValueTask.FromResult(Result<string, RequestError>.Success("ok")),
             TestContext.Current.CancellationToken);
 
         result.ShouldSucceed().Should().Be("ok");
@@ -66,7 +66,7 @@ public class ValidationBehaviorTests
 
         var result = await behavior.Handle(
             new SampleRequest(string.Empty),
-            _ => Task.FromResult(Result<string, RequestError>.Success("ok")),
+            (_, _) => ValueTask.FromResult(Result<string, RequestError>.Success("ok")),
             TestContext.Current.CancellationToken);
 
         result.ShouldSucceed().Should().Be("ok");

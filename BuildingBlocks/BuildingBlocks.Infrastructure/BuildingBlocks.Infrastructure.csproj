@@ -17,6 +17,7 @@
     <PackageReference Include="ResulTus" />
     <PackageReference Include="ResulTus.Diagnostics" />
     <PackageReference Include="ResulTus.Logging" />
+    <PackageReference Include="ResulTus.Mediator" />
     <PackageReference Include="ResulTus.Resilience" />
     <PackageReference Include="ResulTus.Validation.FluentValidation" />
     <PackageReference Include="StackExchange.Redis" />

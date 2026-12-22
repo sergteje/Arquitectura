@@ -24,8 +24,9 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// </remarks>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
+[ResulTus.Mediator.PipelineBehavior(30)]
 public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
+    where TRequest : IRequest<TResponse>
 {
     private const int MaxAttempts = 3;
     private static readonly TimeSpan BaseDelay = TimeSpan.FromMilliseconds(400);
@@ -48,14 +49,14 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
     }
 
     /// <inheritdoc />
-    public async Task<Result<TResponse, RequestError>> Handle(
+    public async ValueTask<Result<TResponse, RequestError>> Handle(
         TRequest request,
-        RequestHandlerDelegate<TResponse> next,
+        ResulTus.Mediator.RequestHandlerDelegate<TRequest, Result<TResponse, RequestError>> next,
         CancellationToken cancellationToken)
     {
         if (request is not IResilientRequest)
         {
-            return await next(cancellationToken);
+            return await next(request, cancellationToken);
         }
 
         var attempt = 0;
@@ -71,7 +72,7 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
                         typeof(TRequest).Name);
                 }
 
-                return await next(attemptToken);
+                return await next(request, attemptToken);
             },
             policyErrorFactory: RequestError.From,
             isRetryable: error => IsTransient(error),

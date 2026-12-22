@@ -18,7 +18,7 @@ public sealed class GetDataTablePreferencesQueryHandler(
     : IRequestHandler<GetDataTablePreferencesQuery, DataTablePreferencesResponseDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTablePreferencesResponseDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTablePreferencesResponseDto, RequestError>> Handle(
         GetDataTablePreferencesQuery request,
         CancellationToken cancellationToken)
     {
@@ -39,7 +39,7 @@ public sealed class SaveDataTablePreferencesCommandHandler(
     : IRequestHandler<SaveDataTablePreferencesCommand, DataTablePreferencesResponseDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTablePreferencesResponseDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTablePreferencesResponseDto, RequestError>> Handle(
         SaveDataTablePreferencesCommand request,
         CancellationToken cancellationToken)
     {
@@ -105,7 +105,7 @@ public sealed class DeleteDataTablePreferencesCommandHandler(
     : IRequestHandler<DeleteDataTablePreferencesCommand, Unit>
 {
     /// <inheritdoc />
-    public async Task<Result<Unit, RequestError>> Handle(
+    public async ValueTask<Result<Unit, RequestError>> Handle(
         DeleteDataTablePreferencesCommand request,
         CancellationToken cancellationToken)
     {

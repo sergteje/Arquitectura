@@ -13,7 +13,7 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
     : IRequestHandler<GetDataTableExportStatusQuery, DataTableExportStatusDto>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableExportStatusDto, RequestError>> Handle(
+    public async ValueTask<Result<DataTableExportStatusDto, RequestError>> Handle(
         GetDataTableExportStatusQuery request,
         CancellationToken cancellationToken)
     {
@@ -48,7 +48,7 @@ public sealed class GetDataTableExportDownloadQueryHandler(
     : IRequestHandler<GetDataTableExportDownloadQuery, DataTableExportDownload>
 {
     /// <inheritdoc />
-    public async Task<Result<DataTableExportDownload, RequestError>> Handle(
+    public async ValueTask<Result<DataTableExportDownload, RequestError>> Handle(
         GetDataTableExportDownloadQuery request,
         CancellationToken cancellationToken)
     {

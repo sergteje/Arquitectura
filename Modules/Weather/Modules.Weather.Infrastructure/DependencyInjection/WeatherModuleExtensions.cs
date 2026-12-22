@@ -1,4 +1,3 @@
-using BuildingBlocks.Infrastructure.DependencyInjection;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,7 +26,6 @@ public static class WeatherModuleExtensions
 
         var moduleAssembly = typeof(GetWeatherForecastQuery).Assembly;
 
-        services.AddRequestHandlersFromAssembly(moduleAssembly);
         services.AddValidatorsFromAssembly(moduleAssembly);
 
         services.AddScoped<IWeatherForecastRepository, WeatherForecastRepository>();

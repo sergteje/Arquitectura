@@ -18,6 +18,8 @@
     <PackageVersion Include="ResulTus.Diagnostics" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Extensions" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Logging" Version="1.7.0" />
+    <PackageVersion Include="ResulTus.Mediator" Version="1.8.0" />
+    <PackageVersion Include="ResulTus.Mediator.SourceGenerators" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Resilience" Version="0.1.0" />
     <PackageVersion Include="ResulTus.SourceGenerators" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Testing" Version="1.7.0" />

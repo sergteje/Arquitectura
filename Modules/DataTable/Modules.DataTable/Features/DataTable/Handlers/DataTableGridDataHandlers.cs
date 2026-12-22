@@ -19,7 +19,7 @@ public sealed class GetDataTableGridDataQueryHandler(
     : IRequestHandler<GetDataTableGridDataQuery, PaginatedResponse<Dictionary<string, object>>>
 {
     /// <inheritdoc />
-    public async Task<Result<PaginatedResponse<Dictionary<string, object>>, RequestError>> Handle(
+    public async ValueTask<Result<PaginatedResponse<Dictionary<string, object>>, RequestError>> Handle(
         GetDataTableGridDataQuery request,
         CancellationToken cancellationToken)
     {

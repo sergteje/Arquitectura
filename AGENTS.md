@@ -7,10 +7,10 @@ Arquitectura.slnx
 ├── Backend (.NET 11)
 │   ├── Arquitectura.Host                  # Single entry point: middleware, DI composition, endpoint maps
 │   ├── BuildingBlocks/
-│   │   ├── BuildingBlocks.Abstractions    # Mediator contracts, jobs abstraction, IDbConnectionFactory, IUnitOfWork,
+│   │   ├── BuildingBlocks.Abstractions    # ResulTus.Mediator contracts, jobs abstraction, IDbConnectionFactory, IUnitOfWork,
 │   │   │                                  # IDistributedCacheService, ICurrentUser, Entity, Specification
 │   │   ├── BuildingBlocks.AspNetCore      # Result → RFC 9457 ProblemDetails mapping
-│   │   └── BuildingBlocks.Infrastructure  # Mediator, behaviors, Hangfire jobs, Dapper/Redis primitives, notifications, health checks
+│   │   └── BuildingBlocks.Infrastructure  # Mediator adapter, behaviors, Hangfire jobs, Dapper/Redis primitives, notifications, health checks
 │   ├── Modules/Auth/                      # Modules.Auth + .Api + .Infrastructure
 │   ├── Modules/Weather/                   # Modules.Weather + .Api + .Infrastructure
 │   ├── Modules/DataTable/                 # Modules.DataTable + .Api + .Infrastructure
@@ -90,8 +90,8 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 4. **No shared domain**: each module owns its entities and repositories. No cross-module entity reuse.
 5. **No circular dependencies**: modules never reference each other; communication is through contracts
    or `BuildingBlocks` abstractions.
-6. **BuildingBlocks is business-free**: `Abstractions` has no package dependencies beyond ResulTus
-   (core and validation);
+6. **BuildingBlocks is business-free**: `Abstractions` has no package dependencies beyond the ResulTus
+   suite (core, validation and mediator);
    `Infrastructure` never references a module.
 7. **Results**: use the full ResulTus suite. Errors come from generated `[ResultErrors]` factories, not
    inline `Error.X("CODE", ...)`. HTTP bodies are RFC 9457 ProblemDetails (`detail`, `code`, validation

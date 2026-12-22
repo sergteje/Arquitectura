@@ -17,7 +17,7 @@ public sealed class GetWeatherForecastQueryHandler(
     : IRequestHandler<GetWeatherForecastQuery, PaginatedResponse<WeatherForecastDto>>
 {
     /// <inheritdoc />
-    public async Task<Result<PaginatedResponse<WeatherForecastDto>, RequestError>> Handle(
+    public async ValueTask<Result<PaginatedResponse<WeatherForecastDto>, RequestError>> Handle(
         GetWeatherForecastQuery request,
         CancellationToken cancellationToken)
     {
@@ -39,7 +39,7 @@ public sealed class GetWeatherForecastByIdQueryHandler(
     : IRequestHandler<GetWeatherForecastByIdQuery, WeatherForecastDto>
 {
     /// <inheritdoc />
-    public async Task<Result<WeatherForecastDto, RequestError>> Handle(
+    public async ValueTask<Result<WeatherForecastDto, RequestError>> Handle(
         GetWeatherForecastByIdQuery request,
         CancellationToken cancellationToken)
     {
@@ -58,7 +58,7 @@ public sealed class CreateWeatherForecastCommandHandler(IWeatherForecastReposito
     : IRequestHandler<CreateWeatherForecastCommand, WeatherForecastDto>
 {
     /// <inheritdoc />
-    public async Task<Result<WeatherForecastDto, RequestError>> Handle(
+    public async ValueTask<Result<WeatherForecastDto, RequestError>> Handle(
         CreateWeatherForecastCommand request,
         CancellationToken cancellationToken)
     {
@@ -77,7 +77,7 @@ public sealed class UpdateWeatherForecastCommandHandler(IWeatherForecastReposito
     : IRequestHandler<UpdateWeatherForecastCommand, WeatherForecastDto>
 {
     /// <inheritdoc />
-    public async Task<Result<WeatherForecastDto, RequestError>> Handle(
+    public async ValueTask<Result<WeatherForecastDto, RequestError>> Handle(
         UpdateWeatherForecastCommand request,
         CancellationToken cancellationToken)
     {
@@ -96,7 +96,7 @@ public sealed class DeleteWeatherForecastCommandHandler(IWeatherForecastReposito
     : IRequestHandler<DeleteWeatherForecastCommand, Unit>
 {
     /// <inheritdoc />
-    public async Task<Result<Unit, RequestError>> Handle(
+    public async ValueTask<Result<Unit, RequestError>> Handle(
         DeleteWeatherForecastCommand request,
         CancellationToken cancellationToken)
     {

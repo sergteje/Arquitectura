@@ -14,19 +14,20 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <typeparam name="TResponse">The success payload type.</typeparam>
 /// <param name="cache">The distributed cache.</param>
 /// <param name="logger">The logger.</param>
+[ResulTus.Mediator.PipelineBehavior(40)]
 public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     IDistributedCacheService cache,
     ILogger<CacheInvalidationBehavior<TRequest, TResponse>> logger)
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : notnull
+    where TRequest : IRequest<TResponse>
 {
     /// <inheritdoc />
-    public async Task<Result<TResponse, RequestError>> Handle(
+    public async ValueTask<Result<TResponse, RequestError>> Handle(
         TRequest request,
-        RequestHandlerDelegate<TResponse> next,
+        ResulTus.Mediator.RequestHandlerDelegate<TRequest, Result<TResponse, RequestError>> next,
         CancellationToken cancellationToken)
     {
-        var response = await next(cancellationToken);
+        var response = await next(request, cancellationToken);
 
         if (request is not ICacheInvalidatingRequest invalidatingRequest || response.IsFailure)
         {

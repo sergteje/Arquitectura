@@ -7,7 +7,7 @@
 ### Backend
 - .NET 11 (ASP.NET Core Minimal API) + Aspire for local orchestration
 - Modular monolith: `Auth`, `Weather`, `DataTable` modules over shared `BuildingBlocks`
-- First-party lightweight mediator (commands, queries, pipeline behaviors)
+- ResulTus.Mediator 1.8.0 (source-generated mediator: commands, queries, pipeline behaviors)
 - [ResulTus 1.7.0](https://www.nuget.org/packages/ResulTus) result pattern
 - Dapper + SQL Server (stored procedures)
 - JWT bearer authentication with PBKDF2 password hashing
@@ -123,7 +123,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES
 ## Architecture Notes
 
 - **Modular monolith**: one deployable, modules with hard boundaries and their own persistence.
-- **CQRS via a first-party mediator**: commands and queries, pipeline behaviors for logging, validation, resilience and cache invalidation.
+- **CQRS via ResulTus.Mediator**: source-generated commands and queries, with pipeline behaviors for logging, validation, resilience and cache invalidation.
 - **Persistence**: Dapper over stored procedures; modules own their SQL.
 - **Results**: `ResulTus` `Result`/`Result<T>` with a typed `Error`; the HTTP mapping is RFC 9457 ProblemDetails (`detail`, `code`, validation `errors`).
 - **Caching**: explicit read-through (`QueryCachingExtensions.GetOrSetAsync`) instead of a behavior, because `Result<T>` is not serializable.
