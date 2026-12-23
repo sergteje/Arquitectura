@@ -52,8 +52,8 @@ full backend tests and frontend CI (test/lint/build).
 | ID | Spec | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | S1-S4 (slice 1: Logging/Validation/Testing bump, behaviors, tests, docs) | inline | done | `9e8cf54` |
-| T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | done | slice 2 commit on `feat/resultus-adoption-aspnetcore` |
-| T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | pending | - |
+| T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | done | `7f97394` |
+| T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | done | slice 3 commit on `feat/resultus-adoption-diagnostics` |
 | T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | pending | - |
 | T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | pending | - |
 | T6 | S1 slice 6 (SourceGenerators/Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0) | inline | pending | - |
@@ -99,3 +99,13 @@ slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0
   `RequestError` validation problem helper and preserved legacy failure mapping; updated ROADMAP.
 - Checks: Release build 0 warnings/0 errors; backend 485/485; frontend 80/80, lint clean, build OK.
 - Risk: none (HTTP mapping delegates to the published package; existing status/problem details pinned).
+
+### L4 - slice 3 Diagnostics implementation and verification (2026-12-23)
+
+- Bumped `ResulTus.Diagnostics` to 1.9.0.
+- `DiagnosticsBehavior` now calls typed `MeasureValueTaskAsync` with a per-closed-request
+  `ResultDiagnosticsOptions` carrying `ActivityKind.Internal` and the `mediator.request` tag; it
+  returns `timed.Result` and removes the manual `Activity`/`Stopwatch`/`ResultMetrics.Record` wiring.
+- Added `DiagnosticsBehaviorTests` for the success and failure span tags; updated ROADMAP.
+- Checks: Release build 0 warnings/0 errors; backend 487/487; frontend 80/80, lint clean, build OK.
+- Risk: none (telemetry behavior delegated to the package with tag parity pinned by tests).
