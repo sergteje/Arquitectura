@@ -1,9 +1,16 @@
 using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.Behaviors;
+using BuildingBlocks.Infrastructure.DependencyInjection;
 using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using ResulTus;
+using ResulTus.Resilience;
+using ResulTus.Resilience.DependencyInjection;
+using ResulTus.Testing;
 using Xunit;
 
 namespace Arquitectura.Tests.Mediator;
@@ -16,7 +23,29 @@ public class ResilienceBehaviorTests
 {
     private sealed record ProbeRequest : IRequest<string>, IResilientRequest;
 
+    private sealed record OtherProbeRequest : IRequest<string>, IResilientRequest;
+
     private sealed record NonIdempotentRequest : IRequest<string>;
+
+    private static ServiceProvider CreateProvider(string? retryMaxAttempts = null)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Resilience:Mediator:RetryBaseDelay"] = "00:00:00.001"
+        };
+        if (retryMaxAttempts is not null)
+        {
+            values["Resilience:Mediator:RetryMaxAttempts"] = retryMaxAttempts;
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(values)
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddMediatorResilience(configuration);
+        return services.BuildServiceProvider();
+    }
 
     /// <summary>
     /// Runs the behavior until the delegate succeeds at <paramref name="succeedAt"/> or the policy gives
@@ -29,8 +58,10 @@ public class ResilienceBehaviorTests
         where TRequest : IRequest<string>
     {
         var calls = 0;
+        using var provider = CreateProvider();
         var behavior = new ResilienceBehavior<TRequest, string>(
-            NullLogger<ResilienceBehavior<TRequest, string>>.Instance);
+            NullLogger<ResilienceBehavior<TRequest, string>>.Instance,
+            provider);
 
         var result = await behavior.Handle(
             request,
@@ -113,6 +144,82 @@ public class ResilienceBehaviorTests
         var calls = await CallsAsync(new NonIdempotentRequest(), CommonErrors.DatabaseUnavailable());
 
         calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ConfiguredMaxAttempts_ControlsRetries()
+    {
+        using var provider = CreateProvider(retryMaxAttempts: "2");
+        var behavior = new ResilienceBehavior<ProbeRequest, string>(
+            NullLogger<ResilienceBehavior<ProbeRequest, string>>.Instance,
+            provider);
+        var calls = 0;
+
+        var result = await behavior.Handle(
+            new ProbeRequest(),
+            (_, _) =>
+            {
+                calls++;
+                return ValueTask.FromResult(Result<string, RequestError>.Failure(
+                    RequestError.From(CommonErrors.DatabaseUnavailable())));
+            },
+            TestContext.Current.CancellationToken);
+
+        calls.Should().Be(2);
+        result.ShouldFail().Error.Code.Should().Be("DATABASE_UNAVAILABLE");
+    }
+
+    [Fact]
+    public async Task KeyedRequestPolicy_IsUsedInsteadOfTheDefaultFallback()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Resilience:Mediator:RetryBaseDelay"] = "00:00:00.001"
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddMediatorResilience(configuration);
+        services.AddResiliencePolicy<ProbeRequest>(new ResilienceOptions
+        {
+            RetryMaxAttempts = 1,
+            RetryBaseDelay = TimeSpan.FromMilliseconds(1)
+        });
+        using var provider = services.BuildServiceProvider();
+        var failing = Result<string, RequestError>.Failure(
+            RequestError.From(CommonErrors.DatabaseUnavailable()));
+
+        var keyedCalls = 0;
+        var keyedBehavior = new ResilienceBehavior<ProbeRequest, string>(
+            NullLogger<ResilienceBehavior<ProbeRequest, string>>.Instance,
+            provider);
+        var keyedResult = await keyedBehavior.Handle(
+            new ProbeRequest(),
+            (_, _) =>
+            {
+                keyedCalls++;
+                return ValueTask.FromResult(failing);
+            },
+            TestContext.Current.CancellationToken);
+
+        var defaultCalls = 0;
+        var defaultBehavior = new ResilienceBehavior<OtherProbeRequest, string>(
+            NullLogger<ResilienceBehavior<OtherProbeRequest, string>>.Instance,
+            provider);
+        var defaultResult = await defaultBehavior.Handle(
+            new OtherProbeRequest(),
+            (_, _) =>
+            {
+                defaultCalls++;
+                return ValueTask.FromResult(failing);
+            },
+            TestContext.Current.CancellationToken);
+
+        keyedResult.ShouldFail();
+        defaultResult.ShouldFail();
+        keyedCalls.Should().Be(1);
+        defaultCalls.Should().Be(3);
     }
 
     private static Error ErrorFor(string code) => code switch

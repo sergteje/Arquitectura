@@ -1,5 +1,5 @@
 using BuildingBlocks.Abstractions.Mediator;
-using BuildingBlocks.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ResulTus;
 using ResulTus.Resilience;
@@ -28,9 +28,6 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
-    private const int MaxAttempts = 3;
-    private static readonly TimeSpan BaseDelay = TimeSpan.FromMilliseconds(400);
-
     private readonly ILogger<ResilienceBehavior<TRequest, TResponse>> _logger;
     private readonly ResiliencePolicy _policy;
 
@@ -38,14 +35,14 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
     /// Initializes a new instance of the <see cref="ResilienceBehavior{TRequest,TResponse}"/> class.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    public ResilienceBehavior(ILogger<ResilienceBehavior<TRequest, TResponse>> logger)
+    /// <param name="serviceProvider">The service provider holding the request-scoped policies.</param>
+    public ResilienceBehavior(
+        ILogger<ResilienceBehavior<TRequest, TResponse>> logger,
+        IServiceProvider serviceProvider)
     {
         _logger = logger;
-
-        _policy = new ResiliencePolicyBuilder()
-            .Retry(maxAttempts: MaxAttempts, baseDelay: BaseDelay, backoffFactor: 2)
-            .WithTransientClassifier(error => IsTransient(RequestError.From(error)))
-            .Build();
+        _policy = serviceProvider.GetKeyedService<ResiliencePolicy>(typeof(TRequest))
+            ?? serviceProvider.GetRequiredService<ResiliencePolicy>();
     }
 
     /// <inheritdoc />
@@ -59,45 +56,27 @@ public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<
             return await next(request, cancellationToken);
         }
 
-        var attempt = 0;
         var result = await _policy.ExecuteAsync<TResponse, RequestError>(
-            async attemptToken =>
-            {
-                attempt++;
-                if (attempt > 1)
-                {
-                    _logger.LogWarning(
-                        "Retry {RetryCount} for {RequestName} after a transient failure",
-                        attempt - 1,
-                        typeof(TRequest).Name);
-                }
-
-                return await next(request, attemptToken);
-            },
+            async attemptToken => await next(request, attemptToken),
             policyErrorFactory: RequestError.From,
-            isRetryable: error => IsTransient(error),
+            isRetryable: error => MediatorResiliencePolicy.IsTransient(error),
             cancellationToken: cancellationToken);
 
         if (IsTransient(result))
         {
             _logger.LogError(
-                "Retries exhausted for {RequestName} after {MaxAttempts} attempts due to {ErrorCode}",
+                "Retries exhausted for {RequestName} due to {ErrorCode}",
                 typeof(TRequest).Name,
-                MaxAttempts,
                 Describe(result));
         }
 
         return result;
     }
 
-    private static bool IsTransient(RequestError requestError) =>
-        requestError.Error.Type is ErrorType.Failure or ErrorType.Timeout or ErrorType.Unexpected
-        && !SqlErrorClassification.IsPermanent(requestError.Error);
-
     private static bool IsTransient(Result<TResponse, RequestError> result) =>
         result.TryGetError(out var requestError)
         && requestError is not null
-        && IsTransient(requestError);
+        && MediatorResiliencePolicy.IsTransient(requestError);
 
     private static string Describe(Result<TResponse, RequestError> result) =>
         result.TryGetError(out var requestError) && requestError is not null

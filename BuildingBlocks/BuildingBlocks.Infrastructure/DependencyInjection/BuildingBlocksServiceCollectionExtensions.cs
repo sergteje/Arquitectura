@@ -58,6 +58,7 @@ public static class BuildingBlocksServiceCollectionExtensions
         services.TryAddSingleton<IBackgroundJobQueue, UnavailableBackgroundJobQueue>();
         services.TryAddSingleton<IRecurringJobScheduler, UnavailableRecurringJobScheduler>();
 
+        services.AddMediatorResilience(configuration);
         services.AddMediator();
 
         return services;
