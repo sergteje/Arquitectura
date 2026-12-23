@@ -134,24 +134,17 @@ remains the only Host-level Hangfire surface.
 **Context.** All ResulTus packages needed by Arquitectura are now published. Adoption runs in ordered
 slices tracked in `odd/tasks/resultus-adoption.md`: slice 1 adopted `ResulTus.Logging` 1.8.0,
 `ResulTus.Validation.FluentValidation` 1.8.0 and `ResulTus.Testing` 1.8.0; slice 2 adopted
-`ResulTus.AspNetCore` 1.9.0 (typed HTTP projections, validation-aware success shapes, value-driven
-`Created` location and `ValidationErrors` problem helper); slice 3 adopted `ResulTus.Diagnostics`
-1.9.0 (`DiagnosticsBehavior` uses typed `MeasureValueTaskAsync` with custom activity options/tags).
-`ResulTus.Mediator` and `SourceGenerators` have been on 1.8.0 since PR #29. Remaining slices adopt
-Resilience/DI 1.0.0, Mapper 1.0.0 (removing Mapster), SourceGenerators/Analyzers 1.8.0 and
-Mediator.SourceGenerators 1.9.0. Contracts 0.2.0 remains standalone (no Arquitectura dependency;
-FluentValidation stays).
-
-**Priority 1 - remove existing workarounds in Arquitectura**
-
-- **`ResulTus.Resilience` + `.DependencyInjection`**: `OnRetry` hook/metadata, options/config binding
-  and a stable `1.x`; adopt a named policy in `ResilienceBehavior` and remove the hardcoded
-  `MaxAttempts`/`BaseDelay`.
+`ResulTus.AspNetCore` 1.9.0; slice 3 adopted `ResulTus.Diagnostics` 1.9.0; slice 4 adopted
+`ResulTus.Resilience` / `.DependencyInjection` 1.0.0 (`Resilience:Mediator` options, per-request policies
+for the Weather queries, typed `OnRetry` logging and no hardcoded retry constants). `ResulTus.Mediator`
+and `SourceGenerators` have been on 1.8.0 since PR #29. Remaining slices adopt Mapper 1.0.0 (removing
+Mapster), SourceGenerators/Analyzers 1.8.0 and Mediator.SourceGenerators 1.9.0. Contracts 0.2.0 remains
+standalone (no Arquitectura dependency; FluentValidation stays).
 
 **Priority 2 - dogfooding replacements**
 
 - **`ResulTus.Mapper` `1.0` + benchmarks**: replace Mapster's two `Adapt<WeatherForecastDto>()` calls
-  with a generated mapper and remove Mapster once the package is stable.
+  with a generated mapper and remove Mapster (package 1.0.0 is published).
 - **`ResulTus.Serialization`**: evaluate only for a real payload (jobs/cache/outbound). Needs
   `RequestError`/`ValidationErrors` round-trip tests and an AOT/`JsonSerializerOptions` registration
   helper; caching failures stays out of scope.

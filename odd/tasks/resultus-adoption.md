@@ -53,8 +53,8 @@ full backend tests and frontend CI (test/lint/build).
 | --- | --- | --- | --- | --- |
 | T1 | S1-S4 (slice 1: Logging/Validation/Testing bump, behaviors, tests, docs) | inline | done | `9e8cf54` |
 | T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | done | `7f97394` |
-| T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | done | slice 3 commit on `feat/resultus-adoption-diagnostics` |
-| T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | pending | - |
+| T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | done | `58e2f32` |
+| T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | done | slice 4 commit on `feat/resultus-adoption-resilience` |
 | T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | pending | - |
 | T6 | S1 slice 6 (SourceGenerators/Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0) | inline | pending | - |
 
@@ -109,3 +109,19 @@ slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0
 - Added `DiagnosticsBehaviorTests` for the success and failure span tags; updated ROADMAP.
 - Checks: Release build 0 warnings/0 errors; backend 487/487; frontend 80/80, lint clean, build OK.
 - Risk: none (telemetry behavior delegated to the package with tag parity pinned by tests).
+
+### L5 - slice 4 Resilience implementation and verification (2026-12-23)
+
+- Bumped `ResulTus.Resilience` and added `ResulTus.Resilience.DependencyInjection` at 1.0.0; added the
+  package reference to `BuildingBlocks.Infrastructure`.
+- Added `MediatorResiliencePolicy` (configuration section `Resilience:Mediator` bound to
+  `ResilienceOptions` with 3 attempts / 400 ms / factor 2 defaults, shared transient classifier and
+  typed `OnRetry<RequestError>` warning log), `AddMediatorResilience` default registration and
+  `AddMediatorResilience<TRequest>` keyed registration.
+- `ResilienceBehavior` resolves the keyed policy for its request type with the default fallback,
+  removes hardcoded retry constants and the manual attempt counter, and keeps exhaustion logging.
+  Weather registers keyed policies for `GetWeatherForecastQuery` and `GetWeatherForecastByIdQuery`.
+- Added `Resilience:Mediator` defaults to `appsettings.json`; updated ROADMAP and feature tracking.
+- Checks: Release build 0 warnings/0 errors; backend 489/489; frontend 80/80, lint clean, build OK.
+- Risk: medium before tests (retry/config/circuit path); covered by existing behavior tests plus
+  configured-attempts and keyed-policy tests.

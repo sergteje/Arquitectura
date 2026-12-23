@@ -1,4 +1,5 @@
 using FluentValidation;
+using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.Weather.Contracts;
@@ -29,6 +30,8 @@ public static class WeatherModuleExtensions
         services.AddValidatorsFromAssembly(moduleAssembly);
 
         services.AddScoped<IWeatherForecastRepository, WeatherForecastRepository>();
+        services.AddMediatorResilience<GetWeatherForecastQuery>(configuration);
+        services.AddMediatorResilience<GetWeatherForecastByIdQuery>(configuration);
 
         return services;
     }
