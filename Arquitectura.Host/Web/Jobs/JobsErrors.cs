@@ -19,7 +19,7 @@ public static partial class JobsErrors
     /// <summary>No recurring job matches the identifier.</summary>
     /// <param name="id">The recurring job identifier.</param>
     /// <returns>A not-found error.</returns>
-    [ErrorFactory("JOB_NOT_FOUND", ErrorType.NotFound, "Recurring job '{id}' was not found.")]
+    [ErrorFactory("RECURRING_JOB_NOT_FOUND", ErrorType.NotFound, "Recurring job '{id}' was not found.")]
     public static partial Error RecurringJobNotFound(string id);
 
     /// <summary>No Hangfire job matches the identifier.</summary>

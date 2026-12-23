@@ -11,3 +11,8 @@ dotnet_diagnostic.RESULT005.severity = error
 dotnet_diagnostic.RESULT006.severity = error
 dotnet_diagnostic.RESULT007.severity = error
 dotnet_diagnostic.RESULT008.severity = error
+dotnet_diagnostic.RESULT009.severity = warning
+
+[Arquitectura.Tests/**.cs]
+# Tests intentionally construct arbitrary Error values for HTTP mapping and failure classification.
+dotnet_diagnostic.RESULT009.severity = none

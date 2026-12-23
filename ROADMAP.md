@@ -131,15 +131,13 @@ remains the only Host-level Hangfire surface.
 
 ## ResulTus package follow-ups (waiting on package releases, noted 2026-12-22)
 
-**Context.** All ResulTus packages needed by Arquitectura are now published. Adoption runs in ordered
-slices tracked in `odd/tasks/resultus-adoption.md`: slice 1 adopted `ResulTus.Logging` 1.8.0,
-`ResulTus.Validation.FluentValidation` 1.8.0 and `ResulTus.Testing` 1.8.0; slice 2 adopted
-`ResulTus.AspNetCore` 1.9.0; slice 3 adopted `ResulTus.Diagnostics` 1.9.0; slice 4 adopted
-`ResulTus.Resilience` / `.DependencyInjection` 1.0.0; slice 5 adopted `ResulTus.Mapper` /
-`.SourceGenerators` 1.0.0 and removed Mapster. `ResulTus.Mediator` and `SourceGenerators` have been
-on 1.8.0 since PR #29. Remaining slice adopts SourceGenerators/Analyzers 1.8.0 and
-Mediator.SourceGenerators 1.9.0. Contracts 0.2.0 remains standalone (no Arquitectura dependency;
-FluentValidation stays).
+**Context.** All ResulTus packages needed by Arquitectura are now published and adopted in ordered
+slices tracked in `odd/tasks/resultus-adoption.md`: slices 1-4 adopted Logging/Validation/Testing 1.8.0,
+AspNetCore 1.9.0, Diagnostics 1.9.0 and Resilience/DI 1.0.0; slice 5 adopted Mapper 1.0.0 and removed
+Mapster; slice 6 adopted SourceGenerators/Analyzers 1.8.0 and Mediator.SourceGenerators 1.9.0 (duplicate
+error codes split to `USER_NOT_FOUND_BY_ID` and `RECURRING_JOB_NOT_FOUND`, `RESULT009` enforced in
+production and suppressed for tests that intentionally build arbitrary errors). Contracts 0.2.0 remains
+standalone (no Arquitectura dependency; FluentValidation stays).
 
 **Priority 2 - dogfooding replacements**
 
@@ -149,11 +147,6 @@ FluentValidation stays).
 - **`ResulTus.Contracts` / `.Contracts.Mediator`**: 0.2.0 adds async rules, DI-injected rules and a
   generic typed-result failure bridge; adopt only for standalone/new contracts (Arquitectura keeps
   FluentValidation; no full parity).
-- **`ResulTus.SourceGenerators` / `ResulTus.Analyzers`**: validate `[ResultErrors]` placeholders and
-  duplicate codes, generate code constants, and add an analyzer against inline `Error.X` outside
-  generated factories.
-- **`ResulTus.Mediator.SourceGenerators`**: constraint-aware closure — skip or report a behavior whose
-  generic constraint fails for a matching handler instead of failing inside generated code.
 
 **Priority 3 - only when a real use appears**
 

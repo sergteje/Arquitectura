@@ -55,8 +55,8 @@ full backend tests and frontend CI (test/lint/build).
 | T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | done | `7f97394` |
 | T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | done | `58e2f32` |
 | T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | done | `6057309` |
-| T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | done | slice 5 commit on `feat/resultus-adoption-mapper` |
-| T6 | S1 slice 6 (SourceGenerators/Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0) | inline | pending | - |
+| T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | done | `e506799` |
+| T6 | S1 slice 6 (SourceGenerators/Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0) | inline | done | slice 6 commit on `feat/resultus-adoption-generators-analyzers` |
 
 ## Log
 
@@ -136,3 +136,16 @@ slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0
 - Updated ROADMAP/feature tracking and README wording.
 - Checks: Release build 0 warnings/0 errors; backend 490/490; frontend 80/80, lint clean, build OK.
 - Risk: none (compile-time mapping replaces two Mapster calls; create/update tests pin behavior).
+
+### L7 - slice 6 generators/analyzers implementation and verification (2026-12-23)
+
+- Bumped `ResulTus.SourceGenerators` and `ResulTus.Analyzers` to 1.8.0 and
+  `ResulTus.Mediator.SourceGenerators` to 1.9.0.
+- Resolved `RESULTGEN003` duplicate error codes by splitting `USER_NOT_FOUND` into
+  `USER_NOT_FOUND_BY_ID` (Auth) and `RECURRING_JOB_NOT_FOUND` (Jobs), updating the Jobs tests that
+  asserted the recurring-job code.
+- Enabled `RESULT009` only in production code via `.editorconfig`; suppressed it in the test project
+  where tests intentionally construct arbitrary `Error` values for HTTP mapping/classification. Build
+  remains warning-free; constraint-aware mediator closure compiles and the full suite passes.
+- Checks: Release build 0 warnings/0 errors; backend 490/490; frontend 80/80, lint clean, build OK.
+- Risk: none (generator/analyzer adoption; duplicate-code taxonomy made distinct).
