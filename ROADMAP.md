@@ -131,16 +131,17 @@ remains the only Host-level Hangfire surface.
 
 ## ResulTus package follow-ups (waiting on package releases, noted 2026-12-22)
 
-**Context.** Arquitectura is on `ResulTus.Mediator` / `SourceGenerators` `1.8.0` after PR #29.
-Another agent is preparing the rest of the ResulTus packages; adopt these in Arquitectura once the
-corresponding package versions are published. Do not start a slice until its package version ships;
-check the package changelog/version on NuGet first.
+**Context.** All ResulTus packages needed by Arquitectura are now published. Adoption runs in ordered
+slices tracked in `odd/tasks/resultus-adoption.md`: slice 1 adopted `ResulTus.Logging` 1.8.0
+(`LoggingBehavior` uses the typed `LogAll` overload) and `ResulTus.Validation.FluentValidation` 1.8.0
+(`ValidationBehavior` uses `ValidateAllValueTaskAsync`), with `ResulTus.Testing` 1.8.0; `ResulTus.Mediator`
+and `SourceGenerators` have been on 1.8.0 since PR #29. Remaining slices adopt AspNetCore 1.9.0,
+Diagnostics 1.9.0, Resilience/DI 1.0.0, Mapper 1.0.0 (removing Mapster), SourceGenerators/Analyzers
+1.8.0 and Mediator.SourceGenerators 1.9.0. Contracts 0.2.0 remains standalone (no Arquitectura
+dependency; FluentValidation stays).
 
 **Priority 1 - remove existing workarounds in Arquitectura**
 
-- **`ResulTus.Logging`**: typed `Result<TSuccess, TError>` overloads with a `Func<TError, Error>`
-  selector and `ValueTask` async overloads; then `LoggingBehavior` logs directly instead of
-  projecting `Result.Failure(error)`.
 - **`ResulTus.Diagnostics`**: typed `Measure`/`MeasureAsync` plus `ValueTask` overloads with an error
   projector and a metrics API that does not need an `Error`; then `DiagnosticsBehavior` uses the
   package instead of manual `Activity`/`Stopwatch`/`ResultMetrics.Record`.
@@ -158,9 +159,9 @@ check the package changelog/version on NuGet first.
 - **`ResulTus.Serialization`**: evaluate only for a real payload (jobs/cache/outbound). Needs
   `RequestError`/`ValidationErrors` round-trip tests and an AOT/`JsonSerializerOptions` registration
   helper; caching failures stays out of scope.
-- **`ResulTus.Contracts` / `.Contracts.Mediator`**: needs async rules, DI-injected rules,
-  localization/parity with FluentValidation and a `RequestError` bridge (`CommonErrors.ValidationError`
-  + `ValidationErrors`) before replacing FluentValidation.
+- **`ResulTus.Contracts` / `.Contracts.Mediator`**: 0.2.0 adds async rules, DI-injected rules and a
+  generic typed-result failure bridge; adopt only for standalone/new contracts (Arquitectura keeps
+  FluentValidation; no full parity).
 - **`ResulTus.SourceGenerators` / `ResulTus.Analyzers`**: validate `[ResultErrors]` placeholders and
   duplicate codes, generate code constants, and add an analyzer against inline `Error.X` outside
   generated factories.
