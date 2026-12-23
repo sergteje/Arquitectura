@@ -1,0 +1,85 @@
+# ResulTus adoption slices
+
+Objective: adopt the published ResulTus packages in Arquitectura slice by slice, removing the
+workarounds each package replaces.
+Branch: feat/resultus-adoption-logging-validation (slice 1; later slices get their own branches/PRs)
+Delivery strategy: ask-on-risk
+Test runner: `dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release`; frontend `npm run test:run` in `Arquitectura.Client`
+
+## Specs
+
+### S1 - Ordered adoption plan
+
+User request (verbatim): "Vamos en orden. GO"
+
+Approved order (one PR per slice, each bumping only its packages and updating docs/tests):
+1. Logging 1.8.0 + Validation.FluentValidation 1.8.0 + Testing 1.8.0 (this slice).
+2. AspNetCore 1.9.0.
+3. Diagnostics 1.9.0.
+4. Resilience 1.0.0 + Resilience.DependencyInjection 1.0.0.
+5. Mapper 1.0.0 + Mapper.SourceGenerators 1.0.0 (remove Mapster).
+6. SourceGenerators 1.8.0 + Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0.
+
+Contracts 0.2.0 is not added as an Arquitectura dependency in this pass (decision: keep FluentValidation;
+Contracts stays available for standalone/new code). P3 packages stay out until real use.
+Each slice updates central package versions, removes the corresponding workaround, runs Release build,
+full backend tests and frontend CI (test/lint/build).
+
+### S2 - Logging behavior uses typed logging overloads
+
+- `Directory.Packages.props`: `ResulTus.Logging` 1.8.0.
+- `LoggingBehavior` logs the typed `Result<TResponse, RequestError>` failure directly through
+  `LogAll(logger, requestError => requestError.Error, levelSelector)`; no `Result.Failure(...)`
+  projection. Success debug line, cancellation/exception logs and failure alert enqueueing stay
+  unchanged.
+
+### S3 - Validation behavior aggregates through the package
+
+- `Directory.Packages.props`: `ResulTus.Validation.FluentValidation` 1.8.0, `ResulTus.Testing` 1.8.0.
+- `ValidationBehavior` calls `request.ValidateAllValueTaskAsync(validators, cancellationToken)` instead
+  of iterating validators manually; failure log (field names only), `RequestError` with
+  `CommonErrors.ValidationError()` and `ValidationErrors` stay unchanged.
+
+### S4 - Tests and docs
+
+- Tests cover typed logging behavior and multi-validator aggregation/order without changing existing
+  outcomes.
+- `ROADMAP.md` records slice 1 delivered and keeps the remaining slices; this document records commands
+  and evidence.
+
+## Tasks
+
+| ID | Spec | Route | Status | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S1-S4 (slice 1: Logging/Validation/Testing bump, behaviors, tests, docs) | inline | done | slice 1 commit on `feat/resultus-adoption-logging-validation` |
+| T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | pending | - |
+| T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | pending | - |
+| T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | pending | - |
+| T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | pending | - |
+| T6 | S1 slice 6 (SourceGenerators/Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0) | inline | pending | - |
+
+## Log
+
+### L1 - user request (2026-12-23)
+
+> Vamos en orden. GO
+
+Context: after the owner published all ResulTus packages needed by Arquitectura and approved the
+slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0 + Testing 1.8.0.
+
+### L2 - slice 1 implementation and verification (2026-12-23)
+
+- Bumped `ResulTus.Logging`, `ResulTus.Validation.FluentValidation` and `ResulTus.Testing` to 1.8.0;
+  left every other package on its current version for its own slice.
+- `LoggingBehavior` calls typed `response.LogAll(logger, static requestError => requestError.Error, levelSelector)`
+  instead of projecting `Result.Failure`; success debug line, cancellation/exception logs and failure
+  alert enqueueing are unchanged.
+- `ValidationBehavior` replaces the manual validator loop with
+  `request.ValidateAllValueTaskAsync(validators, cancellationToken)`; field-only rejection log,
+  `VALIDATION_ERROR` `RequestError` and `ValidationErrors` payload are unchanged.
+- Added tests for typed error logging and for multi-validator aggregation plus async validator
+  execution. Updated `ROADMAP.md` follow-up context/Contracts decision and `ARCHITECTURE.md` logging
+  wording.
+- Checks: `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings/0 errors; backend 480/480;
+  frontend 80/80, `npm run lint` clean, `npm run build` OK.
+- Risk: none (package bump and behavior-preserving adoption; mediator log/validation contract tests).

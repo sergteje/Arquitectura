@@ -1,4 +1,5 @@
 using Arquitectura.Host.Web.Notifications;
+using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Mediator;
@@ -10,6 +11,7 @@ using Hangfire;
 using Hangfire.Common;
 using Hangfire.States;
 using Hangfire.Storage;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -360,6 +362,24 @@ public class LoggingBehaviorAlertTests
         queue.Alerts[0].Code.Should().Be("DATABASE_UNAVAILABLE");
         queue.Alerts[0].Type.Should().Be(ErrorType.Unexpected);
         queue.Alerts[0].Source.Should().Be(nameof(TestRequest));
+    }
+
+    [Fact]
+    public async Task ActionableFailure_LogsAtErrorThroughTypedOverload()
+    {
+        var queue = new CapturingQueue();
+        var logger = new RecordingLogger<LoggingBehavior<TestRequest, string>>();
+        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue);
+        var failure = Result<string, RequestError>.Failure(
+            RequestError.From(CommonErrors.DatabaseUnavailable()));
+
+        _ = await behavior.Handle(
+            new TestRequest(),
+            (_, _) => ValueTask.FromResult(failure),
+            TestContext.Current.CancellationToken);
+
+        logger.Entries.Should().Contain(entry =>
+            entry.Level == LogLevel.Error && entry.Exception == null);
     }
 
     [Fact]

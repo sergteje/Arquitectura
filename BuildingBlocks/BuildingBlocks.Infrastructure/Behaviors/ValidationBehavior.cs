@@ -39,30 +39,21 @@ public sealed class ValidationBehavior<TRequest, TResponse>(
             return await next(request, cancellationToken);
         }
 
-        var issues = new List<ValidationIssue>();
-
-        foreach (var validator in validators)
-        {
-            var (isSuccess, _, errors) = await request.ValidateAsync(validator, cancellationToken);
-
-            if (!isSuccess && errors is not null)
-            {
-                issues.AddRange(errors.Issues);
-            }
-        }
-
-        if (issues.Count > 0)
+        var validation = await request.ValidateAllValueTaskAsync(validators, cancellationToken);
+        if (validation.TryGetError(out var validationErrors)
+            && validationErrors is not null
+            && validationErrors.Issues.Count > 0)
         {
             // Field names only: a rejected value is user input and must never reach the log.
             logger.LogInformation(
                 "Validation rejected {RequestName} with {ValidationErrorCount} field errors: {ValidationFields}",
                 typeof(TRequest).Name,
-                issues.Count,
-                string.Join(", ", issues.Select(issue => issue.Field).Distinct()));
+                validationErrors.Issues.Count,
+                string.Join(", ", validationErrors.Issues.Select(issue => issue.Field).Distinct()));
 
             return Result<TResponse, RequestError>.Failure(new RequestError(
                 CommonErrors.ValidationError(),
-                new ValidationErrors(issues)));
+                validationErrors));
         }
 
         return await next(request, cancellationToken);

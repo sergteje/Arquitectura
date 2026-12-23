@@ -100,7 +100,7 @@ The result pipeline dogfoods the whole ResulTus suite: `Extensions` (`Ensure`), 
 (ProblemDetails), `Validation` + `Validation.FluentValidation` (structured field errors),
 `SourceGenerators` (`[ResultErrors]` factories), `Mediator` + `Mediator.SourceGenerators`
 (reflection-free dispatcher with wrapped-response behaviors generated in `Arquitectura.Host`),
-`Logging` (pipeline behavior through `IResultOutcome`), `Diagnostics` (spans and result metrics),
+`Logging` (pipeline behavior through typed `LogAll`), `Diagnostics` (spans and result metrics),
 `Resilience` (result-aware retry policy in `ResilienceBehavior`), `Testing` (assertions) and
 `Analyzers` (build-time checks).
 

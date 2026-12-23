@@ -44,14 +44,12 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
 
             if (response.TryGetError(out var requestError) && requestError is not null)
             {
-                // ResulTus.Logging covers the non-generic tier, so the domain error is projected
-                // into a Result just for the outcome line. The validation payload stays in the
-                // original result and is reported by ValidationBehavior, which owns it.
-                var outcome = Result.Failure(requestError.Error);
-
-                _ = outcome.LogAll(
+                // ResulTus.Logging 1.8.0 logs the typed mediator tier directly; the validation
+                // payload stays in the original result and is reported by ValidationBehavior.
+                _ = response.LogAll(
                     logger,
-                    error => error.Type is ErrorType.Unauthorized
+                    static requestError => requestError.Error,
+                    static error => error.Type is ErrorType.Unauthorized
                         or ErrorType.Forbidden
                         or ErrorType.NotFound
                         or ErrorType.Validation
