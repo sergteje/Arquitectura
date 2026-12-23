@@ -54,8 +54,8 @@ full backend tests and frontend CI (test/lint/build).
 | T1 | S1-S4 (slice 1: Logging/Validation/Testing bump, behaviors, tests, docs) | inline | done | `9e8cf54` |
 | T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | done | `7f97394` |
 | T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | done | `58e2f32` |
-| T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | done | slice 4 commit on `feat/resultus-adoption-resilience` |
-| T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | pending | - |
+| T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | done | `6057309` |
+| T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | done | slice 5 commit on `feat/resultus-adoption-mapper` |
 | T6 | S1 slice 6 (SourceGenerators/Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0) | inline | pending | - |
 
 ## Log
@@ -125,3 +125,14 @@ slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0
 - Checks: Release build 0 warnings/0 errors; backend 489/489; frontend 80/80, lint clean, build OK.
 - Risk: medium before tests (retry/config/circuit path); covered by existing behavior tests plus
   configured-attempts and keyed-policy tests.
+
+### L6 - slice 5 Mapper implementation and verification (2026-12-23)
+
+- Added `ResulTus.Mapper` and `ResulTus.Mapper.SourceGenerators` 1.0.0 to central packages and the
+  Weather module; removed `Mapster` from central packages, the Weather csproj, handlers and README.
+- Added generated `WeatherForecastMapper` (`ToDto(CreateWeatherForecastRequest)`) with `Id` ignored
+  (the read-only computed `TemperatureF` is not mapped by the generator); create/update handlers use
+  `WeatherForecastMapper.Instance` and keep their identity assignment. Added mapper unit test.
+- Updated ROADMAP/feature tracking and README wording.
+- Checks: Release build 0 warnings/0 errors; backend 490/490; frontend 80/80, lint clean, build OK.
+- Risk: none (compile-time mapping replaces two Mapster calls; create/update tests pin behavior).

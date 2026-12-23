@@ -12,7 +12,7 @@
 - Dapper + SQL Server (stored procedures)
 - JWT bearer authentication with PBKDF2 password hashing
 - Redis distributed cache
-- ResulTus resilience, FluentValidation, Mapster
+- ResulTus resilience, FluentValidation, Mapper
 - Hangfire background jobs
 - OpenTelemetry, health checks, Serilog
 - OpenAPI + Scalar API reference
