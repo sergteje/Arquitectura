@@ -251,10 +251,10 @@ public class HangfireJobsServiceTests
             .Should().Be(new JobActionResponse("cleanup", "Triggered"));
         recurring.Verify(x => x.Trigger("cleanup"), Times.Once);
 
-        service.TriggerRecurringJob("missing").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
+        service.TriggerRecurringJob("missing").ShouldFail().Error.Code.Should().Be("RECURRING_JOB_NOT_FOUND");
         recurring.Verify(x => x.Trigger("missing"), Times.Never);
 
-        service.TriggerRecurringJob(" ").ShouldFail().Error.Code.Should().Be("JOB_NOT_FOUND");
+        service.TriggerRecurringJob(" ").ShouldFail().Error.Code.Should().Be("RECURRING_JOB_NOT_FOUND");
     }
 
     [Fact]

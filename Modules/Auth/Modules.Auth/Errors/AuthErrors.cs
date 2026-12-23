@@ -65,6 +65,6 @@ public static partial class AuthErrors
     /// <summary>No user matches the identifier.</summary>
     /// <param name="id">The identifier that was searched.</param>
     /// <returns>A not-found error.</returns>
-    [ErrorFactory("USER_NOT_FOUND", ErrorType.NotFound, "User with id '{id}' was not found")]
+    [ErrorFactory("USER_NOT_FOUND_BY_ID", ErrorType.NotFound, "User with id '{id}' was not found")]
     public static partial Error UserNotFoundById(int id);
 }
