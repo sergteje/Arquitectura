@@ -1,8 +1,8 @@
 using BuildingBlocks.Abstractions.Caching;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
-using Mapster;
 using Modules.Weather.Contracts;
+using Modules.Weather.Features.Weather.Mapping;
 using Modules.Weather.Persistence;
 using ResulTus;
 
@@ -62,7 +62,7 @@ public sealed class CreateWeatherForecastCommandHandler(IWeatherForecastReposito
         CreateWeatherForecastCommand request,
         CancellationToken cancellationToken)
     {
-        var entity = request.Request.Adapt<WeatherForecastDto>();
+        var entity = WeatherForecastMapper.Instance.ToDto(request.Request);
         entity.Id = 0;
 
         var result = await repository.CreateAsync(entity, cancellationToken);
@@ -81,7 +81,7 @@ public sealed class UpdateWeatherForecastCommandHandler(IWeatherForecastReposito
         UpdateWeatherForecastCommand request,
         CancellationToken cancellationToken)
     {
-        var entity = request.Request.Adapt<WeatherForecastDto>();
+        var entity = WeatherForecastMapper.Instance.ToDto(request.Request);
         entity.Id = request.Id;
 
         var result = await repository.UpdateAsync(request.Id, entity, cancellationToken);

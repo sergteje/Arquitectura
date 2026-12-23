@@ -7,9 +7,10 @@
 
   <ItemGroup>
     <PackageReference Include="FluentValidation" />
-    <PackageReference Include="Mapster" />
     <PackageReference Include="ResulTus" />
     <PackageReference Include="ResulTus.Extensions" />
+    <PackageReference Include="ResulTus.Mapper" />
+    <PackageReference Include="ResulTus.Mapper.SourceGenerators" PrivateAssets="all" />
     <PackageReference Include="ResulTus.Mediator" />
     <PackageReference Include="ResulTus.SourceGenerators" />
   </ItemGroup>

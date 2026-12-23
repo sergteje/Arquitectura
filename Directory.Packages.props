@@ -18,6 +18,8 @@
     <PackageVersion Include="ResulTus.Diagnostics" Version="1.9.0" />
     <PackageVersion Include="ResulTus.Extensions" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Logging" Version="1.8.0" />
+    <PackageVersion Include="ResulTus.Mapper" Version="1.0.0" />
+    <PackageVersion Include="ResulTus.Mapper.SourceGenerators" Version="1.0.0" />
     <PackageVersion Include="ResulTus.Mediator" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Mediator.SourceGenerators" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Resilience" Version="1.0.0" />
@@ -41,7 +43,6 @@
   <ItemGroup Label="Validation and mapping">
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
-    <PackageVersion Include="Mapster" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Label="Notifications">
