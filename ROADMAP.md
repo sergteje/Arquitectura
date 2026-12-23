@@ -132,22 +132,20 @@ remains the only Host-level Hangfire surface.
 ## ResulTus package follow-ups (waiting on package releases, noted 2026-12-22)
 
 **Context.** All ResulTus packages needed by Arquitectura are now published. Adoption runs in ordered
-slices tracked in `odd/tasks/resultus-adoption.md`: slice 1 adopted `ResulTus.Logging` 1.8.0
-(`LoggingBehavior` uses the typed `LogAll` overload) and `ResulTus.Validation.FluentValidation` 1.8.0
-(`ValidationBehavior` uses `ValidateAllValueTaskAsync`), with `ResulTus.Testing` 1.8.0; `ResulTus.Mediator`
-and `SourceGenerators` have been on 1.8.0 since PR #29. Remaining slices adopt AspNetCore 1.9.0,
-Diagnostics 1.9.0, Resilience/DI 1.0.0, Mapper 1.0.0 (removing Mapster), SourceGenerators/Analyzers
-1.8.0 and Mediator.SourceGenerators 1.9.0. Contracts 0.2.0 remains standalone (no Arquitectura
-dependency; FluentValidation stays).
+slices tracked in `odd/tasks/resultus-adoption.md`: slice 1 adopted `ResulTus.Logging` 1.8.0,
+`ResulTus.Validation.FluentValidation` 1.8.0 and `ResulTus.Testing` 1.8.0; slice 2 adopted
+`ResulTus.AspNetCore` 1.9.0 (typed HTTP projections, validation-aware success shapes, value-driven
+`Created` location and `ValidationErrors` problem helper). `ResulTus.Mediator` and
+`SourceGenerators` have been on 1.8.0 since PR #29. Remaining slices adopt Diagnostics 1.9.0,
+Resilience/DI 1.0.0, Mapper 1.0.0 (removing Mapster), SourceGenerators/Analyzers 1.8.0 and
+Mediator.SourceGenerators 1.9.0. Contracts 0.2.0 remains standalone (no Arquitectura dependency;
+FluentValidation stays).
 
 **Priority 1 - remove existing workarounds in Arquitectura**
 
 - **`ResulTus.Diagnostics`**: typed `Measure`/`MeasureAsync` plus `ValueTask` overloads with an error
   projector and a metrics API that does not need an `Error`; then `DiagnosticsBehavior` uses the
   package instead of manual `Activity`/`Stopwatch`/`ResultMetrics.Record`.
-- **`ResulTus.AspNetCore`**: typed-result overloads with an error mapper and validation mapping,
-  `204/201/202` helpers and a value-dependent `Created` location; move
-  `BuildingBlocks.AspNetCore.RequestResultHttpResults`/`ResultStatus` into the package where possible.
 - **`ResulTus.Resilience` + `.DependencyInjection`**: `OnRetry` hook/metadata, options/config binding
   and a stable `1.x`; adopt a named policy in `ResilienceBehavior` and remove the hardcoded
   `MaxAttempts`/`BaseDelay`.

@@ -70,6 +70,46 @@ public class RequestResultHttpResultsTests
     }
 
     [Fact]
+    public async Task ToNoContentHttpResult_WithValidationErrors_RendersTheErrorsMember()
+    {
+        var errors = new ValidationErrors([new ValidationIssue("Request.Email", "required", "NotEmpty")]);
+        var result = Result<Unit, RequestError>.Failure(
+            new RequestError(Error.Validation("VALIDATION_ERROR", "invalid payload"), errors));
+
+        var (statusCode, body) = await ExecuteAsync(result.ToNoContentHttpResult());
+
+        statusCode.Should().Be(StatusCodes.Status400BadRequest);
+        body.Should().Contain("\"errors\"").And.Contain("Request.Email");
+    }
+
+    [Fact]
+    public async Task ToCreatedHttpResult_WithLocationFactory_Returns201WithComputedLocation()
+    {
+        var result = Result<int, RequestError>.Success(7)
+            .ToCreatedHttpResult(id => $"/api/weatherforecast/{id}");
+
+        var context = new DefaultHttpContext { RequestServices = Services };
+        context.Response.Body = new MemoryStream();
+        await result.ExecuteAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status201Created);
+        context.Response.Headers.Location.ToString().Should().Be("/api/weatherforecast/7");
+    }
+
+    [Fact]
+    public async Task ToAcceptedHttpResult_WithValidationErrors_RendersTheErrorsMember()
+    {
+        var errors = new ValidationErrors([new ValidationIssue("Request.Name", "required", "NotEmpty")]);
+        var result = Result<string, RequestError>.Failure(
+            new RequestError(Error.Validation("VALIDATION_ERROR", "invalid payload"), errors));
+
+        var (statusCode, body) = await ExecuteAsync(result.ToAcceptedHttpResult());
+
+        statusCode.Should().Be(StatusCodes.Status400BadRequest);
+        body.Should().Contain("\"errors\"").And.Contain("Request.Name");
+    }
+
+    [Fact]
     public async Task ToHttpResult_WithDomainError_RendersProblemDetails()
     {
         var result = Result<string, RequestError>.Failure(
@@ -80,5 +120,17 @@ public class RequestResultHttpResultsTests
         statusCode.Should().Be(StatusCodes.Status404NotFound);
         body.Should().Contain("\"status\":404");
         body.Should().Contain("\"code\":\"WEATHERFORECAST_NOT_FOUND\"");
+    }
+
+    [Fact]
+    public async Task RequestError_ToProblemHttpResult_WithValidationErrors_RendersTheErrorsMember()
+    {
+        var errors = new ValidationErrors([new ValidationIssue("Request.Email", "required", "NotEmpty")]);
+        var requestError = new RequestError(Error.Validation("VALIDATION_ERROR", "invalid payload"), errors);
+
+        var (statusCode, body) = await ExecuteAsync(requestError.ToProblemHttpResult());
+
+        statusCode.Should().Be(StatusCodes.Status400BadRequest);
+        body.Should().Contain("\"errors\"").And.Contain("Request.Email");
     }
 }

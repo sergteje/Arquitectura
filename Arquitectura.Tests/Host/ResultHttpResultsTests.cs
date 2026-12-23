@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using ResulTus;
-using ResulTus.AspNetCore;
 using Xunit;
 
 namespace Arquitectura.Tests.Host;
@@ -65,7 +64,7 @@ public class ResultHttpResultsTests
     [Fact]
     public async Task ToProblemHttpResult_RendersRfc9457ProblemDetails()
     {
-        var result = Error.NotFound("WEATHERFORECAST_NOT_FOUND", "not here").ToProblemHttpResult();
+        var result = ResultStatus.ToProblemHttpResult(Error.NotFound("WEATHERFORECAST_NOT_FOUND", "not here"));
 
         var (statusCode, body) = await ExecuteAsync(result);
 
@@ -78,7 +77,9 @@ public class ResultHttpResultsTests
     [Fact]
     public async Task ToHttpResult_OnSuccess_Returns200WithValue()
     {
-        var result = Result<int>.Success(42).ToHttpResult(ResultStatus.Map);
+        var result = ResulTus.AspNetCore.ResultHttpResultExtensions.ToHttpResult(
+            Result<int>.Success(42),
+            ResultStatus.Map);
 
         var (statusCode, body) = await ExecuteAsync(result);
 
@@ -89,11 +90,22 @@ public class ResultHttpResultsTests
     [Fact]
     public async Task ToNoContentHttpResult_OnSuccess_Returns204()
     {
-        var result = Result.Success().ToNoContentHttpResult();
+        var result = ResultHttpResults.ToNoContentHttpResult(Result.Success());
 
         var (statusCode, body) = await ExecuteAsync(result);
 
         statusCode.Should().Be(StatusCodes.Status204NoContent);
         body.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ToNoContentHttpResult_WithLegacyFailure_UsesResultStatusMap()
+    {
+        var result = ResultHttpResults.ToNoContentHttpResult(
+            Result.Failure(Error.Failure("DATABASE_UNAVAILABLE", "boom")));
+
+        var (statusCode, _) = await ExecuteAsync(result);
+
+        statusCode.Should().Be(StatusCodes.Status400BadRequest);
     }
 }

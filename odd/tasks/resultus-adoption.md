@@ -51,8 +51,8 @@ full backend tests and frontend CI (test/lint/build).
 
 | ID | Spec | Route | Status | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1-S4 (slice 1: Logging/Validation/Testing bump, behaviors, tests, docs) | inline | done | slice 1 commit on `feat/resultus-adoption-logging-validation` |
-| T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | pending | - |
+| T1 | S1-S4 (slice 1: Logging/Validation/Testing bump, behaviors, tests, docs) | inline | done | `9e8cf54` |
+| T2 | S1 slice 2 (AspNetCore 1.9.0) | inline | done | slice 2 commit on `feat/resultus-adoption-aspnetcore` |
 | T3 | S1 slice 3 (Diagnostics 1.9.0) | inline | pending | - |
 | T4 | S1 slice 4 (Resilience 1.0.0 + DI 1.0.0) | inline | pending | - |
 | T5 | S1 slice 5 (Mapper 1.0.0, remove Mapster) | inline | pending | - |
@@ -83,3 +83,19 @@ slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0
 - Checks: `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings/0 errors; backend 480/480;
   frontend 80/80, `npm run lint` clean, `npm run build` OK.
 - Risk: none (package bump and behavior-preserving adoption; mediator log/validation contract tests).
+
+### L3 - slice 2 AspNetCore implementation and verification (2026-12-23)
+
+- Bumped `ResulTus.AspNetCore` to 1.9.0.
+- `RequestResultHttpResults` now delegates to typed `ResulTus.AspNetCore` conversions with the
+  `RequestError` projector, validation selector and legacy `ResultStatus.Map` selector in `ToHttpResult`,
+  `ToNoContentHttpResult`, `ToCreatedHttpResult` (fixed and value-driven location) and
+  `ToAcceptedHttpResult`; `RequestError.ToProblemHttpResult` uses the new `ValidationErrors` problem
+  helper instead of the object-result workaround.
+- `ResultHttpResults` single-error wrappers delegate to the package with `ResultStatus.Map`;
+  `ResultStatus.ToProblemHttpResult` uses the package's status-selector overload. Legacy status
+  mapping remains unchanged.
+- Added tests for validation-aware 204/202 success shapes, value-driven `Created` location, the
+  `RequestError` validation problem helper and preserved legacy failure mapping; updated ROADMAP.
+- Checks: Release build 0 warnings/0 errors; backend 485/485; frontend 80/80, lint clean, build OK.
+- Risk: none (HTTP mapping delegates to the published package; existing status/problem details pinned).
