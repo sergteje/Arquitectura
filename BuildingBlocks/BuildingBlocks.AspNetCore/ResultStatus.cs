@@ -33,5 +33,5 @@ public static class ResultStatus
     /// <param name="error">The error to map.</param>
     /// <returns>The problem result.</returns>
     public static IResult ToProblemHttpResult(this Error error) =>
-        Result.Failure(error).ToHttpResult(Map);
+        error.ToProblemHttpResult(Map);
 }

@@ -10,10 +10,11 @@ namespace BuildingBlocks.AspNetCore;
 /// HTTP projections for the mediator's <see cref="Result{TSuccess,TError}"/> tier.
 /// </summary>
 /// <remarks>
-/// <see cref="Result{TSuccess,TError}"/> is not covered by <c>ResulTus.AspNetCore</c> because its error
-/// type is application owned. A <see cref="RequestError"/> that carries <see cref="ValidationErrors"/>
-/// renders through <c>ResulTus.AspNetCore</c>'s validation conversion, so the RFC 9457 <c>errors</c>
-/// member keeps its previous shape; any other failure renders as the standard problem details.
+/// <see cref="Result{TSuccess,TError}"/> carries an application-owned <see cref="RequestError"/>.
+/// Every projection delegates to the typed <c>ResulTus.AspNetCore</c> conversions with the
+/// <see cref="RequestError"/> projector, validation selector and legacy <see cref="ResultStatus.Map"/>
+/// status selector, so validation failures keep rendering the RFC 9457 <c>errors</c> map and legacy
+/// codes keep their historical status.
 /// </remarks>
 public static class RequestResultHttpResults
 {
@@ -22,18 +23,20 @@ public static class RequestResultHttpResults
     /// <param name="result">The result to project.</param>
     /// <returns>The HTTP result.</returns>
     public static IResult ToHttpResult<T>(this Result<T, RequestError> result) =>
-        result.Match(
-            value => Results.Json(value),
-            error => error.ToProblemHttpResult());
+        result.ToHttpResult(
+            static requestError => requestError.Error,
+            static requestError => requestError.ValidationErrors,
+            ResultStatus.Map);
 
     /// <summary>Returns 204 on success, or the RFC 9457 problem result.</summary>
     /// <typeparam name="T">The success payload type.</typeparam>
     /// <param name="result">The result to project.</param>
     /// <returns>The HTTP result.</returns>
     public static IResult ToNoContentHttpResult<T>(this Result<T, RequestError> result) =>
-        result.Match(
-            _ => Results.NoContent(),
-            error => error.ToProblemHttpResult());
+        result.ToNoContentHttpResult(
+            static requestError => requestError.Error,
+            static requestError => requestError.ValidationErrors,
+            ResultStatus.Map);
 
     /// <summary>Returns 201 Created on success, or the RFC 9457 problem result.</summary>
     /// <typeparam name="T">The success payload type.</typeparam>
@@ -41,18 +44,35 @@ public static class RequestResultHttpResults
     /// <param name="uri">The location of the created resource.</param>
     /// <returns>The HTTP result.</returns>
     public static IResult ToCreatedHttpResult<T>(this Result<T, RequestError> result, string uri) =>
-        result.Match(
-            value => Results.Created(uri, value),
-            error => error.ToProblemHttpResult());
+        result.ToCreatedHttpResult(
+            uri,
+            static requestError => requestError.Error,
+            static requestError => requestError.ValidationErrors,
+            ResultStatus.Map);
+
+    /// <summary>Returns 201 Created with a value-driven location on success, or the RFC 9457 problem result.</summary>
+    /// <typeparam name="T">The success payload type.</typeparam>
+    /// <param name="result">The result to project.</param>
+    /// <param name="locationFactory">Builds the location from the created value.</param>
+    /// <returns>The HTTP result.</returns>
+    public static IResult ToCreatedHttpResult<T>(
+        this Result<T, RequestError> result,
+        Func<T, string> locationFactory) =>
+        result.ToCreatedHttpResult(
+            locationFactory,
+            static requestError => requestError.Error,
+            static requestError => requestError.ValidationErrors,
+            ResultStatus.Map);
 
     /// <summary>Returns 202 Accepted on success, or the RFC 9457 problem result.</summary>
     /// <typeparam name="T">The success payload type.</typeparam>
     /// <param name="result">The result to project.</param>
     /// <returns>The HTTP result.</returns>
     public static IResult ToAcceptedHttpResult<T>(this Result<T, RequestError> result) =>
-        result.Match(
-            value => Results.Accepted(value: value),
-            error => error.ToProblemHttpResult());
+        result.ToAcceptedHttpResult(
+            static requestError => requestError.Error,
+            static requestError => requestError.ValidationErrors,
+            ResultStatus.Map);
 
     /// <summary>Maps a request failure to an RFC 9457 problem result.</summary>
     /// <param name="requestError">The request failure.</param>
@@ -62,7 +82,7 @@ public static class RequestResultHttpResults
         ArgumentNullException.ThrowIfNull(requestError);
 
         return requestError.ValidationErrors is { } validationErrors
-            ? Result<object, ValidationErrors>.Failure(validationErrors).ToHttpResult()
+            ? validationErrors.ToProblemHttpResult()
             : requestError.Error.ToProblemHttpResult();
     }
 }
