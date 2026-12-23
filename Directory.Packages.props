@@ -15,7 +15,7 @@
     <PackageVersion Include="ResulTus" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Analyzers" Version="1.7.0" />
     <PackageVersion Include="ResulTus.AspNetCore" Version="1.9.0" />
-    <PackageVersion Include="ResulTus.Diagnostics" Version="1.7.0" />
+    <PackageVersion Include="ResulTus.Diagnostics" Version="1.9.0" />
     <PackageVersion Include="ResulTus.Extensions" Version="1.7.0" />
     <PackageVersion Include="ResulTus.Logging" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Mediator" Version="1.8.0" />
