@@ -1,11 +1,10 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BuildingBlocks.AspNetCore;
 using FluentAssertions;
-using FluentValidation.TestHelper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Moq;

@@ -107,9 +107,11 @@ docker compose up -d   # Host + SQL Server + Redis + observability
     template is `.env.example`.
 11. **API docs**: OpenAPI at `/openapi/v1.json`, Scalar UI at `/scalar`. Do not reintroduce Swashbuckle.
 12. **ROP in application code**: handlers compose with `Bind`/`Ensure`/`Map`/`MapError`; repositories
-    use `Result.TryAsync`, never `try/catch`. Validation is data, not an exception: the mediator returns
-    `Result<TResponse, RequestError>` and `ValidationBehavior` short-circuits with `ValidationErrors`.
-    `CurrentUser` exposes `Result<int> UserIdResult`.
+    use `Result.TryAsync`, never `try/catch`. Validation is data, not an exception: validators derive
+    from `ResulTus.Contracts.ContractValidator<T>` and are registered explicitly via
+    `AddContractRequestValidation`; the contract validation behavior short-circuits with
+    `ValidationErrors`. Do not reintroduce FluentValidation. `CurrentUser` exposes
+    `Result<int> UserIdResult`.
 
 ## Persistence
 

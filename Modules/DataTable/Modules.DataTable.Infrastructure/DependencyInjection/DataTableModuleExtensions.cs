@@ -1,7 +1,10 @@
-using FluentValidation;
+using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.Abstractions.Pagination;
+using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.DataTable.Contracts;
+using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Infrastructure.Jobs;
 using Modules.DataTable.Infrastructure.Persistence;
 using Modules.DataTable.Infrastructure.Persistence.Providers;
@@ -27,9 +30,35 @@ public static class DataTableModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var moduleAssembly = typeof(GetDataTableDefinitionQuery).Assembly;
-
-        services.AddValidatorsFromAssembly(moduleAssembly);
+        services
+            .AddContractRequestValidation<GetDataTableGridDataQuery, PaginatedResponse<Dictionary<string, object>>>(
+                new GetDataTableGridDataQueryValidator())
+            .AddContractRequestValidation<CreateDataTableExportCommand, DataTableExportResponseDto>(
+                new CreateDataTableExportCommandValidator())
+            .AddContractRequestValidation<GetDataTableDefinitionQuery, DataTableDefinitionDto>(
+                new GetDataTableDefinitionQueryValidator())
+            .AddContractRequestValidation<GetDataTablePreferencesQuery, DataTablePreferencesResponseDto>(
+                new GetDataTablePreferencesQueryValidator())
+            .AddContractRequestValidation<DeleteDataTablePreferencesCommand, Unit>(
+                new DeleteDataTablePreferencesCommandValidator())
+            .AddContractRequestValidation<SaveDataTablePreferencesCommand, DataTablePreferencesResponseDto>(
+                new SaveDataTablePreferencesCommandValidator())
+            .AddContractRequestValidation<GetDataTableViewsQuery, List<DataTableViewDto>>(
+                new GetDataTableViewsQueryValidator())
+            .AddContractRequestValidation<GetDataTableViewQuery, DataTableViewDto>(
+                new GetDataTableViewQueryValidator())
+            .AddContractRequestValidation<CreateDataTableViewCommand, DataTableViewDto>(
+                new CreateDataTableViewCommandValidator())
+            .AddContractRequestValidation<UpdateDataTableViewCommand, DataTableViewDto>(
+                new UpdateDataTableViewCommandValidator())
+            .AddContractRequestValidation<DeleteDataTableViewCommand, Unit>(
+                new DeleteDataTableViewCommandValidator())
+            .AddContractRequestValidation<GetDataTableExportStatusQuery, DataTableExportStatusDto>(
+                new GetDataTableExportStatusQueryValidator())
+            .AddContractRequestValidation<GetDataTableExportDownloadQuery, DataTableExportDownload>(
+                new GetDataTableExportDownloadQueryValidator())
+            .AddContractRequestValidation<SetDefaultDataTableViewCommand, DataTableViewDto>(
+                new SetDefaultDataTableViewCommandValidator());
 
         services.AddOptions<DataTableExportOptions>()
             .Bind(configuration.GetSection(DataTableExportOptions.SectionName));

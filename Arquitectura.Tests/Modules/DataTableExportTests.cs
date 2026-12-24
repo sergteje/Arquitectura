@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using System.Text.Json;
 using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Jobs;
@@ -6,7 +6,6 @@ using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
 using FluentAssertions;
-using FluentValidation.TestHelper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -426,7 +425,7 @@ public class DataTableExportTests
         };
         validator.TestValidate(new CreateDataTableExportCommand(7, oversizedSearch))
             .ShouldHaveValidationErrorFor(x => x.Request.Search)
-            .WithErrorMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
+            .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
 
         var tooManyFiltersJson = "[" + string.Join(",", Enumerable.Repeat(
             "{\"id\":\"Summary\",\"operator\":\"contains\",\"value\":\"x\"}",
@@ -440,7 +439,7 @@ public class DataTableExportTests
         };
         validator.TestValidate(new CreateDataTableExportCommand(7, tooManyFilters))
             .ShouldHaveValidationErrorFor(x => x.Request.Filters)
-            .WithErrorMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
+            .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
 
         var tooManySorting = new DataTableExportRequestDto
         {
@@ -452,7 +451,7 @@ public class DataTableExportTests
         };
         validator.TestValidate(new CreateDataTableExportCommand(7, tooManySorting))
             .ShouldHaveValidationErrorFor(x => x.Request.Sorting)
-            .WithErrorMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
+            .WithMessage($"At most {DataTableLimits.MaxSorting} sort entries are allowed");
 
         var nullSorting = new DataTableExportRequestDto
         {
@@ -463,7 +462,7 @@ public class DataTableExportTests
         };
         validator.TestValidate(new CreateDataTableExportCommand(7, nullSorting))
             .ShouldHaveValidationErrorFor(x => x.Request.Sorting)
-            .WithErrorMessage("Sorting cannot be null");
+            .WithMessage("Sorting cannot be null");
 
         var nullFilters = new DataTableExportRequestDto
         {
@@ -474,7 +473,7 @@ public class DataTableExportTests
         };
         validator.TestValidate(new CreateDataTableExportCommand(7, nullFilters))
             .ShouldHaveValidationErrorFor(x => x.Request.Filters)
-            .WithErrorMessage("Filters cannot be null");
+            .WithMessage("Filters cannot be null");
 
         var legacy = new DataTableExportRequestDto
         {

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
@@ -62,7 +62,7 @@ public class DataTableDataProbeTests
     {
         var dto = Parse(body);
         var validator = new GetDataTableGridDataQueryValidator();
-        validator.Validate(new GetDataTableGridDataQuery("WeatherForecasts", dto)).IsValid.Should().BeFalse();
+        validator.TestValidate(new GetDataTableGridDataQuery("WeatherForecasts", dto)).IsValid.Should().BeFalse();
 
         var (handler, provider) = NewHandler();
         var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", dto), Token);
@@ -88,7 +88,7 @@ public class DataTableDataProbeTests
     {
         var validator = new GetDataTableGridDataQueryValidator();
         void Valid(bool expected, DataTableQueryRequestDto request) =>
-            validator.Validate(new GetDataTableGridDataQuery("WeatherForecasts", request)).IsValid.Should().Be(expected);
+            validator.TestValidate(new GetDataTableGridDataQuery("WeatherForecasts", request)).IsValid.Should().Be(expected);
 
         Valid(true, new DataTableQueryRequestDto());
         Valid(false, new DataTableQueryRequestDto { Page = 0 });

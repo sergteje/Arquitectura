@@ -82,7 +82,7 @@ HTTP request
 
 ## Result pattern
 
-Results use **ResulTus 1.7.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
+Results use **ResulTus 1.8.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
 the business flow composes the single-error `Result<T>` tier and `ToRequestResult` crosses into the
 mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `Message` and an
 `ErrorType`, plus the structured `ValidationErrors` when the request failed validation.
@@ -97,17 +97,18 @@ mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `
   include the `errors` field map.
 
 The result pipeline dogfoods the whole ResulTus suite: `Extensions` (`Ensure`), `AspNetCore`
-(ProblemDetails), `Validation` + `Validation.FluentValidation` (structured field errors),
-`SourceGenerators` (`[ResultErrors]` factories), `Mediator` + `Mediator.SourceGenerators`
-(reflection-free dispatcher with wrapped-response behaviors generated in `Arquitectura.Host`),
-`Logging` (pipeline behavior through typed `LogAll`), `Diagnostics` (spans and result metrics),
-`Resilience` (result-aware retry policy in `ResilienceBehavior`), `Testing` (assertions) and
-`Analyzers` (build-time checks).
+(ProblemDetails), `Contracts` + `Contracts.Mediator` (reflection-free fluent validators and
+structured field errors), `SourceGenerators` (`[ResultErrors]` factories), `Mediator` +
+`Mediator.SourceGenerators` (reflection-free dispatcher with wrapped-response behaviors generated in
+`Arquitectura.Host`), `Logging` (pipeline behavior through typed `LogAll`), `Diagnostics` (spans and
+result metrics), `Resilience` (result-aware retry policy in `ResilienceBehavior`), `Testing`
+(assertions) and `Analyzers` (build-time checks).
 
 Handlers stay railway-oriented: they compose `Result` with `Bind`, `Ensure`, `Map` and `MapError`,
 and repositories capture infrastructure exceptions with `Result.TryAsync` instead of `try/catch`.
-No exception remains in the application layer: `ValidationBehavior` returns a failed
-`Result<TResponse, RequestError>` carrying `ValidationErrors`, and `CurrentUser` exposes
+No exception remains in the application layer: the ResulTus contract validation behavior short-circuits
+with a failed `Result<TResponse, RequestError>` carrying `ValidationErrors` (logged with the request
+name and rejected field names by `LoggingContractValidationFailureMapper`), and `CurrentUser` exposes
 `Result<int> UserIdResult` for endpoint composition.
 
 ## Observability

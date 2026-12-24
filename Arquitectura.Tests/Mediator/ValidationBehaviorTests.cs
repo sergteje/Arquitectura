@@ -1,9 +1,12 @@
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
-using BuildingBlocks.Infrastructure.Behaviors;
+using BuildingBlocks.Infrastructure.DependencyInjection;
 using FluentAssertions;
-using FluentValidation;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResulTus;
+using ResulTus.Contracts;
+using ResulTus.Contracts.Mediator;
 using ResulTus.Testing;
 using Xunit;
 
@@ -13,19 +16,75 @@ public class ValidationBehaviorTests
 {
     private sealed record SampleRequest(string Name) : IRequest<string>;
 
-    private sealed class SampleValidator : AbstractValidator<SampleRequest>
+    private sealed class SampleValidator : ContractValidator<SampleRequest>
     {
         public SampleValidator() => RuleFor(request => request.Name).NotEmpty();
     }
 
-    private static ValidationBehavior<SampleRequest, string> Behavior(
-        params IValidator<SampleRequest>[] validators) =>
-        new(validators, NullLogger<ValidationBehavior<SampleRequest, string>>.Instance);
+    private sealed class AsyncValidator : IContractAsyncValidator<SampleRequest>
+    {
+        public ValueTask<Result<SampleRequest, ResulTus.Validation.ValidationErrors>> ValidateAsync(
+            SampleRequest instance,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult(Result<SampleRequest, ResulTus.Validation.ValidationErrors>.Failure(
+                new ResulTus.Validation.ValidationErrors(
+                    [new ResulTus.Validation.ValidationIssue("Name", "Name rejected asynchronously", "REQ")])));
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public List<string> Messages { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(Messages);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class CapturingLogger(List<string> messages) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter) =>
+                messages.Add(formatter(state, exception));
+        }
+    }
+
+    private static ServiceProvider Provider(
+        Action<IServiceCollection>? configure = null,
+        CapturingLoggerProvider? loggerProvider = null)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging(builder =>
+        {
+            if (loggerProvider is not null)
+            {
+                builder.AddProvider(loggerProvider);
+            }
+        });
+        configure?.Invoke(services);
+        return services.BuildServiceProvider();
+    }
+
+    private static ContractValidationBehavior<SampleRequest, Result<string, RequestError>> Behavior(
+        IServiceProvider provider) =>
+        new(provider);
 
     [Fact]
     public async Task Handle_WhenARuleFails_ReturnsValidationFailureWithoutCallingNext()
     {
-        var behavior = Behavior(new SampleValidator());
+        var loggerProvider = new CapturingLoggerProvider();
+        await using var provider = Provider(
+            services => services.AddContractRequestValidation<SampleRequest, string>(new SampleValidator()),
+            loggerProvider);
+        var behavior = Behavior(provider);
         var nextCalled = false;
 
         var result = await behavior.Handle(
@@ -44,14 +103,18 @@ public class ValidationBehaviorTests
         requestError.ValidationErrors!.Issues.Should().NotBeEmpty();
         requestError.ValidationErrors.Issues[0].Field.Should().Contain("Name");
         nextCalled.Should().BeFalse();
+        loggerProvider.Messages.Should().ContainSingle(message =>
+            message.Contains("SampleRequest", StringComparison.Ordinal)
+            && message.Contains("Name", StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task Handle_WhenRulesPass_ContinuesThePipeline()
     {
-        var behavior = Behavior(new SampleValidator());
+        await using var provider = Provider(
+            services => services.AddContractRequestValidation<SampleRequest, string>(new SampleValidator()));
 
-        var result = await behavior.Handle(
+        var result = await Behavior(provider).Handle(
             new SampleRequest("Ada"),
             (_, _) => ValueTask.FromResult(Result<string, RequestError>.Success("ok")),
             TestContext.Current.CancellationToken);
@@ -60,14 +123,13 @@ public class ValidationBehaviorTests
     }
 
     [Fact]
-    public async Task Handle_WithMultipleValidators_AggregatesIssuesInOrder()
+    public async Task Handle_WithMultipleRules_AggregatesIssuesInOrder()
     {
-        var behavior = Behavior(
-            new MaxLengthValidator(),
-            new MinimumLengthValidator());
+        await using var combined = Provider(
+            services => services.AddContractRequestValidation<SampleRequest, string>(new MinAndMaxValidator()));
         var nextCalled = false;
 
-        var result = await behavior.Handle(
+        var result = await Behavior(combined).Handle(
             new SampleRequest("Ada Lovelace"),
             (_, _) =>
             {
@@ -83,13 +145,23 @@ public class ValidationBehaviorTests
         nextCalled.Should().BeFalse();
     }
 
+    private sealed class MinAndMaxValidator : ContractValidator<SampleRequest>
+    {
+        public MinAndMaxValidator()
+        {
+            RuleFor(request => request.Name).MaximumLength(2).WithMessage("Name is too long");
+            RuleFor(request => request.Name).MinimumLength(50).WithMessage("Name is too short");
+        }
+    }
+
     [Fact]
     public async Task Handle_WithAsyncValidator_ReturnsValidationFailure()
     {
-        var behavior = Behavior(new AsyncValidator());
+        await using var provider = Provider(
+            services => services.AddContractAsyncRequestValidation<SampleRequest, string>(new AsyncValidator()));
         var nextCalled = false;
 
-        var result = await behavior.Handle(
+        var result = await Behavior(provider).Handle(
             new SampleRequest("Ada"),
             (_, _) =>
             {
@@ -106,9 +178,9 @@ public class ValidationBehaviorTests
     [Fact]
     public async Task Handle_WithNoValidator_ContinuesThePipeline()
     {
-        var behavior = Behavior();
+        await using var provider = Provider();
 
-        var result = await behavior.Handle(
+        var result = await Behavior(provider).Handle(
             new SampleRequest(string.Empty),
             (_, _) => ValueTask.FromResult(Result<string, RequestError>.Success("ok")),
             TestContext.Current.CancellationToken);
@@ -116,23 +188,13 @@ public class ValidationBehaviorTests
         result.ShouldSucceed().Should().Be("ok");
     }
 
-    private sealed class MaxLengthValidator : AbstractValidator<SampleRequest>
+    [Fact]
+    public void ValidatorTests_UseResulTusTestingAssertions()
     {
-        public MaxLengthValidator() =>
-            RuleFor(request => request.Name).MaximumLength(2).WithMessage("Name is too long");
-    }
+        var validation = new SampleValidator().TestValidate(new SampleRequest(string.Empty));
 
-    private sealed class MinimumLengthValidator : AbstractValidator<SampleRequest>
-    {
-        public MinimumLengthValidator() =>
-            RuleFor(request => request.Name).MinimumLength(50).WithMessage("Name is too short");
-    }
-
-    private sealed class AsyncValidator : AbstractValidator<SampleRequest>
-    {
-        public AsyncValidator() =>
-            RuleFor(request => request.Name)
-                .MustAsync((_, _) => Task.FromResult(false))
-                .WithMessage("Name rejected asynchronously");
+        validation.ShouldHaveValidationErrorFor(x => x.Name)
+            .WithMessage("'Name' must not be empty.")
+            .WithErrorCode("Contract.NotEmpty");
     }
 }

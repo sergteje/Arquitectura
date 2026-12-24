@@ -1,10 +1,10 @@
-using FluentValidation;
+using ResulTus.Contracts;
 using Modules.Auth.Contracts;
 
 namespace Modules.Auth.Features.Auth.Validators;
 
 /// <summary>Validates <see cref="LoginCommand"/>.</summary>
-public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
+public sealed class LoginCommandValidator : ContractValidator<LoginCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public LoginCommandValidator()
@@ -19,7 +19,7 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
 }
 
 /// <summary>Validates <see cref="RegisterCommand"/>.</summary>
-public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand>
+public sealed class RegisterCommandValidator : ContractValidator<RegisterCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public RegisterCommandValidator()
@@ -43,7 +43,7 @@ public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand
 }
 
 /// <summary>Validates <see cref="RefreshTokenCommand"/>.</summary>
-public sealed class RefreshTokenCommandValidator : AbstractValidator<RefreshTokenCommand>
+public sealed class RefreshTokenCommandValidator : ContractValidator<RefreshTokenCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public RefreshTokenCommandValidator()

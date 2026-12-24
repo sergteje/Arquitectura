@@ -3,8 +3,6 @@ using System.Text.Json;
 using Arquitectura.Host.Web.Middleware;
 using BuildingBlocks.Abstractions.Notifications;
 using FluentAssertions;
-using FluentValidation;
-using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -129,27 +127,6 @@ public class GlobalExceptionHandlerTests
         problem.Status.Should().Be(expectedStatus);
         problem.Detail.Should().Be(exception.Message);
         problem.Extensions["code"]!.ToString().Should().Be(expectedCode);
-    }
-
-    /// <summary>
-    /// GIVEN a validation exception that escaped the mediator
-    /// WHEN it reaches the handler
-    /// THEN every failure message MUST be joined into the detail and the status MUST stay 400.
-    /// </summary>
-    [Fact]
-    public async Task ValidationException_ShouldJoinEveryMessage()
-    {
-        var exception = new ValidationException(
-        [
-            new ValidationFailure("Email", "Email is required."),
-            new ValidationFailure("Password", "Password is required.")
-        ]);
-
-        var (status, problem) = await ExecuteAsync(exception);
-
-        status.Should().Be(StatusCodes.Status400BadRequest);
-        problem.Detail.Should().Be("Email is required.; Password is required.");
-        problem.Extensions["code"]!.ToString().Should().Be("BAD_REQUEST");
     }
 
     [Fact]

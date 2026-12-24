@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="FluentValidation" />
+    <PackageReference Include="ResulTus.Contracts" />
     <PackageReference Include="ResulTus" />
     <PackageReference Include="ResulTus.Extensions" />
     <PackageReference Include="ResulTus.Mediator" />

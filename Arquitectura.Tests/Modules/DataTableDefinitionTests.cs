@@ -1,6 +1,5 @@
 using System.Text.Json;
 using FluentAssertions;
-using FluentValidation.TestHelper;
 using Moq;
 using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
@@ -50,8 +49,8 @@ public class DataTableDefinitionTests
     private static DataTableDefinitionDto SampleDefinition(JsonElement? metadata = null) =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "Pronósticos del tiempo",
-            Description: "Pronósticos registrados",
+            Title: "PronÃ³sticos del tiempo",
+            Description: "PronÃ³sticos registrados",
             DefinitionVersion: 1,
             DefaultPageSize: 20,
             MaxPageSize: 100,
@@ -71,7 +70,7 @@ public class DataTableDefinitionTests
     {
         var summaries = new List<DataTableDefinitionSummaryDto>
         {
-            new("WeatherForecasts", "Pronósticos del tiempo", null, 1),
+            new("WeatherForecasts", "PronÃ³sticos del tiempo", null, 1),
             new("Users", "Usuarios", null, 1)
         };
         var repository = new Mock<IDataTableRepository>();

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Security.Claims;
 using BuildingBlocks.Abstractions.Notifications;
-using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
@@ -84,7 +83,6 @@ public sealed class GlobalExceptionHandler(
             KeyNotFoundException => StatusCodes.Status404NotFound,
             UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
             InvalidOperationException => StatusCodes.Status409Conflict,
-            ValidationException => StatusCodes.Status400BadRequest,
             _ => StatusCodes.Status500InternalServerError
         };
 
@@ -95,14 +93,11 @@ public sealed class GlobalExceptionHandler(
             KeyNotFoundException => "Not Found",
             UnauthorizedAccessException => "Unauthorized",
             InvalidOperationException => "Conflict",
-            ValidationException => "Validation Error",
             _ => "Internal Server Error"
         };
 
         var detail = exception switch
         {
-            ValidationException validationException =>
-                string.Join("; ", validationException.Errors.Select(error => error.ErrorMessage)),
             ArgumentException or BadHttpRequestException or KeyNotFoundException
                 or UnauthorizedAccessException or InvalidOperationException => exception.Message,
             _ => "An unexpected error occurred."
