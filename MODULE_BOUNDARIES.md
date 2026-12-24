@@ -63,6 +63,12 @@ Only two mechanisms are allowed:
 
 A module never calls another module's handler, repository or service directly.
 
+Validation belongs to this boundary as well: module validators derive from
+`ResulTus.Contracts.ContractValidator<T>` (package dependency, not a project reference) and each
+module's `Infrastructure` registers them explicitly from its `AddXModule` extension. The Host and
+`BuildingBlocks.Infrastructure` carry `ResulTus.Contracts.Mediator` and the shared registration/logging
+bridge; see `ADR/README.md` (ADR-010) and `odd/tasks/contracts-migration.md`.
+
 ## Composition
 
 The Host is the only composition root. It calls the module DI extensions and maps the module endpoints:
@@ -90,5 +96,9 @@ The architecture test verifies, at the assembly level:
 - the same three checks for `Modules.*.Api`;
 - `BuildingBlocks.Abstractions`, `BuildingBlocks.AspNetCore` and `BuildingBlocks.Infrastructure`
   reference no module and no legacy project.
+
+`ValidationPackageBoundaryTests` additionally fails if any project, central package file or source
+file reintroduces FluentValidation (`FluentValidation`, `FluentValidation.DependencyInjectionExtensions`
+or `ResulTus.Validation.FluentValidation`), or if an output assembly carries `FluentValidation*.dll`.
 
 When a new module is added, extend `ModuleBoundaryTests` with the corresponding assertions.

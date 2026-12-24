@@ -252,6 +252,7 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
   implementation is the local export directory (`DataTable:Export:OutputDirectory`), and incomplete
   files are removed when a job fails. A distributed object-storage provider can be added behind the
   same interface.
-- Existing databases created before T7 must run
-  `Arquitectura.Database/Migrations/20261221_ExportRequests_ExtendedColumns.sql` before publishing the
-  updated SQL project (the script is idempotent).
+- Existing databases must apply the idempotent scripts in `Arquitectura.Database/Migrations`
+  (`20261219_UserTablePreferences_ToJson`, `20261221_ExportRequests_ExtendedColumns`,
+  `20261224_WeatherForecast_TemperatureC_AggregateMetadata`) before publishing the updated SQL
+  project.

@@ -58,7 +58,7 @@ docker compose up -d
 ```bash
 # Backend (CLI solution filter excludes the SQL project and the frontend esproj)
 dotnet build Arquitectura.Cli.slnf
-dotnet run --project Arquitectura.Host
+dotnet run --project Arquitectura.Host --launch-profile https
 # API: https://localhost:44358 (Scalar at /scalar)
 
 # Frontend
@@ -66,6 +66,10 @@ cd Arquitectura.Client
 npm install
 npm run dev
 ```
+
+The client reads `VITE_API_URL` and falls back to `http://localhost:8080`; set
+`VITE_API_URL=https://localhost:44358` in `Arquitectura.Client/.env.local` (or `.env`) when using
+the HTTPS launch profile.
 
 ### Configuration / User Secrets
 
@@ -91,7 +95,7 @@ Arquitectura/
 ├── Arquitectura.Host/                 # Single ASP.NET Core entry point (composition root)
 ├── BuildingBlocks/
 │   ├── BuildingBlocks.Abstractions/   # Shared technical contracts (mediator, persistence, caching, identity)
-│   ├── BuildingBlocks.AspNetCore/     # Result → IResult mapping ({code,message,details})
+│   ├── BuildingBlocks.AspNetCore/     # Result → IResult mapping (RFC 9457 ProblemDetails)
 │   └── BuildingBlocks.Infrastructure/ # Mediator, behaviors, Dapper/Redis primitives, health checks
 ├── Modules/
 │   ├── Auth/                          # Modules.Auth + Modules.Auth.Api + Modules.Auth.Infrastructure
@@ -117,18 +121,23 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES
 - **Solution folders** in `Arquitectura.slnx` group the projects (`Backend/Host`,
   `Backend/BuildingBlocks`, `Backend/Modules/*`, `Backend/Tests`, `Infrastructure`, `Frontend`).
   They are a Visual Studio organization aid only; they do not move DLLs or change deployment.
+- **Agent skills**: ResulTus packages ship consumer-facing skills; run
+  `dotnet-package-skills install` from the repository root to copy the skills for the referenced
+  packages into `.agents/skills/` (gitignored). The tool is installed with
+  `dotnet tool install -g dotnet-package-skills --prerelease`.
 - In a modular monolith you deploy **one** artifact: `dotnet publish Arquitectura.Host` (or the Docker
   image). Module assemblies travel inside that publish folder; they are not deployed individually.
 
 ## Architecture Notes
 
 - **Modular monolith**: one deployable, modules with hard boundaries and their own persistence.
-- **CQRS via ResulTus.Mediator**: source-generated commands and queries, with pipeline behaviors for logging, validation, resilience and cache invalidation.
+- **CQRS via ResulTus.Mediator**: source-generated commands and queries, with pipeline behaviors for diagnostics, contract validation, logging, resilience and cache invalidation.
 - **Persistence**: Dapper over stored procedures; modules own their SQL.
 - **Results**: `ResulTus` `Result`/`Result<T>` with a typed `Error`; the HTTP mapping is RFC 9457 ProblemDetails (`detail`, `code`, validation `errors`).
+- **Validation**: validators derive from `ResulTus.Contracts.ContractValidator<T>` and run through `ContractValidationBehavior`; rejection logs carry the request name and rejected field names.
 - **Caching**: explicit read-through (`QueryCachingExtensions.GetOrSetAsync`) instead of a behavior, because `Result<T>` is not serializable.
 - **API docs**: native OpenAPI + Scalar (`/openapi/v1.json`, `/scalar`).
-- **DataGrid**: backend-defined definitions, providers, preferences, personal views and async CSV export; see [docs/datagrid.md](docs/datagrid.md) for the frontend API, renderers and persistence.
+- **DataGrid**: backend-defined definitions, providers, preferences, personal and shared views, nested filters, multi-level grouping with configurable aggregates and leaf detail rows, and async CSV export through `IExportFileStorage`; see [docs/datagrid.md](docs/datagrid.md) for the frontend API, renderers and persistence.
 
 ## API Endpoints
 
@@ -143,7 +152,7 @@ cd Arquitectura.Client
 npm run test:run   # Vitest + RTL
 npm run lint
 npm run build
-npm run test:e2e   # Playwright (requires the API at https://localhost:44358 and SQL Server; start the API with RateLimiting__PermitLimit=1000 so the per-IP limiter does not queue the suite)
+npm run test:e2e   # Playwright (requires SQL Server and the API at the URL configured for the client: local .env uses https://localhost:44358, fallback http://localhost:8080; start the API with RateLimiting__PermitLimit=1000 so the per-IP limiter does not queue the suite)
 ```
 
 Backend tests cover handlers, validators, hashing, caching, result mapping, DataTable SQL/provider

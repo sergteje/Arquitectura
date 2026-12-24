@@ -88,7 +88,11 @@ The AppHost orchestrates `Arquitectura.Host` (health checked at `/health`) and t
 `Arquitectura.Database` is a SQL Server project (`.sqlproj`) that must be built with Visual Studio /
 MSBuild SSDT — `dotnet build` on the CLI cannot import `Microsoft.Data.Tools.Schema.SqlTasks.targets`.
 Deploy it with `sqlpackage` or through Visual Studio. It includes the application tables, the
-`sp_User_*`, `WeatherForecast_*` and DataTable stored procedures (including `sp_DeleteUserTableConfig`).
+`sp_User_*`, `WeatherForecast_*` and DataTable stored procedures (for example `sp_GetTableDefinitions`,
+`sp_WeatherForecast_GridData`, `sp_CreateExportRequest` and `sp_CompleteExportRequest`). Existing
+databases must apply the idempotent scripts in `Arquitectura.Database/Migrations`
+(`20261219_UserTablePreferences_ToJson`, `20261221_ExportRequests_ExtendedColumns`,
+`20261224_WeatherForecast_TemperatureC_AggregateMetadata`).
 
 ## Notification emails
 
