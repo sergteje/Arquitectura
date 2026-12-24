@@ -42,6 +42,7 @@ export function DataGridTable({
   const groupScope = `${grid.query.page}:${groupBy.join('|')}`
   const [collapsedByScope, setCollapsedByScope] = useState<Record<string, Set<string>>>({})
   const collapsedGroups = collapsedByScope[groupScope] ?? EMPTY_GROUP_SET
+  const getChildRows = groupBy.length > 0 ? undefined : grid.getChildRows
 
   const items = grid.data?.items
   const visibleItems = useMemo(
@@ -74,7 +75,6 @@ export function DataGridTable({
     }),
     [collapsedGroups, expandableKeys, groupScope],
   )
-
   const table = useGridTableEngine({
     definition: grid.definition,
     data: tableData,
@@ -82,6 +82,7 @@ export function DataGridTable({
     visual: grid.visual,
     selection: grid.selection,
     rowIdResolver: grid.getRowId,
+    getChildRows,
     onSortingChange: grid.setSorting,
     onPaginationChange: (pagination) => {
       if (pagination.pageSize !== grid.query.pageSize) {
@@ -122,7 +123,8 @@ export function DataGridTable({
   const showSelection = Boolean(grid.definition?.capabilities.selection) && grid.query.groupBy.length === 0
   const showActions = Boolean(rowActions) && grid.query.groupBy.length === 0
   const virtualize =
-    virtualizeThreshold !== undefined && visibleItems.length >= virtualizeThreshold
+    virtualizeThreshold !== undefined &&
+    (getChildRows ? table.getRowModel().rows.length : visibleItems.length) >= virtualizeThreshold
 
   return (
     <GridGroupContext.Provider value={groupContext}>

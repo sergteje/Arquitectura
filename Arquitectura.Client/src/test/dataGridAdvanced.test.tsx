@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
   DataGrid,
+  DataGridPagination,
   DataGridTable,
   DataGridToolbar,
   useDataGridContext,
@@ -320,6 +321,64 @@ describe('DataGrid advanced controls', () => {
     await user.click(screen.getByRole('button', { name: 'Delete view Warm' }))
     await waitFor(() => expect(adapter.deleteView).toHaveBeenCalledWith('WeatherForecasts', 1))
     expect(dialog).toBeInTheDocument()
+  })
+
+  it('expands reusable tree rows with the keyboard without changing the root pagination and selection', async () => {
+    const user = userEvent.setup()
+    type TreeRow = { Id: number; Summary: string; children?: TreeRow[] }
+    const root: TreeRow = {
+      Id: 1,
+      Summary: 'Warm',
+      children: [{ Id: 4, Summary: 'Child', children: [{ Id: 5, Summary: 'Grandchild' }] }],
+    }
+    renderWithClient(
+      <DataGrid
+        definition={definition}
+        data={{ ...data, items: [root, { Id: 2, Summary: 'Cold' }] }}
+        getChildRows={(row) => row.children}
+        persistence={false}
+      >
+        <DataGridTable />
+        <DataGridPagination />
+      </DataGrid>,
+    )
+
+    const toggleRoot = screen.getByRole('button', { name: 'Expand row 1' })
+    expect(toggleRoot).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Child')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expand row 2' })).not.toBeInTheDocument()
+
+    toggleRoot.focus()
+    await user.keyboard('{Enter}')
+    expect(toggleRoot).toHaveFocus()
+    expect(toggleRoot).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Child')).toBeInTheDocument()
+    expect(screen.queryByText('Grandchild')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(2)
+    expect(screen.getByText('Page 1 of 1')).toBeInTheDocument()
+    expect(screen.getByText('2 rows')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Expand row 4' }))
+    expect(screen.getByText('Grandchild')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expand row 5' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Collapse row 1' }))
+    expect(toggleRoot).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Child')).not.toBeInTheDocument()
+    expect(screen.queryByText('Grandchild')).not.toBeInTheDocument()
+    expect(screen.getByText('Cold')).toBeInTheDocument()
+  })
+
+  it('does not interpret child data for a flat grid that has not opted in', () => {
+    renderWithClient(
+      <DataGrid
+        definition={definition}
+        data={{ ...data, items: [{ ...data.items[0], children: [{ Id: 4, Summary: 'Child' }] }] }}
+      />,
+    )
+
+    expect(screen.getByText('Warm')).toBeInTheDocument()
+    expect(screen.queryByText('Child')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Expand row/ })).not.toBeInTheDocument()
   })
 
   it('renders grouped summary rows as read-only when grouping is active', async () => {

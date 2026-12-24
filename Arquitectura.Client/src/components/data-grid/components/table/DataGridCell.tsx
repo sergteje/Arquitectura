@@ -49,15 +49,64 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const groupLevel = getGroupLevel(row.original)
   const isGroupKey = isGroupRow && grid.query.groupBy[groupLevel] === columnId
   const groupKey = isGroupRow ? getGroupRowKey(row.original, grid.query.groupBy) : ''
-  const hasChildren = isGroupRow && groupContext.hasChildren(groupKey)
+  const hasGroupChildren = isGroupRow && groupContext.hasChildren(groupKey)
   const isCollapsed = isGroupRow && groupContext.isCollapsed(groupKey)
-  const content = createElement(renderer, {
+  const renderedValue = createElement(renderer, {
     value,
     row: row.original,
     column: definition,
     context: { tableKey: grid.definition?.tableKey },
   })
-  const Chevron = isCollapsed ? ChevronRight : ChevronDown
+  const canExpand = row.getCanExpand()
+  const isExpanded = canExpand && row.getIsExpanded()
+  const GroupChevron = isCollapsed ? ChevronRight : ChevronDown
+  const RowChevron = isExpanded ? ChevronDown : ChevronRight
+  const content = isGroupKey ? (
+    <span
+      className="inline-flex items-center gap-1.5"
+      style={{ marginInlineStart: `${groupLevel}rem` }}
+    >
+      {hasGroupChildren && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0"
+          aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} group ${String(row.original[columnId] ?? '')}`}
+          aria-expanded={!isCollapsed}
+          onClick={() => groupContext.toggle(groupKey)}
+        >
+          <GroupChevron className="size-4" aria-hidden="true" />
+        </Button>
+      )}
+      {renderedValue}
+      <span className="text-xs font-normal text-muted-foreground">
+        ({String(row.original.__count)})
+      </span>
+    </span>
+  ) : (canExpand || row.depth > 0) && table.getVisibleLeafColumns()[0]?.id === columnId ? (
+    <span
+      className="inline-flex items-center gap-1"
+      style={{ marginInlineStart: `${row.depth}rem` }}
+    >
+      {canExpand && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0"
+          aria-label={`${isExpanded ? 'Collapse' : 'Expand'} row ${rowId}`}
+          aria-expanded={isExpanded}
+          onClick={() => row.toggleExpanded()}
+        >
+          <RowChevron className="size-4" aria-hidden="true" />
+        </Button>
+      )}
+      {renderedValue}
+    </span>
+  ) : (
+    renderedValue
+  )
 
   return (
     <TableCell
@@ -65,32 +114,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
       style={width ? { width: `${width}px` } : undefined}
       data-column-key={definition.key}
     >
-      {isGroupKey ? (
-        <span
-          className="inline-flex items-center gap-1.5"
-          style={{ marginInlineStart: `${groupLevel}rem` }}
-        >
-          {hasChildren && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7 shrink-0"
-              aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} group ${String(row.original[columnId] ?? '')}`}
-              aria-expanded={!isCollapsed}
-              onClick={() => groupContext.toggle(groupKey)}
-            >
-              <Chevron className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-          {content}
-          <span className="text-xs font-normal text-muted-foreground">
-            ({String(row.original.__count)})
-          </span>
-        </span>
-      ) : (
-        content
-      )}
+      {content}
     </TableCell>
   )
 }
