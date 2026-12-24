@@ -32,6 +32,7 @@ export function DataGridRow({
   const selected = grid.selection.rowSelection[rowId] === true
   const visibleColumns = table.getVisibleLeafColumns()
   const isGroupRow = row.original.__count !== undefined
+  const isDetailRow = row.original.__detail === true
   const densityClass =
     grid.visual.density === 'compact'
       ? '[&>td]:py-1'
@@ -45,6 +46,7 @@ export function DataGridRow({
       data-density={grid.visual.density}
       data-group-row={isGroupRow ? 'true' : undefined}
       data-group-level={isGroupRow ? getGroupLevel(row.original) : undefined}
+      data-detail-row={isDetailRow ? 'true' : undefined}
       className={cn(densityClass, isGroupRow && 'bg-muted/40 font-medium', className)}
     >
       {showSelection && (

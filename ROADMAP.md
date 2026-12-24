@@ -54,7 +54,8 @@ through saved views and CSV export. Existing flat filters keep their conjunctive
 Grouping now accepts up to three ordered columns: one column keeps flat summary rows, while
 several columns return hierarchical group rows with client-side expand/collapse and views persist
 the ordered list. Grouped-row aggregates are configured per numeric column through column metadata
-(`avg`, `sum`, `min`, `max`; `TemperatureC` uses `avg`).
+(`avg`, `sum`, `min`, `max`; `TemperatureC` uses `avg`). Leaf group rows expand on demand to
+read-only detail rows through the existing grid data query.
 Playwright e2e covers shared views, single and multi-level grouping, and nested filter groups.
 CSV export writes and downloads go through `IExportFileStorage`; the bundled implementation stores
 files under the local `DataTable:Export:OutputDirectory` and removes partial files on failed jobs.

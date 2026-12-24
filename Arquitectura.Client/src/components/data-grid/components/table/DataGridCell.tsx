@@ -46,11 +46,21 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const width = grid.visual.columnSizing[definition.key] ?? definition.width ?? undefined
 
   const isGroupRow = row.original.__count !== undefined
+  const isDetailRow = row.original.__detail === true
+  const detailLevel =
+    typeof row.original.__detailLevel === 'number' ? row.original.__detailLevel : 0
+  const detailNotice =
+    typeof row.original.__detailNotice === 'string' ? row.original.__detailNotice : null
+  const isFirstVisibleColumn = table.getVisibleLeafColumns()[0]?.id === columnId
   const groupLevel = getGroupLevel(row.original)
   const isGroupKey = isGroupRow && grid.query.groupBy[groupLevel] === columnId
   const groupKey = isGroupRow ? getGroupRowKey(row.original, grid.query.groupBy) : ''
   const hasGroupChildren = isGroupRow && groupContext.hasChildren(groupKey)
   const isCollapsed = isGroupRow && groupContext.isCollapsed(groupKey)
+  const isLeafExpanded =
+    isGroupRow && !hasGroupChildren && groupContext.isLeafExpanded(groupKey)
+  const isLeafLoading =
+    isGroupRow && !hasGroupChildren && groupContext.isLeafLoading(groupKey)
   const renderedValue = createElement(renderer, {
     value,
     row: row.original,
@@ -60,13 +70,18 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const canExpand = row.getCanExpand()
   const isExpanded = canExpand && row.getIsExpanded()
   const GroupChevron = isCollapsed ? ChevronRight : ChevronDown
+  const LeafChevron = isLeafExpanded ? ChevronDown : ChevronRight
   const RowChevron = isExpanded ? ChevronDown : ChevronRight
-  const content = isGroupKey ? (
+  const content = detailNotice ? (
+    isFirstVisibleColumn ? (
+      <span className="text-xs italic text-muted-foreground">{detailNotice}</span>
+    ) : null
+  ) : isGroupKey ? (
     <span
       className="inline-flex items-center gap-1.5"
       style={{ marginInlineStart: `${groupLevel}rem` }}
     >
-      {hasGroupChildren && (
+      {hasGroupChildren ? (
         <Button
           type="button"
           variant="ghost"
@@ -78,13 +93,40 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
         >
           <GroupChevron className="size-4" aria-hidden="true" />
         </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0"
+          aria-label={`${isLeafExpanded ? 'Collapse' : 'Expand'} group ${String(row.original[columnId] ?? '')}`}
+          aria-expanded={isLeafExpanded}
+          aria-busy={isLeafLoading || undefined}
+          onClick={() => groupContext.toggleLeaf(groupKey)}
+        >
+          <LeafChevron className="size-4" aria-hidden="true" />
+        </Button>
       )}
       {renderedValue}
       <span className="text-xs font-normal text-muted-foreground">
         ({String(row.original.__count)})
       </span>
     </span>
-  ) : (canExpand || row.depth > 0) && table.getVisibleLeafColumns()[0]?.id === columnId ? (
+  ) : isDetailRow ? (
+    isFirstVisibleColumn ? (
+      <span
+        className="inline-flex items-center gap-1"
+        style={{ marginInlineStart: `${detailLevel + 1}rem` }}
+      >
+        <span aria-hidden="true" className="text-muted-foreground">
+          ↳
+        </span>
+        {renderedValue}
+      </span>
+    ) : (
+      renderedValue
+    )
+  ) : (canExpand || row.depth > 0) && isFirstVisibleColumn ? (
     <span
       className="inline-flex items-center gap-1"
       style={{ marginInlineStart: `${row.depth}rem` }}
