@@ -105,6 +105,11 @@ public class DataTableExportTests
             CreatedAt: null,
             CompletedAt: null);
 
+    private static ExportFileStorage LocalStorage(string outputDirectory) =>
+        new(
+            Options.Create(new DataTableExportOptions { OutputDirectory = outputDirectory }),
+            new RecordingLogger<ExportFileStorage>());
+
     private static (Mock<IDataTableRepository> Repository, Mock<IGridDataProviderRegistry> Registry, Mock<IExportJobQueue> Queue)
         ExportMocks(bool export = true)
     {
@@ -667,6 +672,66 @@ public class DataTableExportTests
     }
 
     [Fact]
+    public async Task ExportFileStorage_WritesStreamAndReadsItBack()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "storage-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var storage = LocalStorage(tempDir);
+            var open = await storage.OpenWriteAsync("../bad\u0001name.csv", Token);
+            var writer = open.ShouldSucceed();
+            try
+            {
+                await writer.Content.WriteAsync("ID\n1\n"u8.ToArray(), Token);
+                var reference = (await writer.CompleteAsync(Token)).ShouldSucceed();
+                reference.Should().Be(Path.Combine(tempDir, "badname.csv"));
+                File.Exists(reference).Should().BeTrue();
+
+                var download = (await storage.OpenReadAsync(reference, "download.csv", Token)).ShouldSucceed();
+                using (var reader = new StreamReader(download.Content))
+                {
+                    (await reader.ReadToEndAsync(Token)).Should().Be("ID\n1\n");
+                }
+                await download.Content.DisposeAsync();
+            }
+            finally
+            {
+                await writer.DisposeAsync();
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ExportFileStorage_UnfinishedWrite_DeletesPartialFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "storage-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var storage = LocalStorage(tempDir);
+            var open = await storage.OpenWriteAsync("partial.csv", Token);
+            var writer = open.ShouldSucceed();
+            await writer.Content.WriteAsync("partial"u8.ToArray(), Token);
+            await writer.DisposeAsync();
+
+            Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories).Should().BeEmpty();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void ExportStatusValidator_RequiresRequestId()
     {
         var validator = new GetDataTableExportStatusQueryValidator();
@@ -730,7 +795,7 @@ public class DataTableExportTests
             var job = new DataTableExportJob(
                 repository.Object,
                 registry.Object,
-                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
             await job.ExecuteAsync(requestId, 7);
@@ -738,6 +803,7 @@ public class DataTableExportTests
             requested.Should().NotBeNull();
             requested!.Page.Should().Be(2);
             requested.PageSize.Should().Be(2);
+            completions[1].Error.Should().BeNull();
             completions.Select(call => call.Status).Should().Equal("Processing", "Completed");
             var completed = completions[1];
             completed.FileName.Should().Be($"WeatherForecasts-{requestId:N}.csv");
@@ -814,7 +880,7 @@ public class DataTableExportTests
             var job = new DataTableExportJob(
                 repository.Object,
                 registry.Object,
-                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
             await job.ExecuteAsync(requestId, 7);
@@ -844,6 +910,47 @@ public class DataTableExportTests
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public async Task ExportJob_StorageWriteFailure_MarksRequestFailedWithoutProvider()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        var registry = new Mock<IGridDataProviderRegistry>();
+        var provider = new Mock<IGridDataProvider>();
+        var storage = new Mock<IExportFileStorage>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId)));
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        var completions = new List<(string Status, string? Error)>();
+        repository.Setup(x => x.CompleteExportRequestAsync(
+                requestId,
+                It.IsAny<string>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Guid, string, string?, string?, string?, CancellationToken>((_, status, _, _, error, _) =>
+                completions.Add((status, error)))
+            .ReturnsAsync(Result.Success());
+        storage.Setup(x => x.OpenWriteAsync($"WeatherForecasts-{requestId:N}.csv", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<IExportFileWriter>.Failure(DataTableErrors.ExportFailed()));
+        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+
+        var job = new DataTableExportJob(
+            repository.Object,
+            registry.Object,
+            storage.Object,
+            new RecordingLogger<DataTableExportJob>());
+
+        await job.ExecuteAsync(requestId, 7);
+
+        completions.Should().Equal(("Processing", null), ("Failed", "Export failed."));
+        provider.Verify(
+            x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -878,12 +985,13 @@ public class DataTableExportTests
             var job = new DataTableExportJob(
                 repository.Object,
                 registry.Object,
-                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
             await job.ExecuteAsync(requestId, 7);
 
             completions.Should().Equal(("Processing", null), ("Failed", "Reading the export data failed."));
+            Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories).Should().BeEmpty();
         }
         finally
         {
@@ -928,7 +1036,7 @@ public class DataTableExportTests
             var job = new DataTableExportJob(
                 repository.Object,
                 registry.Object,
-                Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
+                LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
             await job.ExecuteAsync(requestId, 7);
@@ -957,7 +1065,9 @@ public class DataTableExportTests
         var job = new DataTableExportJob(
             repository.Object,
             registry.Object,
-            Options.Create(new DataTableExportOptions()),
+            new ExportFileStorage(
+                Options.Create(new DataTableExportOptions()),
+                new RecordingLogger<ExportFileStorage>()),
             new RecordingLogger<DataTableExportJob>());
 
         await job.ExecuteAsync(requestId, 7);
