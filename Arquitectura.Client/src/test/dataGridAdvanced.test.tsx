@@ -11,7 +11,13 @@ import {
   useDataGridContext,
 } from '@/components/data-grid'
 import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
-import type { GridDataResponse, GridDefinition, GridFilterGroup, GridView } from '@/components/data-grid/types'
+import type {
+  GridDataResponse,
+  GridDefinition,
+  GridFilterGroup,
+  GridQueryRequest,
+  GridView,
+} from '@/components/data-grid/types'
 
 const definition: GridDefinition = {
   tableKey: 'WeatherForecasts',
@@ -461,6 +467,114 @@ describe('DataGrid advanced controls', () => {
     await user.click(screen.getByRole('button', { name: 'Expand group Cool' }))
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(5)
     expect(screen.getAllByText('Cool')).toHaveLength(3)
+  })
+
+  it('expands a leaf group to detail rows filtered by the group value', async () => {
+    const user = userEvent.setup()
+    const groupedData: GridDataResponse = {
+      items: [
+        { Summary: 'Cool', __count: 2, TemperatureC: 15 },
+        { Summary: 'Warm', __count: 1, TemperatureC: 30 },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    }
+    const getData = vi.fn().mockResolvedValue({
+      items: [
+        { Id: 7, Summary: 'Cool', Date: '2026-12-20' },
+        { Id: 8, Summary: 'Cool', Date: '2026-12-21' },
+      ],
+      page: 1,
+      pageSize: 100,
+      totalCount: 2,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    })
+    const adapter = { getData } as unknown as DataTableRestAdapter
+
+    renderWithClient(
+      <DataGrid
+        tableKey="WeatherForecasts"
+        definition={definition}
+        data={groupedData}
+        adapter={adapter}
+        initialQuery={{ groupBy: ['Summary'] }}
+      >
+        <DataGridTable />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Expand group Cool' }))
+
+    await waitFor(() =>
+      expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(2),
+    )
+    expect(getData).toHaveBeenCalledTimes(1)
+    const [, request] = getData.mock.calls[0] as [string, GridQueryRequest]
+    expect(request.groupBy).toBeNull()
+    expect(request.filters).toEqual([{ id: 'Summary', operator: 'equals', value: 'Cool' }])
+
+    await user.click(screen.getByRole('button', { name: 'Collapse group Cool' }))
+    expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(0)
+  })
+
+  it('filters multi-level leaf detail rows by every group level', async () => {
+    const user = userEvent.setup()
+    const hierarchicalData: GridDataResponse = {
+      items: [
+        { Summary: 'Cool', __count: 2, __level: 0, TemperatureC: 20 },
+        { Summary: 'Cool', Date: '2026-12-20', __count: 2, __level: 1, TemperatureC: 15 },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    }
+    const getData = vi.fn().mockResolvedValue({
+      items: [{ Id: 7, Summary: 'Cool', Date: '2026-12-20' }],
+      page: 1,
+      pageSize: 100,
+      totalCount: 1,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    })
+    const adapter = { getData } as unknown as DataTableRestAdapter
+
+    renderWithClient(
+      <DataGrid
+        tableKey="WeatherForecasts"
+        definition={definition}
+        data={hierarchicalData}
+        adapter={adapter}
+        initialQuery={{ groupBy: ['Summary', 'Date'] }}
+      >
+        <DataGridTable />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Expand group 2026-12-20' }))
+
+    await waitFor(() =>
+      expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(1),
+    )
+    const [, request] = getData.mock.calls[0] as [string, GridQueryRequest]
+    expect(request.groupBy).toBeNull()
+    expect(request.filters).toEqual([
+      { id: 'Summary', operator: 'equals', value: 'Cool' },
+      {
+        id: 'Date',
+        operator: 'between',
+        value: ['2026-12-20T00:00:00', '2026-12-20T23:59:59.9999999'],
+      },
+    ])
   })
 
   it('shares views and renders views from other owners as read-only', async () => {

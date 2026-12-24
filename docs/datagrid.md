@@ -17,7 +17,10 @@ requests; the frontend never adds columns the server did not send.
   columns return hierarchical group rows per level (`__level`, `__count`, provider-defined aggregates
   such as average `TemperatureC`; date columns group by calendar day). Top-level groups are paginated
   and include their descendant group rows; the toolbar lets users add, remove and reorder grouping
-  levels, and the table expands or collapses child group rows. Grouped-row aggregates are configured
+  levels, and the table expands or collapses child group rows. Leaf group rows can expand on
+  demand to their underlying detail rows, fetched through the same grid data query with the group
+  column values as filters; detail rows are read-only, capped at 500 per group, and not stored in
+  views or exports. Grouped-row aggregates are configured
   per numeric column through `metadata.aggregate` (`avg`, `sum`, `min` or `max`; the
   `WeatherForecasts.TemperatureC` seed declares `avg`).
 - **Preferences**: `GET|PUT|DELETE /api/datatable/{tableKey}/preferences` store a versioned JSON
@@ -242,8 +245,9 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 - Inline editing is not implemented. Tree rows are supported client-side through `getChildRows`
   (see Expandable rows). Grouping is server-side: up to three ordered grouping levels with
   hierarchical group rows, counts and provider-defined aggregates; top-level groups are paginated
-  and child group rows expand/collapse client-side. Leaf group rows remain summaries (raw detail
-  rows are not returned by grouped mode); views can store `groupBy`.
+  and child group rows expand/collapse client-side. Leaf group rows expand on demand to read-only
+  detail rows fetched through the existing grid data query (up to 500 rows per group); views can
+  store `groupBy`.
 - Export files expire after one day and are written and read through `IExportFileStorage`; the current
   implementation is the local export directory (`DataTable:Export:OutputDirectory`), and incomplete
   files are removed when a job fails. A distributed object-storage provider can be added behind the

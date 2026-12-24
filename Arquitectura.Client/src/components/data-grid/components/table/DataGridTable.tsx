@@ -1,17 +1,60 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import { Table } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { gridQueryKeys } from '../../adapters/query/gridQueryKeys'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { useGridTableEngine } from '../../engine'
+import { resolveGridAdapter } from '../../hooks/gridHookOptions'
+import type { GridQueryRequest, GridRow } from '../../types/grid'
 import { DataGridEmptyState, DataGridErrorState, DataGridLoadingState } from '../states'
 import { DataGridBody } from './DataGridBody'
 import { DataGridFooter } from './DataGridFooter'
 import { DataGridHeader } from './DataGridHeader'
 import { GridGroupContext } from './GridGroupContext'
 import { GridTableContext, type GridTableInstance } from './GridTableContext'
-import { expandableGroupKeys, filterVisibleGroupRows } from './groupRows'
+import {
+  MAX_GROUP_DETAIL_ROWS,
+  buildGroupDetailRequest,
+  expandableGroupKeys,
+  filterVisibleGroupRows,
+  getGroupLevel,
+  getGroupRowKey,
+} from './groupRows'
 
 const EMPTY_GROUP_SET = new Set<string>()
+const EMPTY_COLUMNS: NonNullable<ReturnType<typeof useDataGridContext>['definition']>['columns'] = []
+
+interface GroupDetailResult {
+  items: GridRow[]
+  totalCount: number
+}
+
+async function loadGroupDetailRows(
+  adapter: ReturnType<typeof resolveGridAdapter>,
+  tableKey: string,
+  request: GridQueryRequest,
+  signal: AbortSignal,
+): Promise<GroupDetailResult> {
+  const items: GridRow[] = []
+  let page = 1
+  let totalPages = 1
+  let totalCount = 0
+  while (page <= totalPages && items.length < MAX_GROUP_DETAIL_ROWS) {
+    const response = await adapter.getData<GridRow>(tableKey, { ...request, page }, { signal })
+    if (page === 1) {
+      totalPages = response.totalPages
+      totalCount = response.totalCount
+    }
+    items.push(...response.items)
+    if (response.items.length === 0) break
+    page += 1
+  }
+  return {
+    items: items.slice(0, MAX_GROUP_DETAIL_ROWS),
+    totalCount: Math.max(totalCount, items.length),
+  }
+}
 
 export interface DataGridTableProps {
   className?: string
@@ -39,20 +82,104 @@ export function DataGridTable({
   const grid = useDataGridContext()
   const scrollRef = useRef<HTMLDivElement>(null)
   const groupBy = grid.query.groupBy
-  const groupScope = `${grid.query.page}:${groupBy.join('|')}`
+  const groupScope = JSON.stringify(grid.queryRequest)
   const [collapsedByScope, setCollapsedByScope] = useState<Record<string, Set<string>>>({})
+  const [expandedLeafByScope, setExpandedLeafByScope] = useState<Record<string, Set<string>>>({})
   const collapsedGroups = collapsedByScope[groupScope] ?? EMPTY_GROUP_SET
+  const expandedLeaves = expandedLeafByScope[groupScope] ?? EMPTY_GROUP_SET
   const getChildRows = groupBy.length > 0 ? undefined : grid.getChildRows
 
   const items = grid.data?.items
-  const visibleItems = useMemo(
-    () => (items ? filterVisibleGroupRows(items, groupBy, collapsedGroups) : []),
-    [items, groupBy, collapsedGroups],
-  )
   const expandableKeys = useMemo(
     () => (items ? expandableGroupKeys(items, groupBy) : new Set<string>()),
     [items, groupBy],
   )
+  const leafGroups = useMemo(() => {
+    const map = new Map<string, GridRow>()
+    if (!items || groupBy.length === 0) return map
+    for (const row of items) {
+      if (row.__count === undefined) continue
+      const key = getGroupRowKey(row, groupBy)
+      if (!expandableKeys.has(key)) map.set(key, row)
+    }
+    return map
+  }, [items, groupBy, expandableKeys])
+  const requestedLeaves = useMemo(
+    () =>
+      Array.from(expandedLeaves)
+        .filter((key) => leafGroups.has(key))
+        .map((key) => ({ key, row: leafGroups.get(key)! })),
+    [expandedLeaves, leafGroups],
+  )
+  const definitionColumns = grid.definition?.columns ?? EMPTY_COLUMNS
+  const detailPageSize = Math.max(1, Math.min(grid.definition?.maxPageSize ?? 100, 100))
+  const detailRequests = useMemo(
+    () =>
+      requestedLeaves.map(({ row }) =>
+        buildGroupDetailRequest(
+          grid.queryRequest,
+          definitionColumns,
+          groupBy,
+          row,
+          detailPageSize,
+        ),
+      ),
+    [requestedLeaves, grid.queryRequest, definitionColumns, groupBy, detailPageSize],
+  )
+  const adapter = resolveGridAdapter({ adapter: grid.adapter })
+  const tableKey = grid.tableKey ?? ''
+  const detailState = useQueries({
+    queries: detailRequests.map((request) => ({
+      queryKey: gridQueryKeys.data(tableKey, request),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        loadGroupDetailRows(adapter, tableKey, request, signal),
+      enabled: tableKey.trim() !== '',
+      staleTime: 30_000,
+    })),
+    combine: (results) => {
+      const rowsByKey = new Map<string, GridRow[]>()
+      const loadingKeys = new Set<string>()
+      results.forEach((result, index) => {
+        const leaf = requestedLeaves[index]
+        if (!leaf) return
+        if (result.isPending) loadingKeys.add(leaf.key)
+        if (!result.data) return
+        const detailLevel = getGroupLevel(leaf.row)
+        const mapped: GridRow[] = result.data.items.map((item, itemIndex) => ({
+          ...item,
+          __detail: true,
+          __detailParent: leaf.key,
+          __detailLevel: detailLevel,
+          __detailRowKey: `${leaf.key}:${itemIndex}`,
+        }))
+        if (result.data.totalCount > result.data.items.length) {
+          mapped.push({
+            __detail: true,
+            __detailParent: leaf.key,
+            __detailLevel: detailLevel,
+            __detailRowKey: `${leaf.key}:notice`,
+            __detailNotice: `Showing first ${result.data.items.length} of ${result.data.totalCount} rows.`,
+          })
+        }
+        rowsByKey.set(leaf.key, mapped)
+      })
+      return { rowsByKey, loadingKeys }
+    },
+  })
+  const visibleItems = useMemo(() => {
+    if (!items) return []
+    const base = filterVisibleGroupRows(items, groupBy, collapsedGroups)
+    if (groupBy.length === 0) return base
+    const result: GridRow[] = []
+    for (const row of base) {
+      result.push(row)
+      if (row.__count === undefined) continue
+      const key = getGroupRowKey(row, groupBy)
+      const details = detailState.rowsByKey.get(key)
+      if (details && details.length > 0) result.push(...details)
+    }
+    return result
+  }, [items, groupBy, collapsedGroups, detailState.rowsByKey])
   const tableData = useMemo(
     () => (grid.data ? { ...grid.data, items: visibleItems } : null),
     [grid.data, visibleItems],
@@ -72,8 +199,21 @@ export function DataGridTable({
           return { ...previous, [groupScope]: next }
         }),
       hasChildren: (key: string) => expandableKeys.has(key),
+      isLeafExpanded: (key: string) => expandedLeaves.has(key),
+      toggleLeaf: (key: string) =>
+        setExpandedLeafByScope((previous) => {
+          const current = previous[groupScope] ?? EMPTY_GROUP_SET
+          const next = new Set(current)
+          if (next.has(key)) {
+            next.delete(key)
+          } else {
+            next.add(key)
+          }
+          return { ...previous, [groupScope]: next }
+        }),
+      isLeafLoading: (key: string) => detailState.loadingKeys.has(key),
     }),
-    [collapsedGroups, expandableKeys, groupScope],
+    [collapsedGroups, expandableKeys, expandedLeaves, detailState.loadingKeys, groupScope],
   )
   const table = useGridTableEngine({
     definition: grid.definition,
@@ -81,7 +221,12 @@ export function DataGridTable({
     query: grid.query,
     visual: grid.visual,
     selection: grid.selection,
-    rowIdResolver: grid.getRowId,
+    rowIdResolver: (row, index) => {
+      if (row.__detail === true && typeof row.__detailParent === 'string') {
+        return `detail:${row.__detailParent}:${String(row.__detailRowKey ?? index)}`
+      }
+      return grid.getRowId(row, index)
+    },
     getChildRows,
     onSortingChange: grid.setSorting,
     onPaginationChange: (pagination) => {

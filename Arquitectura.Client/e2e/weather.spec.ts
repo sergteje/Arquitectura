@@ -348,6 +348,48 @@ test.describe('Weather App', () => {
     await expect(groupRows).toHaveCount(5)
   })
 
+  test('should expand a leaf group to detail rows', async ({ page }) => {
+    await registerAndLogin(page)
+    const token = randomUUID().slice(0, 8)
+    const summary = `Leaf details ${token}`
+    await createForecast(page, summary, 21)
+    await createForecast(page, summary, 23)
+
+    await page.getByLabel('Search').fill(token)
+    await page.waitForTimeout(500)
+    await page.getByLabel('Group by').selectOption('Summary')
+
+    const groupRows = page.locator('tr[data-group-row="true"]')
+    const detailRows = page.locator('tr[data-detail-row="true"]')
+    await expect(groupRows).toHaveCount(1, { timeout: 10000 })
+    await expect(detailRows).toHaveCount(0)
+
+    await page.getByRole('button', { name: `Expand group ${summary}` }).click()
+    await expect(detailRows).toHaveCount(2, { timeout: 10000 })
+    await expect(detailRows.filter({ hasText: '21' })).toHaveCount(1)
+    await expect(detailRows.filter({ hasText: '23' })).toHaveCount(1)
+
+    await page.getByRole('button', { name: `Collapse group ${summary}` }).click()
+    await expect(detailRows).toHaveCount(0)
+  })
+
+  test('should expand a date group to detail rows', async ({ page }) => {
+    await registerAndLogin(page)
+    const token = randomUUID().slice(0, 8)
+    const summary = `Date details ${token}`
+    await createForecast(page, summary, 11)
+    await createForecast(page, summary, 12)
+
+    await page.getByLabel('Search').fill(token)
+    await page.waitForTimeout(500)
+    await page.getByLabel('Group by').selectOption('Date')
+
+    const detailRows = page.locator('tr[data-detail-row="true"]')
+    await expect(page.locator('tr[data-group-row="true"]')).toHaveCount(1, { timeout: 10000 })
+    await page.getByRole('button', { name: /^Expand group / }).click()
+    await expect(detailRows).toHaveCount(2, { timeout: 10000 })
+  })
+
   test('should apply OR and AND nested filter groups', async ({ page }) => {
     await registerAndLogin(page)
     const token = randomUUID().slice(0, 8)
