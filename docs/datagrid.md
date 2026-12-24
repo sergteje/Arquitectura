@@ -27,7 +27,9 @@ requests; the frontend never adds columns the server did not send.
   procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
   whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
   `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the CSV for
-  the owner. The `WeatherForecasts` seed enables `AllowExport`.
+  the owner. Writes and reads go through `IExportFileStorage`; the current implementation stores files
+  under `DataTable:Export:OutputDirectory` (local filesystem). The `WeatherForecasts` seed enables
+  `AllowExport`.
 - **SQL**: all DataTable persistence uses stored procedures; see `ENDPOINT_INVENTORY.md` for the frozen
   HTTP contract and `odd/tasks/datagrid.md` for the complete adapted specification.
 
@@ -240,8 +242,10 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
   hierarchical group rows, counts and provider-defined aggregates; top-level groups are paginated
   and child group rows expand/collapse client-side. Leaf group rows remain summaries (raw detail
   rows are not returned by grouped mode); views can store `groupBy`.
-- Export files expire after one day and are streamed from the configured local export directory; a
-  distributed object-storage backend is a later enhancement.
+- Export files expire after one day and are written and read through `IExportFileStorage`; the current
+  implementation is the local export directory (`DataTable:Export:OutputDirectory`), and incomplete
+  files are removed when a job fails. A distributed object-storage provider can be added behind the
+  same interface.
 - Existing databases created before T7 must run
   `Arquitectura.Database/Migrations/20261221_ExportRequests_ExtendedColumns.sql` before publishing the
   updated SQL project (the script is idempotent).

@@ -54,6 +54,8 @@ through saved views and CSV export. Existing flat filters keep their conjunctive
 Grouping now accepts up to three ordered columns: one column keeps flat summary rows, while
 several columns return hierarchical group rows with client-side expand/collapse and views persist
 the ordered list.
+CSV export writes and downloads go through `IExportFileStorage`; the bundled implementation stores
+files under the local `DataTable:Export:OutputDirectory` and removes partial files on failed jobs.
 Consumers with hierarchical data can opt into expandable rows via `getChildRows`. This is a
 client-side display feature; `WeatherForecasts`, the HTTP contract, and SQL are unchanged.
 
