@@ -192,5 +192,6 @@ export interface GridColumnMetadataOption {
 export interface GridColumnMetadata {
   options?: GridColumnMetadataOption[]
   variants?: Record<string, string>
+  aggregate?: 'avg' | 'sum' | 'min' | 'max'
   [key: string]: unknown
 }
