@@ -21,7 +21,7 @@ async function createForecast(page: Page, summary: string, temperatureC: number)
   await page.getByLabel('Temperature (°C)').fill(String(temperatureC))
   await page.getByLabel('Summary').fill(summary)
   await page.getByRole('button', { name: 'Create Forecast' }).click()
-  await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
 }
 
 test.describe('Weather App', () => {
@@ -99,7 +99,7 @@ test.describe('Weather App', () => {
     await page.getByRole('button', { name: 'Create Forecast' }).click()
     
     // Should show success toast
-    await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
   })
 
   test('should show validation error when creating forecast without date', async ({ page }) => {
@@ -133,7 +133,7 @@ test.describe('Weather App', () => {
     await page.getByLabel('Temperature (°C)').fill('20')
     await page.getByLabel('Summary').fill('Original summary')
     await page.getByRole('button', { name: 'Create Forecast' }).click()
-    await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
     
     // Look for the edit action - could be a button, link, or click on row
     // Try to find any element with "Edit" text
@@ -168,7 +168,7 @@ test.describe('Weather App', () => {
     await page.getByLabel('Temperature (°C)').fill('15')
     await page.getByLabel('Summary').fill('To be deleted')
     await page.getByRole('button', { name: 'Create Forecast' }).click()
-    await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
     
     // Look for delete button
     const deleteButtons = page.locator('button[name="delete"]')
@@ -245,7 +245,7 @@ test.describe('Weather App', () => {
     await page.getByLabel('Temperature (°C)').fill('25')
     await page.getByLabel('Summary').fill(summary)
     await page.getByRole('button', { name: 'Create Forecast' }).click()
-    await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+    await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
 
     const search = page.getByLabel('Search')
     await search.fill(token)
@@ -276,6 +276,7 @@ test.describe('Weather App', () => {
     await page.getByLabel('Password').fill('TestPassword123!')
     await page.getByRole('button', { name: 'Create Account' }).click()
     await page.waitForURL('/', { timeout: 10000 })
+    await page.waitForLoadState('networkidle')
 
     await page.getByLabel('Density').selectOption('compact')
     await page.getByRole('button', { name: 'Views' }).click()
@@ -331,6 +332,20 @@ test.describe('Weather App', () => {
     await expect(groupRows).toHaveCount(2, { timeout: 10000 })
     await expect(groupRows.filter({ hasText: repeated })).toContainText('(2)')
     await expect(groupRows.filter({ hasText: other })).toContainText('(1)')
+
+    await page.getByRole('button', { name: 'Add grouping level' }).click()
+    await page.getByLabel('Group by level 2').selectOption('TemperatureC')
+
+    await expect(groupRows).toHaveCount(5, { timeout: 10000 })
+    await expect(groupRows.filter({ hasText: repeated }).filter({ hasText: '(2)' })).toHaveCount(1)
+    await expect(groupRows.filter({ hasText: repeated }).filter({ hasText: '(1)' })).toHaveCount(2)
+
+    await page.getByRole('button', { name: `Collapse group ${repeated}` }).click()
+    await expect(groupRows).toHaveCount(3)
+    await expect(groupRows.filter({ hasText: repeated })).toHaveCount(1)
+
+    await page.getByRole('button', { name: `Expand group ${repeated}` }).click()
+    await expect(groupRows).toHaveCount(5)
   })
 
   test('should apply OR and AND nested filter groups', async ({ page }) => {
