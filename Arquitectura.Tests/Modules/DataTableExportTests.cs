@@ -162,8 +162,10 @@ public class DataTableExportTests
         queue.Verify(x => x.Enqueue(requestId, 7), Times.Once);
     }
 
-    [Fact]
-    public async Task NewExportRequest_PassesQueryShapeThrough()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewExportRequest_PassesQueryShapeThrough(bool nested)
     {
         var (repository, registry, queue) = ExportMocks();
         var requestId = Guid.NewGuid();
@@ -181,20 +183,17 @@ public class DataTableExportTests
             }));
         var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
 
-        var result = await handler.Handle(
-            new CreateDataTableExportCommand(
-                7,
-                new DataTableExportRequestDto
-                {
-                    TableKey = "WeatherForecasts",
-                    Page = 2,
-                    PageSize = 10,
-                    Search = "sun",
-                    Sorting = [new DataTableSortDto { Id = "Date", Desc = true }],
-                    Filters = Value("[{\"id\":\"Summary\",\"operator\":\"contains\",\"value\":\"sun\"}]"),
-                    AllFiltered = false
-                }),
-            Token);
+        var group = nested
+            ? ""","filterGroup":{"operator":"or","filters":[{"id":"Summary","operator":"contains","value":"rain"}]}"""
+            : "";
+        var request = JsonSerializer.Deserialize<DataTableExportRequestDto>(
+            $$"""
+                {"tableKey":"WeatherForecasts","page":2,"pageSize":10,"search":"sun",
+                 "sorting":[{"id":"Date","desc":true}],
+                 "filters":[{"id":"Summary","operator":"contains","value":"sun"}]{{group}}}
+                """,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var result = await handler.Handle(new CreateDataTableExportCommand(7, request), Token);
 
         result.ShouldSucceed();
         captured.Should().NotBeNull();
@@ -204,6 +203,16 @@ public class DataTableExportTests
         captured.AllFiltered.Should().BeFalse();
         captured.SortingJson.Should().Contain("\"id\":\"Date\"").And.Contain("\"desc\":true");
         captured.FiltersJson.Should().Contain("\"operator\":\"contains\"").And.Contain("\"value\":\"sun\"");
+        var stored = Value(captured.FiltersJson);
+        if (nested)
+        {
+            stored.GetProperty("filterGroup").GetProperty("operator").GetString().Should().Be("or");
+            stored.GetProperty("filters")[0].GetProperty("value").GetString().Should().Be("sun");
+        }
+        else
+        {
+            stored.ValueKind.Should().Be(JsonValueKind.Array);
+        }
         queue.Verify(x => x.Enqueue(requestId, 7), Times.Once);
     }
 
@@ -749,8 +758,10 @@ public class DataTableExportTests
         }
     }
 
-    [Fact]
-    public async Task ExportJob_AllFiltered_IteratesPagesAndCompletes()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportJob_AllFiltered_IteratesPagesAndCompletes(bool nested)
     {
         var requestId = Guid.NewGuid();
         var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
@@ -759,8 +770,16 @@ public class DataTableExportTests
         var provider = new Mock<IGridDataProvider>();
         try
         {
+            var record = Record(requestId, allFiltered: true, page: 1, pageSize: 2);
+            if (nested)
+            {
+                record = record with
+                {
+                    FiltersJson = """{"filters":[],"filterGroup":{"operator":"or","filters":[{"id":"Summary","operator":"contains","value":"rain"}]}}"""
+                };
+            }
             repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, allFiltered: true, page: 1, pageSize: 2)));
+                .ReturnsAsync(Result<ExportRequestRecord>.Success(record));
             repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
             string? completedPath = null;
@@ -803,6 +822,15 @@ public class DataTableExportTests
             pages.Should().HaveCount(2);
             pages.Select(page => page.Page).Should().Equal(1, 2);
             pages.Select(page => page.PageSize).Should().AllBeEquivalentTo(100);
+            foreach (var page in pages)
+            {
+                var json = JsonSerializer.SerializeToElement(page, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                json.TryGetProperty("filterGroup", out var filterGroup).Should().Be(nested);
+                if (nested)
+                {
+                    filterGroup.GetProperty("filters")[0].GetProperty("value").GetString().Should().Be("rain");
+                }
+            }
             completedPath.Should().NotBeNull();
             File.ReadAllLines(completedPath!).Should().Equal(
                 "ID,Fecha,Resumen",

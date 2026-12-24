@@ -74,12 +74,19 @@ export interface GridFilterEntry {
   value?: unknown
 }
 
+export interface GridFilterGroup {
+  operator: 'and' | 'or'
+  filters: GridFilterEntry[]
+  groups: GridFilterGroup[]
+}
+
 export interface GridQueryRequest {
   page: number
   pageSize: number
   search: string | null
   sorting: GridSortEntry[]
   filters: GridFilterEntry[]
+  filterGroup?: GridFilterGroup
   groupBy?: string | null
 }
 
@@ -124,6 +131,7 @@ export interface SaveGridPreferencesRequest {
 export interface GridViewConfiguration {
   schemaVersion?: number
   filters?: GridFilterEntry[] | null
+  filterGroup?: GridFilterGroup | null
   search?: string | null
   sorting?: GridSortEntry[] | null
   groupBy?: string | null

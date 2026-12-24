@@ -24,6 +24,9 @@ public class DataTableExportRequestDto
         init => _filters = value;
     }
 
+    /// <summary>Gets the optional nested group for a query-shaped export request.</summary>
+    public DataTableFilterGroupDto? FilterGroup { get; init; }
+
     /// <summary>Gets or sets the legacy sort column.</summary>
     public string? SortColumn { get; init; }
 

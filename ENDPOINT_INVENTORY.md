@@ -84,6 +84,12 @@ Notes:
   and filterable columns, allowed operators per data type and value shapes; failures answer 400 with the
   request error code (`INVALID_SORT_COLUMN`, `INVALID_FILTER_COLUMN`, `INVALID_FILTER_OPERATOR`,
   `INVALID_FILTER_VALUE`, `INVALID_GROUP_COLUMN`, `INVALID_TABLE_REQUEST`, `PAGE_SIZE_OUT_OF_RANGE`).
+  Optional `filterGroup` takes `{ operator: "and" | "or", filters?: Filter[], groups?: FilterGroup[] }`.
+  Each group needs at least one rule or subgroup. The root is level one; the limits are four levels,
+  twenty groups, and twenty filter rules across the flat list and the tree. The server combines
+  the legacy flat filters, tree result, and global search with AND. Query-shaped export accepts
+  the same `filterGroup`, and the saved-view `configuration` can store it; existing bodies and stored
+  flat filters remain supported.
   Optional `groupBy` groups the filtered result set server-side by one column and returns one summary row
   per group (group value, `__count`, and provider-defined aggregates keyed by column; `WeatherForecasts`
   returns average `TemperatureC` unless grouped by it and groups date columns by calendar day); pagination

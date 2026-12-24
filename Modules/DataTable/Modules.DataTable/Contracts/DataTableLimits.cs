@@ -19,4 +19,10 @@ public static class DataTableLimits
 
     /// <summary>The maximum number of filter entries in one request.</summary>
     public const int MaxFilters = 20;
+
+    /// <summary>The maximum depth of a filter group tree, counting the root as level one.</summary>
+    public const int MaxFilterGroupDepth = 4;
+
+    /// <summary>The maximum number of groups in one filter group tree.</summary>
+    public const int MaxFilterGroups = 20;
 }

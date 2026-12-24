@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Modules.DataTable.Contracts;
 
 /// <summary>View configuration document; omitted aspects inherit the user's preferences.</summary>
@@ -8,6 +10,10 @@ public class DataTableViewConfigurationDto
 
     /// <summary>Gets or sets the optional filters.</summary>
     public List<DataTableFilterDto>? Filters { get; init; }
+
+    /// <summary>Gets the optional nested filter group for the saved view.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DataTableFilterGroupDto? FilterGroup { get; init; }
 
     /// <summary>Gets or sets the optional search text.</summary>
     public string? Search { get; init; }

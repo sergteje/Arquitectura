@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Modules.DataTable.Contracts;
 
@@ -19,6 +20,10 @@ public class DataTableQueryRequestDto
 
     /// <summary>Gets or sets the filter entries.</summary>
     public List<DataTableFilterDto> Filters { get; init; } = [];
+
+    /// <summary>Gets the optional nested filter group, ANDed with the flat filters.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DataTableFilterGroupDto? FilterGroup { get; init; }
 
     /// <summary>Gets or sets the optional column key to group rows by.</summary>
     public string? GroupBy { get; init; }
@@ -45,4 +50,17 @@ public class DataTableFilterDto
 
     /// <summary>Gets or sets the optional JSON filter value.</summary>
     public JsonElement? Value { get; init; }
+}
+
+/// <summary>Combines filter rules and child groups with the same boolean operator.</summary>
+public sealed class DataTableFilterGroupDto
+{
+    /// <summary>Gets the group operator: <c>and</c> or <c>or</c>.</summary>
+    public string Operator { get; init; } = string.Empty;
+
+    /// <summary>Gets the filter rules that belong directly to this group.</summary>
+    public List<DataTableFilterDto> Filters { get; init; } = [];
+
+    /// <summary>Gets the nested groups that belong directly to this group.</summary>
+    public List<DataTableFilterGroupDto> Groups { get; init; } = [];
 }

@@ -14,6 +14,7 @@ export type {
   GridExportResponse,
   GridExportStatus,
   GridFilterEntry,
+  GridFilterGroup,
   GridPinnedSide,
   GridPreferences,
   GridPreferencesEnvelope,

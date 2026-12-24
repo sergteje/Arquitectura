@@ -56,6 +56,18 @@ BEGIN
 
     -- Whitelisted filters (values are read from the JSON parameter inside dynamic SQL)
     DECLARE @Where NVARCHAR(MAX) = N'';
+    DECLARE @Program NVARCHAR(MAX);
+    DECLARE @Predicates TABLE ([Seq] INT PRIMARY KEY, [Sql] NVARCHAR(MAX) NOT NULL);
+    IF ISJSON(@FiltersJson, OBJECT) = 1
+    BEGIN
+        SET @Program = JSON_QUERY(@FiltersJson, '$.program');
+        SET @FiltersJson = JSON_QUERY(@FiltersJson, '$.filters');
+        IF ISNULL(ISJSON(@Program, ARRAY), 0) <> 1
+            OR ISNULL(ISJSON(@FiltersJson, ARRAY), 0) <> 1
+            OR (SELECT COUNT(*) FROM OPENJSON(@FiltersJson)) NOT BETWEEN 1 AND 20
+            THROW 50001, 'Invalid grid filter program.', 1;
+    END
+
     DECLARE @fSeq INT, @fId NVARCHAR(100), @fOperator NVARCHAR(50);
     DECLARE @col NVARCHAR(50), @cond NVARCHAR(MAX), @fIdx NVARCHAR(10);
     DECLARE @vRaw NVARCHAR(MAX), @scalar NVARCHAR(MAX), @arrJson NVARCHAR(MAX);
@@ -139,7 +151,12 @@ BEGIN
                 END;
 
                 IF @cond IS NOT NULL
-                    SET @Where = @Where + N' AND (' + @cond + N')';
+                BEGIN
+                    IF @Program IS NULL
+                        SET @Where = @Where + N' AND (' + @cond + N')';
+                    ELSE
+                        INSERT INTO @Predicates VALUES (@fSeq, N'(' + @cond + N')');
+                END
             END
 
             FETCH NEXT FROM @filterCursor INTO @fSeq, @fId, @fOperator;
@@ -147,6 +164,55 @@ BEGIN
 
         CLOSE @filterCursor;
         DEALLOCATE @filterCursor;
+    END
+
+    -- Postfix expression: nonnegative tokens select parameterized predicates; -1/-2 mean AND/OR.
+    IF @Program IS NOT NULL
+    BEGIN
+        DECLARE @Operations TABLE ([Seq] INT PRIMARY KEY, [Token] INT NULL);
+        INSERT INTO @Operations
+            SELECT CONVERT(INT, [key]), CASE WHEN [type] = 2 THEN TRY_CONVERT(INT, [value]) END
+            FROM OPENJSON(@Program);
+
+        DECLARE @Length INT = @@ROWCOUNT;
+        DECLARE @Step INT = 0, @Top INT = 0, @Token INT;
+        DECLARE @Left NVARCHAR(MAX), @Right NVARCHAR(MAX);
+        DECLARE @Stack TABLE ([Depth] INT PRIMARY KEY, [Sql] NVARCHAR(MAX) NOT NULL);
+        IF @Length NOT BETWEEN 1 AND 39
+            THROW 50001, 'Invalid grid filter program.', 1;
+
+        WHILE @Step < @Length
+        BEGIN
+            SELECT @Token = [Token] FROM @Operations WHERE [Seq] = @Step;
+            IF @Token >= 0
+            BEGIN
+                SET @cond = NULL;
+                SELECT @cond = [Sql] FROM @Predicates WHERE [Seq] = @Token;
+                IF @cond IS NULL
+                    THROW 50001, 'Invalid grid filter program.', 1;
+
+                SET @Top += 1;
+                INSERT INTO @Stack VALUES (@Top, @cond);
+            END
+            ELSE IF @Token IN (-1, -2) AND @Top >= 2
+            BEGIN
+                SELECT @Right = [Sql] FROM @Stack WHERE [Depth] = @Top;
+                DELETE FROM @Stack WHERE [Depth] = @Top;
+                SET @Top -= 1;
+                SELECT @Left = [Sql] FROM @Stack WHERE [Depth] = @Top;
+                UPDATE @Stack SET [Sql] = N'(' + @Left
+                    + CASE @Token WHEN -1 THEN N' AND ' ELSE N' OR ' END + @Right + N')'
+                WHERE [Depth] = @Top;
+            END
+            ELSE
+                THROW 50001, 'Invalid grid filter program.', 1;
+
+            SET @Step += 1;
+        END
+
+        IF @Top <> 1
+            THROW 50001, 'Invalid grid filter program.', 1;
+        SELECT @Where = N' AND ' + [Sql] FROM @Stack WHERE [Depth] = 1;
     END
 
     IF @Search IS NOT NULL AND LTRIM(RTRIM(@Search)) <> N''

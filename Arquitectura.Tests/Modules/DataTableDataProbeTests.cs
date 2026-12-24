@@ -109,6 +109,82 @@ public class DataTableDataProbeTests
     }
 
     [Fact]
+    public async Task NestedFilterGroup_ReachesProviderWithItsOperatorsAndLegacyFiltersIntact()
+    {
+        const string body = """
+            {
+                "filters": [{"id":"Summary","operator":"contains","value":"forecast"}],
+                "filterGroup": {
+                    "operator":"or",
+                    "filters":[{"id":"TemperatureC","operator":"greaterThan","value":25}],
+                    "groups":[{"operator":"and","filters":[
+                        {"id":"Summary","operator":"equals","value":"Cool forecast"},
+                        {"id":"TemperatureC","operator":"lessThan","value":10}
+                    ]}]
+                }
+            }
+            """;
+        var (handler, provider) = NewHandler();
+        DataTableQueryRequestDto? received = null;
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+            .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => received = request)
+            .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
+                PaginatedResponse<Dictionary<string, object>>.Create([], 1, 20, 0)));
+
+        var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", Parse(body)), Token);
+
+        result.ShouldSucceed();
+        received.Should().NotBeNull();
+        var json = JsonSerializer.SerializeToElement(received, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        json.GetProperty("filters")[0].GetProperty("value").GetString().Should().Be("forecast");
+        var root = json.GetProperty("filterGroup");
+        root.GetProperty("operator").GetString().Should().Be("or");
+        root.GetProperty("groups")[0].GetProperty("operator").GetString().Should().Be("and");
+        root.GetProperty("groups")[0].GetProperty("filters").GetArrayLength().Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("""{"operator":"or"}""", "INVALID_TABLE_REQUEST")]
+    [InlineData("""{"operator":"xor","filters":[{"id":"Summary","operator":"isEmpty"}]}""", "INVALID_TABLE_REQUEST")]
+    [InlineData("""{"operator":"and","groups":[null]}""", "INVALID_TABLE_REQUEST")]
+    [InlineData("""{"operator":"and","groups":[{"operator":"or","filters":[{"id":"Id","operator":"equals","value":1}]}]}""", "INVALID_FILTER_COLUMN")]
+    [InlineData("""{"operator":"and","filters":[{"id":"TemperatureC","operator":"greaterThan","value":"warm"}]}""", "INVALID_FILTER_VALUE")]
+    public async Task InvalidNestedFilterGroup_IsRejectedWithoutCallingProvider(string group, string code)
+    {
+        var (handler, provider) = NewHandler();
+        var dto = Parse($"{{\"filterGroup\":{group}}}");
+
+        var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", dto), Token);
+
+        result.ShouldFail().Error.Code.Should().Be(code);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task FilterTreeBounds_CountNestedAndFlatRulesTogether()
+    {
+        var (handler, provider) = NewHandler();
+        const string rule = """{"id":"Summary","operator":"isEmpty"}""";
+        const string groupWithRule = $$"""{"operator":"and","filters":[{{rule}}]}""";
+        string Nested(int levels) => levels == 1
+            ? groupWithRule
+            : $$"""{"operator":"and","groups":[{{Nested(levels - 1)}}]}""";
+        Task<Result<PaginatedResponse<Dictionary<string, object>>, RequestError>> Query(string body) =>
+            handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", Parse(body)), Token).AsTask();
+
+        (await Query($$"""{"filterGroup":{{Nested(4)}}}""")).ShouldSucceed();
+        (await Query($$"""{"filterGroup":{{Nested(5)}}}"""))
+            .ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+
+        var atLimit = string.Join(",", Enumerable.Repeat(rule, 19));
+        var overLimit = string.Join(",", Enumerable.Repeat(rule, 20));
+        (await Query($$"""{"filters":[{{atLimit}}],"filterGroup":{{groupWithRule}}}""")).ShouldSucceed();
+        (await Query($$"""{"filters":[{{overLimit}}],"filterGroup":{{groupWithRule}}}"""))
+            .ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
     public async Task DefinitionMaxPageSize_IsBoundaryForNewEndpoint()
     {
         var (handler, provider) = NewHandler(Def(maxPageSize: 25));

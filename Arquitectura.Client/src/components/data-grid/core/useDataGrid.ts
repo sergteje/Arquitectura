@@ -3,6 +3,7 @@ import type {
   GridDataResponse,
   GridDefinition,
   GridFilterEntry,
+  GridFilterGroup,
   GridRow,
   GridRowSelectionState,
   GridSortEntry,
@@ -37,6 +38,7 @@ import {
 } from '../persistence'
 import {
   clampPageSize,
+  copyFilterGroup,
   createDefaultQueryState,
   createDefaultVisualState,
   toGridQueryRequest,
@@ -87,6 +89,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   setSorting: (sorting: GridSortEntry[]) => void
   toggleSort: (columnKey: string, options?: ToggleSortOptions) => void
   setFilters: (filters: GridFilterEntry[]) => void
+  setFilterGroup: (group: GridFilterGroup | null) => void
   addFilter: (filter: GridFilterEntry) => void
   updateFilter: (filter: GridFilterEntry) => void
   removeFilter: (id: string) => void
@@ -377,6 +380,14 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     }))
   }, [setQuery])
 
+  const setFilterGroup = useCallback((group: GridFilterGroup | null) => {
+    setQuery((previous) => ({
+      ...previous,
+      page: 1,
+      filterGroup: group ? copyFilterGroup(group) : null,
+    }))
+  }, [setQuery])
+
   const addFilter = useCallback((filter: GridFilterEntry) => {
     setQuery((previous) => ({
       ...previous,
@@ -402,7 +413,12 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   }, [setQuery])
 
   const clearFilters = useCallback(() => {
-    setQuery((previous) => ({ ...previous, page: 1, filters: clearFilterEntries() }))
+    setQuery((previous) => ({
+      ...previous,
+      page: 1,
+      filters: clearFilterEntries(),
+      ...(previous.filterGroup ? { filterGroup: null } : {}),
+    }))
   }, [setQuery])
 
   const setGroupBy = useCallback((columnKey: string | null) => {
@@ -578,6 +594,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
       const configuration = nextView.configuration ?? {}
       const hasQueryOverrides =
         configuration.filters !== undefined
+        || configuration.filterGroup !== undefined
         || configuration.search !== undefined
         || configuration.sorting !== undefined
         || configuration.groupBy !== undefined
@@ -591,6 +608,10 @@ export function useDataGrid<TData extends GridRow = GridRow>(
           let resetsPage = false
           if (configuration.filters !== undefined && configuration.filters !== null) {
             next.filters = configuration.filters.map((entry) => ({ ...entry }))
+            resetsPage = true
+          }
+          if (configuration.filterGroup !== undefined || (configuration.filters != null && previous.filterGroup)) {
+            next.filterGroup = configuration.filterGroup ? copyFilterGroup(configuration.filterGroup) : null
             resetsPage = true
           }
           if (configuration.search !== undefined) {
@@ -782,6 +803,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     setSorting,
     toggleSort,
     setFilters,
+    setFilterGroup,
     addFilter,
     updateFilter,
     removeFilter,

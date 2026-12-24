@@ -732,6 +732,22 @@ public class DataTableViewsTests
     }
 
     [Fact]
+    public void ViewDto_NestedFilterGroupRoundTripsWithoutChangingTheLegacyShape()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var original = JsonSerializer.Deserialize<DataTableViewConfigurationDto>(
+            """{"filterGroup":{"operator":"and","groups":[{"operator":"or","filters":[{"id":"Summary","operator":"equals","value":"rain"}]}]}}""",
+            options);
+        var view = JsonSerializer.SerializeToElement(SampleView(configuration: original), options);
+
+        var group = view.GetProperty("configuration").GetProperty("filterGroup");
+        group.GetProperty("operator").GetString().Should().Be("and");
+        group.GetProperty("groups")[0].GetProperty("operator").GetString().Should().Be("or");
+        JsonSerializer.SerializeToElement(SampleView(), options)
+            .GetProperty("configuration").TryGetProperty("filterGroup", out _).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task RepositoryViewFailures_ReturnModuleCodes()
     {
         var getRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());

@@ -123,6 +123,23 @@ grid.applyView(view)
 `setDensity`, selection helpers, `applyView`, `refetch` and `resetPreferences`. Filter, search,
 sorting and page-size changes reset the page to 1; search requests are debounced (250 ms by default).
 
+## Nested filter groups
+
+Use **Add filter group** to combine rules and subgroups with **Match all (AND)** or
+**Match any (OR)**. A draft does not change the query until you apply it. Removing
+the group keeps the flat filters; **Clear filters** clears both. Applying a group
+returns to page one.
+
+The grid evaluates the group with the existing column/operator rules before grouping
+and pagination. Flat rules and global search are ANDed with the group. A group must
+contain a rule or subgroup. The root counts as level one, with limits of four levels,
+twenty groups and twenty rules total, including flat rules.
+
+Saved views and CSV exports keep the applied group. No group is sent for flat-only
+queries. The SQL project must publish the updated grid procedure before deploying the
+backend that sends grouped filters. Before rolling that deployment back, finish any
+queued exports with nested groups; an older worker cannot read those requests.
+
 ## Renderers
 
 `RendererRegistry` resolves semantic renderer ids from `column.renderer` to components and falls back to
@@ -194,7 +211,7 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 
 - Shared views are visible to all authenticated users of the same table; non-owners have read-only
   access and cannot set someone else's view as their default.
-- Advanced features (inline editing, tree rows, expandable rows, nested filter groups) are architectural
+- Advanced features (inline editing, tree rows, expandable rows) are architectural
   placeholders only. Grouping is a bounded server-side first slice: one column at a time, summary rows
   (count plus provider-defined aggregates) without expandable child rows; views can store `groupBy`.
 - Export files expire after one day and are streamed from the configured local export directory; a
