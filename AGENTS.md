@@ -162,3 +162,11 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 Tracked in `TECHNICAL_DEBT.md`: lazy rehash of legacy password hashes, a table-specific database
 health check, and public health endpoints.
+
+## Project Skills
+
+Project skills live in `.agents/skills/` (indexed in `.atl/skill-registry.md`):
+- `arquitectura-datagrid` — DataGrid/DataTable feature workflow across backend, SQL, React and docs.
+- `resultus-adoption` — ordered ResulTus package adoption slices and analyzer handling.
+- `sql-server-live-probe` — live SQL Server 2022 probe recipe for stored procedures.
+- `gentle-ai-native-review` — native review lifecycle and recovery.
