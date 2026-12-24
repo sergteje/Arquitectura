@@ -151,6 +151,14 @@ error codes split to `USER_NOT_FOUND_BY_ID` and `RECURRING_JOB_NOT_FOUND`, `RESU
 production and suppressed for tests that intentionally build arbitrary errors). Contracts 0.2.0 remains
 standalone (no Arquitectura dependency; FluentValidation stays).
 
+Adopted 25-package skill wave (2026-12-24): every ResulTus package now ships a consumer skill and
+received its next version (ResulTus/Extensions 1.8.0, Logging 1.9.0, Validation 1.8.0,
+Validation.FluentValidation 1.9.0, Testing 1.10.0, AspNetCore 1.10.0, Diagnostics 1.10.0,
+Resilience/Resilience.DependencyInjection 1.1.0, Mapper/Mapper.SourceGenerators 1.1.0,
+SourceGenerators 1.9.0, Analyzers 1.9.0, Mediator 1.9.0, Mediator.SourceGenerators 1.10.0).
+The Contracts validation packages are now 1.1.0 and the ResulTus migration guide
+(`docs/contracts-migration.md`) tracks the Arquitectura FluentValidation replacement.
+
 **Priority 2 - dogfooding replacements**
 
 - **`ResulTus.Serialization`**: evaluate only for a real payload (jobs/cache/outbound). Needs

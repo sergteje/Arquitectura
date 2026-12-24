@@ -12,22 +12,22 @@
   </ItemGroup>
 
   <ItemGroup Label="ResulTus">
-    <PackageVersion Include="ResulTus" Version="1.7.0" />
-    <PackageVersion Include="ResulTus.Analyzers" Version="1.8.0" />
-    <PackageVersion Include="ResulTus.AspNetCore" Version="1.9.0" />
-    <PackageVersion Include="ResulTus.Diagnostics" Version="1.9.0" />
-    <PackageVersion Include="ResulTus.Extensions" Version="1.7.0" />
-    <PackageVersion Include="ResulTus.Logging" Version="1.8.0" />
-    <PackageVersion Include="ResulTus.Mapper" Version="1.0.0" />
-    <PackageVersion Include="ResulTus.Mapper.SourceGenerators" Version="1.0.0" />
-    <PackageVersion Include="ResulTus.Mediator" Version="1.8.0" />
-    <PackageVersion Include="ResulTus.Mediator.SourceGenerators" Version="1.9.0" />
-    <PackageVersion Include="ResulTus.Resilience" Version="1.0.0" />
-    <PackageVersion Include="ResulTus.Resilience.DependencyInjection" Version="1.0.0" />
-    <PackageVersion Include="ResulTus.SourceGenerators" Version="1.8.0" />
-    <PackageVersion Include="ResulTus.Testing" Version="1.8.0" />
-    <PackageVersion Include="ResulTus.Validation" Version="1.7.0" />
-    <PackageVersion Include="ResulTus.Validation.FluentValidation" Version="1.8.0" />
+    <PackageVersion Include="ResulTus" Version="1.8.0" />
+    <PackageVersion Include="ResulTus.Analyzers" Version="1.9.0" />
+    <PackageVersion Include="ResulTus.AspNetCore" Version="1.10.0" />
+    <PackageVersion Include="ResulTus.Diagnostics" Version="1.10.0" />
+    <PackageVersion Include="ResulTus.Extensions" Version="1.8.0" />
+    <PackageVersion Include="ResulTus.Logging" Version="1.9.0" />
+    <PackageVersion Include="ResulTus.Mapper" Version="1.1.0" />
+    <PackageVersion Include="ResulTus.Mapper.SourceGenerators" Version="1.1.0" />
+    <PackageVersion Include="ResulTus.Mediator" Version="1.9.0" />
+    <PackageVersion Include="ResulTus.Mediator.SourceGenerators" Version="1.10.0" />
+    <PackageVersion Include="ResulTus.Resilience" Version="1.1.0" />
+    <PackageVersion Include="ResulTus.Resilience.DependencyInjection" Version="1.1.0" />
+    <PackageVersion Include="ResulTus.SourceGenerators" Version="1.9.0" />
+    <PackageVersion Include="ResulTus.Testing" Version="1.10.0" />
+    <PackageVersion Include="ResulTus.Validation" Version="1.8.0" />
+    <PackageVersion Include="ResulTus.Validation.FluentValidation" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup Label="Architecture">

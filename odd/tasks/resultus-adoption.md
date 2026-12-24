@@ -137,6 +137,16 @@ slice plan in order, slice 1 = Logging 1.8.0 + Validation.FluentValidation 1.8.0
 - Checks: Release build 0 warnings/0 errors; backend 490/490; frontend 80/80, lint clean, build OK.
 - Risk: none (compile-time mapping replaces two Mapster calls; create/update tests pin behavior).
 
+### L8 - package skill wave version bump (2026-12-24)
+
+- Bumped every ResulTus package in `Directory.Packages.props` to the published skill-wave versions
+  verified on NuGet: `ResulTus`/`Extensions` 1.8.0, `Logging` 1.9.0, `Validation` 1.8.0,
+  `Validation.FluentValidation` 1.9.0, `Testing` 1.10.0, `AspNetCore` 1.10.0, `Diagnostics` 1.10.0,
+  `Resilience`/`Resilience.DependencyInjection` 1.1.0, `Mapper`/`Mapper.SourceGenerators` 1.1.0,
+  `SourceGenerators` 1.9.0, `Analyzers` 1.9.0, `Mediator` 1.9.0, `Mediator.SourceGenerators` 1.10.0.
+- Checks: `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings/0 errors; backend 528/528.
+- Risk: none (published minor package bump; behavior pinned by existing tests).
+
 ### L7 - slice 6 generators/analyzers implementation and verification (2026-12-23)
 
 - Bumped `ResulTus.SourceGenerators` and `ResulTus.Analyzers` to 1.8.0 and
