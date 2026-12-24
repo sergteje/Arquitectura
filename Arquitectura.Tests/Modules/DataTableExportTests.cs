@@ -1,4 +1,4 @@
-using System.Linq.Expressions;
+﻿using System.Linq.Expressions;
 using System.Text.Json;
 using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Jobs;
@@ -67,7 +67,7 @@ public class DataTableExportTests
     private static DataTableDefinitionDto Definition(bool export = true) =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "Pronósticos",
+            Title: "PronÃ³sticos",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,
@@ -704,8 +704,8 @@ public class DataTableExportTests
                 .ReturnsAsync(Result.Success());
 
             DataTableQueryRequestDto? requested = null;
-            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
-                .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => requested = request)
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+                .Callback<DataTableQueryRequestDto, DataTableDefinitionDto, CancellationToken>((request, _, _) => requested = request)
                 .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                     PaginatedResponse<Dictionary<string, object>>.Create(
                         [
@@ -800,9 +800,9 @@ public class DataTableExportTests
                 .ReturnsAsync(Result.Success());
 
             var pages = new List<DataTableQueryRequestDto>();
-            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
-                .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => pages.Add(request))
-                .ReturnsAsync((DataTableQueryRequestDto request, CancellationToken _) =>
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+                .Callback<DataTableQueryRequestDto, DataTableDefinitionDto, CancellationToken>((request, _, _) => pages.Add(request))
+                .ReturnsAsync((DataTableQueryRequestDto request, DataTableDefinitionDto _, CancellationToken ct) =>
                     Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                         PaginatedResponse<Dictionary<string, object>>.Create(
                             [new Dictionary<string, object> { ["Id"] = request.Page, ["Date"] = DBNull.Value, ["Summary"] = $"row{request.Page}" }],
@@ -871,7 +871,7 @@ public class DataTableExportTests
                 .Callback<Guid, string, string?, string?, string?, CancellationToken>((_, status, _, _, error, _) =>
                     completions.Add((status, error)))
                 .ReturnsAsync(Result.Success());
-            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Failure(DataTableErrors.DataError()));
             registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
 
@@ -1048,3 +1048,4 @@ public class DataTableExportTests
         logger.Entries.Should().ContainSingle();
     }
 }
+

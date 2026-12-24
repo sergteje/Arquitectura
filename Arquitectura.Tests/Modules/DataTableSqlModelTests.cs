@@ -92,9 +92,12 @@ public sealed class DataTableSqlModelTests
 
         sql.Should().Contain("@GroupBy NVARCHAR(100) = NULL")
             .And.Contain("@GroupByJson NVARCHAR(MAX) = NULL")
+            .And.Contain("@AggregatesJson NVARCHAR(MAX) = NULL")
             .And.Contain("GROUP BY")
             .And.Contain("AS [__count]")
             .And.Contain("AS [__level]")
+            .And.Contain("WHEN N'sum' THEN N'CAST(SUM(CAST('")
+            .And.Contain("WHEN N'avg' THEN N'CAST(AVG(CAST('")
             .And.Contain("AVG(CAST(TemperatureC AS DECIMAL(18,2)))")
             .And.Contain("OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY");
     }
@@ -112,6 +115,7 @@ public sealed class DataTableSqlModelTests
         seed.Should().Contain("'WeatherForecasts'");
         seed.Should().Contain("'comfortable'");
         seed.Should().Contain("\"options\"");
+        seed.Should().Contain("\"aggregate\":\"avg\"");
         seed.Should().NotContain("'Users'");
         seed.Should().NotContain("FilterOptionsSource");
     }

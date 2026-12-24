@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
@@ -61,7 +61,7 @@ public class DataTableGridDataTests
         bool temperatureFilterable = true) =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "Pronósticos del tiempo",
+            Title: "PronÃ³sticos del tiempo",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,
@@ -87,7 +87,7 @@ public class DataTableGridDataTests
     {
         var provider = new Mock<IGridDataProvider>();
         provider.SetupGet(x => x.TableKey).Returns("WeatherForecasts");
-        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                 page ?? PaginatedResponse<Dictionary<string, object>>.Create(
                     [new Dictionary<string, object> { ["Id"] = 1 }],
@@ -134,7 +134,7 @@ public class DataTableGridDataTests
         response.TotalCount.Should().Be(25);
         response.Page.Should().Be(2);
         response.TotalPages.Should().Be(3);
-        provider.Verify(x => x.ExecuteAsync(request, It.IsAny<CancellationToken>()), Times.Once);
+        provider.Verify(x => x.ExecuteAsync(request, It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Once);
         repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -151,7 +151,7 @@ public class DataTableGridDataTests
         var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", request), Token);
 
         result.ShouldSucceed();
-        provider.Verify(x => x.ExecuteAsync(request, It.IsAny<CancellationToken>()), Times.Once);
+        provider.Verify(x => x.ExecuteAsync(request, It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class DataTableGridDataTests
 
         (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
             Request(["Summary", "Date"], new DataTableSortDto { Id = "Date", Desc = true })), Token)).ShouldSucceed();
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Once);
 
         (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
             Request(["Summary", "Missing"])), Token)).ShouldFail().Error.Code.Should().Be("INVALID_GROUP_COLUMN");
@@ -174,7 +174,7 @@ public class DataTableGridDataTests
         (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
             Request(["Summary", "Date"], new DataTableSortDto { Id = "TemperatureC" })), Token))
             .ShouldFail().Error.Code.Should().Be("INVALID_SORT_COLUMN");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class DataTableGridDataTests
             Token);
 
         result.ShouldFail().Error.Code.Should().Be("INVALID_GROUP_COLUMN");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public class DataTableGridDataTests
             Token);
 
         result.ShouldFail().Error.Code.Should().Be("INVALID_SORT_COLUMN");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -438,10 +438,11 @@ public class DataTableGridDataTests
         var logger = new RecordingLogger<WeatherForecastGridDataProvider>();
         var provider = new WeatherForecastGridDataProvider(new ThrowingConnectionFactory(), logger);
 
-        var result = await provider.ExecuteAsync(new DataTableQueryRequestDto(), Token);
+        var result = await provider.ExecuteAsync(new DataTableQueryRequestDto(), Definition(), Token);
 
         var error = result.ShouldFail();
         error.Code.Should().Be("DATA_ERROR");
         logger.Entries.Should().ContainSingle();
     }
 }
+

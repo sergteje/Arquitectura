@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
@@ -27,7 +27,7 @@ public class DataTableDataProbeTests
             true, true, true, false, null, [.. ops], null, null);
 
     private static DataTableDefinitionDto Def(int maxPageSize = 100) =>
-        new("WeatherForecasts", "Pronósticos", null, 1, 20, maxPageSize, "comfortable",
+        new("WeatherForecasts", "PronÃ³sticos", null, 1, 20, maxPageSize, "comfortable",
             new DataTableCapabilitiesDto(true, true, true, true, true, true, false),
             [
                 Col("Id", "integer", true, false, ["equals"]),
@@ -41,7 +41,7 @@ public class DataTableDataProbeTests
     {
         var provider = new Mock<IGridDataProvider>();
         provider.SetupGet(x => x.TableKey).Returns("WeatherForecasts");
-        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                 PaginatedResponse<Dictionary<string, object>>.Create([], 1, 20, 0)));
         var repository = new Mock<IDataTableRepository>();
@@ -67,7 +67,7 @@ public class DataTableDataProbeTests
         var (handler, provider) = NewHandler();
         var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", dto), Token);
         result.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]
@@ -137,8 +137,8 @@ public class DataTableDataProbeTests
             """;
         var (handler, provider) = NewHandler();
         DataTableQueryRequestDto? received = null;
-        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
-            .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => received = request)
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+            .Callback<DataTableQueryRequestDto, DataTableDefinitionDto, CancellationToken>((request, _, _) => received = request)
             .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                 PaginatedResponse<Dictionary<string, object>>.Create([], 1, 20, 0)));
 
@@ -168,7 +168,7 @@ public class DataTableDataProbeTests
         var result = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", dto), Token);
 
         result.ShouldFail().Error.Code.Should().Be(code);
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public class DataTableDataProbeTests
         (await Query($$"""{"filters":[{{atLimit}}],"filterGroup":{{groupWithRule}}}""")).ShouldSucceed();
         (await Query($$"""{"filters":[{{overLimit}}],"filterGroup":{{groupWithRule}}}"""))
             .ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class DataTableDataProbeTests
             .ShouldSucceed();
         var over = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", new DataTableQueryRequestDto { PageSize = 26 }), Token);
         over.ShouldFail().Error.Code.Should().Be("PAGE_SIZE_OUT_OF_RANGE");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -219,3 +219,4 @@ public class DataTableDataProbeTests
         ResultStatus.Map(DataTableErrors.TableNotFound("x")).Should().Be(404);
     }
 }
+
