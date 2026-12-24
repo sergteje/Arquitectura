@@ -34,6 +34,7 @@ export function DataGridTable({
 }: DataGridTableProps) {
   const grid = useDataGridContext()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const getChildRows = grid.query.groupBy ? undefined : grid.getChildRows
   const table = useGridTableEngine({
     definition: grid.definition,
     data: grid.data,
@@ -41,6 +42,7 @@ export function DataGridTable({
     visual: grid.visual,
     selection: grid.selection,
     rowIdResolver: grid.getRowId,
+    getChildRows,
     onSortingChange: grid.setSorting,
     onPaginationChange: (pagination) => {
       if (pagination.pageSize !== grid.query.pageSize) {
@@ -81,7 +83,8 @@ export function DataGridTable({
   const showSelection = Boolean(grid.definition?.capabilities.selection) && !grid.query.groupBy
   const showActions = Boolean(rowActions) && !grid.query.groupBy
   const virtualize =
-    virtualizeThreshold !== undefined && grid.data.items.length >= virtualizeThreshold
+    virtualizeThreshold !== undefined &&
+    (getChildRows ? table.getRowModel().rows.length : grid.data.items.length) >= virtualizeThreshold
 
   return (
     <GridTableContext.Provider value={table as unknown as GridTableInstance}>

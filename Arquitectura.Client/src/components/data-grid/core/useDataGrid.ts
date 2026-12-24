@@ -56,6 +56,7 @@ export interface UseDataGridOptions<TData extends GridRow = GridRow> {
   initialQuery?: Partial<GridQueryState>
   initialVisual?: Partial<GridVisualState>
   rowIdKey?: string
+  getChildRows?: (row: TData) => readonly TData[] | undefined
   searchDebounceMs?: number
   enabled?: boolean
   persistence?: GridPersistenceOption
@@ -105,6 +106,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   selectPageRows: (selected: boolean) => void
   clearSelection: () => void
   getRowId: (row: TData, index: number) => string
+  getChildRows?: UseDataGridOptions<TData>['getChildRows']
   setActiveView: (view: GridView | null) => void
   applyView: (view: GridView) => void
 }
@@ -800,6 +802,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     selectPageRows,
     clearSelection,
     getRowId,
+    getChildRows: options.getChildRows,
     setActiveView,
     applyView,
   }

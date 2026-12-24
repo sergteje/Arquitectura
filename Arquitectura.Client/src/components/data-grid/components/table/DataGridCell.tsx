@@ -1,4 +1,6 @@
 import { createElement } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { TableCell } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -42,12 +44,37 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
 
   const isGroupRow = row.original.__count !== undefined
   const isGroupKey = isGroupRow && grid.query.groupBy === columnId
-  const content = createElement(renderer, {
+  const renderedValue = createElement(renderer, {
     value,
     row: row.original,
     column: definition,
     context: { tableKey: grid.definition?.tableKey },
   })
+  const canExpand = row.getCanExpand()
+  const isExpanded = canExpand && row.getIsExpanded()
+  const Chevron = isExpanded ? ChevronDown : ChevronRight
+  const content =
+    (canExpand || row.depth > 0) && table.getVisibleLeafColumns()[0]?.id === columnId ? (
+      <span
+        className="inline-flex items-center gap-1"
+        style={{ marginInlineStart: `${row.depth}rem` }}
+      >
+        {canExpand && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0"
+            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} row ${rowId}`}
+            aria-expanded={isExpanded}
+            onClick={() => row.toggleExpanded()}
+          >
+            <Chevron className="size-4" aria-hidden="true" />
+          </Button>
+        )}
+        {renderedValue}
+      </span>
+    ) : renderedValue
 
   return (
     <TableCell
