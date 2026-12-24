@@ -52,6 +52,8 @@ a Group by selector, views store `groupBy`, and grouped rows are read-only summa
 An optional nested AND/OR filter group is available in the filter builder and round-trips
 through saved views and CSV export. Existing flat filters keep their conjunctive semantics.
 Playwright e2e covers shared views, grouping and nested filter groups.
+Consumers with hierarchical data can opt into expandable rows via `getChildRows`. This is a
+client-side display feature; `WeatherForecasts`, the HTTP contract, and SQL are unchanged.
 
 ---
 

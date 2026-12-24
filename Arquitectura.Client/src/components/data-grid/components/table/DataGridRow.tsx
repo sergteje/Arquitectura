@@ -47,11 +47,13 @@ export function DataGridRow({
     >
       {showSelection && (
         <TableCell className="w-10">
-          <SelectionCheckbox
-            checked={selected}
-            onCheckedChange={(checked) => grid.setRowSelected(rowId, checked)}
-            ariaLabel={`Select row ${rowId}`}
-          />
+          {row.depth === 0 && (
+            <SelectionCheckbox
+              checked={selected}
+              onCheckedChange={(checked) => grid.setRowSelected(rowId, checked)}
+              ariaLabel={`Select row ${rowId}`}
+            />
+          )}
         </TableCell>
       )}
       {visibleColumns.map((column) => (
