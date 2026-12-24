@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using BuildingBlocks.Abstractions.Jobs;
@@ -205,7 +205,7 @@ public sealed class DataTableExportJob(
                             FilterGroup = filterGroup
                         };
 
-                        var pageResult = await provider.ExecuteAsync(pageRequest, cancellationToken);
+                        var pageResult = await provider.ExecuteAsync(pageRequest, definition, cancellationToken);
                         if (!pageResult.TryGetValue(out var page) || page is null)
                         {
                             return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
@@ -226,7 +226,7 @@ public sealed class DataTableExportJob(
                 }
                 else
                 {
-                    var pageResult = await provider.ExecuteAsync(baseQuery, cancellationToken);
+                    var pageResult = await provider.ExecuteAsync(baseQuery, definition, cancellationToken);
                     if (!pageResult.TryGetValue(out var page) || page is null)
                     {
                         return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());

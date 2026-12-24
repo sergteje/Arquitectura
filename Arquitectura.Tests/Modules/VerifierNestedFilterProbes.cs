@@ -46,7 +46,7 @@ public class VerifierNestedFilterProbes
     {
         var provider = new Mock<IGridDataProvider>();
         provider.SetupGet(x => x.TableKey).Returns("WeatherForecasts");
-        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                 PaginatedResponse<Dictionary<string, object>>.Create([], 1, 20, 0)));
         var repository = new Mock<IDataTableRepository>();
@@ -156,7 +156,7 @@ public class VerifierNestedFilterProbes
         allowed.ShouldSucceed();
         var rejected = await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts", ParseQuery(WithChildren(20))), Token);
         rejected.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
-        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -178,7 +178,7 @@ public class VerifierNestedFilterProbes
         else
         {
             result.ShouldFail().Error.Code.Should().BeOneOf("INVALID_TABLE_REQUEST", "INVALID_FILTER_COLUMN", "INVALID_FILTER_VALUE", "INVALID_FILTER_OPERATOR");
-            provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+            provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 
@@ -309,8 +309,8 @@ public class VerifierNestedFilterProbes
                 .ReturnsAsync(Result.Success());
 
             DataTableQueryRequestDto? received = null;
-            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()))
-                .Callback<DataTableQueryRequestDto, CancellationToken>((request, _) => received = request)
+            provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+                .Callback<DataTableQueryRequestDto, DataTableDefinitionDto, CancellationToken>((request, _, _) => received = request)
                 .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                     PaginatedResponse<Dictionary<string, object>>.Create(
                         [new Dictionary<string, object> { ["Id"] = 1, ["Date"] = DBNull.Value, ["Summary"] = "r" }],
@@ -348,4 +348,5 @@ public class VerifierNestedFilterProbes
         }
     }
 }
+
 

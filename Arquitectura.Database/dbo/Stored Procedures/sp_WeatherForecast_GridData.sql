@@ -10,6 +10,7 @@ CREATE PROCEDURE [dbo].[sp_WeatherForecast_GridData]
     @FiltersJson NVARCHAR(MAX) = '[]',
     @GroupBy NVARCHAR(100) = NULL,
     @GroupByJson NVARCHAR(MAX) = NULL,
+    @AggregatesJson NVARCHAR(MAX) = NULL,
     @Page INT = 1,
     @PageSize INT = 20
 AS
@@ -257,6 +258,44 @@ BEGIN
         END
     END
 
+    DECLARE @Aggregates TABLE (
+        Seq INT PRIMARY KEY,
+        ColumnName NVARCHAR(50) NOT NULL,
+        Expr NVARCHAR(200) NOT NULL
+    );
+    IF @AggregatesJson IS NULL
+    BEGIN
+        INSERT INTO @Aggregates (Seq, ColumnName, Expr)
+        VALUES (0, N'TemperatureC', N'CAST(AVG(CAST(TemperatureC AS DECIMAL(18,2))) AS DECIMAL(18,2))');
+    END
+    ELSE IF ISJSON(@AggregatesJson) = 1 AND LEFT(LTRIM(@AggregatesJson), 1) = N'['
+    BEGIN
+        INSERT INTO @Aggregates (Seq, ColumnName, Expr)
+        SELECT CAST(j.[key] AS INT),
+               mapped.ColumnName,
+               CASE LOWER(ISNULL(JSON_VALUE(j.[value], '$.function'), N''))
+                   WHEN N'avg' THEN N'CAST(AVG(CAST(' + mapped.ColumnName + N' AS DECIMAL(18,2))) AS DECIMAL(18,2))'
+                   WHEN N'sum' THEN N'CAST(SUM(CAST(' + mapped.ColumnName + N' AS DECIMAL(18,2))) AS DECIMAL(18,2))'
+                   WHEN N'min' THEN N'CAST(MIN(CAST(' + mapped.ColumnName + N' AS DECIMAL(18,2))) AS DECIMAL(18,2))'
+                   WHEN N'max' THEN N'CAST(MAX(CAST(' + mapped.ColumnName + N' AS DECIMAL(18,2))) AS DECIMAL(18,2))'
+               END
+        FROM OPENJSON(@AggregatesJson) AS j
+        CROSS APPLY (
+            SELECT CASE LOWER(ISNULL(JSON_VALUE(j.[value], '$.column'), N''))
+                WHEN N'id' THEN N'Id'
+                WHEN N'date' THEN N'Date'
+                WHEN N'temperaturec' THEN N'TemperatureC'
+                WHEN N'summary' THEN N'Summary'
+                WHEN N'createdat' THEN N'CreatedAt'
+                WHEN N'updatedat' THEN N'UpdatedAt'
+                WHEN N'createdby' THEN N'CreatedBy'
+                WHEN N'updatedby' THEN N'UpdatedBy'
+            END AS ColumnName
+        ) AS mapped
+        WHERE mapped.ColumnName IS NOT NULL
+          AND LOWER(ISNULL(JSON_VALUE(j.[value], '$.function'), N'')) IN (N'avg', N'sum', N'min', N'max');
+    END
+
     DECLARE @GroupColumn NVARCHAR(50) = NULL;
     IF @GroupBy IS NOT NULL AND LTRIM(RTRIM(@GroupBy)) <> N''
     BEGIN
@@ -308,8 +347,13 @@ BEGIN
         WHERE c.Seq = 0;
 
         DECLARE @FirstColumn NVARCHAR(50) = (SELECT ColumnName FROM @GroupCols WHERE Seq = 0);
-        DECLARE @HasTemperature BIT = CASE WHEN EXISTS (
-            SELECT 1 FROM @GroupCols WHERE ColumnName = N'TemperatureC') THEN 1 ELSE 0 END;
+        DECLARE @MultiAggregates NVARCHAR(MAX);
+        SELECT @MultiAggregates = STRING_AGG(
+            CAST(N', ' + a.Expr + N' AS [' + a.ColumnName + N']' AS NVARCHAR(MAX)), N'')
+            WITHIN GROUP (ORDER BY a.Seq)
+        FROM @Aggregates AS a
+        WHERE NOT EXISTS (SELECT 1 FROM @GroupCols AS g WHERE g.ColumnName = a.ColumnName);
+        SET @MultiAggregates = ISNULL(@MultiAggregates, N'');
         DECLARE @UnionSql NVARCHAR(MAX) = N'';
         DECLARE @Level INT = 0;
         DECLARE @MaxLevel INT = @GroupCount - 1;
@@ -328,8 +372,7 @@ BEGIN
             FROM @GroupCols AS c
             WHERE c.Seq <= @Level;
 
-            SET @Aggregate = CASE WHEN @HasTemperature = 1 THEN N''
-                ELSE N', CAST(AVG(CAST(TemperatureC AS DECIMAL(18,2))) AS DECIMAL(18,2)) AS [TemperatureC]' END;
+            SET @Aggregate = @MultiAggregates;
             SET @UnionSql += CASE WHEN @Level = 0 THEN N'' ELSE N' UNION ALL ' END
                 + N'SELECT ' + @SelectCols + N', COUNT(*) AS [__count]' + @Aggregate
                 + N', CAST(' + CAST(@Level AS NVARCHAR(10)) + N' AS INT) AS [__level]'
@@ -365,10 +408,16 @@ BEGIN
             FROM OPENJSON(@SortingJson);
         END
 
-        DECLARE @GroupSelect NVARCHAR(MAX) = N'SELECT ' + @GroupExpr + N' AS [' + @GroupColumn + N'], COUNT(*) AS [__count]'
-            + CASE WHEN @GroupColumn <> N'TemperatureC'
-                   THEN N', CAST(AVG(CAST(TemperatureC AS DECIMAL(18,2))) AS DECIMAL(18,2)) AS [TemperatureC]'
-                   ELSE N'' END;
+        DECLARE @GroupAggregates NVARCHAR(MAX);
+        SELECT @GroupAggregates = STRING_AGG(
+            CAST(N', ' + a.Expr + N' AS [' + a.ColumnName + N']' AS NVARCHAR(MAX)), N'')
+            WITHIN GROUP (ORDER BY a.Seq)
+        FROM @Aggregates AS a
+        WHERE a.ColumnName <> @GroupColumn;
+        SET @GroupAggregates = ISNULL(@GroupAggregates, N'');
+
+        DECLARE @GroupSelect NVARCHAR(MAX) = N'SELECT ' + @GroupExpr + N' AS [' + @GroupColumn
+            + N'], COUNT(*) AS [__count]' + @GroupAggregates;
 
         SET @Sql = @GroupSelect + N'
         FROM dbo.WeatherForecasts

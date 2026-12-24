@@ -28,6 +28,7 @@ public sealed class WeatherForecastGridDataProvider(
     /// <inheritdoc />
     public Task<Result<PaginatedResponse<Dictionary<string, object>>>> ExecuteAsync(
         DataTableQueryRequestDto request,
+        DataTableDefinitionDto definition,
         CancellationToken cancellationToken) =>
         ExecuteQueryAsync(
             async (connection, token) =>
@@ -42,6 +43,7 @@ public sealed class WeatherForecastGridDataProvider(
                     FiltersJson = SerializeFilters(request),
                     GroupBy = groupBy is { Count: 1 } ? groupBy[0] : null,
                     GroupByJson = groupBy is null ? null : JsonSerializer.Serialize(groupBy, JsonOptions),
+                    AggregatesJson = GridAggregatePlan.Build(definition),
                     request.Page,
                     request.PageSize
                 };

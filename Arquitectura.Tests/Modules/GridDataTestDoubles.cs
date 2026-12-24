@@ -1,4 +1,4 @@
-using BuildingBlocks.Abstractions.Pagination;
+﻿using BuildingBlocks.Abstractions.Pagination;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Providers;
 using ResulTus;
@@ -11,6 +11,7 @@ internal sealed class StubGridDataProvider(string tableKey = "WeatherForecasts")
 
     public Task<Result<PaginatedResponse<Dictionary<string, object>>>> ExecuteAsync(
         DataTableQueryRequestDto request,
+        DataTableDefinitionDto definition,
         CancellationToken cancellationToken) =>
         Task.FromResult(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
             PaginatedResponse<Dictionary<string, object>>.Create([], request.Page, request.PageSize, 0)));
@@ -24,7 +25,7 @@ internal static class TestGridRegistries
     public static DataTableDefinitionDto MinimalWeatherDefinition(bool globalSearch = true, bool export = false) =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "Pronósticos del tiempo",
+            Title: "PronÃ³sticos del tiempo",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,
@@ -59,3 +60,4 @@ internal static class TestGridRegistries
                     Metadata: null)
             ]);
 }
+

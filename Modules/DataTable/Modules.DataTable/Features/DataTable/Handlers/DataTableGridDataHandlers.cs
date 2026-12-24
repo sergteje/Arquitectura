@@ -70,7 +70,7 @@ internal static class DataTableGridQueryExecutor
                         : Result<DataTableDefinitionDto>.Success(definition)),
                 cancellationToken)
             .BindAsync(
-                async (_, token) => await provider.ExecuteAsync(request, token),
+                async (definition, token) => await provider.ExecuteAsync(request, definition, token),
                 cancellationToken);
     }
 }

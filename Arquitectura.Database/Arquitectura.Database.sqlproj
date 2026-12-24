@@ -133,6 +133,7 @@
   <ItemGroup>
     <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
     <None Include="Migrations\20261221_ExportRequests_ExtendedColumns.sql" />
+    <None Include="Migrations\20261224_WeatherForecast_TemperatureC_AggregateMetadata.sql" />
     <None Include="Maintenance\20261221_AuditLegacyPasswordHashes.sql" />
     <None Include="dbo\Seed\DataTable_Metadata_Seed.sql" />
   </ItemGroup>

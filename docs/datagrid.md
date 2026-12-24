@@ -17,7 +17,9 @@ requests; the frontend never adds columns the server did not send.
   columns return hierarchical group rows per level (`__level`, `__count`, provider-defined aggregates
   such as average `TemperatureC`; date columns group by calendar day). Top-level groups are paginated
   and include their descendant group rows; the toolbar lets users add, remove and reorder grouping
-  levels, and the table expands or collapses child group rows.
+  levels, and the table expands or collapses child group rows. Grouped-row aggregates are configured
+  per numeric column through `metadata.aggregate` (`avg`, `sum`, `min` or `max`; the
+  `WeatherForecasts.TemperatureC` seed declares `avg`).
 - **Preferences**: `GET|PUT|DELETE /api/datatable/{tableKey}/preferences` store a versioned JSON
   document with optimistic concurrency (`expectedRevision`, 409 `PREFERENCES_CONFLICT`).
 - **Views**: CRUD and `PUT /views/{id}/default` under `/api/datatable/{tableKey}/views`. Views are
