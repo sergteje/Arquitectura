@@ -14,6 +14,16 @@ async function registerAndLogin(page: Page) {
   await page.waitForURL('/', { timeout: 10000 })
 }
 
+async function createForecast(page: Page, summary: string, temperatureC: number) {
+  await page.getByRole('button', { name: 'Create' }).click()
+  const today = new Date().toISOString().split('T')[0]
+  await page.getByLabel('Date').fill(today)
+  await page.getByLabel('Temperature (°C)').fill(String(temperatureC))
+  await page.getByLabel('Summary').fill(summary)
+  await page.getByRole('button', { name: 'Create Forecast' }).click()
+  await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
+}
+
 test.describe('Weather App', () => {
   // ===== AUTH TESTS =====
   
@@ -236,7 +246,6 @@ test.describe('Weather App', () => {
     await page.getByLabel('Summary').fill(summary)
     await page.getByRole('button', { name: 'Create Forecast' }).click()
     await expect(page.getByText('Forecast created successfully')).toBeVisible({ timeout: 15000 })
-    await expect(page.getByText(summary)).toBeVisible({ timeout: 15000 })
 
     const search = page.getByLabel('Search')
     await search.fill(token)
@@ -244,7 +253,7 @@ test.describe('Weather App', () => {
     await expect(page.getByText(summary)).toBeVisible()
     await page.getByRole('button', { name: 'Clear search' }).click()
 
-    await page.getByRole('button', { name: /Add filter/ }).click()
+    await page.getByRole('button', { name: 'Add filter', exact: true }).click()
     await page.getByLabel('Filter column').selectOption('Summary')
     await page.getByLabel('Filter operator').selectOption('contains')
     await page.getByLabel('Filter value').selectOption('Warm')
@@ -255,20 +264,110 @@ test.describe('Weather App', () => {
     await expect(page.getByRole('navigation', { name: 'Pagination' })).toBeVisible()
   })
 
-  test('should save and apply a view and keep sharing disabled', async ({ page }) => {
-    await registerAndLogin(page)
+  test('should create a shared view visible read-only to another user', async ({ page, browser }) => {
+    const token = randomUUID().slice(0, 8)
+    const viewName = `Shared view ${token}`
+    const ownerEmail = `owner-${randomUUID()}@example.com`
+    await page.goto('/login')
+    await page.getByRole('button', { name: 'Register' }).click()
+    await page.getByLabel('First Name').fill('Owner')
+    await page.getByLabel('Last Name').fill('User')
+    await page.getByLabel('Email').fill(ownerEmail)
+    await page.getByLabel('Password').fill('TestPassword123!')
+    await page.getByRole('button', { name: 'Create Account' }).click()
+    await page.waitForURL('/', { timeout: 10000 })
 
+    await page.getByLabel('Density').selectOption('compact')
     await page.getByRole('button', { name: 'Views' }).click()
-    await expect(page.getByLabel('Share view')).toBeDisabled()
-    await page.getByLabel('New view name').fill('My grid view')
+    await page.getByLabel('New view name').fill(viewName)
+    await page.getByLabel('Share view').check()
     await page.getByRole('button', { name: 'Save view' }).click()
+    await expect(page.getByRole('button', { name: `Apply view ${viewName}` })).toBeVisible({ timeout: 10000 })
+    await expect(page.getByLabel(`Share view ${viewName}`)).toBeChecked()
+    await expect(page.getByRole('button', { name: `Rename view ${viewName}` })).toBeVisible()
 
-    await expect(page.getByRole('button', { name: 'Apply view My grid view' })).toBeVisible({
-      timeout: 10000,
-    })
-    await page.getByLabel('Density').selectOption('spacious')
-    await page.getByRole('button', { name: 'Apply view My grid view' }).click()
-    await expect(page.getByLabel('Density')).toHaveValue('comfortable')
+    const viewerContext = await browser.newContext()
+    try {
+      const viewer = await viewerContext.newPage()
+      await viewer.goto('/login')
+      await viewer.getByRole('button', { name: 'Register' }).click()
+      await viewer.getByLabel('First Name').fill('Viewer')
+      await viewer.getByLabel('Last Name').fill('User')
+      await viewer.getByLabel('Email').fill(`viewer-${randomUUID()}@example.com`)
+      await viewer.getByLabel('Password').fill('TestPassword123!')
+      await viewer.getByRole('button', { name: 'Create Account' }).click()
+      await viewer.waitForURL('/', { timeout: 10000 })
+
+      await expect(viewer.getByLabel('Density')).toHaveValue('comfortable')
+      await viewer.getByRole('button', { name: 'Views' }).click()
+      const viewerItem = viewer.getByRole('listitem').filter({ hasText: viewName })
+      await expect(viewer.getByRole('button', { name: `Apply view ${viewName}` })).toBeVisible({ timeout: 10000 })
+      await expect(viewerItem.getByText(/Shared.*read-only/)).toBeVisible()
+      await expect(viewer.getByRole('button', { name: `Rename view ${viewName}` })).toHaveCount(0)
+      await expect(viewer.getByRole('button', { name: `Delete view ${viewName}` })).toHaveCount(0)
+      await expect(viewer.getByLabel(`Share view ${viewName}`)).toHaveCount(0)
+      await viewer.getByRole('button', { name: `Apply view ${viewName}` }).click()
+      await expect(viewer.getByLabel('Density')).toHaveValue('compact')
+    } finally {
+      await viewerContext.close()
+    }
+  })
+
+  test('should group filtered rows by Summary with group counts', async ({ page }) => {
+    await registerAndLogin(page)
+    const token = randomUUID().slice(0, 8)
+    const repeated = `Group same ${token}`
+    const other = `Group other ${token}`
+    await createForecast(page, repeated, 21)
+    await createForecast(page, repeated, 23)
+    await createForecast(page, other, 12)
+
+    await page.getByLabel('Search').fill(token)
+    await page.waitForTimeout(500)
+    await expect(page.getByText(repeated).first()).toBeVisible()
+    await page.getByLabel('Group by').selectOption('Summary')
+
+    const groupRows = page.locator('tr[data-group-row="true"]')
+    await expect(groupRows).toHaveCount(2, { timeout: 10000 })
+    await expect(groupRows.filter({ hasText: repeated })).toContainText('(2)')
+    await expect(groupRows.filter({ hasText: other })).toContainText('(1)')
+  })
+
+  test('should apply OR and AND nested filter groups', async ({ page }) => {
+    await registerAndLogin(page)
+    const token = randomUUID().slice(0, 8)
+    const high = `Nested high ${token}`
+    const low = `Nested low ${token}`
+    await createForecast(page, high, 99)
+    await createForecast(page, low, -99)
+
+    await page.getByRole('button', { name: 'Add filter group' }).click()
+    const group = page.getByRole('group', { name: 'Filter group' })
+    await group.getByLabel('Group operator').selectOption('or')
+    await group.getByRole('button', { name: 'Add rule' }).click()
+    await group.getByLabel('Filter column').selectOption('TemperatureC')
+    await group.getByLabel('Filter operator').selectOption('greaterThan')
+    await group.getByLabel('Filter value').fill('98')
+    await group.getByRole('button', { name: 'Add subgroup' }).click()
+    const subgroup = page.getByRole('group', { name: 'Subgroup 1' })
+    await subgroup.getByRole('button', { name: 'Add rule' }).click()
+    await subgroup.getByLabel('Filter column').selectOption('TemperatureC')
+    await subgroup.getByLabel('Filter operator').selectOption('lessThan')
+    await subgroup.getByLabel('Filter value').fill('-98')
+    await page.getByRole('button', { name: 'Apply filter group' }).click()
+
+    await expect(page.getByText(/OR filter group/)).toBeVisible()
+    await expect(page.getByText(high)).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText(low)).toBeVisible({ timeout: 10000 })
+
+    await page.getByRole('button', { name: 'Edit filter group' }).click()
+    await page.getByLabel('Group operator').first().selectOption('and')
+    await page.getByRole('button', { name: 'Apply filter group' }).click()
+
+    await expect(page.getByText('No forecasts found')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('0 rows')).toBeVisible()
+    await expect(page.getByText(high)).toHaveCount(0)
+    await expect(page.getByText(low)).toHaveCount(0)
   })
 
   // ===== ACCESS CONTROL TESTS =====
