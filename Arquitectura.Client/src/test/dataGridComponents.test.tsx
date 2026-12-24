@@ -280,9 +280,18 @@ describe('DataGrid components', () => {
     expect(document.querySelector('tr[data-density="compact"]')).not.toBeNull()
 
     await user.selectOptions(screen.getByLabelText('Group by'), 'Summary')
-    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":"Summary"')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":["Summary"]')
+    await user.click(screen.getByRole('button', { name: 'Add grouping level' }))
+    await user.selectOptions(screen.getByLabelText('Group by level 2'), 'Date')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":["Summary","Date"]')
+    await user.click(screen.getByRole('button', { name: 'Move group level 2 up' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":["Date","Summary"]')
+    await user.click(screen.getByRole('button', { name: 'Move group level 2 up' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":["Summary","Date"]')
+    await user.click(screen.getByRole('button', { name: 'Remove group level 2' }))
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":["Summary"]')
     await user.selectOptions(screen.getByLabelText('Group by'), '')
-    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":null')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"groupBy":[]')
   })
 
   it('uses toolbar and filters inside the default DataGrid layout', () => {

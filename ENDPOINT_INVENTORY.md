@@ -90,10 +90,13 @@ Notes:
   the legacy flat filters, tree result, and global search with AND. Query-shaped export accepts
   the same `filterGroup`, and the saved-view `configuration` can store it; existing bodies and stored
   flat filters remain supported.
-  Optional `groupBy` groups the filtered result set server-side by one column and returns one summary row
-  per group (group value, `__count`, and provider-defined aggregates keyed by column; `WeatherForecasts`
-  returns average `TemperatureC` unless grouped by it and groups date columns by calendar day); pagination
-  and `totalCount` then refer to groups, and sorting is limited to the grouped column.
+  Optional `groupBy` is an ordered array of up to three column keys (a legacy single string is accepted
+  as a one-element list). One column returns one summary row per group; several columns return a
+  hierarchical set of group rows per level with `__level` (0-based), `__count`, the grouped column
+  values up to that level, and provider-defined aggregates (`WeatherForecasts` returns average
+  `TemperatureC` unless it is a grouped column and groups date columns by calendar day). Pagination
+  and `totalCount` refer to top-level groups; each top-level group on the page includes its descendant
+  group rows in depth-first order. Sorting in grouped mode is limited to grouped columns.
 - Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
   document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
   `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries
@@ -108,8 +111,8 @@ Notes:
   non-owners and views of another table. Names are unique per user and table (409 `VIEW_NAME_CONFLICT`).
   `configuration` is validated against the current definition with the preferences/filter/sorting rules
   (400 `INVALID_VIEW_CONFIGURATION`); omitted aspects inherit the user's preferences. Optional `groupBy`
-  is stored in the view configuration and must reference a definition column; sorting in a grouped view
-  must reference the grouped column. `POST` creates with
+  is stored in the view configuration as an ordered array (a legacy string is accepted) and must
+  reference definition columns; sorting in a grouped view must reference a grouped column. `POST` creates with
   `isDefault: false` and `PUT /{id}/default` enforces a single default per user/table transactionally.
   `isShared: true` shares the view with all authenticated users of the table; only the owner can toggle
   it on `PUT`.

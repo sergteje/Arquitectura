@@ -25,8 +25,9 @@ public class DataTableQueryRequestDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DataTableFilterGroupDto? FilterGroup { get; init; }
 
-    /// <summary>Gets or sets the optional column key to group rows by.</summary>
-    public string? GroupBy { get; init; }
+    /// <summary>Gets or sets the optional ordered group column keys.</summary>
+    [JsonConverter(typeof(GroupByJsonConverter))]
+    public List<string>? GroupBy { get; init; }
 }
 
 /// <summary>One sort entry of a grid data request.</summary>

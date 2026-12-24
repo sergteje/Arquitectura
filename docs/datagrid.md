@@ -12,9 +12,12 @@ requests; the frontend never adds columns the server did not send.
 - **Grid data**: `POST /api/datatable/{tableKey}/data` validates the S11 request against the definition
   and delegates to the registered `IGridDataProvider` (`WeatherForecastGridDataProvider` is the first
   implementation). Provider SQL lives in explicit stored procedures such as
-  `sp_WeatherForecast_GridData`; no client identifier is concatenated into SQL. Optional `groupBy` groups
-  the filtered result set by one column (single-level summary rows: group key, `__count`, and
-  provider-defined aggregates such as average `TemperatureC`; date columns group by calendar day).
+  `sp_WeatherForecast_GridData`; no client identifier is concatenated into SQL. Optional `groupBy` is
+  an ordered list of up to three columns; one column returns a flat summary row per group, several
+  columns return hierarchical group rows per level (`__level`, `__count`, provider-defined aggregates
+  such as average `TemperatureC`; date columns group by calendar day). Top-level groups are paginated
+  and include their descendant group rows; the toolbar lets users add, remove and reorder grouping
+  levels, and the table expands or collapses child group rows.
 - **Preferences**: `GET|PUT|DELETE /api/datatable/{tableKey}/preferences` store a versioned JSON
   document with optimistic concurrency (`expectedRevision`, 409 `PREFERENCES_CONFLICT`).
 - **Views**: CRUD and `PUT /views/{id}/default` under `/api/datatable/{tableKey}/views`. Views are
@@ -235,8 +238,10 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 - Shared views are visible to all authenticated users of the same table; non-owners have read-only
   access and cannot set someone else's view as their default.
 - Inline editing is not implemented. Tree rows are supported client-side through `getChildRows`
-  (see Expandable rows). Grouping remains server-side: one column at a time, summary rows
-  (count plus provider-defined aggregates) without expandable child rows; views can store `groupBy`.
+  (see Expandable rows). Grouping is server-side: up to three ordered grouping levels with
+  hierarchical group rows, counts and provider-defined aggregates; top-level groups are paginated
+  and child group rows expand/collapse client-side. Leaf group rows remain summaries (raw detail
+  rows are not returned by grouped mode); views can store `groupBy`.
 - Export files expire after one day and are written and read through `IExportFileStorage`; the current
   implementation is the local export directory (`DataTable:Export:OutputDirectory`), and incomplete
   files are removed when a job fails. A distributed object-storage provider can be added behind the

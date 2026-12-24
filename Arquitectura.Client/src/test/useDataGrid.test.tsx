@@ -172,19 +172,25 @@ describe('useDataGrid', () => {
 
     act(() => result.current.setSorting([{ id: 'Summary', desc: true }]))
     act(() => result.current.setPage(3))
-    act(() => result.current.setGroupBy('Summary'))
-    expect(result.current.query).toMatchObject({ page: 1, groupBy: 'Summary', sorting: [] })
-    expect(result.current.queryRequest.groupBy).toBe('Summary')
+    act(() => result.current.setGroupBy(['Summary']))
+    expect(result.current.query).toMatchObject({ page: 1, groupBy: ['Summary'], sorting: [] })
+    expect(result.current.queryRequest.groupBy).toEqual(['Summary'])
 
     act(() => result.current.toggleSort('Id'))
     expect(result.current.query.sorting).toEqual([])
     act(() => result.current.setSorting([{ id: 'Summary', desc: true }]))
     expect(result.current.query.sorting).toEqual([{ id: 'Summary', desc: true }])
 
-    act(() => result.current.setGroupBy('Missing'))
-    expect(result.current.query.groupBy).toBe('Summary')
-    act(() => result.current.setGroupBy(null))
-    expect(result.current.query.groupBy).toBeNull()
+    act(() => result.current.setGroupBy(['Summary', 'Id']))
+    expect(result.current.query.groupBy).toEqual(['Summary', 'Id'])
+    expect(result.current.queryRequest.groupBy).toEqual(['Summary', 'Id'])
+    act(() => result.current.toggleSort('Id'))
+    expect(result.current.query.sorting).toEqual([{ id: 'Id', desc: false }])
+
+    act(() => result.current.setGroupBy(['Missing']))
+    expect(result.current.query.groupBy).toEqual(['Summary', 'Id'])
+    act(() => result.current.setGroupBy([]))
+    expect(result.current.query.groupBy).toEqual([])
     expect(result.current.queryRequest.groupBy).toBeNull()
   })
 
@@ -265,7 +271,7 @@ describe('useDataGrid', () => {
         filters: [{ id: 'Summary', operator: 'contains', value: 'Warm' }],
         search: 'wa',
         sorting: [{ id: 'Summary', desc: true }],
-        groupBy: 'Summary',
+        groupBy: ['Summary'],
         pageSize: 50,
         density: 'spacious',
         columns: [
@@ -287,7 +293,7 @@ describe('useDataGrid', () => {
       pageSize: 50,
       search: 'wa',
       sorting: [{ id: 'Summary', desc: true }],
-      groupBy: 'Summary',
+      groupBy: ['Summary'],
     })
     expect(result.current.query.filters).toEqual([
       { id: 'Summary', operator: 'contains', value: 'Warm' },

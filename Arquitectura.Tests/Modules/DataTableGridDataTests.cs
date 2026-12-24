@@ -144,7 +144,7 @@ public class DataTableGridDataTests
         var (handler, provider, _) = CreateHandler(Definition());
         var request = new DataTableQueryRequestDto
         {
-            GroupBy = "Summary",
+            GroupBy = ["Summary"],
             Sorting = [new DataTableSortDto { Id = "Summary", Desc = true }]
         };
 
@@ -155,6 +155,29 @@ public class DataTableGridDataTests
     }
 
     [Fact]
+    public async Task Handle_MultiLevelGroupBy_ValidatesColumnsDuplicatesLimitAndGroupedSorting()
+    {
+        var (handler, provider, _) = CreateHandler(Definition());
+        DataTableQueryRequestDto Request(List<string> groupBy, params DataTableSortDto[] sorting) =>
+            new() { GroupBy = groupBy, Sorting = [.. sorting] };
+
+        (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
+            Request(["Summary", "Date"], new DataTableSortDto { Id = "Date", Desc = true })), Token)).ShouldSucceed();
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+
+        (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
+            Request(["Summary", "Missing"])), Token)).ShouldFail().Error.Code.Should().Be("INVALID_GROUP_COLUMN");
+        (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
+            Request(["Summary", "summary"])), Token)).ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+        (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
+            Request(["Summary", "Date", "TemperatureC", "Flag"])), Token)).ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+        (await handler.Handle(new GetDataTableGridDataQuery("WeatherForecasts",
+            Request(["Summary", "Date"], new DataTableSortDto { Id = "TemperatureC" })), Token))
+            .ShouldFail().Error.Code.Should().Be("INVALID_SORT_COLUMN");
+        provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_InvalidGroupColumn_ReturnsInvalidGroupColumnWithoutProviderCall()
     {
         var (handler, provider, _) = CreateHandler(Definition());
@@ -162,7 +185,7 @@ public class DataTableGridDataTests
         var result = await handler.Handle(
             new GetDataTableGridDataQuery(
                 "WeatherForecasts",
-                new DataTableQueryRequestDto { GroupBy = "Missing" }),
+                new DataTableQueryRequestDto { GroupBy = ["Missing"] }),
             Token);
 
         result.ShouldFail().Error.Code.Should().Be("INVALID_GROUP_COLUMN");
@@ -179,7 +202,7 @@ public class DataTableGridDataTests
                 "WeatherForecasts",
                 new DataTableQueryRequestDto
                 {
-                    GroupBy = "Summary",
+                    GroupBy = ["Summary"],
                     Sorting = [new DataTableSortDto { Id = "Date", Desc = true }]
                 }),
             Token);

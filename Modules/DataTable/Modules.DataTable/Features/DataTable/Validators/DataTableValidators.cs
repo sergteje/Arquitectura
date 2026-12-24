@@ -21,8 +21,14 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
                 .MaximumLength(DataTableLimits.MaxSearchLength)
                 .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
             RuleFor(x => x.Request.GroupBy)
-                .MaximumLength(100)
-                .WithMessage("GroupBy must be at most 100 characters");
+                .Must(groupBy => groupBy is null || groupBy.Count <= DataTableLimits.MaxGroupBy)
+                .WithMessage($"At most {DataTableLimits.MaxGroupBy} group columns are allowed");
+            When(x => x.Request.GroupBy is not null, () =>
+            {
+                RuleForEach(x => x.Request.GroupBy)
+                    .NotEmpty().WithMessage("GroupBy column is required")
+                    .MaximumLength(100).WithMessage("GroupBy column must be at most 100 characters");
+            });
         });
 
         When(x => x.Request is not null, () =>
@@ -272,8 +278,14 @@ public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveD
                 .MaximumLength(DataTableLimits.MaxSearchLength)
                 .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");
             RuleFor(x => x.Configuration!.GroupBy)
-                .MaximumLength(100)
-                .WithMessage("GroupBy must be at most 100 characters");
+                .Must(groupBy => groupBy is null || groupBy.Count <= DataTableLimits.MaxGroupBy)
+                .WithMessage($"At most {DataTableLimits.MaxGroupBy} group columns are allowed");
+            When(x => x.Configuration!.GroupBy is not null, () =>
+            {
+                RuleForEach(x => x.Configuration!.GroupBy)
+                    .NotEmpty().WithMessage("GroupBy column is required")
+                    .MaximumLength(100).WithMessage("GroupBy column must be at most 100 characters");
+            });
         });
 
         When(x => x.Configuration is not null && x.Configuration!.Filters is not null, () =>

@@ -9,6 +9,7 @@ CREATE PROCEDURE [dbo].[sp_WeatherForecast_GridData]
     @SortingJson NVARCHAR(MAX) = '[]',
     @FiltersJson NVARCHAR(MAX) = '[]',
     @GroupBy NVARCHAR(100) = NULL,
+    @GroupByJson NVARCHAR(MAX) = NULL,
     @Page INT = 1,
     @PageSize INT = 20
 AS
@@ -218,6 +219,44 @@ BEGIN
     IF @Search IS NOT NULL AND LTRIM(RTRIM(@Search)) <> N''
         SET @Where = @Where + N' AND (Summary LIKE (N''%'' + @Search + N''%''))';
 
+    DECLARE @GroupCols TABLE (
+        Seq INT PRIMARY KEY,
+        ColumnName NVARCHAR(50) NOT NULL,
+        Expr NVARCHAR(100) NOT NULL
+    );
+    IF @GroupByJson IS NOT NULL AND ISJSON(@GroupByJson) = 1 AND LEFT(LTRIM(@GroupByJson), 1) = N'['
+    BEGIN
+        DECLARE @RequestedGroups INT = (SELECT COUNT(*) FROM OPENJSON(@GroupByJson));
+        IF @RequestedGroups > 0
+        BEGIN
+            INSERT INTO @GroupCols (Seq, ColumnName, Expr)
+            SELECT CAST(j.[key] AS INT),
+                   mapped.ColumnName,
+                   CASE
+                       WHEN mapped.ColumnName IN (N'Date', N'CreatedAt', N'UpdatedAt')
+                           THEN N'CAST(' + mapped.ColumnName + N' AS DATE)'
+                       ELSE mapped.ColumnName
+                   END
+            FROM OPENJSON(@GroupByJson) AS j
+            CROSS APPLY (
+                SELECT CASE LOWER(ISNULL(j.[value], N''))
+                    WHEN N'id' THEN N'Id'
+                    WHEN N'date' THEN N'Date'
+                    WHEN N'temperaturec' THEN N'TemperatureC'
+                    WHEN N'summary' THEN N'Summary'
+                    WHEN N'createdat' THEN N'CreatedAt'
+                    WHEN N'updatedat' THEN N'UpdatedAt'
+                    WHEN N'createdby' THEN N'CreatedBy'
+                    WHEN N'updatedby' THEN N'UpdatedBy'
+                END AS ColumnName
+            ) AS mapped
+            WHERE mapped.ColumnName IS NOT NULL;
+
+            IF (SELECT COUNT(*) FROM @GroupCols) <> @RequestedGroups OR @RequestedGroups > 3
+                THROW 50002, 'Invalid grid group columns.', 1;
+        END
+    END
+
     DECLARE @GroupColumn NVARCHAR(50) = NULL;
     IF @GroupBy IS NOT NULL AND LTRIM(RTRIM(@GroupBy)) <> N''
     BEGIN
@@ -233,9 +272,83 @@ BEGIN
         END;
     END
 
+    DECLARE @GroupCount INT = (SELECT COUNT(*) FROM @GroupCols);
     DECLARE @Sql NVARCHAR(MAX);
 
-    IF @GroupColumn IS NOT NULL
+    IF @GroupCount > 1
+    BEGIN
+        DECLARE @SortEntries TABLE (Id NVARCHAR(100), IsDesc BIT);
+        IF @SortingJson IS NOT NULL AND ISJSON(@SortingJson) = 1
+        BEGIN
+            INSERT INTO @SortEntries (Id, IsDesc)
+            SELECT LOWER(ISNULL(JSON_VALUE([value], '$.id'), N'')),
+                   CASE WHEN LOWER(ISNULL(JSON_VALUE([value], '$.desc'), N'false')) IN (N'true', N'1') THEN 1 ELSE 0 END
+            FROM OPENJSON(@SortingJson);
+        END
+
+        DECLARE @GroupOrder TABLE (Seq INT PRIMARY KEY, ColumnName NVARCHAR(50), Direction NVARCHAR(4));
+        INSERT INTO @GroupOrder (Seq, ColumnName, Direction)
+        SELECT c.Seq, c.ColumnName,
+               CASE WHEN EXISTS (SELECT 1 FROM @SortEntries s WHERE s.Id = LOWER(c.ColumnName) AND s.IsDesc = 1)
+                    THEN N'DESC' ELSE N'ASC' END
+        FROM @GroupCols AS c;
+
+        DECLARE @OrderSql NVARCHAR(MAX) = N'';
+        SELECT @OrderSql = STRING_AGG(
+            CAST(N'CASE WHEN [' + c.ColumnName + N'] IS NULL THEN 0 ELSE 1 END, [' + c.ColumnName + N'] '
+                 + c.Direction AS NVARCHAR(MAX)),
+            N', ')
+            WITHIN GROUP (ORDER BY c.Seq)
+        FROM @GroupOrder AS c;
+
+        DECLARE @TopOrderSql NVARCHAR(MAX);
+        SELECT @TopOrderSql = CAST(N'CASE WHEN [' + c.ColumnName + N'] IS NULL THEN 0 ELSE 1 END, ['
+                 + c.ColumnName + N'] ' + c.Direction AS NVARCHAR(MAX))
+        FROM @GroupOrder AS c
+        WHERE c.Seq = 0;
+
+        DECLARE @FirstColumn NVARCHAR(50) = (SELECT ColumnName FROM @GroupCols WHERE Seq = 0);
+        DECLARE @HasTemperature BIT = CASE WHEN EXISTS (
+            SELECT 1 FROM @GroupCols WHERE ColumnName = N'TemperatureC') THEN 1 ELSE 0 END;
+        DECLARE @UnionSql NVARCHAR(MAX) = N'';
+        DECLARE @Level INT = 0;
+        DECLARE @MaxLevel INT = @GroupCount - 1;
+        DECLARE @SelectCols NVARCHAR(MAX), @GroupExprs NVARCHAR(MAX), @Aggregate NVARCHAR(MAX);
+        WHILE @Level <= @MaxLevel
+        BEGIN
+            SET @SelectCols = N'';
+            SET @GroupExprs = N'';
+            SELECT @SelectCols = STRING_AGG(
+                CAST(CASE WHEN c.Seq <= @Level
+                          THEN c.Expr + N' AS [' + c.ColumnName + N']'
+                          ELSE N'NULL AS [' + c.ColumnName + N']' END AS NVARCHAR(MAX)),
+                N', ') WITHIN GROUP (ORDER BY c.Seq)
+            FROM @GroupCols AS c;
+            SELECT @GroupExprs = STRING_AGG(CAST(c.Expr AS NVARCHAR(MAX)), N', ') WITHIN GROUP (ORDER BY c.Seq)
+            FROM @GroupCols AS c
+            WHERE c.Seq <= @Level;
+
+            SET @Aggregate = CASE WHEN @HasTemperature = 1 THEN N''
+                ELSE N', CAST(AVG(CAST(TemperatureC AS DECIMAL(18,2))) AS DECIMAL(18,2)) AS [TemperatureC]' END;
+            SET @UnionSql += CASE WHEN @Level = 0 THEN N'' ELSE N' UNION ALL ' END
+                + N'SELECT ' + @SelectCols + N', COUNT(*) AS [__count]' + @Aggregate
+                + N', CAST(' + CAST(@Level AS NVARCHAR(10)) + N' AS INT) AS [__level]'
+                + N' FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where
+                + N' GROUP BY ' + @GroupExprs;
+            SET @Level += 1;
+        END
+
+        SET @Sql = N'SELECT * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
+            + N' SELECT [' + @FirstColumn + N'] AS [TopKey], ROW_NUMBER() OVER (ORDER BY ' + @TopOrderSql
+            + N') AS [rn] INTO #TopGroups FROM (SELECT DISTINCT [' + @FirstColumn
+            + N'] FROM #Groups WHERE [__level] = 0) AS topGroups;'
+            + N' SELECT g.* FROM #Groups AS g INNER JOIN #TopGroups AS t'
+            + N' ON (g.[' + @FirstColumn + N'] = t.[TopKey] OR (g.[' + @FirstColumn + N'] IS NULL AND t.[TopKey] IS NULL))'
+            + N' WHERE t.[rn] > @Offset AND t.[rn] <= @Offset + @PageSize'
+            + N' ORDER BY ' + @OrderSql + N';'
+            + N' SELECT COUNT(*) AS TotalCount FROM #Groups WHERE [__level] = 0;';
+    END
+    ELSE IF @GroupColumn IS NOT NULL
     BEGIN
         DECLARE @GroupExpr NVARCHAR(100) = CASE
             WHEN @GroupColumn IN (N'Date', N'CreatedAt', N'UpdatedAt') THEN N'CAST(' + @GroupColumn + N' AS DATE)'

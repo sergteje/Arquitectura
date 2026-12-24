@@ -44,21 +44,7 @@ internal static class DataTableViewRules
             return DataTableErrors.InvalidViewConfiguration();
         }
 
-        if (!string.IsNullOrWhiteSpace(configuration.GroupBy)
-            && !definition.Columns.Any(column => string.Equals(
-                column.Key,
-                configuration.GroupBy.Trim(),
-                StringComparison.OrdinalIgnoreCase)))
-        {
-            return DataTableErrors.InvalidViewConfiguration();
-        }
-
-        if (!string.IsNullOrWhiteSpace(configuration.GroupBy)
-            && configuration.Sorting is { Count: > 0 }
-            && configuration.Sorting.Any(sort => !string.Equals(
-                sort.Id,
-                configuration.GroupBy.Trim(),
-                StringComparison.OrdinalIgnoreCase)))
+        if (DataTableQueryRules.ValidateGroupBy(configuration.GroupBy, definition) is not null)
         {
             return DataTableErrors.InvalidViewConfiguration();
         }
@@ -98,7 +84,7 @@ internal static class DataTableViewRules
         }
 
         if (configuration.Sorting is not null
-            && DataTableQueryRules.ValidateSorting(configuration.Sorting, definition) is not null)
+            && DataTableQueryRules.ValidateSorting(configuration.Sorting, definition, configuration.GroupBy) is not null)
         {
             return DataTableErrors.InvalidViewConfiguration();
         }
