@@ -12,8 +12,8 @@ Runners: Release .NET build and test project, a disposable SQL Server 2022 probe
 
 ## Tasks
 
-- T1 | S1–S2 | inline (shared contract and provider/persistence dependencies) | checking | backend contract, SQL execution, view and export round-trip plus tests/docs | Risk: item 1 (new persisted filter shape) and item 3 (shared query contract).
-- T2 | S3 | inline (depends on T1 wire contract) | checking | frontend builder/integration plus tests/docs | Risk: item 3 (shared frontend query/view/export state).
+- T1 | S1–S2 | inline (shared contract and provider/persistence dependencies) | done | backend contract, SQL execution, view and export round-trip plus tests/docs | Risk: item 1 (new persisted filter shape) and item 3 (shared query contract) | commit `7200f99`.
+- T2 | S3 | inline (depends on T1 wire contract) | done | frontend builder/integration plus tests/docs | Risk: item 3 (shared frontend query/view/export state) | commit `7200f99`.
 
 ## Log
 
@@ -39,4 +39,11 @@ The existing checkout contains separate uncommitted expandable-row work and `AGE
 - `dotnet build Arquitectura.Cli.slnf -c Release`: succeeded, zero warnings and errors.
 - `dotnet test --project Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build`: 500/500 passed.
 - `npm run lint`, `npm run build`, and `npm run test:run` from `Arquitectura.Client`: succeeded; tests 83/83. Build reported the bundle size advisory.
-- Independent verification pending.
+
+### L5 — Independent verification and native review
+
+- Independent verifier verdicts: S1–S3 met, no blockers or change-scoped advisories. Backend DataTable probes 17/17 passed; frontend keyboard probes 2/2 passed. Its scratch root was removed.
+- Reviewer probes are committed as `Arquitectura.Tests/Modules/VerifierNestedFilterProbes.cs` and `Arquitectura.Client/src/test/verifierNestedFiltersProbe.test.tsx`.
+- Native review lineage `review-2e504b3ddbedefed` (risk, readability, reliability): approved and acknowledged (`gentle-ai.review-acknowledged/v1`, authority burned). Findings were informational only: SQL wire protocol constants/caps, mirrored UI limits, view-application group clearing, and untested client/SQL failure paths.
+- Residual unverified check: live SQL Server 2022 execution of the updated procedure. LocalDB SQL Server 2025 at compatibility level 160 passed the same probes; Docker was unavailable.
+- Work-unit commit: `7200f99` (reviewed candidate); this log update is docs-only.
