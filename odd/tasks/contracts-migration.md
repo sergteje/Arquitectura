@@ -49,3 +49,8 @@ Captured with representative invalid requests for every validator before the mig
 - Backend tests: 532/532 (includes golden comparison for all 21 validators and the FluentValidation boundary guard).
 - Frontend: unchanged; `npm run test:run` 90/90, `npm run lint` clean, `npm run build` OK.
 - Risk: item 3 (internal ValidationErrors issue codes changed from FluentValidation validator names to `Contract.*`; messages, fields, order, HTTP status and `errors` map unchanged).
+
+### L5 — Delivery and native review
+
+- PR #50 merged into `master` at `67fdb75` (commit `6ea5efb`).
+- Native review lineage `review-e272089d7c0a29d5` (risk, readability, reliability): approved and acknowledged (`authority: burned`). Informational advisories: R2-1 duplicated GroupBy `Custom` rule in DataTable validators, R2-2 duplicated registration bridge/mapper body, R3-wiring-dispatch test coverage, R3-boundary-brittleness guard lookup, R3-mojibake-fixtures pre-existing test data. None blocks delivery; they are follow-up candidates.

@@ -32,7 +32,7 @@ modular monolith above.
 ```powershell
 dotnet build Arquitectura.Cli.slnf                # CLI build (excludes SQL project + esproj)
 dotnet build Arquitectura.Host/Arquitectura.Host.csproj
-dotnet run --project Arquitectura.Host           # https://localhost:44358, Scalar at /scalar
+dotnet run --project Arquitectura.Host --launch-profile https   # https://localhost:44358, Scalar at /scalar
 dotnet run --project Arquitectura.AppHost        # Aspire dashboard, orchestrates Host + Client
 ```
 
@@ -49,7 +49,7 @@ npm run lint     # ESLint
 dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj
 ./test-api.ps1   # assumes HTTPS localhost:44358 running
 ./test-auth.ps1
-cd Arquitectura.Client; npm run test:e2e   # needs the API at https://localhost:44358; run it with RateLimiting__PermitLimit=1000
+cd Arquitectura.Client; npm run test:e2e   # needs SQL Server and the API matching VITE_API_URL (local .env: https://localhost:44358; fallback http://localhost:8080); run it with RateLimiting__PermitLimit=1000
 ```
 
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
@@ -162,13 +162,20 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 ## Known Technical Debt
 
-Tracked in `TECHNICAL_DEBT.md`: lazy rehash of legacy password hashes, a table-specific database
-health check, and public health endpoints.
+Tracked in `TECHNICAL_DEBT.md`; no open items. Accepted limitation: legacy password hashes are
+rehashed lazily on the next successful login (`Arquitectura.Database/Maintenance/20261221_AuditLegacyPasswordHashes.sql`
+lists dormant legacy accounts). `/health` runs `sqlserver`, `hangfire` and `redis` checks and can
+require the API key in Production (`Health:RequireApiKey=true`).
 
 ## Project Skills
 
-Project skills live in `.agents/skills/` (indexed in `.atl/skill-registry.md`):
+Project skills live in `.agents/skills/` (gitignored; indexed in `.atl/skill-registry.md`):
 - `arquitectura-datagrid` — DataGrid/DataTable feature workflow across backend, SQL, React and docs.
 - `resultus-adoption` — ordered ResulTus package adoption slices and analyzer handling.
 - `sql-server-live-probe` — live SQL Server 2022 probe recipe for stored procedures.
 - `gentle-ai-native-review` — native review lifecycle and recovery.
+
+ResulTus packages also ship consumer skills (`resultus`, `resultus-contracts`,
+`resultus-contracts-mediator`, `resultus-mediator`, `resultus-resilience`, `resultus-analyzers` and
+the rest of the family). Install or refresh them from the repository root with
+`dotnet-package-skills install` (tool: `dotnet tool install -g dotnet-package-skills --prerelease`).

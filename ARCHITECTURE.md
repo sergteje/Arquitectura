@@ -58,11 +58,12 @@ Each module is split into three projects:
   (`IBackgroundJobQueue`, `IRecurringJobScheduler` and their attributes), `Entity`, `Specification`,
   pagination, cache/resilience markers. No business logic.
 - `BuildingBlocks.Infrastructure` - the `ISender` adapter and pipeline behaviors over the
-  source-generated `ResulTus.Mediator` dispatcher, Hangfire-backed job queue/scheduler (plus
-  unavailable defaults), Dapper/Redis primitives, notifications and health checks. It never
+  source-generated `ResulTus.Mediator` dispatcher (including the explicit validator registration and
+  rejection-logging bridge for `ResulTus.Contracts.Mediator`), Hangfire-backed job queue/scheduler
+  (plus unavailable defaults), Dapper/Redis primitives, notifications and health checks. It never
   references a module. `Arquitectura.Host` is the composition root that runs the
   `ResulTus.Mediator.SourceGenerators` generator over Host, module and infrastructure assemblies.
-- `BuildingBlocks.AspNetCore` — HTTP mapping (`Result`/`Error` → `IResult`, `{code,message,details}`)
+- `BuildingBlocks.AspNetCore` — HTTP mapping (`Result`/`Error` → `IResult`, RFC 9457 ProblemDetails)
   shared by the module endpoint projects. It never references a module.
 
 ## Request flow
@@ -72,12 +73,12 @@ HTTP request
   → middleware pipeline (exception handling, correlation, audit, auth, rate limit)
   → minimal API endpoint (Modules.X.Api)
   → ISender.Send(command/query)
-  → mediator pipeline: Diagnostics → Validation → Logging → Resilience → CacheInvalidation
+  → mediator pipeline: Contract validation (-1000) → Diagnostics (0) → Logging (20) → Resilience (30) → CacheInvalidation (40)
   → module handler (Modules.X.Features)
   → repository port (Modules.X.Persistence)
   → Dapper repository (Modules.X.Infrastructure.Persistence) → SQL Server stored procedure
   → Result<T> / Error
-  → BuildingBlocks.AspNetCore ResultHttpExtensions → { code, message, details } + status code
+  → BuildingBlocks.AspNetCore ResultHttpExtensions → RFC 9457 ProblemDetails + status code
 ```
 
 ## Result pattern
@@ -124,9 +125,10 @@ name and rejected field names by `LoggingContractValidationFailureMapper`), and 
   `TraceId` and `SpanId` into the log scope, so a log entry joins its span in Jaeger. Bodies are
   logged at `Debug` only and pass through `LogBodyRedactor`, which masks password- and token-shaped
   members and refuses to echo anything that is not JSON.
-- **Errors.** `LoggingBehavior` reports the outcome through `ResulTus.Logging` with a level derived
-  from the error type, and names the failing fields (never the values) when validation rejects a
-  request.
+- **Errors.** Validation failures short-circuit at `ContractValidationBehavior` (order `-1000`) through
+  `LoggingContractValidationFailureMapper`, which logs the request name and rejected field names
+  (never values). `LoggingBehavior` reports the handler outcome through `ResulTus.Logging` with a level
+  derived from the error type.
 
 ## Security
 
@@ -146,11 +148,13 @@ Weather write commands implement. The cache runs on the single shared Redis mult
 ## DataTable module and DataGrid
 
 `Modules.DataTable` exposes active table definitions, definition-aware grid queries, versioned user
-preferences with optimistic concurrency, personal views and asynchronous CSV export. Data providers
-implement `IGridDataProvider` and execute explicit stored procedures (for example
-`sp_WeatherForecast_GridData`); the provider registry plus active definition is the data allow-list, and
-client identifiers are never concatenated into SQL. Legacy config/data projections and
-`sp_GetTableData` were retired once the React `DataGrid` replaced the presentational `DataTable`.
+preferences with optimistic concurrency, personal and shared views, nested AND/OR filter groups,
+multi-level grouping with configurable per-column aggregates and leaf detail expansion, and
+asynchronous CSV export through `IExportFileStorage`. Data providers implement `IGridDataProvider` and
+execute explicit stored procedures (for example `sp_WeatherForecast_GridData`); the provider registry
+plus active definition is the data allow-list, and client identifiers are never concatenated into SQL.
+Legacy config/data projections and `sp_GetTableData` were retired once the React `DataGrid` replaced
+the presentational `DataTable`.
 
 The React DataGrid lives in `Arquitectura.Client/src/components/data-grid/`: `core/` owns the headless
 state/provider API, `engine/` wraps TanStack Table v9 with server-side sorting/filtering/pagination,

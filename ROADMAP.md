@@ -141,26 +141,26 @@ remains the only Host-level Hangfire surface.
 
 ---
 
-## ResulTus package follow-ups (waiting on package releases, noted 2026-12-22)
+## ResulTus package follow-ups (updated 2026-12-24)
 
-**Context.** All ResulTus packages needed by Arquitectura are now published and adopted in ordered
-slices tracked in `odd/tasks/resultus-adoption.md`: slices 1-4 adopted Logging/Validation/Testing 1.8.0,
-AspNetCore 1.9.0, Diagnostics 1.9.0 and Resilience/DI 1.0.0; slice 5 adopted Mapper 1.0.0 and removed
-Mapster; slice 6 adopted SourceGenerators/Analyzers 1.8.0 and Mediator.SourceGenerators 1.9.0 (duplicate
-error codes split to `USER_NOT_FOUND_BY_ID` and `RECURRING_JOB_NOT_FOUND`, `RESULT009` enforced in
-production and suppressed for tests that intentionally build arbitrary errors). Contracts 0.2.0 remains
-standalone (no Arquitectura dependency; FluentValidation stays).
+**Context.** All ResulTus packages needed by Arquitectura are published and adopted in ordered
+slices tracked in `odd/tasks/resultus-adoption.md`: slices 1-4 adopted Logging/Validation/Testing,
+AspNetCore, Diagnostics and Resilience/DI; slice 5 adopted Mapper and removed Mapster; slice 6
+adopted SourceGenerators/Analyzers and Mediator.SourceGenerators (duplicate error codes split to
+`USER_NOT_FOUND_BY_ID` and `RECURRING_JOB_NOT_FOUND`, `RESULT009` enforced in production and
+suppressed for tests that intentionally build arbitrary errors).
 
-Adopted 25-package skill wave (2026-12-24): every ResulTus package now ships a consumer skill and
-received its next version (ResulTus/Extensions 1.8.0, Logging 1.9.0, Validation 1.8.0,
+The 25-package skill wave (2026-12-24) shipped a consumer-facing skill inside every package and
+bumped the published versions: ResulTus/Extensions 1.8.0, Logging 1.9.0, Validation 1.8.0,
 Testing 1.10.0, AspNetCore 1.10.0, Diagnostics 1.10.0, Resilience/Resilience.DependencyInjection
 1.1.0, Mapper/Mapper.SourceGenerators 1.1.0, SourceGenerators 1.9.0, Analyzers 1.9.0, Mediator 1.9.0,
-Mediator.SourceGenerators 1.10.0). The Contracts migration guide (`docs/contracts-migration.md`) was
+Mediator.SourceGenerators 1.10.0. The Contracts migration guide (`docs/contracts-migration.md`) was
 executed on branch `feat/contracts-migration` (see `odd/tasks/contracts-migration.md`): all 21
-production validators now derive from `ContractValidator<T>`, are registered explicitly with the
+production validators derive from `ContractValidator<T>`, are registered explicitly with the
 `ResulTus.Contracts.Mediator` typed-result bridge, and `FluentValidation`,
 `FluentValidation.DependencyInjectionExtensions` and `ResulTus.Validation.FluentValidation` were
-removed. Contracts 1.1.0 is adopted; no FluentValidation reference remains.
+removed. Contracts 1.1.0 is adopted; no FluentValidation reference remains. Package skills are
+installed locally with `dotnet-package-skills install` into `.agents/skills/` (gitignored).
 
 **Priority 2 - dogfooding replacements**
 
@@ -181,7 +181,7 @@ removed. Contracts 1.1.0 is adopted; no FluentValidation reference remains.
 
 **Verification per adopted slice.** Update central packages and remove the workaround in the same PR;
 run Release build, full tests and the frontend CI job; update `README.md`, `ARCHITECTURE.md`, ADR and
-this roadmap.
+this roadmap. Remaining follow-ups wait on a real consumer (P3) or a concrete payload (`Serialization`).
 
 ---
 

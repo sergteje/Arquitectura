@@ -84,7 +84,7 @@ execution.
 captures `IServiceProvider` and must resolve scoped handlers.
 
 **Consequences.** No licence dependency and full control of the pipeline. The behavior order is
-explicit: Logging → Validation → Resilience → CacheInvalidation. Reintroducing MediatR would require
+explicit: Validation → Diagnostics → Logging → Resilience → CacheInvalidation. Reintroducing MediatR would require
 updating handlers to its interfaces.
 
 ---
@@ -203,7 +203,7 @@ package family. The goal is to exercise the packages in production-shaped code, 
 | `ResulTus.Logging` | `LogAll` in `LoggingBehavior` through `IResultOutcome` |
 | `ResulTus.Resilience` | Result-aware retry policy in `ResilienceBehavior` (replaces Polly) |
 | `ResulTus.Testing` | `ShouldSucceed`/`ShouldFail` in handler tests |
-| `ResulTus.Analyzers` | `RESULT001..008` as build-time warnings on every project |
+| `ResulTus.Analyzers` | `RESULT001..009` as build-time warnings on every project |
 
 **Consequences.**
 
@@ -354,15 +354,16 @@ handler wrappers and discovered handlers by scanning module assemblies. ResulTus
 added wrapped-response behavior and decorator templates, so an open generic behavior over
 `(TRequest, TSuccess, TError)` can target `Result<TResponse, RequestError>` without reflection.
 
-**Decision.** Reference `ResulTus.Mediator` and `ResulTus.Mediator.SourceGenerators` `1.8.0`.
-`BuildingBlocks.Abstractions` maps `IRequest<T>`, `IRequestHandler<,>` and `IPipelineBehavior<,>` onto
-the ResulTus mediator contracts with `Result<T, RequestError>`; handlers return
-`ValueTask<Result<TResponse, RequestError>>`. The generator runs in `Arquitectura.Host` and emits one
-closed dispatcher covering the 24 public module handlers and the five public behaviors. Behaviors
-keep their order through `[PipelineBehavior]` (`Diagnostics 0`, `Validation 10`, `Logging 20`,
-`Resilience 30`, `CacheInvalidation 40`). `ISender` remains as a thin adapter over the generated
-`IMediator`; the custom mediator, handler wrapper and assembly scanning are removed. Module DI
-extensions register validators and services only; `Host` calls `AddResulTusMediator()`.
+**Decision.** Reference `ResulTus.Mediator` and `ResulTus.Mediator.SourceGenerators` (current
+versions 1.9.0 and 1.10.0). `BuildingBlocks.Abstractions` maps `IRequest<T>`, `IRequestHandler<,>` and
+`IPipelineBehavior<,>` onto the ResulTus mediator contracts with `Result<T, RequestError>`; handlers
+return `ValueTask<Result<TResponse, RequestError>>`. The generator runs in `Arquitectura.Host` and
+emits one closed dispatcher covering the public module handlers and behaviors. Behaviors keep their
+order through `[PipelineBehavior]` (`ContractValidation -1000` from `ResulTus.Contracts.Mediator`,
+`Diagnostics 0`, `Logging 20`, `Resilience 30`, `CacheInvalidation 40`). `ISender` remains as a thin
+adapter over the generated `IMediator`; the custom mediator, handler wrapper and assembly scanning
+are removed. Module DI extensions register contract validators and services explicitly; `Host` calls
+`AddResulTusMediator()`.
 
 **Consequences.** Request dispatch is compile-time generated and reflection-free, with the typed
 `RequestError` and structured `ValidationErrors` intact. Adding a request still adds its contract and
