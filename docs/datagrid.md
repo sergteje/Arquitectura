@@ -123,6 +123,27 @@ grid.applyView(view)
 `setDensity`, selection helpers, `applyView`, `refetch` and `resetPreferences`. Filter, search,
 sorting and page-size changes reset the page to 1; search requests are debounced (250 ms by default).
 
+## Expandable rows
+
+Pass `getChildRows` to opt in when the supplied data already contains a hierarchy:
+
+```tsx
+type TeamRow = { Id: number; Name: string; children?: TeamRow[] }
+
+const teams: TeamRow[] = [
+  { Id: 1, Name: 'Engineering', children: [{ Id: 2, Name: 'Platform' }] },
+]
+
+<DataGrid definition={teamDefinition} data={teams} getChildRows={(row) => row.children} />
+```
+
+Use unique, stable IDs across the whole tree (`Id` by default, configurable via `rowIdKey`).
+Branches start collapsed and can be toggled with a keyboard-accessible button in the first
+visible column. Keep the data and accessor stable between renders when the hierarchy is unchanged.
+Pagination, row counts, and selection apply to root rows; expanding a branch only reveals its
+children on the current page. Expansion is not persisted in preferences or views. It does not
+fetch data, change the HTTP contract, or apply to server-side grouped summaries.
+
 ## Renderers
 
 `RendererRegistry` resolves semantic renderer ids from `column.renderer` to components and falls back to
@@ -194,8 +215,8 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 
 - Shared views are visible to all authenticated users of the same table; non-owners have read-only
   access and cannot set someone else's view as their default.
-- Advanced features (inline editing, tree rows, expandable rows, nested filter groups) are architectural
-  placeholders only. Grouping is a bounded server-side first slice: one column at a time, summary rows
+- Inline editing and nested filter groups are not implemented. Grouping remains server-side:
+  one column at a time, summary rows
   (count plus provider-defined aggregates) without expandable child rows; views can store `groupBy`.
 - Export files expire after one day and are streamed from the configured local export directory; a
   distributed object-storage backend is a later enhancement.
