@@ -53,6 +53,8 @@ An optional nested AND/OR filter group is available in the filter builder and ro
 through saved views and CSV export. Existing flat filters keep their conjunctive semantics.
 CSV export writes and downloads go through `IExportFileStorage`; the bundled implementation stores
 files under the local `DataTable:Export:OutputDirectory` and removes partial files on failed jobs.
+Consumers with hierarchical data can opt into expandable rows via `getChildRows`. This is a
+client-side display feature; `WeatherForecasts`, the HTTP contract, and SQL are unchanged.
 
 ---
 

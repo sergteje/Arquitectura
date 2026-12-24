@@ -20,6 +20,7 @@ export interface UseGridTableEngineOptions<TData extends GridRow = GridRow> {
   selection: GridSelectionState
   rowIdKey?: string
   rowIdResolver?: (row: TData, index: number) => string
+  getChildRows?: (row: TData) => readonly TData[] | undefined
   onSortingChange?: (sorting: GridSortEntry[]) => void
   onPaginationChange?: (pagination: GridPagination) => void
   onRowSelectionChange?: (selection: GridRowSelectionState) => void
@@ -44,6 +45,7 @@ export function useGridTableEngine<TData extends GridRow = GridRow>(
     selection,
     rowIdKey = 'Id',
     rowIdResolver,
+    getChildRows,
     onSortingChange,
     onPaginationChange,
     onRowSelectionChange,
@@ -61,14 +63,19 @@ export function useGridTableEngine<TData extends GridRow = GridRow>(
     () => rowIdResolver ?? createRowIdGetter(rowIdKey),
     [rowIdResolver, rowIdKey],
   )
+  const items = data?.items
+  // The core row model caches by data identity, not by the child accessor.
+  const rows = useMemo(() => (getChildRows && items ? [...items] : items), [getChildRows, items])
 
   return useTable<GridTableFeatures, TData>(
     {
       features: gridFeatures,
       columns,
-      data: data?.items ?? [],
+      data: rows ?? [],
       rowCount: data?.totalCount ?? 0,
       getRowId,
+      getSubRows: getChildRows,
+      paginateExpandedRows: !getChildRows,
       manualSorting: true,
       manualFiltering: true,
       manualPagination: true,
