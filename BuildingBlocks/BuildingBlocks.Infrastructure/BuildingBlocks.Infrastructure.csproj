@@ -7,7 +7,6 @@
 
   <ItemGroup>
     <PackageReference Include="Dapper" />
-    <PackageReference Include="FluentValidation" />
     <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
@@ -15,12 +14,13 @@
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
     <PackageReference Include="MimeKit" />
     <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Contracts.Mediator" />
     <PackageReference Include="ResulTus.Diagnostics" />
     <PackageReference Include="ResulTus.Logging" />
     <PackageReference Include="ResulTus.Mediator" />
     <PackageReference Include="ResulTus.Resilience" />
     <PackageReference Include="ResulTus.Resilience.DependencyInjection" />
-    <PackageReference Include="ResulTus.Validation.FluentValidation" />
+    <PackageReference Include="ResulTus.Validation" />
     <PackageReference Include="StackExchange.Redis" />
   </ItemGroup>
 

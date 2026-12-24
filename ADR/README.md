@@ -197,7 +197,8 @@ package family. The goal is to exercise the packages in production-shaped code, 
 | `ResulTus.Extensions` | `Ensure`/`Map`/`Bind` in handlers (`LoginCommandHandler`) |
 | `ResulTus.AspNetCore` | `ToHttpResult`/problem results; RFC 9457 ProblemDetails |
 | `ResulTus.Validation` | `ValidationErrors`/`ValidationIssue` for structured failures |
-| `ResulTus.Validation.FluentValidation` | `ValidateAsync` inside the mediator validation behavior |
+| `ResulTus.Contracts` | `ContractValidator<T>` fluent validators and generated `[Contract]` validators |
+| `ResulTus.Contracts.Mediator` | `ContractValidationBehavior` and the typed-result failure bridge |
 | `ResulTus.SourceGenerators` | `[ResultErrors]`/`[ErrorFactory]` error factories per module |
 | `ResulTus.Logging` | `LogAll` in `LoggingBehavior` through `IResultOutcome` |
 | `ResulTus.Resilience` | Result-aware retry policy in `ResilienceBehavior` (replaces Polly) |
@@ -213,6 +214,9 @@ package family. The goal is to exercise the packages in production-shaped code, 
   `ResultHttpStatus.GetStatusCode`.
 - Validation runs before logging and short-circuits with a failed `Result<TResponse, RequestError>`
   carrying `ValidationErrors`; the host renders it through `ResulTus.AspNetCore`'s validation conversion.
+  Validators derive from `ContractValidator<T>` (FluentValidation was removed in the Contracts
+  migration) and are registered explicitly with `AddContractRequestValidation`; the rejection log keeps
+  the request name and rejected field names.
 - Error codes and messages live in generated factories (`CommonErrors`, `AuthErrors`, `WeatherErrors`,
   `DataTableErrors`) instead of inline `Error.X("CODE", ...)` calls.
 - `ResulTus.Logging` logs every result inside `LoggingBehavior` through the non-generic
@@ -235,7 +239,7 @@ through the mapper overload and `SqlErrorClassification`), so no `try/catch` rem
 
 The mediator contract carries the validation payload: `IRequestHandler<TRequest,TResponse>` returns
 `Task<Result<TResponse, RequestError>>`, where `RequestError` pairs an `Error` with the optional
-`ValidationErrors`. `ValidationBehavior` returns that failure instead of throwing
+`ValidationErrors`. The contract validation behavior returns that failure instead of throwing
 `RequestValidationException`, which was deleted together with its host mapping. `CurrentUser` exposes
 `Result<int> UserIdResult`; endpoints compose it with `Match`.
 

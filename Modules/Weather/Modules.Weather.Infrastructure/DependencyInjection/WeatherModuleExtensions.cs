@@ -1,8 +1,9 @@
-using FluentValidation;
+using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.Weather.Contracts;
+using Modules.Weather.Features.Weather.Validators;
 using Modules.Weather.Infrastructure.Jobs;
 using Modules.Weather.Infrastructure.Persistence;
 using Modules.Weather.Persistence;
@@ -25,9 +26,13 @@ public static class WeatherModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var moduleAssembly = typeof(GetWeatherForecastQuery).Assembly;
-
-        services.AddValidatorsFromAssembly(moduleAssembly);
+        services
+            .AddContractRequestValidation<CreateWeatherForecastCommand, WeatherForecastDto>(
+                new CreateWeatherForecastCommandValidator())
+            .AddContractRequestValidation<UpdateWeatherForecastCommand, WeatherForecastDto>(
+                new UpdateWeatherForecastCommandValidator())
+            .AddContractRequestValidation<GetWeatherForecastQuery, PaginatedResponse<WeatherForecastDto>>(
+                new GetWeatherForecastQueryValidator());
 
         services.AddScoped<IWeatherForecastRepository, WeatherForecastRepository>();
         services.AddMediatorResilience<GetWeatherForecastQuery>(configuration);

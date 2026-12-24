@@ -1,7 +1,8 @@
-using FluentValidation;
+using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.Auth.Contracts;
+using Modules.Auth.Features.Auth.Validators;
 using Modules.Auth.Infrastructure.Auth;
 using Modules.Auth.Infrastructure.Persistence;
 using Modules.Auth.Persistence;
@@ -25,9 +26,11 @@ public static class AuthModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var moduleAssembly = typeof(LoginCommand).Assembly;
-
-        services.AddValidatorsFromAssembly(moduleAssembly);
+        services
+            .AddContractRequestValidation<LoginCommand, AuthResponse>(new LoginCommandValidator())
+            .AddContractRequestValidation<RegisterCommand, AuthResponse>(new RegisterCommandValidator())
+            .AddContractRequestValidation<RefreshTokenCommand, RefreshTokenResponse>(
+                new RefreshTokenCommandValidator());
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))

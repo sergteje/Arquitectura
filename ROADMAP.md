@@ -153,20 +153,20 @@ standalone (no Arquitectura dependency; FluentValidation stays).
 
 Adopted 25-package skill wave (2026-12-24): every ResulTus package now ships a consumer skill and
 received its next version (ResulTus/Extensions 1.8.0, Logging 1.9.0, Validation 1.8.0,
-Validation.FluentValidation 1.9.0, Testing 1.10.0, AspNetCore 1.10.0, Diagnostics 1.10.0,
-Resilience/Resilience.DependencyInjection 1.1.0, Mapper/Mapper.SourceGenerators 1.1.0,
-SourceGenerators 1.9.0, Analyzers 1.9.0, Mediator 1.9.0, Mediator.SourceGenerators 1.10.0).
-The Contracts validation packages are now 1.1.0 and the ResulTus migration guide
-(`docs/contracts-migration.md`) tracks the Arquitectura FluentValidation replacement.
+Testing 1.10.0, AspNetCore 1.10.0, Diagnostics 1.10.0, Resilience/Resilience.DependencyInjection
+1.1.0, Mapper/Mapper.SourceGenerators 1.1.0, SourceGenerators 1.9.0, Analyzers 1.9.0, Mediator 1.9.0,
+Mediator.SourceGenerators 1.10.0). The Contracts migration guide (`docs/contracts-migration.md`) was
+executed on branch `feat/contracts-migration` (see `odd/tasks/contracts-migration.md`): all 21
+production validators now derive from `ContractValidator<T>`, are registered explicitly with the
+`ResulTus.Contracts.Mediator` typed-result bridge, and `FluentValidation`,
+`FluentValidation.DependencyInjectionExtensions` and `ResulTus.Validation.FluentValidation` were
+removed. Contracts 1.1.0 is adopted; no FluentValidation reference remains.
 
 **Priority 2 - dogfooding replacements**
 
 - **`ResulTus.Serialization`**: evaluate only for a real payload (jobs/cache/outbound). Needs
   `RequestError`/`ValidationErrors` round-trip tests and an AOT/`JsonSerializerOptions` registration
   helper; caching failures stays out of scope.
-- **`ResulTus.Contracts` / `.Contracts.Mediator`**: 0.2.0 adds async rules, DI-injected rules and a
-  generic typed-result failure bridge; adopt only for standalone/new contracts (Arquitectura keeps
-  FluentValidation; no full parity).
 
 **Priority 3 - only when a real use appears**
 

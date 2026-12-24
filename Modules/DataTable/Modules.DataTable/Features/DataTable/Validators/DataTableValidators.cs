@@ -1,11 +1,11 @@
 using System.Text.Json;
-using FluentValidation;
+using ResulTus.Contracts;
 using Modules.DataTable.Contracts;
 
 namespace Modules.DataTable.Features.DataTable.Validators;
 
 /// <summary>Validates <see cref="GetDataTableGridDataQuery"/>.</summary>
-public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDataTableGridDataQuery>
+public sealed class GetDataTableGridDataQueryValidator : ContractValidator<GetDataTableGridDataQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTableGridDataQueryValidator()
@@ -25,9 +25,26 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
                 .WithMessage($"At most {DataTableLimits.MaxGroupBy} group columns are allowed");
             When(x => x.Request.GroupBy is not null, () =>
             {
-                RuleForEach(x => x.Request.GroupBy)
-                    .NotEmpty().WithMessage("GroupBy column is required")
-                    .MaximumLength(100).WithMessage("GroupBy column must be at most 100 characters");
+                RuleFor(x => x.Request.GroupBy).Custom((groupBy, context) =>
+                {
+                    if (groupBy is null)
+                    {
+                        return;
+                    }
+
+                    for (var index = 0; index < groupBy.Count; index += 1)
+                    {
+                        var item = groupBy[index];
+                        if (string.IsNullOrWhiteSpace(item))
+                        {
+                            context.AddFailure("GroupBy column is required", "Contract.NotEmpty", $"{context.PropertyName}[{index}]");
+                        }
+                        else if (item.Length > 100)
+                        {
+                            context.AddFailure("GroupBy column must be at most 100 characters", "Contract.MaximumLength", $"{context.PropertyName}[{index}]");
+                        }
+                    }
+                });
             });
         });
 
@@ -79,7 +96,7 @@ public sealed class GetDataTableGridDataQueryValidator : AbstractValidator<GetDa
 }
 
 /// <summary>Validates <see cref="CreateDataTableExportCommand"/> shape and bounds.</summary>
-public sealed class CreateDataTableExportCommandValidator : AbstractValidator<CreateDataTableExportCommand>
+public sealed class CreateDataTableExportCommandValidator : ContractValidator<CreateDataTableExportCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public CreateDataTableExportCommandValidator()
@@ -169,7 +186,7 @@ public sealed class CreateDataTableExportCommandValidator : AbstractValidator<Cr
 }
 
 /// <summary>Validates <see cref="GetDataTableDefinitionQuery"/>.</summary>
-public sealed class GetDataTableDefinitionQueryValidator : AbstractValidator<GetDataTableDefinitionQuery>
+public sealed class GetDataTableDefinitionQueryValidator : ContractValidator<GetDataTableDefinitionQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTableDefinitionQueryValidator()
@@ -179,7 +196,7 @@ public sealed class GetDataTableDefinitionQueryValidator : AbstractValidator<Get
 }
 
 /// <summary>Validates <see cref="GetDataTablePreferencesQuery"/>.</summary>
-public sealed class GetDataTablePreferencesQueryValidator : AbstractValidator<GetDataTablePreferencesQuery>
+public sealed class GetDataTablePreferencesQueryValidator : ContractValidator<GetDataTablePreferencesQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTablePreferencesQueryValidator()
@@ -189,7 +206,7 @@ public sealed class GetDataTablePreferencesQueryValidator : AbstractValidator<Ge
 }
 
 /// <summary>Validates <see cref="DeleteDataTablePreferencesCommand"/>.</summary>
-public sealed class DeleteDataTablePreferencesCommandValidator : AbstractValidator<DeleteDataTablePreferencesCommand>
+public sealed class DeleteDataTablePreferencesCommandValidator : ContractValidator<DeleteDataTablePreferencesCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public DeleteDataTablePreferencesCommandValidator()
@@ -199,7 +216,7 @@ public sealed class DeleteDataTablePreferencesCommandValidator : AbstractValidat
 }
 
 /// <summary>Validates <see cref="SaveDataTablePreferencesCommand"/>.</summary>
-public sealed class SaveDataTablePreferencesCommandValidator : AbstractValidator<SaveDataTablePreferencesCommand>
+public sealed class SaveDataTablePreferencesCommandValidator : ContractValidator<SaveDataTablePreferencesCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public SaveDataTablePreferencesCommandValidator()
@@ -258,7 +275,7 @@ public sealed class SaveDataTablePreferencesCommandValidator : AbstractValidator
 }
 
 /// <summary>Validates the shared create/update view request shape.</summary>
-public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveDataTableViewRequestDto>
+public sealed class DataTableViewRequestShapeValidator : ContractValidator<SaveDataTableViewRequestDto>
 {
     /// <summary>Initializes the validator.</summary>
     public DataTableViewRequestShapeValidator()
@@ -282,9 +299,26 @@ public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveD
                 .WithMessage($"At most {DataTableLimits.MaxGroupBy} group columns are allowed");
             When(x => x.Configuration!.GroupBy is not null, () =>
             {
-                RuleForEach(x => x.Configuration!.GroupBy)
-                    .NotEmpty().WithMessage("GroupBy column is required")
-                    .MaximumLength(100).WithMessage("GroupBy column must be at most 100 characters");
+                RuleFor(x => x.Configuration!.GroupBy).Custom((groupBy, context) =>
+                {
+                    if (groupBy is null)
+                    {
+                        return;
+                    }
+
+                    for (var index = 0; index < groupBy.Count; index += 1)
+                    {
+                        var item = groupBy[index];
+                        if (string.IsNullOrWhiteSpace(item))
+                        {
+                            context.AddFailure("GroupBy column is required", "Contract.NotEmpty", $"{context.PropertyName}[{index}]");
+                        }
+                        else if (item.Length > 100)
+                        {
+                            context.AddFailure("GroupBy column must be at most 100 characters", "Contract.MaximumLength", $"{context.PropertyName}[{index}]");
+                        }
+                    }
+                });
             });
         });
 
@@ -342,7 +376,7 @@ public sealed class DataTableViewRequestShapeValidator : AbstractValidator<SaveD
 }
 
 /// <summary>Validates <see cref="GetDataTableViewsQuery"/>.</summary>
-public sealed class GetDataTableViewsQueryValidator : AbstractValidator<GetDataTableViewsQuery>
+public sealed class GetDataTableViewsQueryValidator : ContractValidator<GetDataTableViewsQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTableViewsQueryValidator()
@@ -352,7 +386,7 @@ public sealed class GetDataTableViewsQueryValidator : AbstractValidator<GetDataT
 }
 
 /// <summary>Validates <see cref="GetDataTableViewQuery"/>.</summary>
-public sealed class GetDataTableViewQueryValidator : AbstractValidator<GetDataTableViewQuery>
+public sealed class GetDataTableViewQueryValidator : ContractValidator<GetDataTableViewQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTableViewQueryValidator()
@@ -363,7 +397,7 @@ public sealed class GetDataTableViewQueryValidator : AbstractValidator<GetDataTa
 }
 
 /// <summary>Validates <see cref="CreateDataTableViewCommand"/>.</summary>
-public sealed class CreateDataTableViewCommandValidator : AbstractValidator<CreateDataTableViewCommand>
+public sealed class CreateDataTableViewCommandValidator : ContractValidator<CreateDataTableViewCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public CreateDataTableViewCommandValidator()
@@ -376,7 +410,7 @@ public sealed class CreateDataTableViewCommandValidator : AbstractValidator<Crea
 }
 
 /// <summary>Validates <see cref="UpdateDataTableViewCommand"/>.</summary>
-public sealed class UpdateDataTableViewCommandValidator : AbstractValidator<UpdateDataTableViewCommand>
+public sealed class UpdateDataTableViewCommandValidator : ContractValidator<UpdateDataTableViewCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public UpdateDataTableViewCommandValidator()
@@ -390,7 +424,7 @@ public sealed class UpdateDataTableViewCommandValidator : AbstractValidator<Upda
 }
 
 /// <summary>Validates <see cref="DeleteDataTableViewCommand"/>.</summary>
-public sealed class DeleteDataTableViewCommandValidator : AbstractValidator<DeleteDataTableViewCommand>
+public sealed class DeleteDataTableViewCommandValidator : ContractValidator<DeleteDataTableViewCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public DeleteDataTableViewCommandValidator()
@@ -401,7 +435,7 @@ public sealed class DeleteDataTableViewCommandValidator : AbstractValidator<Dele
 }
 
 /// <summary>Validates <see cref="GetDataTableExportStatusQuery"/>.</summary>
-public sealed class GetDataTableExportStatusQueryValidator : AbstractValidator<GetDataTableExportStatusQuery>
+public sealed class GetDataTableExportStatusQueryValidator : ContractValidator<GetDataTableExportStatusQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTableExportStatusQueryValidator()
@@ -411,7 +445,7 @@ public sealed class GetDataTableExportStatusQueryValidator : AbstractValidator<G
 }
 
 /// <summary>Validates <see cref="GetDataTableExportDownloadQuery"/>.</summary>
-public sealed class GetDataTableExportDownloadQueryValidator : AbstractValidator<GetDataTableExportDownloadQuery>
+public sealed class GetDataTableExportDownloadQueryValidator : ContractValidator<GetDataTableExportDownloadQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetDataTableExportDownloadQueryValidator()
@@ -421,7 +455,7 @@ public sealed class GetDataTableExportDownloadQueryValidator : AbstractValidator
 }
 
 /// <summary>Validates <see cref="SetDefaultDataTableViewCommand"/>.</summary>
-public sealed class SetDefaultDataTableViewCommandValidator : AbstractValidator<SetDefaultDataTableViewCommand>
+public sealed class SetDefaultDataTableViewCommandValidator : ContractValidator<SetDefaultDataTableViewCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public SetDefaultDataTableViewCommandValidator()

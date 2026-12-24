@@ -1,9 +1,8 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using FluentAssertions;
-using FluentValidation.TestHelper;
 using Moq;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;

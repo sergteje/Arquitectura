@@ -3,7 +3,6 @@ using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.AspNetCore;
 using FluentAssertions;
-using FluentValidation.TestHelper;
 using Moq;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
@@ -57,7 +56,7 @@ public class DataTablePreferencesTests
     private static DataTableDefinitionDto Definition() =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "Pronósticos del tiempo",
+            Title: "PronÃ³sticos del tiempo",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,

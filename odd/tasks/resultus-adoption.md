@@ -20,8 +20,9 @@ Approved order (one PR per slice, each bumping only its packages and updating do
 5. Mapper 1.0.0 + Mapper.SourceGenerators 1.0.0 (remove Mapster).
 6. SourceGenerators 1.8.0 + Analyzers 1.8.0 + Mediator.SourceGenerators 1.9.0.
 
-Contracts 0.2.0 is not added as an Arquitectura dependency in this pass (decision: keep FluentValidation;
-Contracts stays available for standalone/new code). P3 packages stay out until real use.
+Contracts 0.2.0 was initially left out of that pass; it was adopted later in Contracts 1.1.0 through
+`feat/contracts-migration` (see `odd/tasks/contracts-migration.md`), which replaced FluentValidation
+across Weather, Auth and DataTable. P3 packages stay out until real use.
 Each slice updates central package versions, removes the corresponding workaround, runs Release build,
 full backend tests and frontend CI (test/lint/build).
 

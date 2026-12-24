@@ -1,5 +1,5 @@
+using ResulTus.Testing;
 using FluentAssertions;
-using FluentValidation.TestHelper;
 using Modules.Weather.Contracts;
 using Modules.Weather.Features.Weather.Validators;
 using Xunit;

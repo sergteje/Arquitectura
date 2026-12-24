@@ -15,6 +15,8 @@
     <PackageVersion Include="ResulTus" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Analyzers" Version="1.9.0" />
     <PackageVersion Include="ResulTus.AspNetCore" Version="1.10.0" />
+    <PackageVersion Include="ResulTus.Contracts" Version="1.1.0" />
+    <PackageVersion Include="ResulTus.Contracts.Mediator" Version="1.1.0" />
     <PackageVersion Include="ResulTus.Diagnostics" Version="1.10.0" />
     <PackageVersion Include="ResulTus.Extensions" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Logging" Version="1.9.0" />
@@ -27,7 +29,6 @@
     <PackageVersion Include="ResulTus.SourceGenerators" Version="1.9.0" />
     <PackageVersion Include="ResulTus.Testing" Version="1.10.0" />
     <PackageVersion Include="ResulTus.Validation" Version="1.8.0" />
-    <PackageVersion Include="ResulTus.Validation.FluentValidation" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup Label="Architecture">
@@ -38,11 +39,6 @@
     <!-- Transitive pins; no project references these packages directly. -->
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
-  </ItemGroup>
-
-  <ItemGroup Label="Validation and mapping">
-    <PackageVersion Include="FluentValidation" Version="12.2.0" />
-    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
   </ItemGroup>
 
   <ItemGroup Label="Notifications">

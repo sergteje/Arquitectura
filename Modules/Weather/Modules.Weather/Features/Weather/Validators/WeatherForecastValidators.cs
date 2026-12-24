@@ -1,10 +1,10 @@
-using FluentValidation;
+using ResulTus.Contracts;
 using Modules.Weather.Contracts;
 
 namespace Modules.Weather.Features.Weather.Validators;
 
 /// <summary>Validates <see cref="CreateWeatherForecastCommand"/>.</summary>
-public sealed class CreateWeatherForecastCommandValidator : AbstractValidator<CreateWeatherForecastCommand>
+public sealed class CreateWeatherForecastCommandValidator : ContractValidator<CreateWeatherForecastCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public CreateWeatherForecastCommandValidator()
@@ -24,7 +24,7 @@ public sealed class CreateWeatherForecastCommandValidator : AbstractValidator<Cr
 }
 
 /// <summary>Validates <see cref="UpdateWeatherForecastCommand"/>.</summary>
-public sealed class UpdateWeatherForecastCommandValidator : AbstractValidator<UpdateWeatherForecastCommand>
+public sealed class UpdateWeatherForecastCommandValidator : ContractValidator<UpdateWeatherForecastCommand>
 {
     /// <summary>Initializes the validator.</summary>
     public UpdateWeatherForecastCommandValidator()
@@ -45,7 +45,7 @@ public sealed class UpdateWeatherForecastCommandValidator : AbstractValidator<Up
 }
 
 /// <summary>Validates <see cref="GetWeatherForecastQuery"/>.</summary>
-public sealed class GetWeatherForecastQueryValidator : AbstractValidator<GetWeatherForecastQuery>
+public sealed class GetWeatherForecastQueryValidator : ContractValidator<GetWeatherForecastQuery>
 {
     /// <summary>Initializes the validator.</summary>
     public GetWeatherForecastQueryValidator()
