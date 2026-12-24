@@ -53,34 +53,56 @@ public static class DataTableQueryRules
         return ValidateFilters(request.Filters, definition, request.FilterGroup);
     }
 
-    /// <summary>Validates the optional group column against the resolved definition.</summary>
-    /// <param name="groupBy">The requested group column key.</param>
+    /// <summary>Validates the ordered group columns against the resolved definition.</summary>
+    /// <param name="groupBy">The requested ordered group column keys.</param>
     /// <param name="definition">The resolved table definition.</param>
     /// <returns>A validation error, or <c>null</c> when valid.</returns>
-    internal static Error? ValidateGroupBy(string? groupBy, DataTableDefinitionDto definition)
+    internal static Error? ValidateGroupBy(IReadOnlyList<string>? groupBy, DataTableDefinitionDto definition)
     {
-        if (string.IsNullOrWhiteSpace(groupBy))
+        if (groupBy is null || groupBy.Count == 0)
         {
             return null;
         }
 
-        var column = definition.Columns.FirstOrDefault(
-            candidate => string.Equals(candidate.Key, groupBy.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (groupBy.Count > DataTableLimits.MaxGroupBy)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
 
-        return column is null
-            ? DataTableErrors.InvalidGroupColumn(groupBy.Trim())
-            : null;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in groupBy)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return DataTableErrors.InvalidGroupColumn(raw ?? string.Empty);
+            }
+
+            var column = definition.Columns.FirstOrDefault(
+                candidate => string.Equals(candidate.Key, raw.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (column is null)
+            {
+                return DataTableErrors.InvalidGroupColumn(raw.Trim());
+            }
+
+            if (!seen.Add(column.Key))
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Validates sort entries against the resolved definition.</summary>
     /// <param name="sorting">The sort entries.</param>
     /// <param name="definition">The resolved table definition.</param>
-    /// <param name="groupBy">The optional grouped column key.</param>
+    /// <param name="groupBy">The optional ordered grouped column keys.</param>
     /// <returns>A validation error, or <c>null</c> when valid.</returns>
     internal static Error? ValidateSorting(
         IReadOnlyList<DataTableSortDto> sorting,
         DataTableDefinitionDto definition,
-        string? groupBy = null)
+        IReadOnlyList<string>? groupBy = null)
     {
         var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
         var sortIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -104,8 +126,8 @@ public static class DataTableQueryRules
                 return DataTableErrors.InvalidTableRequest();
             }
 
-            if (!string.IsNullOrWhiteSpace(groupBy)
-                && !string.Equals(sort.Id, groupBy.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (groupBy is { Count: > 0 }
+                && !groupBy.Contains(sort.Id, StringComparer.OrdinalIgnoreCase))
             {
                 return DataTableErrors.InvalidSortColumn(sort.Id);
             }

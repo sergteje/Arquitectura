@@ -76,7 +76,7 @@ export function DataGridViewMenu({
       ...(grid.queryRequest.filterGroup ? { filterGroup: grid.queryRequest.filterGroup } : {}),
       search: search === '' ? null : grid.query.search,
       sorting: grid.query.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
-      groupBy: grid.query.groupBy,
+      groupBy: grid.query.groupBy.length > 0 ? [...grid.query.groupBy] : null,
       columns: preferences.columns,
       density: grid.visual.density,
       pageSize: grid.query.pageSize,

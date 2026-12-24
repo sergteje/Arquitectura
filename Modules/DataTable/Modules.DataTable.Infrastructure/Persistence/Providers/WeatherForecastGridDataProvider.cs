@@ -32,12 +32,16 @@ public sealed class WeatherForecastGridDataProvider(
         ExecuteQueryAsync(
             async (connection, token) =>
             {
+                var groupBy = request.GroupBy is { Count: > 0 }
+                    ? request.GroupBy.Select(column => column.Trim()).ToList()
+                    : null;
                 var parameters = new
                 {
                     Search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search,
                     SortingJson = JsonSerializer.Serialize(request.Sorting, JsonOptions),
                     FiltersJson = SerializeFilters(request),
-                    GroupBy = string.IsNullOrWhiteSpace(request.GroupBy) ? null : request.GroupBy.Trim(),
+                    GroupBy = groupBy is { Count: 1 } ? groupBy[0] : null,
+                    GroupByJson = groupBy is null ? null : JsonSerializer.Serialize(groupBy, JsonOptions),
                     request.Page,
                     request.PageSize
                 };

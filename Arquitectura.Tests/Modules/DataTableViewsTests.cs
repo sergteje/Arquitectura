@@ -405,12 +405,14 @@ public class DataTableViewsTests
     {
         yield return [new DataTableViewConfigurationDto { SchemaVersion = 2 }];
         yield return [new DataTableViewConfigurationDto { Density = "dense" }];
-        yield return [new DataTableViewConfigurationDto { GroupBy = "Missing" }];
+        yield return [new DataTableViewConfigurationDto { GroupBy = ["Missing"] }];
         yield return [new DataTableViewConfigurationDto
         {
-            GroupBy = "Summary",
+            GroupBy = ["Summary"],
             Sorting = [new DataTableSortDto { Id = "Date" }]
         }];
+        yield return [new DataTableViewConfigurationDto { GroupBy = ["Summary", "summary"] }];
+        yield return [new DataTableViewConfigurationDto { GroupBy = ["Summary", "Date", "TemperatureC", "Fixed"] }];
         yield return [new DataTableViewConfigurationDto { PageSize = 0 }];
         yield return [new DataTableViewConfigurationDto { PageSize = 101 }];
         yield return [new DataTableViewConfigurationDto { Filters = [null!] }];
@@ -495,8 +497,8 @@ public class DataTableViewsTests
                 7,
                 SaveRequest(configuration: new DataTableViewConfigurationDto
                 {
-                    GroupBy = "Summary",
-                    Sorting = [new DataTableSortDto { Id = "Summary", Desc = true }]
+                    GroupBy = ["Summary", "Date"],
+                    Sorting = [new DataTableSortDto { Id = "Date", Desc = true }]
                 })),
             Token);
 

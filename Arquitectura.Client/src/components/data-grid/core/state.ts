@@ -18,7 +18,7 @@ export interface GridQueryState {
   sorting: GridSortEntry[]
   filters: GridFilterEntry[]
   filterGroup?: GridFilterGroup | null
-  groupBy: string | null
+  groupBy: string[]
 }
 
 export interface GridVisualState {
@@ -74,7 +74,7 @@ export function createDefaultQueryState(
     sorting: sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     filters: (initial?.filters ?? []).map((entry) => ({ ...entry })),
     ...(initial?.filterGroup ? { filterGroup: copyFilterGroup(initial.filterGroup) } : {}),
-    groupBy: initial?.groupBy && initial.groupBy.trim() !== '' ? initial.groupBy : null,
+    groupBy: normalizeGroupBy(initial?.groupBy),
   }
 }
 
@@ -84,6 +84,20 @@ export function copyFilterGroup(group: GridFilterGroup): GridFilterGroup {
     filters: group.filters.map((entry) => ({ ...entry })),
     groups: group.groups.map(copyFilterGroup),
   }
+}
+
+export function normalizeGroupBy(values?: readonly string[] | null): string[] {
+  if (!values) return []
+  const result: string[] = []
+  const seen = new Set<string>()
+  for (const raw of values) {
+    const value = raw?.trim() ?? ''
+    const key = value.toLowerCase()
+    if (value === '' || seen.has(key)) continue
+    seen.add(key)
+    result.push(value)
+  }
+  return result
 }
 
 function preferenceMap(
@@ -160,6 +174,6 @@ export function toGridQueryRequest(
     sorting: query.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     filters: query.filters.map((entry) => ({ ...entry })),
     ...(query.filterGroup ? { filterGroup: copyFilterGroup(query.filterGroup) } : {}),
-    groupBy: query.groupBy && query.groupBy.trim() !== '' ? query.groupBy : null,
+    groupBy: query.groupBy.length > 0 ? [...query.groupBy] : null,
   }
 }

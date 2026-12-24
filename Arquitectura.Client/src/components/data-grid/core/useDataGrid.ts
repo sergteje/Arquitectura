@@ -41,6 +41,7 @@ import {
   copyFilterGroup,
   createDefaultQueryState,
   createDefaultVisualState,
+  normalizeGroupBy,
   toGridQueryRequest,
   type GridQueryState,
   type GridSelectionState,
@@ -94,7 +95,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   updateFilter: (filter: GridFilterEntry) => void
   removeFilter: (id: string) => void
   clearFilters: () => void
-  setGroupBy: (columnKey: string | null) => void
+  setGroupBy: (columnKeys: string[]) => void
   setColumnVisibility: (key: string, visible: boolean) => void
   toggleColumnVisibility: (key: string) => void
   setColumnOrder: (order: string[]) => void
@@ -348,8 +349,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
 
   const setSorting = useCallback((sorting: GridSortEntry[]) => {
     setQueryAndTouchPreferences((previous) => {
-      const nextSorting = previous.groupBy
-        ? sorting.filter((entry) => entry.id === previous.groupBy)
+      const nextSorting = previous.groupBy.length > 0
+        ? sorting.filter((entry) => previous.groupBy.includes(entry.id))
         : sorting
       return {
         ...previous,
@@ -361,7 +362,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
 
   const toggleSort = useCallback((columnKey: string, toggleOptions?: ToggleSortOptions) => {
     setQueryAndTouchPreferences((previous) => {
-      if (previous.groupBy && columnKey !== previous.groupBy) {
+      if (previous.groupBy.length > 0 && !previous.groupBy.includes(columnKey)) {
         return previous
       }
       return {
@@ -421,11 +422,11 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     }))
   }, [setQuery])
 
-  const setGroupBy = useCallback((columnKey: string | null) => {
-    const normalized = columnKey?.trim() ?? ''
-    if (normalized !== '' && resolvedDefinition) {
-      const exists = resolvedDefinition.columns.some((column) => column.key === normalized)
-      if (!exists) {
+  const setGroupBy = useCallback((columnKeys: string[]) => {
+    const normalized = normalizeGroupBy(columnKeys)
+    if (normalized.length > 0 && resolvedDefinition) {
+      const known = new Set(resolvedDefinition.columns.map((column) => column.key.toLowerCase()))
+      if (normalized.some((key) => !known.has(key.toLowerCase()))) {
         return
       }
     }
@@ -433,7 +434,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
       ...previous,
       page: 1,
       sorting: [],
-      groupBy: normalized === '' ? null : normalized,
+      groupBy: normalized,
     }))
   }, [resolvedDefinition, setQuery])
 
@@ -623,10 +624,10 @@ export function useDataGrid<TData extends GridRow = GridRow>(
             resetsPage = true
           }
           if (configuration.groupBy !== undefined) {
-            const groupBy = configuration.groupBy?.trim() ?? ''
-            next.groupBy = groupBy === '' ? null : groupBy
-            if (next.groupBy) {
-              next.sorting = next.sorting.filter((entry) => entry.id === next.groupBy)
+            const groupBy = normalizeGroupBy(configuration.groupBy)
+            next.groupBy = groupBy
+            if (next.groupBy.length > 0) {
+              next.sorting = next.sorting.filter((entry) => next.groupBy.includes(entry.id))
             }
             resetsPage = true
           }

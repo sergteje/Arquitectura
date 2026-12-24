@@ -104,8 +104,19 @@ public class DataTableDataProbeTests
         Valid(true, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = new string('a', 100), Operator = new string('o', 50) }] });
         Valid(false, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = new string('a', 101), Operator = "equals" }] });
         Valid(false, new DataTableQueryRequestDto { Filters = [new DataTableFilterDto { Id = "Summary", Operator = new string('o', 51) }] });
-        Valid(true, new DataTableQueryRequestDto { GroupBy = new string('g', 100) });
-        Valid(false, new DataTableQueryRequestDto { GroupBy = new string('g', 101) });
+        Valid(true, new DataTableQueryRequestDto { GroupBy = [new string('g', 100)] });
+        Valid(false, new DataTableQueryRequestDto { GroupBy = [new string('g', 101)] });
+        Valid(true, new DataTableQueryRequestDto { GroupBy = ["Summary", "Date", "TemperatureC"] });
+        Valid(false, new DataTableQueryRequestDto { GroupBy = ["Summary", "Date", "TemperatureC", "Flag"] });
+    }
+
+    [Fact]
+    public void GroupByJson_AcceptsLegacyStringAndOrderedArray()
+    {
+        Parse("{\"groupBy\":\"Summary\"}").GroupBy.Should().Equal("Summary");
+        Parse("{\"groupBy\":[\"Summary\",\"Date\"]}").GroupBy.Should().Equal("Summary", "Date");
+        Parse("{\"groupBy\":null}").GroupBy.Should().BeNull();
+        Parse("{}").GroupBy.Should().BeNull();
     }
 
     [Fact]

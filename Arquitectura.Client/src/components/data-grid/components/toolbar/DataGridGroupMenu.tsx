@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
 
@@ -7,7 +8,7 @@ export interface DataGridGroupMenuProps {
 }
 
 const selectClass =
-  'h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-9 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGroupMenuProps) {
   const grid = useDataGridContext()
@@ -17,22 +18,101 @@ export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGro
     return null
   }
 
+  const groupBy = grid.query.groupBy
+  const used = new Set(groupBy)
+  const updateLevel = (index: number, columnKey: string) => {
+    if (columnKey === '') {
+      grid.setGroupBy(groupBy.filter((_, position) => position !== index))
+      return
+    }
+    const next = [...groupBy]
+    next[index] = columnKey
+    grid.setGroupBy(next)
+  }
+  const moveUp = (index: number) => {
+    const next = [...groupBy]
+    ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
+    grid.setGroupBy(next)
+  }
+  const addLevel = () => {
+    const nextColumn = columns.find((column) => !used.has(column.key))
+    if (nextColumn) {
+      grid.setGroupBy([...groupBy, nextColumn.key])
+    }
+  }
+
   return (
-    <label className={cn('inline-flex items-center gap-2 text-sm', className)}>
-      <span className="sr-only">{label}</span>
-      <select
-        aria-label={label}
-        className={selectClass}
-        value={grid.query.groupBy ?? ''}
-        onChange={(event) => grid.setGroupBy(event.target.value === '' ? null : event.target.value)}
-      >
-        <option value="">None</option>
-        {columns.map((column) => (
-          <option key={column.key} value={column.key}>
-            {column.title}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={cn('inline-flex flex-wrap items-center gap-2', className)}>
+      <label className="inline-flex items-center gap-2 text-sm">
+        <span className="sr-only">{label}</span>
+        <select
+          aria-label={label}
+          className={selectClass}
+          value={groupBy[0] ?? ''}
+          onChange={(event) => grid.setGroupBy(event.target.value === '' ? [] : [event.target.value])}
+        >
+          <option value="">None</option>
+          {columns.map((column) => (
+            <option key={column.key} value={column.key}>
+              {column.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      {groupBy.slice(1).map((key, offset) => {
+        const index = offset + 1
+        return (
+          <span key={index} className="inline-flex items-center gap-1">
+            <select
+              aria-label={`Group by level ${index + 1}`}
+              className={selectClass}
+              value={key}
+              onChange={(event) => updateLevel(index, event.target.value)}
+            >
+              {columns
+                .filter((column) => column.key === key || !used.has(column.key))
+                .map((column) => (
+                  <option key={column.key} value={column.key}>
+                    {column.title}
+                  </option>
+                ))}
+            </select>
+            {index > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`Move group level ${index + 1} up`}
+                onClick={() => moveUp(index)}
+              >
+                Up
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={`Remove group level ${index + 1}`}
+              onClick={() => updateLevel(index, '')}
+            >
+              Remove
+            </Button>
+          </span>
+        )
+      })}
+      {groupBy.length > 0
+        && groupBy.length < 3
+        && columns.some((column) => !used.has(column.key)) && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label="Add grouping level"
+            onClick={addLevel}
+          >
+            Add level
+          </Button>
+        )}
+    </div>
   )
 }

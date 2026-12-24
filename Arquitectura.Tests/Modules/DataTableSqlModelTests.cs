@@ -91,8 +91,10 @@ public sealed class DataTableSqlModelTests
             "sp_WeatherForecast_GridData.sql"));
 
         sql.Should().Contain("@GroupBy NVARCHAR(100) = NULL")
+            .And.Contain("@GroupByJson NVARCHAR(MAX) = NULL")
             .And.Contain("GROUP BY")
             .And.Contain("AS [__count]")
+            .And.Contain("AS [__level]")
             .And.Contain("AVG(CAST(TemperatureC AS DECIMAL(18,2)))")
             .And.Contain("OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY");
     }

@@ -3,6 +3,7 @@ import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { DataGridCell } from './DataGridCell'
+import { getGroupLevel } from './groupRows'
 import { useGridTableInstance } from './GridTableContext'
 import { SelectionCheckbox } from '../selection/SelectionCheckbox'
 
@@ -43,6 +44,7 @@ export function DataGridRow({
       data-state={selected ? 'selected' : undefined}
       data-density={grid.visual.density}
       data-group-row={isGroupRow ? 'true' : undefined}
+      data-group-level={isGroupRow ? getGroupLevel(row.original) : undefined}
       className={cn(densityClass, isGroupRow && 'bg-muted/40 font-medium', className)}
     >
       {showSelection && (

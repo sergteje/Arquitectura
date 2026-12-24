@@ -51,7 +51,7 @@ export function DataGridHeader({
           const title = definition?.title ?? column.id
           const sortEntry = grid.query.sorting.find((entry) => entry.id === column.id)
           const sortable = Boolean(definition?.sortable)
-            && (!grid.query.groupBy || grid.query.groupBy === column.id)
+            && (grid.query.groupBy.length === 0 || grid.query.groupBy.includes(column.id))
           const ariaSort = sortable
             ? sortEntry
               ? sortEntry.desc

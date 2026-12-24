@@ -340,7 +340,7 @@ describe('DataGrid advanced controls', () => {
       <DataGrid
         definition={definition}
         data={groupedData}
-        initialQuery={{ groupBy: 'Summary' }}
+        initialQuery={{ groupBy: ['Summary'] }}
       >
         <Probe />
         <DataGridToolbar showExport={false} showViews={false} />
@@ -358,6 +358,50 @@ describe('DataGrid advanced controls', () => {
     expect(groupRows[1]).toHaveTextContent('(1)')
     expect(screen.queryByLabelText('Select all rows on page')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit row' })).not.toBeInTheDocument()
+  })
+
+  it('renders hierarchical group rows and collapses and expands child groups', async () => {
+    const user = userEvent.setup()
+    const hierarchicalData: GridDataResponse = {
+      items: [
+        { Summary: 'Cool', __count: 3, __level: 0, TemperatureC: 20 },
+        { Summary: 'Cool', Date: '2026-12-20', __count: 2, __level: '1', TemperatureC: 15 },
+        { Summary: 'Cool', Date: '2026-12-21', __count: 1, __level: '1', TemperatureC: 30 },
+        { Summary: 'Warm', __count: 1, __level: 0, TemperatureC: 40 },
+        { Summary: 'Warm', Date: '2026-12-22', __count: 1, __level: '1', TemperatureC: 40 },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    }
+
+    renderWithClient(
+      <DataGrid
+        definition={definition}
+        data={hierarchicalData}
+        initialQuery={{ groupBy: ['Summary', 'Date'] }}
+      >
+        <Probe />
+        <DataGridToolbar showExport={false} showViews={false} />
+        <DataGridTable />
+      </DataGrid>,
+    )
+
+    expect(screen.getByLabelText('Group by')).toHaveValue('Summary')
+    expect(screen.getByLabelText('Group by level 2')).toHaveValue('Date')
+    expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(5)
+    expect(screen.getAllByText('Cool')).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: 'Collapse group Cool' }))
+    expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3)
+    expect(screen.getAllByText('Cool')).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Expand group Cool' }))
+    expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(5)
+    expect(screen.getAllByText('Cool')).toHaveLength(3)
   })
 
   it('shares views and renders views from other owners as read-only', async () => {
