@@ -23,6 +23,9 @@ public static class DataTableLimits
     /// <summary>The maximum number of ordered grouping columns in one request.</summary>
     public const int MaxGroupBy = 3;
 
+    /// <summary>The maximum length of one grouping column key.</summary>
+    public const int MaxGroupByColumnLength = 100;
+
     /// <summary>The maximum depth of a filter group tree, counting the root as level one.</summary>
     public const int MaxFilterGroupDepth = 4;
 

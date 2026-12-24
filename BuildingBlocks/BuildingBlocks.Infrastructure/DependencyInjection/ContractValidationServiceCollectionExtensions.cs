@@ -9,6 +9,12 @@ using ResulTus.Validation;
 
 namespace BuildingBlocks.Infrastructure.DependencyInjection;
 
+internal static class ValidationFailureErrors
+{
+    public static RequestError FromValidationErrors(ValidationErrors errors) =>
+        new(CommonErrors.ValidationError(), errors);
+}
+
 internal sealed class LoggingContractValidationFailureMapper<TRequest, TSuccess>(
     ILogger<LoggingContractValidationFailureMapper<TRequest, TSuccess>> logger)
     : IContractValidationFailureMapper<TRequest, Result<TSuccess, RequestError>>
@@ -22,9 +28,7 @@ internal sealed class LoggingContractValidationFailureMapper<TRequest, TSuccess>
             errors.Issues.Count,
             string.Join(", ", errors.Issues.Select(issue => issue.Field).Distinct()));
 
-        return Result<TSuccess, RequestError>.Failure(new RequestError(
-            CommonErrors.ValidationError(),
-            errors));
+        return Result<TSuccess, RequestError>.Failure(ValidationFailureErrors.FromValidationErrors(errors));
     }
 }
 
@@ -35,7 +39,7 @@ internal sealed class LoggingContractValidationFailureMapper<TRequest, TSuccess>
 public static class ContractValidationServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the validator and its failure mapper for a request returning
+    /// Registers the validator and its logging failure mapper for a request returning
     /// <c>Result&lt;TSuccess, RequestError&gt;</c>.
     /// </summary>
     /// <typeparam name="TRequest">The validated request type.</typeparam>
@@ -51,18 +55,12 @@ public static class ContractValidationServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(validator);
 
-        services.AddSingleton<
-            IContractValidationFailureMapper<TRequest, Result<TSuccess, RequestError>>,
-            LoggingContractValidationFailureMapper<TRequest, TSuccess>>();
-        services.AddContractTypedResultValidation<TRequest, TSuccess, RequestError>(
-            validator,
-            errors => new RequestError(CommonErrors.ValidationError(), errors));
-
-        return services;
+        services.AddSingleton<IContractValidator<TRequest>>(validator);
+        return services.AddLoggingValidationFailureMapper<TRequest, TSuccess>();
     }
 
     /// <summary>
-    /// Registers an asynchronous validator and its failure mapper for a request returning
+    /// Registers an asynchronous validator and its logging failure mapper for a request returning
     /// <c>Result&lt;TSuccess, RequestError&gt;</c>.
     /// </summary>
     /// <typeparam name="TRequest">The validated request type.</typeparam>
@@ -78,13 +76,14 @@ public static class ContractValidationServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(validator);
 
+        services.AddSingleton<IContractAsyncValidator<TRequest>>(validator);
+        return services.AddLoggingValidationFailureMapper<TRequest, TSuccess>();
+    }
+
+    private static IServiceCollection AddLoggingValidationFailureMapper<TRequest, TSuccess>(
+        this IServiceCollection services)
+        where TRequest : IRequest<TSuccess> =>
         services.AddSingleton<
             IContractValidationFailureMapper<TRequest, Result<TSuccess, RequestError>>,
             LoggingContractValidationFailureMapper<TRequest, TSuccess>>();
-        services.AddContractTypedResultValidation<TRequest, TSuccess, RequestError>(
-            validator,
-            errors => new RequestError(CommonErrors.ValidationError(), errors));
-
-        return services;
-    }
 }

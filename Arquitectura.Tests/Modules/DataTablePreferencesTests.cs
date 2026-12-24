@@ -56,7 +56,7 @@ public class DataTablePreferencesTests
     private static DataTableDefinitionDto Definition() =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "PronÃ³sticos del tiempo",
+            Title: "Pronósticos del tiempo",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,

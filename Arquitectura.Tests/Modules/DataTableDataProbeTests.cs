@@ -27,7 +27,7 @@ public class DataTableDataProbeTests
             true, true, true, false, null, [.. ops], null, null);
 
     private static DataTableDefinitionDto Def(int maxPageSize = 100) =>
-        new("WeatherForecasts", "PronÃ³sticos", null, 1, 20, maxPageSize, "comfortable",
+        new("WeatherForecasts", "Pronósticos", null, 1, 20, maxPageSize, "comfortable",
             new DataTableCapabilitiesDto(true, true, true, true, true, true, false),
             [
                 Col("Id", "integer", true, false, ["equals"]),

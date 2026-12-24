@@ -54,3 +54,12 @@ Captured with representative invalid requests for every validator before the mig
 
 - PR #50 merged into `master` at `67fdb75` (commit `6ea5efb`).
 - Native review lineage `review-e272089d7c0a29d5` (risk, readability, reliability): approved and acknowledged (`authority: burned`). Informational advisories: R2-1 duplicated GroupBy `Custom` rule in DataTable validators, R2-2 duplicated registration bridge/mapper body, R3-wiring-dispatch test coverage, R3-boundary-brittleness guard lookup, R3-mojibake-fixtures pre-existing test data. None blocks delivery; they are follow-up candidates.
+
+### L6 — Review advisories addressed (2026-12-24)
+
+- R2-1: extracted `DataTableGroupByRules` and `DataTableLimits.MaxGroupByColumnLength`; both validators call the shared helper.
+- R2-2: deduplicated validator/mapper registration in `ContractValidationServiceCollectionExtensions` and centralized `RequestError` construction in `ValidationFailureErrors`.
+- R3-wiring-dispatch: added a generated-mediator dispatch test (`GeneratedMediator_DispatchesInvalidRequestThroughContractValidation`) sending `LoginCommand` through `ISender` and asserting the validation failure fields.
+- R3-boundary-brittleness: `ValidationPackageBoundaryTests` now locates the repo via `Directory.Packages.props` + `Arquitectura.slnx`, skips with a clear reason outside a source checkout, and scans the output directory recursively for `FluentValidation*.dll`.
+- R3-mojibake-fixtures: corrected the Spanish `Pronósticos` titles in the DataTable test fixtures; repository mojibake scan is clean.
+- Verification: Release build 0 warnings/0 errors; backend 533/533.
