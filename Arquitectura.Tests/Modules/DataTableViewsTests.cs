@@ -62,7 +62,7 @@ public class DataTableViewsTests
     private static DataTableDefinitionDto Definition(bool globalSearch = true) =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "PronÃ³sticos del tiempo",
+            Title: "Pronósticos del tiempo",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,

@@ -2,8 +2,11 @@ using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Modules.Auth.Contracts;
 using ResulTus;
 using ResulTus.Contracts;
 using ResulTus.Contracts.Mediator;
@@ -186,6 +189,30 @@ public class ValidationBehaviorTests
             TestContext.Current.CancellationToken);
 
         result.ShouldSucceed().Should().Be("ok");
+    }
+
+    [Fact]
+    public async Task GeneratedMediator_DispatchesInvalidRequestThroughContractValidation()
+    {
+        using var factory = new WebApplicationFactory<global::Program>()
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+                builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Development");
+                builder.UseSetting("Jwt:Key", "contract-dispatch-test-signing-key-0123456789");
+            });
+        using var scope = factory.Services.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<BuildingBlocks.Abstractions.Mediator.ISender>();
+
+        var result = await sender.Send(
+            new LoginCommand(new LoginRequest("bad", string.Empty)),
+            TestContext.Current.CancellationToken);
+
+        var requestError = result.ShouldFail();
+        requestError.Error.Code.Should().Be("VALIDATION_ERROR");
+        requestError.ValidationErrors.Should().NotBeNull();
+        requestError.ValidationErrors!.Issues.Select(issue => issue.Field)
+            .Should().Equal("Request.Email", "Request.Password");
     }
 
     [Fact]

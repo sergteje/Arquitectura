@@ -13,12 +13,18 @@ public sealed class ValidationPackageBoundaryTests
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null
-               && !File.Exists(Path.Combine(directory.FullName, "Arquitectura.Database", "Arquitectura.Database.sqlproj")))
+               && !(File.Exists(Path.Combine(directory.FullName, "Directory.Packages.props"))
+                   && File.Exists(Path.Combine(directory.FullName, "Arquitectura.slnx"))))
         {
             directory = directory.Parent;
         }
 
-        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+        if (directory is null)
+        {
+            Assert.Skip("Repository root markers were not found above the test output directory; the boundary guard runs only from a source checkout.");
+        }
+
+        return directory!.FullName;
     }
 
     private static IEnumerable<string> SourceFiles(string root, params string[] folders) =>
@@ -62,7 +68,7 @@ public sealed class ValidationPackageBoundaryTests
     [Fact]
     public void OutputDoesNotContainFluentValidationAssemblies()
     {
-        Directory.EnumerateFiles(AppContext.BaseDirectory, "FluentValidation*.dll", SearchOption.TopDirectoryOnly)
+        Directory.EnumerateFiles(AppContext.BaseDirectory, "FluentValidation*.dll", SearchOption.AllDirectories)
             .Should().BeEmpty();
     }
 }

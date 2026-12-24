@@ -66,7 +66,7 @@ public class DataTableExportTests
     private static DataTableDefinitionDto Definition(bool export = true) =>
         new(
             TableKey: "WeatherForecasts",
-            Title: "PronÃ³sticos",
+            Title: "Pronósticos",
             Description: null,
             DefinitionVersion: 1,
             DefaultPageSize: 20,

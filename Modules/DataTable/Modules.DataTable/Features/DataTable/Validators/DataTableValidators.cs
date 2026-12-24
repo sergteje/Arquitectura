@@ -26,25 +26,10 @@ public sealed class GetDataTableGridDataQueryValidator : ContractValidator<GetDa
             When(x => x.Request.GroupBy is not null, () =>
             {
                 RuleFor(x => x.Request.GroupBy).Custom((groupBy, context) =>
-                {
-                    if (groupBy is null)
-                    {
-                        return;
-                    }
-
-                    for (var index = 0; index < groupBy.Count; index += 1)
-                    {
-                        var item = groupBy[index];
-                        if (string.IsNullOrWhiteSpace(item))
-                        {
-                            context.AddFailure("GroupBy column is required", "Contract.NotEmpty", $"{context.PropertyName}[{index}]");
-                        }
-                        else if (item.Length > 100)
-                        {
-                            context.AddFailure("GroupBy column must be at most 100 characters", "Contract.MaximumLength", $"{context.PropertyName}[{index}]");
-                        }
-                    }
-                });
+                    DataTableGroupByRules.Validate(
+                        groupBy,
+                        context.PropertyName,
+                        (message, code, field) => context.AddFailure(message, code, field)));
             });
         });
 
@@ -300,25 +285,10 @@ public sealed class DataTableViewRequestShapeValidator : ContractValidator<SaveD
             When(x => x.Configuration!.GroupBy is not null, () =>
             {
                 RuleFor(x => x.Configuration!.GroupBy).Custom((groupBy, context) =>
-                {
-                    if (groupBy is null)
-                    {
-                        return;
-                    }
-
-                    for (var index = 0; index < groupBy.Count; index += 1)
-                    {
-                        var item = groupBy[index];
-                        if (string.IsNullOrWhiteSpace(item))
-                        {
-                            context.AddFailure("GroupBy column is required", "Contract.NotEmpty", $"{context.PropertyName}[{index}]");
-                        }
-                        else if (item.Length > 100)
-                        {
-                            context.AddFailure("GroupBy column must be at most 100 characters", "Contract.MaximumLength", $"{context.PropertyName}[{index}]");
-                        }
-                    }
-                });
+                    DataTableGroupByRules.Validate(
+                        groupBy,
+                        context.PropertyName,
+                        (message, code, field) => context.AddFailure(message, code, field)));
             });
         });
 
