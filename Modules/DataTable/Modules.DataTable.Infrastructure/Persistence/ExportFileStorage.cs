@@ -16,6 +16,36 @@ public sealed class ExportFileStorage(
     ILogger<ExportFileStorage> logger) : IExportFileStorage
 {
     /// <inheritdoc />
+    public Task<Result<IExportFileWriter>> OpenWriteAsync(
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var root = Path.GetFullPath(ResolveOutputDirectory());
+            Directory.CreateDirectory(root);
+            var safeName = SanitizeFileName(fileName, "export.csv");
+            var fullPath = Path.Combine(root, safeName);
+            var stream = new FileStream(
+                fullPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.Read,
+                bufferSize: 81920,
+                useAsync: true);
+            return Task.FromResult<Result<IExportFileWriter>>(
+                Result<IExportFileWriter>.Success(
+                    new LocalExportFileWriter(fullPath, stream, logger)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            logger.LogWarning(exception, "Export file could not be created for file name {FileName}.", fileName);
+            return Task.FromResult<Result<IExportFileWriter>>(
+                Result<IExportFileWriter>.Failure(DataTableErrors.ExportFailed()));
+        }
+    }
+
+    /// <inheritdoc />
     public Task<Result<DataTableExportDownload>> OpenReadAsync(
         string? filePath,
         string? fileName,
@@ -28,10 +58,7 @@ public sealed class ExportFileStorage(
 
         try
         {
-            var outputDirectory = string.IsNullOrWhiteSpace(options.Value.OutputDirectory)
-                ? Path.Combine(Path.GetTempPath(), "arquitectura-exports")
-                : options.Value.OutputDirectory;
-            var root = Path.GetFullPath(outputDirectory);
+            var root = Path.GetFullPath(ResolveOutputDirectory());
             var fullPath = Path.GetFullPath(filePath);
             var relative = Path.GetRelativePath(root, fullPath);
             if (Path.IsPathRooted(relative)
@@ -60,10 +87,74 @@ public sealed class ExportFileStorage(
         }
     }
 
+    private string ResolveOutputDirectory() =>
+        string.IsNullOrWhiteSpace(options.Value.OutputDirectory)
+            ? Path.Combine(Path.GetTempPath(), "arquitectura-exports")
+            : options.Value.OutputDirectory;
+
     private static string SanitizeFileName(string? fileName, string fallback)
     {
         var candidate = Path.GetFileName(string.IsNullOrWhiteSpace(fileName) ? fallback : fileName);
         var cleaned = new string(candidate.Where(character => !char.IsControl(character)).ToArray()).Trim();
         return cleaned.Length == 0 ? "export.csv" : cleaned;
+    }
+
+    private sealed class LocalExportFileWriter(
+        string filePath,
+        FileStream stream,
+        ILogger<ExportFileStorage> logger) : IExportFileWriter
+    {
+        private bool _completed;
+        private bool _disposed;
+
+        public Stream Content => stream;
+
+        public async Task<Result<string>> CompleteAsync(CancellationToken cancellationToken = default)
+        {
+            if (_completed)
+            {
+                return Result<string>.Success(filePath);
+            }
+
+            try
+            {
+                await stream.FlushAsync(cancellationToken);
+                await stream.DisposeAsync();
+                _completed = true;
+                return Result<string>.Success(filePath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                logger.LogWarning(exception, "Export file {FilePath} could not be completed.", filePath);
+                return Result<string>.Failure(DataTableErrors.ExportFailed());
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            if (_completed)
+            {
+                return;
+            }
+
+            try
+            {
+                await stream.DisposeAsync();
+                if (File.Exists(filePath))
+                {
+                    File.Delete(filePath);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(exception, "Incomplete export file {FilePath} could not be removed.", filePath);
+            }
+        }
     }
 }
