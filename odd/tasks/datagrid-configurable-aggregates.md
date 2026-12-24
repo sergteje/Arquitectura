@@ -34,4 +34,4 @@ Runners: Release .NET build and test project, a disposable SQL Server LocalDB pr
 - Metadata: `WeatherForecasts.TemperatureC` seed declares `{"aggregate":"avg"}` and the idempotent migration `20261224_WeatherForecast_TemperatureC_AggregateMetadata.sql` backfills existing databases; registered in `Arquitectura.Database.sqlproj`.
 - Frontend: `GridColumnMetadata.aggregate` type only; no rendering change.
 - Checks: Release build 0 warnings/0 errors; backend 525/525; frontend 86/86, lint and build clean. Live SQL Server LocalDB compatibility-160 probes passed: legacy default average, custom `sum`/`max`, explicit empty plan, multi-level aggregates, grouped-column exclusion, invalid function ignored.
-- Risk: item 1 (metadata migration) and item 3 (internal provider interface and definition metadata). RDD assessment pending after commit.
+- Risk: item 1 (metadata migration) and item 3 (internal provider interface and definition metadata). RDD assessment `gentle-ai.review-assessment/v1`: medium (`under_budget`), `review_due: false`; no native review started. PR #45.
