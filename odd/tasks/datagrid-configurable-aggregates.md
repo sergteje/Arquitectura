@@ -13,7 +13,7 @@ Runners: Release .NET build and test project, a disposable SQL Server LocalDB pr
 
 ## Tasks
 
-- T1 | S1–S4 | inline | done | definition metadata seed/migration, provider aggregate plan and definition-aware interface, SQL procedure aggregates, tests/docs | Risk: item 1 (metadata migration for existing databases) and item 3 (internal provider interface and definition metadata) | commit pending.
+- T1 | S1–S4 | inline | done | definition metadata seed/migration, provider aggregate plan and definition-aware interface, SQL procedure aggregates, tests/docs | Risk: item 1 (metadata migration for existing databases) and item 3 (internal provider interface and definition metadata) | commit `1931347`.
 
 ## Log
 
