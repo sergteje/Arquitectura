@@ -12,8 +12,8 @@ Runners: Release .NET build and test project, a disposable SQL Server LocalDB pr
 
 ## Tasks
 
-- T1 | S1–S2 | inline (shared contract and SQL) | in progress | contract converter, validation, provider and stored procedure, tests/docs | Risk: item 1 (persisted view groupBy shape) and item 3 (shared grid contract).
-- T2 | S3 | inline (depends on T1 wire contract) | pending | frontend state, group menu, hierarchical rows/expand-collapse, tests/docs | Risk: item 3 (shared frontend state/view contract).
+- T1 | S1–S2 | inline (shared contract and SQL) | done | contract converter, validation, provider and stored procedure, tests/docs | Risk: item 1 (persisted view groupBy shape) and item 3 (shared grid contract) | commit `f673505`.
+- T2 | S3 | inline (depends on T1 wire contract) | done | frontend state, group menu, hierarchical rows/expand-collapse, tests/docs | Risk: item 3 (shared frontend state/view contract) | commit `f673505`.
 
 ## Log
 
@@ -30,3 +30,11 @@ Runners: Release .NET build and test project, a disposable SQL Server LocalDB pr
 - Top-level groups are paginated with `page`/`pageSize`; each top-level group on the page includes its descendant group rows (depth-first). Expand/collapse is client-side over those rows.
 - Leaf group rows remain summaries (count plus provider aggregate); raw detail rows are not returned by grouped mode.
 - For multi-level grouping, group columns are ordered ascending unless a matching sorting entry requests descending.
+
+### L3 — Implementation, verification and native review
+
+- Backend: `GroupByJsonConverter` accepts legacy strings and ordered arrays; `DataTableLimits.MaxGroupBy = 3`; validation rejects unknown/duplicate/too many group columns and restricts sorting to grouped columns; views validate and persist the ordered list.
+- SQL: `@GroupByJson` builds multi-level `UNION ALL` rollup rows with `__level`, `__count`, grouped column values and `TemperatureC` average unless grouped; top-level groups paginate through `#TopGroups` and include descendants depth-first; legacy single-column path remains.
+- Frontend: `groupBy` is `string[]` in state/requests/views; toolbar adds/removes/moves levels; hierarchical group rows indent, show counts and expand/collapse child groups client-side; single-level and ungrouped behavior preserved.
+- Checks: `dotnet build Arquitectura.Cli.slnf -c Release` 0 warnings/0 errors; backend 521/521; frontend 86/86, `npm run lint` clean, `npm run build` OK. Live LocalDB compatibility-160 probes passed multi-level rows, top-level pagination, descending date order, legacy single grouping and single JSON list.
+- Native review lineage `review-ae10a56bed786ae2` (risk, readability, reliability): approved after bounded correction of R3-01 (`__level` numeric parsing and INT projection) and R3-02 (move-up available for second level); acknowledged (`authority: burned`). Informational advisories remain for future work.
