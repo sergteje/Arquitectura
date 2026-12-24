@@ -147,7 +147,7 @@ public sealed class CreateDataTableExportCommandHandler(
             };
 
             builtPayload = new ExportRequestPayload(
-                FiltersJson: JsonSerializer.Serialize(query.Filters, JsonOptions),
+                FiltersJson: ExportFilterPayload.Write(query),
                 Search: null,
                 SortingJson: JsonSerializer.Serialize(query.Sorting, JsonOptions),
                 Page: 1,
@@ -188,11 +188,12 @@ public sealed class CreateDataTableExportCommandHandler(
                 PageSize = exportRequest.PageSize.Value,
                 Search = exportRequest.Search,
                 Sorting = exportRequest.Sorting,
-                Filters = filters
+                Filters = filters,
+                FilterGroup = exportRequest.FilterGroup
             };
 
             builtPayload = new ExportRequestPayload(
-                FiltersJson: JsonSerializer.Serialize(query.Filters, JsonOptions),
+                FiltersJson: ExportFilterPayload.Write(query),
                 Search: query.Search,
                 SortingJson: JsonSerializer.Serialize(query.Sorting, JsonOptions),
                 Page: query.Page,

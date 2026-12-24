@@ -4,6 +4,7 @@ import type {
   GridDefinition,
   GridDensity,
   GridFilterEntry,
+  GridFilterGroup,
   GridPreferences,
   GridQueryRequest,
   GridRowSelectionState,
@@ -16,6 +17,7 @@ export interface GridQueryState {
   search: string
   sorting: GridSortEntry[]
   filters: GridFilterEntry[]
+  filterGroup?: GridFilterGroup | null
   groupBy: string | null
 }
 
@@ -71,7 +73,16 @@ export function createDefaultQueryState(
     search: initial?.search ?? '',
     sorting: sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     filters: (initial?.filters ?? []).map((entry) => ({ ...entry })),
+    ...(initial?.filterGroup ? { filterGroup: copyFilterGroup(initial.filterGroup) } : {}),
     groupBy: initial?.groupBy && initial.groupBy.trim() !== '' ? initial.groupBy : null,
+  }
+}
+
+export function copyFilterGroup(group: GridFilterGroup): GridFilterGroup {
+  return {
+    operator: group.operator,
+    filters: group.filters.map((entry) => ({ ...entry })),
+    groups: group.groups.map(copyFilterGroup),
   }
 }
 
@@ -148,6 +159,7 @@ export function toGridQueryRequest(
     search: search === '' ? null : search,
     sorting: query.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
     filters: query.filters.map((entry) => ({ ...entry })),
+    ...(query.filterGroup ? { filterGroup: copyFilterGroup(query.filterGroup) } : {}),
     groupBy: query.groupBy && query.groupBy.trim() !== '' ? query.groupBy : null,
   }
 }

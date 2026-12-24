@@ -50,7 +50,7 @@ public static class DataTableQueryRules
             return sortFailure;
         }
 
-        return ValidateFilters(request.Filters, definition);
+        return ValidateFilters(request.Filters, definition, request.FilterGroup);
     }
 
     /// <summary>Validates the optional group column against the resolved definition.</summary>
@@ -118,11 +118,33 @@ public static class DataTableQueryRules
     /// <param name="filters">The filter entries.</param>
     /// <param name="definition">The resolved table definition.</param>
     /// <returns>A validation error, or <c>null</c> when valid.</returns>
-    internal static Error? ValidateFilters(IReadOnlyList<DataTableFilterDto> filters, DataTableDefinitionDto definition)
+    /// <param name="group">The optional nested filter group.</param>
+    internal static Error? ValidateFilters(
+        IReadOnlyList<DataTableFilterDto> filters,
+        DataTableDefinitionDto definition,
+        DataTableFilterGroupDto? group = null)
     {
+        IReadOnlyList<DataTableFilterDto> allFilters = filters;
+        if (group is not null)
+        {
+            if (filters.Count > DataTableLimits.MaxFilters)
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
+            var combined = new List<DataTableFilterDto>(filters);
+            var remainingGroups = DataTableLimits.MaxFilterGroups;
+            if (!TryAddGroupFilters(group, 1, combined, ref remainingGroups))
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
+            allFilters = combined;
+        }
+
         var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var filter in filters)
+        foreach (var filter in allFilters)
         {
             if (filter is null)
             {
@@ -149,6 +171,38 @@ public static class DataTableQueryRules
         }
 
         return null;
+    }
+
+    private static bool TryAddGroupFilters(
+        DataTableFilterGroupDto? group,
+        int depth,
+        List<DataTableFilterDto> filters,
+        ref int remainingGroups)
+    {
+        if (depth > DataTableLimits.MaxFilterGroupDepth
+            || remainingGroups == 0
+            || group is null
+            || group.Operator is not ("and" or "or")
+            || group.Filters is null
+            || group.Groups is null
+            || (group.Filters.Count == 0 && group.Groups.Count == 0)
+            || group.Filters.Count > DataTableLimits.MaxFilters - filters.Count
+            || group.Groups.Count >= remainingGroups)
+        {
+            return false;
+        }
+
+        remainingGroups--;
+        filters.AddRange(group.Filters);
+        foreach (var child in group.Groups)
+        {
+            if (!TryAddGroupFilters(child, depth + 1, filters, ref remainingGroups))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsValidValue(string dataType, string operatorId, JsonElement? value)

@@ -131,12 +131,11 @@ public sealed class DataTableExportJob(
         }
 
         List<DataTableFilterDto> filters;
+        DataTableFilterGroupDto? filterGroup;
         List<DataTableSortDto> sorting;
         try
         {
-            filters = string.IsNullOrWhiteSpace(record.FiltersJson)
-                ? []
-                : JsonSerializer.Deserialize<List<DataTableFilterDto>>(record.FiltersJson, JsonOptions) ?? [];
+            (filters, filterGroup) = ExportFilterPayload.Read(record.FiltersJson);
             sorting = string.IsNullOrWhiteSpace(record.SortingJson)
                 ? []
                 : JsonSerializer.Deserialize<List<DataTableSortDto>>(record.SortingJson, JsonOptions) ?? [];
@@ -152,7 +151,8 @@ public sealed class DataTableExportJob(
             PageSize = record.PageSize ?? definition.DefaultPageSize,
             Search = record.Search,
             Sorting = sorting,
-            Filters = filters
+            Filters = filters,
+            FilterGroup = filterGroup
         };
 
         if (DataTableQueryRules.Validate(baseQuery, definition) is Error validationError)
@@ -195,7 +195,8 @@ public sealed class DataTableExportJob(
                     PageSize = exportPageSize,
                     Search = baseQuery.Search,
                     Sorting = sorting,
-                    Filters = filters
+                    Filters = filters,
+                    FilterGroup = filterGroup
                 };
 
                 var pageResult = await provider.ExecuteAsync(pageRequest, cancellationToken);

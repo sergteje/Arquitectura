@@ -1,6 +1,6 @@
 ﻿import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import {
@@ -209,11 +209,16 @@ function renderWithClient(ui: ReactNode) {
 
 function FilterProbe() {
   const grid = useDataGridContext()
-  return <div data-testid="filters">{JSON.stringify(grid.query.filters)}</div>
+  return (
+    <>
+      <div data-testid="filters">{JSON.stringify(grid.query.filters)}</div>
+      <div data-testid="filter-request">{JSON.stringify(grid.queryRequest)}</div>
+    </>
+  )
 }
 
 async function openEditor(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /Add filter/ }))
+  await user.click(screen.getByRole('button', { name: 'Add filter' }))
   expect(screen.getByLabelText('Filter column')).toBeInTheDocument()
 }
 
@@ -258,6 +263,51 @@ describe('grid filter values', () => {
 })
 
 describe('DataGridFilters', () => {
+  it('applies and clears a nested AND/OR group without replacing flat filters', async () => {
+    const user = userEvent.setup()
+    renderWithClient(
+      <DataGrid
+        definition={filterDefinition}
+        data={filterData}
+        initialQuery={{ page: 2, filters: [{ id: 'Name', operator: 'contains', value: 'day' }] }}
+      >
+        <FilterProbe />
+        <DataGridFilters />
+      </DataGrid>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Add filter group' }))
+    const apply = screen.getByRole('button', { name: 'Apply filter group' })
+    expect(apply).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Group operator'), 'or')
+    await user.click(screen.getByRole('button', { name: 'Add rule' }))
+    await user.type(screen.getByLabelText('Filter value'), 'Warm')
+    await user.click(screen.getByRole('button', { name: 'Add subgroup' }))
+    expect(apply).toBeDisabled()
+    const nested = screen.getByRole('group', { name: 'Subgroup 1' })
+    await user.click(within(nested).getByRole('button', { name: 'Add rule' }))
+    await user.type(within(nested).getByLabelText('Filter value'), 'Cold')
+    await user.click(apply)
+
+    const request = JSON.parse(screen.getByTestId('filter-request').textContent!)
+    expect(request).toMatchObject({
+      page: 1,
+      filters: [{ id: 'Name', operator: 'contains', value: 'day' }],
+      filterGroup: {
+        operator: 'or',
+        filters: [{ id: 'Name', operator: 'contains', value: 'Warm' }],
+        groups: [{
+          operator: 'and',
+          filters: [{ id: 'Name', operator: 'contains', value: 'Cold' }],
+          groups: [],
+        }],
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Remove filter group' }))
+    expect(JSON.parse(screen.getByTestId('filter-request').textContent!)).not.toHaveProperty('filterGroup')
+    expect(screen.getByText('Name: contains day')).toBeInTheDocument()
+  })
+
   it('adds, displays and removes a text filter', async () => {
     const user = userEvent.setup()
     renderWithClient(

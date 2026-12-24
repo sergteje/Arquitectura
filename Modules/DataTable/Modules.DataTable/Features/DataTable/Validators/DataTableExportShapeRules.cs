@@ -20,6 +20,7 @@ public static class DataTableExportShapeRules
         || request.PageSize is not null
         || request.Search is not null
         || request.Sorting is not null
+        || request.FilterGroup is not null
         || request.AllFiltered
         || IsFilterArray(request.Filters);
 

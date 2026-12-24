@@ -73,6 +73,7 @@ export function DataGridViewMenu({
     return {
       schemaVersion: 1,
       filters: grid.query.filters.map((filter) => ({ ...filter })),
+      ...(grid.queryRequest.filterGroup ? { filterGroup: grid.queryRequest.filterGroup } : {}),
       search: search === '' ? null : grid.query.search,
       sorting: grid.query.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
       groupBy: grid.query.groupBy,

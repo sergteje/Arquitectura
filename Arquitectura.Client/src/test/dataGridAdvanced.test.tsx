@@ -11,7 +11,7 @@ import {
   useDataGridContext,
 } from '@/components/data-grid'
 import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
-import type { GridDataResponse, GridDefinition, GridView } from '@/components/data-grid/types'
+import type { GridDataResponse, GridDefinition, GridFilterGroup, GridView } from '@/components/data-grid/types'
 
 const definition: GridDefinition = {
   tableKey: 'WeatherForecasts',
@@ -219,8 +219,17 @@ describe('DataGrid advanced controls', () => {
     expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
   })
 
-  it('creates, applies, renames, defaults and deletes views from the views menu', async () => {
+  it.each([false, true])('creates and applies views from the views menu (nested: %s)', async (nested) => {
     const user = userEvent.setup()
+    const filterGroup: GridFilterGroup = {
+      operator: 'or',
+      filters: [{ id: 'Summary', operator: 'contains', value: 'sun' }],
+      groups: [{
+        operator: 'and',
+        filters: [{ id: 'Summary', operator: 'contains', value: 'wind' }],
+        groups: [],
+      }],
+    }
     const warmView: GridView = {
       id: 1,
       tableKey: 'WeatherForecasts',
@@ -228,6 +237,7 @@ describe('DataGrid advanced controls', () => {
       description: null,
       configuration: {
         schemaVersion: 1,
+        ...(nested ? { filterGroup } : {}),
         search: 'sun',
         density: 'compact',
         columns: [
@@ -287,6 +297,11 @@ describe('DataGrid advanced controls', () => {
         density: 'compact',
       },
     })
+    if (nested) {
+      expect(createRequest.configuration.filterGroup).toEqual(filterGroup)
+    } else {
+      expect(createRequest.configuration).not.toHaveProperty('filterGroup')
+    }
 
     await user.click(screen.getByRole('button', { name: 'Rename view Warm' }))
     const renameInput = screen.getByLabelText('Rename view Warm')
@@ -496,8 +511,15 @@ describe('DataGrid advanced controls', () => {
     expect(createRequest).toMatchObject({ name: 'Shared view', isShared: true })
   })
 
-  it('exports the current page or all filtered rows and displays export status', async () => {
+  it.each([false, true])('exports the current page or all filtered rows (nested: %s)', async (nested) => {
     const user = userEvent.setup()
+    const filterGroup: GridFilterGroup = {
+      operator: 'and',
+      filters: [],
+      groups: [{
+        operator: 'or', filters: [{ id: 'Summary', operator: 'contains', value: 'wind' }], groups: [],
+      }],
+    }
     const adapter = {
       createExport: vi.fn().mockResolvedValue({
         requestId: 'req-1',
@@ -521,6 +543,7 @@ describe('DataGrid advanced controls', () => {
         definition={definition}
         data={data}
         adapter={adapter}
+        initialQuery={nested ? { filterGroup } : undefined}
       >
         <Probe />
         <DataGridToolbar showViews={false} />
@@ -562,6 +585,13 @@ describe('DataGrid advanced controls', () => {
     await waitFor(() => expect(adapter.createExport).toHaveBeenCalledTimes(2))
     const [, secondRequest] = (adapter.createExport as ReturnType<typeof vi.fn>).mock.calls[1]
     expect(secondRequest).toMatchObject({ allFiltered: true })
+    if (nested) {
+      expect(firstRequest.filterGroup).toEqual(filterGroup)
+      expect(secondRequest.filterGroup).toEqual(filterGroup)
+    } else {
+      expect(firstRequest).not.toHaveProperty('filterGroup')
+      expect(secondRequest).not.toHaveProperty('filterGroup')
+    }
   })
 
   it('virtualizes rows only when the threshold is reached', () => {

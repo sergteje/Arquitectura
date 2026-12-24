@@ -49,6 +49,8 @@ sharing controls. Grouping and aggregation followed in branch `feat/grid-groupin
 `POST /api/datatable/{tableKey}/data` accepts optional `groupBy` and returns server-side single-level
 summary rows (group key, `__count`, average `TemperatureC` for `WeatherForecasts`), the toolbar exposes
 a Group by selector, views store `groupBy`, and grouped rows are read-only summary rows.
+An optional nested AND/OR filter group is available in the filter builder and round-trips
+through saved views and CSV export. Existing flat filters keep their conjunctive semantics.
 Consumers with hierarchical data can opt into expandable rows via `getChildRows`. This is a
 client-side display feature; `WeatherForecasts`, the HTTP contract, and SQL are unchanged.
 

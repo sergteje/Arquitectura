@@ -1,4 +1,58 @@
-import type { GridColumnDefinition } from '../../types/grid'
+import type { GridColumnDefinition, GridFilterEntry, GridFilterGroup } from '../../types/grid'
+
+// Keep these in sync with DataTableLimits on the server.
+export const maxFilterRules = 20
+export const maxFilterGroups = 20
+export const maxFilterDepth = 4
+
+export function newFilterRule(column: GridColumnDefinition): GridFilterEntry {
+  return { id: column.key, operator: column.allowedOperators[0] ?? 'equals' }
+}
+
+export function filterGroupSize(group: GridFilterGroup): { rules: number; groups: number } {
+  let rules = group.filters.length
+  let groups = 1
+  for (const child of group.groups) {
+    const size = filterGroupSize(child)
+    rules += size.rules
+    groups += size.groups
+  }
+  return { rules, groups }
+}
+
+export function prepareFilterGroup(
+  draft: GridFilterGroup,
+  columns: GridColumnDefinition[],
+): GridFilterGroup | null {
+  if (!draft.filters.length && !draft.groups.length) return null
+
+  const filters: GridFilterEntry[] = []
+  for (const rule of draft.filters) {
+    const column = columns.find(({ key }) => key === rule.id)
+    if (!column?.allowedOperators.includes(rule.operator)) return null
+
+    const isList = ['in', 'notin'].includes(rule.operator.toLowerCase())
+    // Keep an unchanged list from a saved view intact rather than parsing its display string.
+    const result = isList && Array.isArray(rule.value)
+      ? { valid: rule.value.length > 0, value: rule.value }
+      : buildFilterValue(column, rule.operator, rule.value)
+    if (!result.valid) return null
+    filters.push({
+      id: rule.id,
+      operator: rule.operator,
+      ...(result.value === undefined ? {} : { value: result.value }),
+    })
+  }
+
+  const groups: GridFilterGroup[] = []
+  for (const child of draft.groups) {
+    const next = prepareFilterGroup(child, columns)
+    if (!next) return null
+    groups.push(next)
+  }
+
+  return { operator: draft.operator, filters, groups }
+}
 
 export const valuelessOperators = new Set([
   'isempty',

@@ -206,6 +206,7 @@ public static class DataTableEndpoints
                 {
                     TableKey = tableKey,
                     Filters = request.Filters,
+                    FilterGroup = request.FilterGroup,
                     SortColumn = request.SortColumn,
                     SortDirection = request.SortDirection,
                     Page = request.Page,

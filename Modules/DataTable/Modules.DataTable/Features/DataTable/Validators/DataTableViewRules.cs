@@ -103,8 +103,8 @@ internal static class DataTableViewRules
             return DataTableErrors.InvalidViewConfiguration();
         }
 
-        if (configuration.Filters is not null
-            && DataTableQueryRules.ValidateFilters(configuration.Filters, definition) is not null)
+        if ((configuration.Filters is not null || configuration.FilterGroup is not null)
+            && DataTableQueryRules.ValidateFilters(configuration.Filters ?? [], definition, configuration.FilterGroup) is not null)
         {
             return DataTableErrors.InvalidViewConfiguration();
         }

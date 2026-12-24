@@ -3,8 +3,10 @@ import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
-import { DataGridFilterValueInput } from './DataGridFilterValueInput'
-import { buildFilterValue, formatFilterValue } from './filterValues'
+import type { GridFilterEntry } from '../../types/grid'
+import { DataGridFilterFields } from './DataGridFilterFields'
+import { DataGridFilterGroups } from './DataGridFilterGroups'
+import { buildFilterValue, filterGroupSize, formatFilterValue, maxFilterRules, newFilterRule } from './filterValues'
 
 export interface DataGridFiltersProps {
   className?: string
@@ -12,48 +14,39 @@ export interface DataGridFiltersProps {
   showEditor?: boolean
 }
 
-interface FilterDraft {
-  columnKey: string
-  operator: string
-  value: unknown
-}
-
-const selectClass =
-  'h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-
 export function DataGridFilters({
   className,
   showActive = true,
   showEditor = true,
 }: DataGridFiltersProps) {
   const grid = useDataGridContext()
-  const [draft, setDraft] = useState<FilterDraft | null>(null)
+  const [draft, setDraft] = useState<GridFilterEntry | null>(null)
   const filterableColumns = grid.columns.filter((column) => column.filterable)
+  const group = grid.query.filterGroup
 
-  if (filterableColumns.length === 0 && grid.query.filters.length === 0) {
+  if (filterableColumns.length === 0 && grid.query.filters.length === 0 && !group) {
     return null
   }
 
   const draftColumn = draft
-    ? filterableColumns.find((column) => column.key === draft.columnKey)
+    ? filterableColumns.find((column) => column.key === draft.id)
     : undefined
   const draftValueResult =
     draft && draftColumn
       ? buildFilterValue(draftColumn, draft.operator, draft.value)
       : { valid: false }
+  const exceedsGroupLimit = Boolean(group && draft
+    && grid.query.filters.length + filterGroupSize(group).rules >= maxFilterRules
+    && !grid.query.filters.some((rule) => rule.id === draft.id))
 
   const openEditor = () => {
     const first = filterableColumns[0]
     if (!first) return
-    setDraft({
-      columnKey: first.key,
-      operator: first.allowedOperators[0] ?? 'equals',
-      value: undefined,
-    })
+    setDraft(newFilterRule(first))
   }
 
   const submit = () => {
-    if (!draft || !draftColumn || !draftValueResult.valid) return
+    if (!draft || !draftColumn || !draftValueResult.valid || exceedsGroupLimit) return
     grid.addFilter({
       id: draftColumn.key,
       operator: draft.operator,
@@ -94,11 +87,20 @@ export function DataGridFilters({
           )
         })}
 
-      {showActive && grid.query.filters.length > 0 && (
+      {showActive && (grid.query.filters.length > 0 || group) && (
         <Button type="button" variant="ghost" size="sm" onClick={grid.clearFilters}>
           Clear filters
         </Button>
       )}
+
+      <DataGridFilterGroups
+        columns={filterableColumns}
+        group={group ?? null}
+        flatCount={grid.query.filters.length}
+        onChange={grid.setFilterGroup}
+        showActive={showActive}
+        showEditor={showEditor}
+      />
 
       {showEditor && !draft && (
         <Button
@@ -121,52 +123,11 @@ export function DataGridFilters({
             submit()
           }}
         >
-          <select
-            aria-label="Filter column"
-            className={selectClass}
-            value={draft.columnKey}
-            onChange={(event) => {
-              const nextColumn = filterableColumns.find(
-                (column) => column.key === event.target.value,
-              )
-              if (!nextColumn) return
-              setDraft({
-                columnKey: nextColumn.key,
-                operator: nextColumn.allowedOperators[0] ?? 'equals',
-                value: undefined,
-              })
-            }}
-          >
-            {filterableColumns.map((column) => (
-              <option key={column.key} value={column.key}>
-                {column.title}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter operator"
-            className={selectClass}
-            value={draft.operator}
-            onChange={(event) =>
-              setDraft({ ...draft, operator: event.target.value, value: undefined })
-            }
-          >
-            {draftColumn.allowedOperators.map((operator) => (
-              <option key={operator} value={operator}>
-                {operator}
-              </option>
-            ))}
-          </select>
-
-          <DataGridFilterValueInput
-            column={draftColumn}
-            operator={draft.operator}
-            value={draft.value}
-            onChange={(value) => setDraft({ ...draft, value })}
-          />
-
-          <Button type="submit" size="sm" disabled={!draftValueResult.valid}>
+          <DataGridFilterFields columns={filterableColumns} rule={draft} onChange={setDraft} />
+          {exceedsGroupLimit && (
+            <span className="text-sm text-muted-foreground">At most {maxFilterRules} rules are allowed.</span>
+          )}
+          <Button type="submit" size="sm" disabled={!draftValueResult.valid || exceedsGroupLimit}>
             Apply
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>

@@ -123,6 +123,23 @@ grid.applyView(view)
 `setDensity`, selection helpers, `applyView`, `refetch` and `resetPreferences`. Filter, search,
 sorting and page-size changes reset the page to 1; search requests are debounced (250 ms by default).
 
+## Nested filter groups
+
+Use **Add filter group** to combine rules and subgroups with **Match all (AND)** or
+**Match any (OR)**. A draft does not change the query until you apply it. Removing
+the group keeps the flat filters; **Clear filters** clears both. Applying a group
+returns to page one.
+
+The grid evaluates the group with the existing column/operator rules before grouping
+and pagination. Flat rules and global search are ANDed with the group. A group must
+contain a rule or subgroup. The root counts as level one, with limits of four levels,
+twenty groups and twenty rules total, including flat rules.
+
+Saved views and CSV exports keep the applied group. No group is sent for flat-only
+queries. The SQL project must publish the updated grid procedure before deploying the
+backend that sends grouped filters. Before rolling that deployment back, finish any
+queued exports with nested groups; an older worker cannot read those requests.
+
 ## Expandable rows
 
 Pass `getChildRows` to opt in when the supplied data already contains a hierarchy:
@@ -215,8 +232,8 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 
 - Shared views are visible to all authenticated users of the same table; non-owners have read-only
   access and cannot set someone else's view as their default.
-- Inline editing and nested filter groups are not implemented. Grouping remains server-side:
-  one column at a time, summary rows
+- Inline editing is not implemented. Tree rows are supported client-side through `getChildRows`
+  (see Expandable rows). Grouping remains server-side: one column at a time, summary rows
   (count plus provider-defined aggregates) without expandable child rows; views can store `groupBy`.
 - Export files expire after one day and are streamed from the configured local export directory; a
   distributed object-storage backend is a later enhancement.
