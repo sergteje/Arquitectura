@@ -29,7 +29,9 @@ requests; the frontend never adds columns the server did not send.
   procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
   whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
   `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the CSV for
-  the owner. The `WeatherForecasts` seed enables `AllowExport`.
+  the owner. Writes and reads go through `IExportFileStorage`; the current implementation stores files
+  under `DataTable:Export:OutputDirectory` (local filesystem). The `WeatherForecasts` seed enables
+  `AllowExport`.
 - **SQL**: all DataTable persistence uses stored procedures; see `ENDPOINT_INVENTORY.md` for the frozen
   HTTP contract and `odd/tasks/datagrid.md` for the complete adapted specification.
 
@@ -145,6 +147,27 @@ queries. The SQL project must publish the updated grid procedure before deployin
 backend that sends grouped filters. Before rolling that deployment back, finish any
 queued exports with nested groups; an older worker cannot read those requests.
 
+## Expandable rows
+
+Pass `getChildRows` to opt in when the supplied data already contains a hierarchy:
+
+```tsx
+type TeamRow = { Id: number; Name: string; children?: TeamRow[] }
+
+const teams: TeamRow[] = [
+  { Id: 1, Name: 'Engineering', children: [{ Id: 2, Name: 'Platform' }] },
+]
+
+<DataGrid definition={teamDefinition} data={teams} getChildRows={(row) => row.children} />
+```
+
+Use unique, stable IDs across the whole tree (`Id` by default, configurable via `rowIdKey`).
+Branches start collapsed and can be toggled with a keyboard-accessible button in the first
+visible column. Keep the data and accessor stable between renders when the hierarchy is unchanged.
+Pagination, row counts, and selection apply to root rows; expanding a branch only reveals its
+children on the current page. Expansion is not persisted in preferences or views. It does not
+fetch data, change the HTTP contract, or apply to server-side grouped summaries.
+
 ## Renderers
 
 `RendererRegistry` resolves semantic renderer ids from `column.renderer` to components and falls back to
@@ -216,13 +239,15 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 
 - Shared views are visible to all authenticated users of the same table; non-owners have read-only
   access and cannot set someone else's view as their default.
-- Advanced features (inline editing, tree rows, expandable rows) are architectural
-  placeholders only. Grouping is server-side: up to three ordered grouping levels with hierarchical
-  group rows, counts and provider-defined aggregates; top-level groups are paginated and child group
-  rows expand/collapse client-side. Leaf group rows remain summaries (raw detail rows are not
-  returned by grouped mode); views can store `groupBy`.
-- Export files expire after one day and are streamed from the configured local export directory; a
-  distributed object-storage backend is a later enhancement.
+- Inline editing is not implemented. Tree rows are supported client-side through `getChildRows`
+  (see Expandable rows). Grouping is server-side: up to three ordered grouping levels with
+  hierarchical group rows, counts and provider-defined aggregates; top-level groups are paginated
+  and child group rows expand/collapse client-side. Leaf group rows remain summaries (raw detail
+  rows are not returned by grouped mode); views can store `groupBy`.
+- Export files expire after one day and are written and read through `IExportFileStorage`; the current
+  implementation is the local export directory (`DataTable:Export:OutputDirectory`), and incomplete
+  files are removed when a job fails. A distributed object-storage provider can be added behind the
+  same interface.
 - Existing databases created before T7 must run
   `Arquitectura.Database/Migrations/20261221_ExportRequests_ExtendedColumns.sql` before publishing the
   updated SQL project (the script is idempotent).

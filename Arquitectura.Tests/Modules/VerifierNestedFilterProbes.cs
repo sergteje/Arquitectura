@@ -10,6 +10,7 @@ using Moq;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Handlers;
+using Modules.DataTable.Infrastructure.Persistence;
 using Modules.DataTable.Infrastructure.Persistence.Providers;
 using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
@@ -319,7 +320,9 @@ public class VerifierNestedFilterProbes
             var job = new DataTableExportJob(
                 repository.Object,
                 registry.Object,
-                Options.Create(new DataTableExportOptions { OutputDirectory = output }),
+                new ExportFileStorage(
+                    Options.Create(new DataTableExportOptions { OutputDirectory = output }),
+                    new RecordingLogger<ExportFileStorage>()),
                 new RecordingLogger<DataTableExportJob>());
             await job.ExecuteAsync(requestId, 7);
 

@@ -1,9 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using BuildingBlocks.Abstractions.Jobs;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Validators;
@@ -16,12 +15,12 @@ namespace Modules.DataTable.Infrastructure.Jobs;
 /// <summary>Background job that writes a CSV export from a grid provider.</summary>
 /// <param name="repository">The data-table repository.</param>
 /// <param name="providerRegistry">The registered grid data providers.</param>
-/// <param name="options">The export options.</param>
+/// <param name="fileStorage">The storage for streaming and reading export files.</param>
 /// <param name="logger">The logger.</param>
 public sealed class DataTableExportJob(
     IDataTableRepository repository,
     IGridDataProviderRegistry providerRegistry,
-    IOptions<DataTableExportOptions> options,
+    IExportFileStorage fileStorage,
     ILogger<DataTableExportJob> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -161,9 +160,6 @@ public sealed class DataTableExportJob(
         }
 
         var columns = definition.Columns.OrderBy(column => column.Order).ToList();
-        var directory = string.IsNullOrWhiteSpace(options.Value.OutputDirectory)
-            ? Path.Combine(Path.GetTempPath(), "arquitectura-exports")
-            : options.Value.OutputDirectory;
         var safeKey = new string(record.TableKey.Where(char.IsLetterOrDigit).ToArray());
         if (string.IsNullOrEmpty(safeKey))
         {
@@ -171,69 +167,89 @@ public sealed class DataTableExportJob(
         }
 
         var fileName = $"{safeKey}-{record.RequestId:N}.csv";
-        var filePath = Path.Combine(directory, fileName);
-        Directory.CreateDirectory(directory);
-
-        await using var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
-        await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        await writer.WriteLineAsync(string.Join(",", columns.Select(column => EscapeCsv(column.Title))));
-
-        if (record.AllFiltered)
+        var openResult = await fileStorage.OpenWriteAsync(fileName, cancellationToken);
+        if (!openResult.TryGetValue(out var fileWriter) || fileWriter is null)
         {
-            var exportPageSize = Math.Min(definition.MaxPageSize, 100);
-            if (exportPageSize < 1)
-            {
-                exportPageSize = 1;
-            }
-
-            var pageNumber = 1;
-            while (true)
-            {
-                var pageRequest = new DataTableQueryRequestDto
-                {
-                    Page = pageNumber,
-                    PageSize = exportPageSize,
-                    Search = baseQuery.Search,
-                    Sorting = sorting,
-                    Filters = filters,
-                    FilterGroup = filterGroup
-                };
-
-                var pageResult = await provider.ExecuteAsync(pageRequest, definition, cancellationToken);
-                if (!pageResult.TryGetValue(out var page) || page is null)
-                {
-                    return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
-                }
-
-                foreach (var row in page.Items)
-                {
-                    await writer.WriteLineAsync(BuildLine(columns, row));
-                }
-
-                if (pageNumber >= page.TotalPages || page.Items.Count == 0)
-                {
-                    break;
-                }
-
-                pageNumber++;
-            }
-        }
-        else
-        {
-            var pageResult = await provider.ExecuteAsync(baseQuery, definition, cancellationToken);
-            if (!pageResult.TryGetValue(out var page) || page is null)
-            {
-                return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
-            }
-
-            foreach (var row in page.Items)
-            {
-                await writer.WriteLineAsync(BuildLine(columns, row));
-            }
+            openResult.TryGetError(out var openError);
+            return Result<ExportFile>.Failure(openError);
         }
 
-        await writer.FlushAsync(cancellationToken);
-        return Result<ExportFile>.Success(new ExportFile(filePath, fileName));
+        await using (fileWriter)
+        {
+            await using (var csvWriter = new StreamWriter(
+                fileWriter.Content,
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+                bufferSize: 1024,
+                leaveOpen: true))
+            {
+                await csvWriter.WriteLineAsync(string.Join(",", columns.Select(column => EscapeCsv(column.Title))));
+
+                if (record.AllFiltered)
+                {
+                    var exportPageSize = Math.Min(definition.MaxPageSize, 100);
+                    if (exportPageSize < 1)
+                    {
+                        exportPageSize = 1;
+                    }
+
+                    var pageNumber = 1;
+                    while (true)
+                    {
+                        var pageRequest = new DataTableQueryRequestDto
+                        {
+                            Page = pageNumber,
+                            PageSize = exportPageSize,
+                            Search = baseQuery.Search,
+                            Sorting = sorting,
+                            Filters = filters,
+                            FilterGroup = filterGroup
+                        };
+
+                        var pageResult = await provider.ExecuteAsync(pageRequest, definition, cancellationToken);
+                        if (!pageResult.TryGetValue(out var page) || page is null)
+                        {
+                            return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
+                        }
+
+                        foreach (var row in page.Items)
+                        {
+                            await csvWriter.WriteLineAsync(BuildLine(columns, row));
+                        }
+
+                        if (pageNumber >= page.TotalPages || page.Items.Count == 0)
+                        {
+                            break;
+                        }
+
+                        pageNumber++;
+                    }
+                }
+                else
+                {
+                    var pageResult = await provider.ExecuteAsync(baseQuery, definition, cancellationToken);
+                    if (!pageResult.TryGetValue(out var page) || page is null)
+                    {
+                        return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
+                    }
+
+                    foreach (var row in page.Items)
+                    {
+                        await csvWriter.WriteLineAsync(BuildLine(columns, row));
+                    }
+                }
+
+                await csvWriter.FlushAsync(cancellationToken);
+            }
+
+            var completeResult = await fileWriter.CompleteAsync(cancellationToken);
+            if (!completeResult.TryGetValue(out var filePath) || string.IsNullOrWhiteSpace(filePath))
+            {
+                completeResult.TryGetError(out var completeError);
+                return Result<ExportFile>.Failure(completeError);
+            }
+
+            return Result<ExportFile>.Success(new ExportFile(filePath, fileName));
+        }
     }
 
     private static string BuildLine(
