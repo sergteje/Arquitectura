@@ -1,0 +1,145 @@
+name: Integration
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v2
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: .ci-base
+      - run: msbuild .ci-base/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-baseline
+          path: .ci-base/Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  integration:
+    needs: database
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://localhost:8080
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
+      Redis__Connection: localhost:6379
+      Jwt__Key: ci-test-only-key-with-at-least-32-characters
+      RateLimiting__PermitLimit: 10000
+      RateLimiting__auth__PermitLimit: 10000
+      RateLimiting__write__PermitLimit: 10000
+      RateLimiting__export__PermitLimit: 10000
+      VITE_API_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - uses: actions/download-artifact@v4
+        with:
+          name: database
+          path: dacpac
+      - uses: actions/download-artifact@v4
+        with:
+          name: database-baseline
+          path: dacpac-baseline
+      - name: Deploy database and validate upgrade preserves existing data
+        run: |
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac-baseline/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
+            -Q "INSERT dbo.WeatherForecasts ([Date], TemperatureC, Summary) VALUES ('20260101', 42, N'CI upgrade sentinel')"
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
+          docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
+            -Q "IF NOT EXISTS (SELECT 1 FROM dbo.WeatherForecasts WHERE Summary = N'CI upgrade sentinel' AND TemperatureC = 42) THROW 51000, 'Upgrade lost existing data', 1; DELETE dbo.WeatherForecasts WHERE Summary = N'CI upgrade sentinel'"
+      - name: Seed DataTable metadata
+        env:
+          CI_SQL_PASSWORD: CiOnly!Password42
+        run: |
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
+            < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+      - name: Live SQL and Redis contracts
+        env:
+          RUN_LIVE_INTEGRATION: "1"
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=LiveIntegration" --results-directory "$RUNNER_TEMP/live-test-results" --report-xunit-xml
+      - name: Build and start API
+        run: |
+          dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
+          dotnet run --project Arquitectura.Host --no-build -c Release --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/health; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
+      - name: Browser integration
+        working-directory: Arquitectura.Client
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-diagnostics
+          path: |
+            ${{ runner.temp }}/live-test-results
+            Arquitectura.Client/playwright-report
+            Arquitectura.Client/test-results
+            ${{ runner.temp }}/api.log
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t arquitectura:ci .
+      - run: docker image inspect arquitectura:ci
+      - name: Scan container image for vulnerabilities
+        run: |
+          mkdir -p "$RUNNER_TEMP/container-scan"
+          docker save arquitectura:ci -o "$RUNNER_TEMP/arquitectura-image.tar"
+          docker run --rm \
+            -v "$RUNNER_TEMP/arquitectura-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/container-scan:/reports" \
+            aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
+            --format json --output /reports/trivy.json --exit-code 0
+          # Keep the complete report; fail when a critical vulnerability has an available fix.
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/container-scan/trivy.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-vulnerability-scan
+          path: ${{ runner.temp }}/container-scan
+          if-no-files-found: error

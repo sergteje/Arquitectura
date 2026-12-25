@@ -7,19 +7,31 @@ user on port 8080.
 
 ```bash
 docker build -t arquitectura .
-docker run --rm -p 8080:8080 \
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Development \
   -e ConnectionStrings__DefaultConnection="Server=host.docker.internal,1433;Database=Arquitectura;User Id=sa;Password=YOUR_PASSWORD;TrustServerCertificate=True" \
   -e Redis__Connection="host.docker.internal:6379" \
-  -e Jwt__Key="your-super-secret-key-min-32-chars-long!" \
+  -e Jwt__Key="$JWT_KEY" \
   arquitectura
 ```
 
 ## Docker Compose
 
 ```bash
+# Windows Developer PowerShell / SSDT, from a clean checkout:
+msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+mkdir .db-artifacts
+cp Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac .db-artifacts/
+
+# Configure unique local-development credentials in .env.
 cp .env.example .env
-docker compose up -d
+# Fill SA_PASSWORD, JWT_KEY (at least 32 chars), GF_SECURITY_ADMIN_PASSWORD.
+docker compose up -d --build
 ```
+
+The DACPAC can alternatively come from the Integration workflow artifact built for the same commit.
+Compose publishes it before starting the API and runs the idempotent metadata seed. Failed schema
+publication or seeding prevents the API from starting. Existing data is not deleted automatically. When reusing an existing SQL volume, supply its current administrator password; changing the environment variable does not rotate the database login.
 
 Services: `api` (Host), `frontend`, `sqlserver`, `redis`, `jaeger`, `seq`, `grafana`, `prometheus`.
 
@@ -29,6 +41,36 @@ available. For a production environment, set `ASPNETCORE_ENVIRONMENT=Production`
 health check keeps working in production; they expose only the aggregate status, never check details.
 Set `Health__RequireApiKey=true` to make `/health` require the `X-API-Key` header in Production
 (`/alive` stays anonymous for liveness probes).
+
+## Production profile
+
+Use the separate `docker-compose.production.yml` file, never the development stack. This profile
+builds the Vite frontend once, serves the static output through Caddy, and routes requests to the API
+on the private Compose network. Only ports 80 and 443 are published; SQL and Redis are externally
+managed services with certificate-validated TLS. The public DNS hostname must resolve to this host for
+Caddy to acquire and renew certificates. Production browser authentication relies on TD-002. The API trusts forwarded addresses from the Caddy service only: `PROD_PROXY_IP` is its static address on `PROD_APP_SUBNET`. The dynamic allocation range `PROD_APP_DYNAMIC_RANGE` must be within `PROD_APP_SUBNET`, and the trusted static `PROD_PROXY_IP` must be outside it so dynamic containers cannot take the proxy address. Change all three together if the default private subnet conflicts with your network.
+
+Provision the external database with the approved DACPAC and metadata seed using an administrative
+deployment identity. Provide a **separate application login**, granted only the stored-procedure
+execution and Hangfire permissions needed by the application; do not use sa or reuse the deployer.
+The secure deployment startup checks reject sa, unencrypted or certificate-unvalidated SQL, unauthenticated
+Redis, and weak JWT/machine credentials. SQL permissions still require review by the database administrator.
+
+Put each secret in a separate file provisioned by your secret manager, outside the Git repository
+(or under the gitignored .deployment-secrets directory). The non-root API container must be able to
+read the mounted files; restrict their host permissions to the intended service identity. Do not copy
+them into the image or put credentials in the frontend. The SQL file contains the connection string
+with Encrypt=True and TrustServerCertificate=False, the Redis file contains its TLS connection string, 
+and the two key files contain independent random keys of at least 32 bytes. The jobs API remains disabled in this profile.
+
+```bash
+cp .env.production.example .env.production
+# Set the public hostname and secret file paths.
+docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+```
+
+This production profile requires a deployment-level smoke test against the intended SQL, Redis and DNS
+environment before release.
 
 ## Required configuration
 
@@ -41,8 +83,8 @@ Set `Health__RequireApiKey=true` to make `/health` require the `X-API-Key` heade
 | `Jwt:Audience` | no | Defaults to `ArquitecturaClients`. |
 | `ApiKey:Key` | production | Required by `ApiKeyMiddleware` in Production. |
 | `Health:RequireApiKey` | no | `true` makes `/health` require `X-API-Key` in Production; `/alive` stays anonymous. Defaults to `false`. |
-| `RateLimiting:PermitLimit` / `WindowSeconds` / `QueueLimit` | no | Fixed-window limiter applied to every API group. Defaults: `100` requests per `60` seconds, queue `10`. Raise `PermitLimit` (for example `1000`) for automated end-to-end bursts. |
-| `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires `X-API-Key`; non-Production is loopback-only. |
+| `RateLimiting:<policy>:PermitLimit` / `WindowSeconds` | no | Separate scoped fixed-window policies, no queue. For automated E2E bursts use policy-specific overrides; see [rate limiting](docs/rate-limiting.md). |
+| `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires a distinct `Jobs:Api:Key` supplied via `X-API-Key`; non-Production is loopback-only. |
 | `Notifications:Email:Enabled` | no | Kill switch for notification emails. Default `false`: nothing is enqueued or sent. |
 | `Notifications:Email:Host` / `Port` | when enabled | SMTP endpoint. Port defaults to `587`; MailKit uses `SecureSocketOptions.Auto`. |
 | `Notifications:Email:UserName` / `Password` | no | SMTP credentials when the relay requires authentication. Keep them in environment variables/user secrets, never in `appsettings.json`. |
@@ -92,7 +134,12 @@ Deploy it with `sqlpackage` or through Visual Studio. It includes the applicatio
 `sp_WeatherForecast_GridData`, `sp_CreateExportRequest` and `sp_CompleteExportRequest`). Existing
 databases must apply the idempotent scripts in `Arquitectura.Database/Migrations`
 (`20261219_UserTablePreferences_ToJson`, `20261221_ExportRequests_ExtendedColumns`,
-`20261224_WeatherForecast_TemperatureC_AggregateMetadata`).
+`20261224_WeatherForecast_TemperatureC_AggregateMetadata`,
+`20261225_ExportRequests_DurableDispatch`).
+
+## Export storage and recovery
+
+Both Compose configurations mount the dedicated `export-data` volume at `/app/exports`, writable by the non-root API user. Keep this volume when replacing or restarting containers: SQL records contain references to these files. Do not mount it into public web roots or remove it while requests remain downloadable. Deploy the export SQL migration/procedures before restarting updated workers, and drain old workers first. For multi-host replicas, use a shared, persistent volume mounted at the same path on every worker/reader; a standalone Docker named volume is scoped to one host. See [export reliability](docs/export-reliability.md) for quotas, lease recovery and cleanup policy.
 
 ## Notification emails
 

@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # API Application
   api:
@@ -9,21 +7,24 @@ services:
     container_name: arquitectura-api
     restart: unless-stopped
     ports:
-      - "8080:8080"
-      - "8081:8081"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=Arquitectura;User=sa;Password=${DB_PASSWORD:-YourStrong!Passw0rd};TrustServerCertificate=True
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD};TrustServerCertificate=True
       - Redis__Connection=${REDIS_CONNECTION:-redis:6379}
-      - Jwt__Key=${JWT_KEY:-your-super-secret-key-min-32-chars-long!}
+      - Jwt__Key=${JWT_KEY:?Set JWT_KEY}
       - Jwt__Issuer=${JWT_ISSUER:-Arquitectura}
       - Jwt__Audience=${JWT_AUDIENCE:-ArquitecturaClients}
+      - DataTable__Export__OutputDirectory=/app/exports
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_TRACES_ENDPOINT:-http://jaeger:4317}
       # Logs go to Seq's OTLP ingest, never to the trace collector: Jaeger drops them.
       - Seq__Url=${SEQ_URL:-http://seq:5341}
+    volumes:
+      - export-data:/app/exports
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      database-seed:
+        condition: service_completed_successfully
       redis:
         condition: service_started
       seq:
@@ -38,13 +39,15 @@ services:
     container_name: arquitectura-frontend
     restart: unless-stopped
     working_dir: /app
-    command: sh -c "npm install && npm run dev"
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     environment:
-      - VITE_API_URL=http://api:8080
+      - VITE_PROXY_TARGET=http://api:8080
+      - VITE_API_URL=
     volumes:
       - ./Arquitectura.Client:/app
+      - frontend-node-modules:/app/node_modules
     depends_on:
       - api
     networks:
@@ -57,18 +60,54 @@ services:
     restart: unless-stopped
     environment:
       - ACCEPT_EULA=Y
-      - SA_PASSWORD=${SA_PASSWORD:-YourStrong!Passw0rd}
+      - MSSQL_SA_PASSWORD=${SA_PASSWORD:?Set SA_PASSWORD}
       - MSSQL_PID=Developer
     ports:
-      - "1433:1433"
+      - "127.0.0.1:1433:1433"
     volumes:
       - sqlserver-data:/var/opt/mssql
     healthcheck:
-      test: /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P YourStrong!Passw0rd -Q "SELECT 1" || exit 1
+      test: ["CMD-SHELL", '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" || exit 1']
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
+    networks:
+      - arquitectura-network
+
+  # One-shot development provisioning. The DACPAC is built from the same checkout using SSDT.
+  database-init:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    restart: "no"
+    environment:
+      - CI_SQL_CONNECTION=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD};TrustServerCertificate=True
+    volumes:
+      - ./.db-artifacts:/database:ro
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -f /database/Arquitectura.Database.dacpac || { echo "Build the database DACPAC as documented in DEPLOYMENT.md"; exit 1; }
+        dotnet tool install --tool-path /tmp/sqltools microsoft.sqlpackage --version 170.6.60
+        /tmp/sqltools/sqlpackage /Action:Publish /SourceFile:/database/Arquitectura.Database.dacpac /TargetConnectionString:"$$CI_SQL_CONNECTION" /p:BlockOnPossibleDataLoss=True
+    networks:
+      - arquitectura-network
+
+  database-seed:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: "no"
+    environment:
+      - SQLCMDPASSWORD=${SA_PASSWORD:?Set SA_PASSWORD}
+    volumes:
+      - ./Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql:/seed.sql:ro
+    depends_on:
+      database-init:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -C -d Arquitectura -b -r1 -i /seed.sql
     networks:
       - arquitectura-network
 
@@ -78,7 +117,7 @@ services:
     container_name: arquitectura-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     command: redis-server --appendonly yes
@@ -94,9 +133,9 @@ services:
       - COLLECTOR_OTLP_ENABLED=true
       - SPAN_STORAGE_TYPE=memory
     ports:
-      - "16686:16686"
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
     networks:
       - observability
 
@@ -111,8 +150,8 @@ services:
       # Without this the image refuses to start: no admin password is supplied.
       - SEQ_FIRSTRUN_NOAUTHENTICATION=true
     ports:
-      - "5341:5341"
-      - "5342:80"
+      - "127.0.0.1:5341:5341"
+      - "127.0.0.1:5342:80"
     volumes:
       - seq-data:/data
     networks:
@@ -125,10 +164,10 @@ services:
     restart: unless-stopped
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:-admin123}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?Set GF_SECURITY_ADMIN_PASSWORD}
       - GF_USERS_ALLOW_SIGN_UP=false
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -148,7 +187,7 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -156,6 +195,8 @@ services:
       - observability
 
 volumes:
+  export-data:
+  frontend-node-modules:
   sqlserver-data:
   redis-data:
   seq-data:

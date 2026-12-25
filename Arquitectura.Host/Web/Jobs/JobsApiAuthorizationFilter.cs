@@ -1,12 +1,12 @@
 using System.Net;
+using Arquitectura.Host.Web.Middleware;
 using BuildingBlocks.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
 
 namespace Arquitectura.Host.Web.Jobs;
 
 /// <summary>
-/// Restricts the jobs API outside Production to loopback requests. Production relies on the existing
-/// <c>ApiKeyMiddleware</c> that already guards every non-exempt <c>/api</c> path.
+/// Restricts the jobs API outside Production to loopback requests. Production requires an explicit machine credential verified by middleware.
 /// </summary>
 /// <param name="environment">The hosting environment.</param>
 public sealed class JobsApiAuthorizationFilter(IHostEnvironment environment) : IEndpointFilter
@@ -23,6 +23,12 @@ public sealed class JobsApiAuthorizationFilter(IHostEnvironment environment) : I
             {
                 return JobsErrors.Forbidden().ToProblemHttpResult();
             }
+        }
+
+        if (environment.IsProduction()
+            && !context.HttpContext.Items.ContainsKey(ApiKeyMiddleware.MachineCredentialVerified))
+        {
+            return JobsErrors.Forbidden().ToProblemHttpResult();
         }
 
         return await next(context);
