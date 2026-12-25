@@ -304,8 +304,10 @@ public class VerifierNestedFilterProbes
                 .ReturnsAsync(Result<ExportRequestRecord>.Success(record));
             repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Def()));
+            repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<bool>.Success(true));
             repository.Setup(x => x.CompleteExportRequestAsync(
-                    requestId, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                    requestId, It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
             DataTableQueryRequestDto? received = null;
@@ -324,7 +326,7 @@ public class VerifierNestedFilterProbes
                     Options.Create(new DataTableExportOptions { OutputDirectory = output }),
                     new RecordingLogger<ExportFileStorage>()),
                 new RecordingLogger<DataTableExportJob>());
-            await job.ExecuteAsync(requestId, 7);
+            await job.ExecuteAsync(requestId, 7, TestContext.Current.CancellationToken);
 
             received.Should().NotBeNull();
             using var doc = JsonDocument.Parse(JsonSerializer.Serialize(received, Web));

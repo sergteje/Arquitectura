@@ -11,14 +11,17 @@ services:
       - "127.0.0.1:8081:8081"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD};TrustServerCertificate=True
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?};TrustServerCertificate=True
       - Redis__Connection=${REDIS_CONNECTION:-redis:6379}
       - Jwt__Key=${JWT_KEY:?Set JWT_KEY}
       - Jwt__Issuer=${JWT_ISSUER:-Arquitectura}
       - Jwt__Audience=${JWT_AUDIENCE:-ArquitecturaClients}
+      - DataTable__Export__OutputDirectory=/app/exports
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_TRACES_ENDPOINT:-http://jaeger:4317}
       # Logs go to Seq's OTLP ingest, never to the trace collector: Jaeger drops them.
       - Seq__Url=${SEQ_URL:-http://seq:5341}
+    volumes:
+      - export-data:/app/exports
     depends_on:
       database-seed:
         condition: service_completed_successfully
@@ -57,7 +60,7 @@ services:
     restart: unless-stopped
     environment:
       - ACCEPT_EULA=Y
-      - MSSQL_SA_PASSWORD=${SA_PASSWORD:?Set SA_PASSWORD}
+      - MSSQL_SA_PASSWORD=${SA_PASSWORD:?}
       - MSSQL_PID=Developer
     ports:
       - "127.0.0.1:1433:1433"
@@ -77,7 +80,7 @@ services:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     restart: "no"
     environment:
-      - CI_SQL_CONNECTION=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD};TrustServerCertificate=True
+      - CI_SQL_CONNECTION=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?};TrustServerCertificate=True
     volumes:
       - ./.db-artifacts:/database:ro
     depends_on:
@@ -96,7 +99,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     restart: "no"
     environment:
-      - SQLCMDPASSWORD=${SA_PASSWORD:?Set SA_PASSWORD}
+      - SQLCMDPASSWORD=${SA_PASSWORD:?}
     volumes:
       - ./Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql:/seed.sql:ro
     depends_on:
@@ -161,7 +164,7 @@ services:
     restart: unless-stopped
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?Set GF_SECURITY_ADMIN_PASSWORD}
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD:?}
       - GF_USERS_ALLOW_SIGN_UP=false
     ports:
       - "127.0.0.1:3000:3000"
@@ -192,6 +195,7 @@ services:
       - observability
 
 volumes:
+  export-data:
   frontend-node-modules:
   sqlserver-data:
   redis-data:

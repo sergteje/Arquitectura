@@ -37,7 +37,14 @@ jobs:
           echo "::add-mask::$grafana"
           printf 'SA_PASSWORD=%s\nJWT_KEY=%s\nGF_SECURITY_ADMIN_PASSWORD=%s\n' "$sa" "$jwt" "$grafana" >> "$GITHUB_ENV"
       - name: Validate development config
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          if env -u SA_PASSWORD docker compose config --quiet; then
+            echo "SQL password was not required"; exit 1
+          fi
+          if env -u GF_SECURITY_ADMIN_PASSWORD docker compose config --quiet; then
+            echo "Grafana password was not required"; exit 1
+          fi
       - name: Clean development startup
         run: |
           docker compose up -d --build api frontend
@@ -46,6 +53,12 @@ jobs:
           status=$(curl --silent --show-error --output /tmp/login-probe.json --write-out '%{http_code}' \
             -H 'Content-Type: application/json' -d '{"email":"","password":""}' http://localhost:5173/api/auth/login)
           test "$status" = "400"
+      - name: Verify export volume survives API container replacement
+        run: |
+          docker compose exec -T api sh -ec 'test -w "$DataTable__Export__OutputDirectory"; printf persistent > "$DataTable__Export__OutputDirectory/.ci-volume-probe"'
+          docker compose up -d --no-deps --force-recreate api
+          curl --retry 40 --retry-all-errors --retry-delay 3 --fail http://localhost:8080/health
+          docker compose exec -T api sh -ec 'test "$(cat "$DataTable__Export__OutputDirectory/.ci-volume-probe")" = persistent; rm "$DataTable__Export__OutputDirectory/.ci-volume-probe"'
       - name: Development logs
         if: always()
         run: docker compose logs --no-color | tee "$RUNNER_TEMP/compose.log"

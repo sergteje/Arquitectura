@@ -73,13 +73,17 @@ try {
     Write-Host "   ERROR: $($_.Exception.Message)" -ForegroundColor Red
 }
 
+# Disposable local smoke-test identity; never reuse an account or print its tokens.
+$smokeId = [Guid]::NewGuid().ToString("N")
+$smokeEmail = "smoke-$smokeId@example.invalid"
+$smokePassword = [Guid]::NewGuid().ToString("N") + "Aa1!"
+
 # Auth Register
 Write-Host "`n6. POST /api/auth/register" -ForegroundColor Yellow
 try {
-    $body = @{email="testapi@test.com";password="123456";firstName="Api";lastName="Test"} | ConvertTo-Json
+    $body = @{email=$smokeEmail;password=$smokePassword;firstName="Api";lastName="Test"} | ConvertTo-Json
     $r = Invoke-WebRequest -Uri "$baseUrl/api/auth/register" -Method POST -Body $body -ContentType "application/json"
     Write-Host "   Status: $($r.StatusCode)" -ForegroundColor Green
-    Write-Host "   Content: $($r.Content)"
 } catch {
     Write-Host "   ERROR: $($_.Exception.Message)" -ForegroundColor Red
 }
@@ -87,10 +91,9 @@ try {
 # Auth Login  
 Write-Host "`n7. POST /api/auth/login" -ForegroundColor Yellow
 try {
-    $body = @{email="testapi@test.com";password="123456"} | ConvertTo-Json
+    $body = @{email=$smokeEmail;password=$smokePassword} | ConvertTo-Json
     $r = Invoke-WebRequest -Uri "$baseUrl/api/auth/login" -Method POST -Body $body -ContentType "application/json"
     Write-Host "   Status: $($r.StatusCode)" -ForegroundColor Green
-    Write-Host "   Content: $($r.Content)"
 } catch {
     Write-Host "   ERROR: $($_.Exception.Message)" -ForegroundColor Red
 }

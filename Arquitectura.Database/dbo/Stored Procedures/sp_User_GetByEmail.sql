@@ -13,8 +13,6 @@ BEGIN
         EmailConfirmed,
         IsActive,
         LastLoginAt,
-        RefreshToken,
-        RefreshTokenExpiresAt,
         CreatedAt,
         UpdatedAt,
         CreatedBy,

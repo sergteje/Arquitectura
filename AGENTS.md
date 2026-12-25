@@ -49,17 +49,17 @@ npm run lint     # ESLint
 dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj
 ./test-api.ps1   # assumes HTTPS localhost:44358 running
 ./test-auth.ps1
-cd Arquitectura.Client; npm run test:e2e   # needs SQL Server and the API matching VITE_API_URL (local .env: https://localhost:44358; fallback http://localhost:8080); run it with RateLimiting__PermitLimit=1000
+cd Arquitectura.Client; npm run test:e2e   # needs SQL Server and the API matching VITE_API_URL (local .env: https://localhost:44358; fallback http://localhost:8080); use policy-specific RateLimiting__auth__PermitLimit, RateLimiting__read__PermitLimit, RateLimiting__write__PermitLimit and RateLimiting__export__PermitLimit overrides (e.g. 1000) for test bursts
 ```
 
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
 project on every push and pull request to `master`, plus a `frontend` job on Node 26 that runs
 `npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. The SQL
-project stays outside both workflows because it needs SSDT or `sqlpackage`.
+project is built with Windows SSDT and deployed to isolated SQL Server in the Integration, Deployment smoke, Auth lifecycle and Grid benchmark workflows; live Redis, Playwright, test/coverage artifacts, high-cardinality SQL query benchmarks and critical-fixable image vulnerability gates are part of CI. See `docs/ci-integration.md`.
 
 ### Docker
 ```powershell
-docker compose up -d   # Host + SQL Server + Redis + observability
+docker compose up -d --build   # configure .env and build DACPAC first (see DEPLOYMENT.md)
 ```
 
 ## Build & Packages
@@ -142,7 +142,7 @@ docker compose up -d   # Host + SQL Server + Redis + observability
 | Redis | 6379 | Docker |
 | Seq (logs) | 5341 ingest / 5342 UI | Docker |
 | Jaeger | 16686 | Docker |
-| Grafana | 3000 | Docker (admin/admin123) |
+| Grafana | 3000 | Docker (admin / configured password) |
 | Hangfire | /hangfire | Development only |
 | Scalar | /scalar | API reference UI |
 
@@ -162,7 +162,7 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 ## Known Technical Debt
 
-Tracked in `TECHNICAL_DEBT.md`, with open issues prioritized P0–P2 and linked to GitHub. Accepted limitation: legacy password hashes are
+Repository-side audit remediations are tracked in `TECHNICAL_DEBT.md`; remaining open [#54](https://github.com/sergteje/Arquitectura/issues/54) is deployed credential and log review, if applicable. Accepted limitation: legacy password hashes are
 rehashed lazily on the next successful login (`Arquitectura.Database/Maintenance/20261221_AuditLegacyPasswordHashes.sql`
 lists dormant legacy accounts). `/health` runs `sqlserver`, `hangfire` and `redis` checks and can
 require the API key in Production (`Health:RequireApiKey=true`).

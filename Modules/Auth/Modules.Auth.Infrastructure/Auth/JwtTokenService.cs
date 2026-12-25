@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Modules.Auth.Contracts;
 using Modules.Auth.Errors;
 using Modules.Auth.Services;
 using ResulTus;
@@ -19,7 +20,10 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
     private readonly JwtOptions _options = options.Value;
 
     /// <inheritdoc />
-    public string GenerateAccessToken(int userId, string email, string? role = null)
+    public TimeSpan AccessTokenLifetime => TimeSpan.FromMinutes(_options.AccessTokenMinutes);
+
+    /// <inheritdoc />
+    public string GenerateAccessToken(int userId, string email, string? role = null, Guid? sessionId = null)
     {
         var claims = new List<Claim>
         {
@@ -27,6 +31,11 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
             new(JwtRegisteredClaimNames.Email, email),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (sessionId.HasValue)
+        {
+            claims.Add(new Claim(AuthTokenClaims.SessionId, sessionId.Value.ToString("D")));
+        }
 
         if (role is not null)
         {

@@ -12,12 +12,16 @@ public sealed record TokenIdentity(int UserId, string Email);
 /// </summary>
 public interface IJwtTokenService
 {
+    /// <summary>Configured access token lifetime.</summary>
+    TimeSpan AccessTokenLifetime { get; }
+
     /// <summary>Creates a signed access token.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="email">The user e-mail.</param>
     /// <param name="role">An optional role claim.</param>
+    /// <param name="sessionId">The stable authentication session identifier.</param>
     /// <returns>The serialized JWT.</returns>
-    string GenerateAccessToken(int userId, string email, string? role = null);
+    string GenerateAccessToken(int userId, string email, string? role = null, Guid? sessionId = null);
 
     /// <summary>Creates an opaque refresh token.</summary>
     /// <returns>The refresh token.</returns>

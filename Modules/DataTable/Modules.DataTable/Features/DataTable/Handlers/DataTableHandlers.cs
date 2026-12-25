@@ -79,11 +79,22 @@ public sealed class CreateDataTableExportCommandHandler(
             payload,
             cancellationToken);
 
-        return exportResult.Map(response =>
+        if (!exportResult.TryGetValue(out var response) || response is null)
+        {
+            return exportResult;
+        }
+
+        try
         {
             exportJobQueue.Enqueue(response.RequestId, userId);
-            return response;
-        });
+            return exportResult;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The committed Pending row is durable dispatch intent. A failed or ambiguous enqueue
+            // will be retried by the recovery service; return its ID rather than orphaning it.
+            return exportResult;
+        }
     }
 
     private static Result<ExportRequestPayload> BuildPayload(

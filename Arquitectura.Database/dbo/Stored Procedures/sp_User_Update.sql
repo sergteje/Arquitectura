@@ -7,8 +7,6 @@ CREATE PROCEDURE sp_User_Update
     @LastName NVARCHAR(100),
     @PhoneNumber NVARCHAR(50),
     @IsActive BIT,
-    @RefreshToken NVARCHAR(500),
-    @RefreshTokenExpiresAt DATETIME,
     @LastLoginAt DATETIME,
     @UpdatedBy NVARCHAR(100)
 AS
@@ -21,8 +19,6 @@ BEGIN
         LastName = @LastName,
         PhoneNumber = @PhoneNumber,
         IsActive = @IsActive,
-        RefreshToken = @RefreshToken,
-        RefreshTokenExpiresAt = @RefreshTokenExpiresAt,
         LastLoginAt = @LastLoginAt,
         UpdatedBy = @UpdatedBy,
         UpdatedAt = GETDATE()

@@ -7,7 +7,10 @@ services:
       Deployment__RequireSecureSettings: "true"
       Jobs__Api__Enabled: "false"
       Health__RequireApiKey: "false"
+      DataTable__Export__OutputDirectory: /app/exports
       RateLimiting__TrustedProxies__0: ${PROD_PROXY_IP:-172.30.15.2}
+    volumes:
+      - export-data:/app/exports
     secrets:
       - source: sql_connection
         target: ConnectionStrings__DefaultConnection
@@ -52,6 +55,7 @@ secrets:
     file: ${PROD_API_KEY_FILE:?Set PROD_API_KEY_FILE}
 
 volumes:
+  export-data:
   caddy-data:
   caddy-config:
 
@@ -60,3 +64,4 @@ networks:
     ipam:
       config:
         - subnet: ${PROD_APP_SUBNET:-172.30.15.0/24}
+          ip_range: ${PROD_APP_DYNAMIC_RANGE:-172.30.15.128/25}

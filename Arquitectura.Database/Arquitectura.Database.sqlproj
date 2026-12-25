@@ -134,8 +134,11 @@
     <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
     <None Include="Migrations\20261221_ExportRequests_ExtendedColumns.sql" />
     <None Include="Migrations\20261224_WeatherForecast_TemperatureC_AggregateMetadata.sql" />
+    <None Include="Migrations\20261225_ExportRequests_DurableDispatch.sql" />
     <None Include="Maintenance\20261221_AuditLegacyPasswordHashes.sql" />
     <None Include="dbo\Seed\DataTable_Metadata_Seed.sql" />
+    <None Include="Benchmarks\Fixture.sql" />
+    <None Include="Benchmarks\Measure.sql" />
   </ItemGroup>
   <ItemGroup>
     <Build Include="dbo\Tables\TableDefinitions.sql">
@@ -211,6 +214,14 @@
       <QuotedIdentifier>On</QuotedIdentifier>
     </Build>
     <Build Include="dbo\Stored Procedures\sp_GetExportRequest.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_ClaimExportRequest.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_GetExportDispatchBatch.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
     </Build>
@@ -295,6 +306,10 @@
     <Build Include="dbo\Stored Procedures\sp_User_GetById.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>
+    <Build Include="dbo\Tables\UserSessions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_StartSession.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RotateRefreshToken.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RevokeRefreshToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_Create.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>
@@ -312,5 +327,8 @@
       <SuppressMissingDependenciesErrors>False</SuppressMissingDependenciesErrors>
       <DatabaseVariableLiteralValue>master</DatabaseVariableLiteralValue>
     </ArtifactReference>
+  </ItemGroup>
+  <ItemGroup>
+    <PostDeploy Include="dbo\PostDeployment\RevokeLegacyRefreshTokens.sql" />
   </ItemGroup>
 </Project>

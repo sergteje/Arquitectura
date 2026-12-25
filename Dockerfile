@@ -23,7 +23,7 @@ RUN groupadd -r arquitectura && useradd -r -g arquitectura arquitectura
 COPY --from=build /app/publish .
 
 # Set ownership
-RUN chown -R arquitectura:arquitectura /app
+RUN mkdir -p /app/exports && chown -R arquitectura:arquitectura /app
 
 # Switch to non-root user
 USER arquitectura
@@ -40,6 +40,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 ENV DOTNET_RUNNING_IN_CONTAINER=true
+ENV DataTable__Export__OutputDirectory=/app/exports
 
 # Entry point
 ENTRYPOINT ["dotnet", "Arquitectura.Host.dll"]
