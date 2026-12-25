@@ -7,7 +7,7 @@ status must not change without updating this document and the frontend.
 |--------|-------|------|---------|---------|
 | POST | `/api/auth/login` | anonymous | `LoginRequest` | 200 `AuthResponse` |
 | POST | `/api/auth/register` | anonymous | `RegisterRequest` | 201 `AuthResponse` |
-| POST | `/api/auth/refresh` | bearer | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
+| POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |

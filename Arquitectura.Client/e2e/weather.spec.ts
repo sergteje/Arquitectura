@@ -12,6 +12,7 @@ async function registerAndLogin(page: Page) {
   await page.getByLabel('Password').fill('TestPassword123!')
   await page.getByRole('button', { name: 'Create Account' }).click()
   await page.waitForURL('/', { timeout: 10000 })
+  return uniqueEmail
 }
 
 async function createForecast(page: Page, summary: string, temperatureC: number) {
@@ -157,7 +158,7 @@ test.describe('Weather App', () => {
   // ===== GRID SCENARIOS =====
 
   test('should hide, reorder, pin and resize columns and persist preferences', async ({ page }) => {
-    await registerAndLogin(page)
+    const email = await registerAndLogin(page)
 
     await page.getByRole('button', { name: 'Columns' }).click()
     await page.getByLabel('Toggle Resumen').uncheck()
@@ -171,6 +172,12 @@ test.describe('Weather App', () => {
     await page.waitForTimeout(1200)
     await page.reload()
 
+    // Auth credentials are intentionally memory-only; sign back in to verify server preferences.
+    await expect(page).toHaveURL(/\/login$/)
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill('TestPassword123!')
+    await page.locator('form').getByRole('button', { name: 'Sign In' }).click()
+    await page.waitForURL('/', { timeout: 10000 })
     await expect(page.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Resumen' })).toHaveCount(0)
     await expect(page.getByRole('columnheader', { name: 'Fecha' })).toBeVisible()

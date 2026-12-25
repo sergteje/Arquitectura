@@ -1,0 +1,115 @@
+name: Auth lifecycle
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v2
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auth-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  lifecycle:
+    needs: database
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
+      Redis__Connection: localhost:6379
+      Jwt__Key: auth-ci-test-key-only-at-least-32-characters
+      RUN_AUTH_INTEGRATION: "1"
+      RateLimiting__auth__PermitLimit: '1000'
+      RateLimiting__read__PermitLimit: '1000'
+      RateLimiting__write__PermitLimit: '1000'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: auth-dacpac
+          path: dacpac
+      - name: Deploy database and test legacy credential cleanup on republish
+        run: |
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 <<'SQL'
+          INSERT dbo.Users(Email, PasswordHash, FirstName, LastName, RefreshToken, RefreshTokenExpiresAt)
+          VALUES ('legacy@example.invalid','fixture','Legacy','Fixture','legacy-fixture',DATEADD(DAY,1,GETUTCDATE())),
+                 ('hashed@example.invalid','fixture','Hash','Fixture','sha256:'+REPLICATE('A',64),DATEADD(DAY,1,GETUTCDATE()));
+          INSERT dbo.UserSessions(SessionId,UserId,RefreshTokenHash,ExpiresAt)
+          SELECT '643c88be-387c-4338-bef3-90eae0cb3cb3',Id,'sha256:'+REPLICATE('B',64),DATEADD(DAY,1,GETUTCDATE())
+          FROM dbo.Users WHERE Email='hashed@example.invalid';
+          GO
+          SQL
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 <<'SQL'
+          IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IN ('legacy@example.invalid','hashed@example.invalid')
+                     AND (RefreshToken IS NOT NULL OR RefreshTokenExpiresAt IS NOT NULL))
+              THROW 51000, 'Legacy account credential was not removed.', 1;
+          IF NOT EXISTS (SELECT 1 FROM dbo.UserSessions WHERE SessionId='643c88be-387c-4338-bef3-90eae0cb3cb3'
+                         AND RefreshTokenHash='sha256:'+REPLICATE('B',64))
+              THROW 51000, 'New session verifier was removed.', 1;
+          GO
+          SQL
+      - name: Validate session lifecycle
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-test-results" --report-xunit-xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth-test-results
+          path: ${{ runner.temp }}/auth-test-results
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: Arquitectura.Client/package-lock.json
+      - name: Browser session lifecycle
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          RateLimiting__PermitLimit: '1000'
+          VITE_API_URL: http://localhost:8080
+        run: |
+          dotnet run --project Arquitectura.Host/Arquitectura.Host.csproj -c Release --no-launch-profile --urls http://localhost:8080 > "$RUNNER_TEMP/auth-host.log" 2>&1 &
+          host_pid=$!
+          trap 'kill "$host_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl --fail --silent http://localhost:8080/alive >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail http://localhost:8080/alive || { cat "$RUNNER_TEMP/auth-host.log"; exit 1; }
+          cd Arquitectura.Client
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test auth-session.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth-browser-results
+          path: |
+            Arquitectura.Client/playwright-report
+            ${{ runner.temp }}/auth-host.log
