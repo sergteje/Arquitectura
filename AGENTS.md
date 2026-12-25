@@ -162,7 +162,7 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 ## Known Technical Debt
 
-Tracked in `TECHNICAL_DEBT.md`; no open items. Accepted limitation: legacy password hashes are
+Tracked in `TECHNICAL_DEBT.md`, with open issues prioritized P0–P2 and linked to GitHub. Accepted limitation: legacy password hashes are
 rehashed lazily on the next successful login (`Arquitectura.Database/Maintenance/20261221_AuditLegacyPasswordHashes.sql`
 lists dormant legacy accounts). `/health` runs `sqlserver`, `hangfire` and `redis` checks and can
 require the API key in Production (`Health:RequireApiKey=true`).
