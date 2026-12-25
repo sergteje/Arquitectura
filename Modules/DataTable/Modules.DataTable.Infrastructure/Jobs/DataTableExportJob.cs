@@ -25,12 +25,20 @@ public sealed class DataTableExportJob(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Executes the export request and writes the CSV file.</summary>
+    /// <summary>Compatibility entry point for jobs persisted before cancellation support was introduced.</summary>
     /// <param name="requestId">The export request identifier.</param>
     /// <param name="userId">The owner user identifier.</param>
     [BackgroundJobRetry(Attempts = 0)]
     [DisableConcurrentJobExecution(300)]
-    public async Task ExecuteAsync(Guid requestId, int userId, CancellationToken cancellationToken = default)
+    public Task ExecuteAsync(Guid requestId, int userId) => ExecuteAsync(requestId, userId, CancellationToken.None);
+
+    /// <summary>Executes the export request and writes the CSV file.</summary>
+    /// <param name="requestId">The export request identifier.</param>
+    /// <param name="userId">The owner user identifier.</param>
+    /// <param name="cancellationToken">The worker cancellation token.</param>
+    [BackgroundJobRetry(Attempts = 0)]
+    [DisableConcurrentJobExecution(300)]
+    public async Task ExecuteAsync(Guid requestId, int userId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 

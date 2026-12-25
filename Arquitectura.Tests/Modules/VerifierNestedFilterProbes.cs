@@ -324,7 +324,7 @@ public class VerifierNestedFilterProbes
                     Options.Create(new DataTableExportOptions { OutputDirectory = output }),
                     new RecordingLogger<ExportFileStorage>()),
                 new RecordingLogger<DataTableExportJob>());
-            await job.ExecuteAsync(requestId, 7);
+            await job.ExecuteAsync(requestId, 7, TestContext.Current.CancellationToken);
 
             received.Should().NotBeNull();
             using var doc = JsonDocument.Parse(JsonSerializer.Serialize(received, Web));

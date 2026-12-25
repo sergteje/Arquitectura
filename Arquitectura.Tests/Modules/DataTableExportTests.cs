@@ -827,7 +827,7 @@ public class DataTableExportTests
                 LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
-            await job.ExecuteAsync(requestId, 7);
+            await job.ExecuteAsync(requestId, 7, Token);
 
             requested.Should().NotBeNull();
             requested!.Page.Should().Be(2);
@@ -912,7 +912,7 @@ public class DataTableExportTests
                 LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
-            await job.ExecuteAsync(requestId, 7);
+            await job.ExecuteAsync(requestId, 7, Token);
 
             pages.Should().HaveCount(2);
             pages.Select(page => page.Page).Should().Equal(1, 2);
@@ -974,7 +974,7 @@ public class DataTableExportTests
             storage.Object,
             new RecordingLogger<DataTableExportJob>());
 
-        await job.ExecuteAsync(requestId, 7);
+        await job.ExecuteAsync(requestId, 7, Token);
 
         completions.Should().Equal(("Processing", null), ("Failed", "Export failed."));
         provider.Verify(
@@ -1017,7 +1017,7 @@ public class DataTableExportTests
                 LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
-            await job.ExecuteAsync(requestId, 7);
+            await job.ExecuteAsync(requestId, 7, Token);
 
             completions.Should().Equal(("Processing", null), ("Failed", "Reading the export data failed."));
             Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories).Should().BeEmpty();
@@ -1068,7 +1068,7 @@ public class DataTableExportTests
                 LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
-            await job.ExecuteAsync(requestId, 7);
+            await job.ExecuteAsync(requestId, 7, Token);
 
             failedError.Should().Be("Export is not enabled for this table.");
             registry.Verify(x => x.Resolve(It.IsAny<string?>()), Times.Never);
@@ -1099,7 +1099,7 @@ public class DataTableExportTests
                 new RecordingLogger<ExportFileStorage>()),
             new RecordingLogger<DataTableExportJob>());
 
-        await job.ExecuteAsync(requestId, 7);
+        await job.ExecuteAsync(requestId, 7, Token);
 
         repository.Verify(
             x => x.CompleteExportRequestAsync(
@@ -1113,7 +1113,7 @@ public class DataTableExportTests
 
         repository.Setup(x => x.GetExportRequestAsync(7, Guid.Empty, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ExportRequestRecord>.Failure(DataTableErrors.ExportNotFound()));
-        await job.ExecuteAsync(Guid.Empty, 7);
+        await job.ExecuteAsync(Guid.Empty, 7, Token);
         repository.Verify(
             x => x.CompleteExportRequestAsync(
                 It.IsAny<Guid>(),
