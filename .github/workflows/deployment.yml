@@ -4,6 +4,8 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  schedule:
+    - cron: '35 5 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -100,7 +102,10 @@ jobs:
             -v "$RUNNER_TEMP/frontend-scan:/reports" \
             aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
             --format json --output /reports/trivy.json --exit-code 0
-          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/frontend-scan/trivy.json"
+          # Exact, expiring Caddy binary exceptions only; every critical finding remains blocking.
+          jq --arg today "$(date -u +%F)" --argjson exceptions "$(cat .github/trivy-frontend-exceptions.json)" -f .github/scripts/BlockingImageFindings.jq "$RUNNER_TEMP/frontend-scan/trivy.json" > "$RUNNER_TEMP/frontend-scan/blocking.json"
+          cat "$RUNNER_TEMP/frontend-scan/blocking.json"
+          jq -e 'length == 0' "$RUNNER_TEMP/frontend-scan/blocking.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

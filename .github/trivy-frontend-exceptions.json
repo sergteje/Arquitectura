@@ -1,0 +1,82 @@
+[
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-116591",
+    "package": "github.com/klauspost/compress",
+    "installedVersion": "v1.20.1",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-78661",
+    "package": "golang.org/x/net",
+    "installedVersion": "v0.60.0",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-97044",
+    "package": "golang.org/x/net",
+    "installedVersion": "v0.60.0",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-97044",
+    "package": "stdlib",
+    "installedVersion": "v1.27.3",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-97048",
+    "package": "stdlib",
+    "installedVersion": "v1.27.3",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-97049",
+    "package": "stdlib",
+    "installedVersion": "v1.27.3",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-97050",
+    "package": "stdlib",
+    "installedVersion": "v1.27.3",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  },
+  {
+    "target": "usr/bin/caddy",
+    "type": "gobinary",
+    "advisory": "CVE-2026-97053",
+    "package": "stdlib",
+    "installedVersion": "v1.27.3",
+    "expires": "2027-01-08",
+    "reason": "Caddy 2.11.9 embeds this Go dependency; latest upstream Caddy release dated 2026-11-05 has not been rebuilt with the fix. Upgrade immediately once a patched Caddy image is published.",
+    "owner": "repository maintainers"
+  }
+]

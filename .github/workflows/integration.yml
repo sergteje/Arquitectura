@@ -4,6 +4,8 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  schedule:
+    - cron: '50 5 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -168,8 +170,10 @@ jobs:
             -v "$RUNNER_TEMP/container-scan:/reports" \
             aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
             --format json --output /reports/trivy.json --exit-code 0
-          # Keep the complete report; fail when a critical vulnerability has an available fix.
-          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/container-scan/trivy.json"
+          # Preserve the raw scan and actionable blocking findings; backend has no exceptions.
+          jq --arg today "$(date -u +%F)" --argjson exceptions '[]' -f .github/scripts/BlockingImageFindings.jq "$RUNNER_TEMP/container-scan/trivy.json" > "$RUNNER_TEMP/container-scan/blocking.json"
+          cat "$RUNNER_TEMP/container-scan/blocking.json"
+          jq -e 'length == 0' "$RUNNER_TEMP/container-scan/blocking.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
