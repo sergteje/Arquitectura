@@ -48,7 +48,7 @@ BuildingBlocks.Abstractions
   `Arquitectura.*` project.
 - `BuildingBlocks.*` **must not** reference a module or a legacy project.
 - `Modules.X.Domain` and `Modules.X.Features` are internal to the module. Only `Modules.X.Contracts`
-  may be used by other modules or the Host.
+  may be used by the Host outside the explicitly allowed composition entry points.
 - No shared domain entities. If two modules need the same concept, each owns its own type and the
   contract exposes its own DTO.
 - No circular project references.
@@ -57,7 +57,7 @@ BuildingBlocks.Abstractions
 
 Only two mechanisms are allowed:
 
-1. **Contracts**: `Modules.A.Contracts` types consumed by `Modules.B` or the Host.
+1. **Contracts**: `Modules.A.Contracts` types consumed by the Host. Direct project references from one module to another are forbidden; cross-module collaboration must use shared abstractions or an explicitly designed contract boundary.
 2. **BuildingBlocks abstractions**: `ICurrentUser`, `IDistributedCacheService`, `IDbConnectionFactory`,
    `IUnitOfWork`, the mediator contracts.
 
@@ -83,8 +83,7 @@ app.MapWeatherEndpoints();
 app.MapDataTableEndpoints();
 ```
 
-A module's `AddXModule` and `MapXEndpoints` are the only infrastructure/transport types the Host is
-allowed to name.
+A module's `AddXModule` and `MapXEndpoints` are the infrastructure/transport composition entry points. The existing Weather job registration extension is also a composition entry point; this does not permit access to repositories or handlers.
 
 ## Enforcement
 
@@ -101,4 +100,6 @@ The architecture test verifies, at the assembly level:
 file reintroduces FluentValidation (`FluentValidation`, `FluentValidation.DependencyInjectionExtensions`
 or `ResulTus.Validation.FluentValidation`), or if an output assembly carries `FluentValidation*.dll`.
 
-When a new module is added, extend `ModuleBoundaryTests` with the corresponding assertions.
+`ProjectReferenceBoundaryTests` automatically discovers all module and BuildingBlocks projects and validates the exact project dependency matrix above, including infrastructure projects and previously unknown module names. New layer types must be explicitly permitted rather than silently bypassing the rules. Negative cases exercise the same policy used for actual projects.
+
+The assembly checks complement the project matrix. Host-level type usage, including the existing Weather job composition entry point, still requires a source/semantic boundary check beyond project references.
