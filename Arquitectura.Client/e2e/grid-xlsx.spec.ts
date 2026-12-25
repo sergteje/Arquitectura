@@ -41,10 +41,14 @@ test('exports filtered WeatherForecasts via the real Excel and CSV background jo
 
   const summary = `=42 XLSX ${token}`
   await page.getByRole('button', { name: 'Create', exact: true }).click()
-  await page.getByLabel('Date', { exact: true }).fill('2026-12-20')
+  // A forecast must be today or later; tomorrow avoids a UTC midnight race in CI.
+  const date = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  await page.getByLabel('Date', { exact: true }).fill(date)
   await page.getByLabel('Temperature (°C)').fill('27')
   await page.getByLabel('Summary').fill(summary)
+  const created = page.waitForResponse(response => response.request().method() === 'POST' && /\/api\/weatherforecast\/?$/.test(response.url()))
   await page.getByRole('button', { name: 'Create Forecast' }).click()
+  expect((await created).ok()).toBe(true)
   await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
   const filteredResponse = page.waitForResponse(response => {
     if (!/\/api\/datatable\/WeatherForecasts\/data$/.test(response.url()) || !response.ok()) return false
