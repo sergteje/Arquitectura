@@ -18,10 +18,11 @@ public sealed class BackgroundJobExportJobQueue(
         {
             jobs.Enqueue<DataTableExportJob>(job => job.ExecuteAsync(requestId, userId, CancellationToken.None));
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(
-                "Background job processing is not configured; export request {RequestId} remains pending.",
+                exception,
+                "Export request {RequestId} enqueue failed; durable dispatch will retry.",
                 requestId);
             throw;
         }

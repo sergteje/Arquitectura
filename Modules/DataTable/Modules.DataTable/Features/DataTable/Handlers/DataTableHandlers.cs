@@ -89,15 +89,11 @@ public sealed class CreateDataTableExportCommandHandler(
             exportJobQueue.Enqueue(response.RequestId, userId);
             return exportResult;
         }
-        catch (Exception exception) when (exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            var completion = await repository.CompleteExportRequestAsync(response.RequestId, "Failed", null, null,
-                DataTableErrors.ExportFailed().Message, cancellationToken);
-            if (completion.TryGetError(out var completionError))
-            {
-                return Result<DataTableExportResponseDto>.Failure(completionError);
-            }
-            return Result<DataTableExportResponseDto>.Failure(DataTableErrors.ExportFailed());
+            // The committed Pending row is durable dispatch intent. A failed or ambiguous enqueue
+            // will be retried by the recovery service; return its ID rather than orphaning it.
+            return exportResult;
         }
     }
 

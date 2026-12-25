@@ -304,8 +304,10 @@ public class VerifierNestedFilterProbes
                 .ReturnsAsync(Result<ExportRequestRecord>.Success(record));
             repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Def()));
+            repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<bool>.Success(true));
             repository.Setup(x => x.CompleteExportRequestAsync(
-                    requestId, It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                    requestId, It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Result.Success());
 
             DataTableQueryRequestDto? received = null;

@@ -91,6 +91,38 @@ public sealed class ExportFileStorage(
         }
     }
 
+    /// <summary>Removes aged export files and abandoned temporary writes.</summary>
+    public void CleanupExpiredFiles(DateTime utcNow)
+    {
+        var root = Path.GetFullPath(ResolveOutputDirectory());
+        if (!Directory.Exists(root))
+            return;
+
+        foreach (var path in Directory.EnumerateFiles(root))
+        {
+            var name = Path.GetFileName(path);
+            var partial = name.EndsWith(".part", StringComparison.OrdinalIgnoreCase);
+            var csvName = partial && name.Length > 38 ? name[..^38] : name;
+            if (!csvName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)
+                || csvName.Length < 38
+                || csvName[^37] != '-'
+                || !Guid.TryParseExact(csvName.AsSpan(csvName.Length - 36, 32), "N", out _))
+                continue;
+            try
+            {
+                // Completed downloads expire after 24 hours. An extra hour covers the
+                // lease/completion window; .part files cannot belong to a live 5-minute export.
+                var retention = partial ? TimeSpan.FromHours(1) : TimeSpan.FromHours(25);
+                if (File.GetLastWriteTimeUtc(path) < utcNow - retention)
+                    File.Delete(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(exception, "Could not remove expired export file {Path}.", path);
+            }
+        }
+    }
+
     private string ResolveOutputDirectory() =>
         string.IsNullOrWhiteSpace(options.Value.OutputDirectory)
             ? Path.Combine(Path.GetTempPath(), "arquitectura-exports")
@@ -126,7 +158,18 @@ public sealed class ExportFileStorage(
                 await stream.FlushAsync(cancellationToken);
                 await stream.DisposeAsync();
                 cancellationToken.ThrowIfCancellationRequested();
-                File.Move(tempPath, filePath, overwrite: true);
+                // Immutable publication: a previous attempt may already have published this
+                // request before losing its DB completion response. Never replace that file.
+                try
+                {
+                    File.Move(tempPath, filePath, overwrite: false);
+                }
+                catch (IOException) when (File.Exists(filePath))
+                {
+                    File.Delete(tempPath);
+                    // The recovered completion receives its own 24-hour download window.
+                    File.SetLastWriteTimeUtc(filePath, DateTime.UtcNow);
+                }
                 _completed = true;
                 return Result<string>.Success(filePath);
             }

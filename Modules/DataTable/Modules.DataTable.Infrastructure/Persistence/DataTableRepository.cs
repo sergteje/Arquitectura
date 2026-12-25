@@ -422,7 +422,7 @@ public sealed class DataTableRepository(
     }
 
     /// <inheritdoc />
-    public Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
+    public async Task<Result<DataTableExportResponseDto>> CreateExportRequestAsync(
         int userId,
         string tableKey,
         ExportRequestPayload payload,
@@ -430,10 +430,10 @@ public sealed class DataTableRepository(
     {
         var requestId = Guid.NewGuid();
 
-        return ExecuteAsync(
+        var result = await ExecuteAsync(
             async (connection, token) =>
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                return await connection.QuerySingleAsync<string>(new CommandDefinition(
                     "sp_CreateExportRequest",
                     new
                     {
@@ -451,15 +451,19 @@ public sealed class DataTableRepository(
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
-
-                return new DataTableExportResponseDto
-                {
-                    RequestId = requestId,
-                    Message = "Export started"
-                };
             },
             DataTableErrors.ExportError,
             cancellationToken);
+
+        return result.Match(
+            outcome => outcome == "CREATED"
+                ? Result<DataTableExportResponseDto>.Success(new DataTableExportResponseDto
+                {
+                    RequestId = requestId,
+                    Message = "Export started"
+                })
+                : Result<DataTableExportResponseDto>.Failure(DataTableErrors.ExportQuotaExceeded()),
+            error => Result<DataTableExportResponseDto>.Failure(error));
     }
 
     /// <inheritdoc />
@@ -490,19 +494,44 @@ public sealed class DataTableRepository(
     }
 
     /// <inheritdoc />
-    public Task<Result> CompleteExportRequestAsync(
+    public Task<Result<bool>> ClaimExportRequestAsync(
+        int userId, Guid requestId, Guid executionId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            async (connection, token) => await connection.QuerySingleAsync<int>(new CommandDefinition(
+                "sp_ClaimExportRequest",
+                new { UserId = userId, RequestId = requestId, ExecutionId = executionId },
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token)) == 1,
+            DataTableErrors.ExportError,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<List<ExportDispatch>>> GetExportDispatchBatchAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            async (connection, token) => (await connection.QueryAsync<ExportDispatch>(new CommandDefinition(
+                "sp_GetExportDispatchBatch",
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token))).AsList(),
+            DataTableErrors.ExportError,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Result> CompleteExportRequestAsync(
         Guid requestId,
+        Guid executionId,
         string status,
         string? filePath,
         string? fileName,
         string? errorMessage,
-        CancellationToken cancellationToken = default) =>
-        ExecuteUnitAsync(
-            (connection, token) => connection.ExecuteAsync(new CommandDefinition(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            (connection, token) => connection.QuerySingleAsync<int>(new CommandDefinition(
                 "sp_CompleteExportRequest",
                 new
                 {
                     RequestId = requestId,
+                    ExecutionId = executionId,
                     Status = status,
                     FilePath = filePath,
                     FileName = fileName,
@@ -512,6 +541,10 @@ public sealed class DataTableRepository(
                 cancellationToken: token)),
             DataTableErrors.ExportError,
             cancellationToken);
+        return result.Match(
+            updated => updated == 1 ? Result.Success() : Result.Failure(DataTableErrors.ExportError()),
+            error => Result.Failure(error));
+    }
 
     private sealed record SavePreferencesOutcome(string Outcome, int? Revision, DateTime? UpdatedAt);
 

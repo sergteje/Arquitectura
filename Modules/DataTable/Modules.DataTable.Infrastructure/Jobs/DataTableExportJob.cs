@@ -24,6 +24,8 @@ public sealed class DataTableExportJob(
     ILogger<DataTableExportJob> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private const int MaxRows = 100_000;
+    private const int MaxFileBytes = 128 * 1024 * 1024;
 
     /// <summary>Compatibility entry point for jobs persisted before cancellation support was introduced.</summary>
     /// <param name="requestId">The export request identifier.</param>
@@ -54,7 +56,10 @@ public sealed class DataTableExportJob(
             throw new InvalidOperationException("Export request lookup failed.");
         }
 
-        if (record.Status is "Completed" or "Failed")
+        if (record.Status == "Failed")
+            throw new InvalidOperationException("Export request is already in failed terminal state.");
+
+        if (record.Status == "Completed")
         {
             logger.LogInformation(
                 "Export request {RequestId} is already in terminal state {Status}.",
@@ -63,17 +68,31 @@ public sealed class DataTableExportJob(
             return;
         }
 
-        await PersistStateAsync(requestId, "Processing", null, null, null, cancellationToken);
+        var executionId = Guid.NewGuid();
+        var claim = await repository.ClaimExportRequestAsync(userId, requestId, executionId, cancellationToken);
+        if (!claim.TryGetValue(out var claimed))
+            throw new InvalidOperationException("Export execution lease could not be acquired.");
+        if (!claimed)
+            return; // A duplicate, terminal, exhausted or still-leased export must not execute.
 
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(5));
         Result<ExportFile> outcome;
         try
         {
-            outcome = await RunAsync(record, cancellationToken);
+            outcome = await RunAsync(record, deadline.Token);
+            deadline.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // Leave a recoverable Processing record; unfinished storage is disposed by RunAsync.
+            // Shutdown is retryable. If releasing the lease fails, the dispatcher recovers it
+            // after its expiry. Use an independent bounded token for the state write.
+            await PersistStateAsync(requestId, executionId, "Pending", null, null, null);
             throw;
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            outcome = Result<ExportFile>.Failure(DataTableErrors.ExportTimeout());
         }
         catch (Exception exception)
         {
@@ -83,26 +102,24 @@ public sealed class DataTableExportJob(
 
         if (outcome.TryGetValue(out var export) && export is not null)
         {
-            // A failed/ambiguous completion write must not be overwritten as Failed. Report the
-            // worker failure and leave the request available for reconciliation or retry.
-            await PersistStateAsync(requestId, "Completed", export.FilePath, export.FileName, null,
-                cancellationToken);
+            // An ambiguous state write must not be overwritten as Failed. The dispatcher
+            // can recover the same request; storage only publishes one immutable complete file.
+            await PersistStateAsync(requestId, executionId, "Completed", export.FilePath, export.FileName, null);
             return;
         }
 
         outcome.TryGetError(out var error);
-        await PersistStateAsync(requestId, "Failed", null, null,
-            error.Message ?? DataTableErrors.ExportRequestInvalid().Message, cancellationToken);
-        // Hangfire observes the failed execution as well as the terminal database state.
+        await PersistStateAsync(requestId, executionId, "Failed", null, null,
+            error.Message ?? DataTableErrors.ExportRequestInvalid().Message);
         throw new InvalidOperationException("Export execution failed.");
     }
 
     private async Task PersistStateAsync(
-        Guid requestId, string status, string? filePath, string? fileName, string? errorMessage,
-        CancellationToken cancellationToken)
+        Guid requestId, Guid executionId, string status, string? filePath, string? fileName, string? errorMessage)
     {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var result = await repository.CompleteExportRequestAsync(
-            requestId, status, filePath, fileName, errorMessage, cancellationToken);
+            requestId, executionId, status, filePath, fileName, errorMessage, timeout.Token);
         if (!result.IsSuccess)
         {
             logger.LogError("Export request {RequestId} could not be marked as {Status}.", requestId, status);
@@ -182,7 +199,20 @@ public sealed class DataTableExportJob(
                 bufferSize: 1024,
                 leaveOpen: true))
             {
-                await csvWriter.WriteLineAsync(string.Join(",", columns.Select(column => EscapeCsv(column.Title))));
+                long bytesWritten = 0;
+                var rowsWritten = 0;
+                async Task<bool> WriteLineAsync(string line)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    bytesWritten += (long)Encoding.UTF8.GetByteCount(line) + Encoding.UTF8.GetByteCount(csvWriter.NewLine);
+                    if (bytesWritten > MaxFileBytes)
+                        return false;
+                    await csvWriter.WriteLineAsync(line.AsMemory(), cancellationToken);
+                    return true;
+                }
+
+                if (!await WriteLineAsync(string.Join(",", columns.Select(column => EscapeCsv(column.Title)))))
+                    return Result<ExportFile>.Failure(DataTableErrors.ExportLimitExceeded());
 
                 if (record.AllFiltered)
                 {
@@ -212,9 +242,13 @@ public sealed class DataTableExportJob(
                             return Result<ExportFile>.Failure(DataTableErrors.ExportDataReadFailed());
                         }
 
+                        if (page.TotalCount > MaxRows)
+                            return Result<ExportFile>.Failure(DataTableErrors.ExportLimitExceeded());
+
                         foreach (var row in page.Items)
                         {
-                            await csvWriter.WriteLineAsync(BuildLine(columns, row));
+                            if (++rowsWritten > MaxRows || !await WriteLineAsync(BuildLine(columns, row)))
+                                return Result<ExportFile>.Failure(DataTableErrors.ExportLimitExceeded());
                         }
 
                         if (pageNumber >= page.TotalPages || page.Items.Count == 0)
@@ -235,7 +269,8 @@ public sealed class DataTableExportJob(
 
                     foreach (var row in page.Items)
                     {
-                        await csvWriter.WriteLineAsync(BuildLine(columns, row));
+                        if (++rowsWritten > MaxRows || !await WriteLineAsync(BuildLine(columns, row)))
+                            return Result<ExportFile>.Failure(DataTableErrors.ExportLimitExceeded());
                     }
                 }
 

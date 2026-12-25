@@ -139,6 +139,18 @@ public static partial class DataTableErrors
     [ErrorFactory("EXPORT_DATA_READ_FAILED", ErrorType.Failure, "Reading the export data failed.")]
     public static partial Error ExportDataReadFailed();
 
+    /// <summary>The export request quota has been reached.</summary>
+    [ErrorFactory("EXPORT_QUOTA_EXCEEDED", ErrorType.Conflict, "The export request quota has been reached. Try again later.")]
+    public static partial Error ExportQuotaExceeded();
+
+    /// <summary>The export exceeds its resource budget.</summary>
+    [ErrorFactory("EXPORT_LIMIT_EXCEEDED", ErrorType.Failure, "The export exceeds the row or file-size limit.")]
+    public static partial Error ExportLimitExceeded();
+
+    /// <summary>The export execution deadline has elapsed.</summary>
+    [ErrorFactory("EXPORT_TIMEOUT", ErrorType.Failure, "The export execution deadline elapsed.")]
+    public static partial Error ExportTimeout();
+
     /// <summary>An export job failed unexpectedly.</summary>
     /// <returns>A failure error.</returns>
     [ErrorFactory("EXPORT_FAILED", ErrorType.Failure, "Export failed.")]
