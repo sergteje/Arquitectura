@@ -79,16 +79,16 @@ export const useAuthStore = create<AuthState>()(
     })
 )
 
-let refreshing: Promise<string | null> | null = null
+let refreshing: { token: string; promise: Promise<string | null> } | null = null
 
 export async function getValidAccessToken(): Promise<string | null> {
   const state = useAuthStore.getState()
   if (!state.isTokenExpired()) return state.accessToken
   if (!state.refreshToken || !state.user) return null
-  if (refreshing) return refreshing
   const oldRefresh = state.refreshToken
+  if (refreshing?.token === oldRefresh) return refreshing.promise
   const user = state.user
-  refreshing = (async () => {
+  const promise: Promise<string | null> = Promise.resolve().then(async () => {
     try {
       const response = await fetch(`${API_BASE}/api/auth/refresh`, {
         method: 'POST',
@@ -104,10 +104,11 @@ export async function getValidAccessToken(): Promise<string | null> {
       if (useAuthStore.getState().refreshToken === oldRefresh) useAuthStore.getState().logout()
       return null
     } finally {
-      refreshing = null
+      if (refreshing?.promise === promise) refreshing = null
     }
-  })()
-  return refreshing
+  })
+  refreshing = { token: oldRefresh, promise }
+  return promise
 }
 
 export async function revokeSession(): Promise<void> {
