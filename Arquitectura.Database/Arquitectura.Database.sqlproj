@@ -315,4 +315,7 @@
       <DatabaseVariableLiteralValue>master</DatabaseVariableLiteralValue>
     </ArtifactReference>
   </ItemGroup>
+  <ItemGroup>
+    <PostDeploy Include="dbo\\PostDeployment\\RevokeLegacyRefreshTokens.sql" />
+  </ItemGroup>
 </Project>

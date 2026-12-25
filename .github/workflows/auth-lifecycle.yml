@@ -1,0 +1,77 @@
+name: Auth lifecycle
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v2
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auth-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  lifecycle:
+    needs: database
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
+      Redis__Connection: localhost:6379
+      Jwt__Key: auth-ci-test-key-only-at-least-32-characters
+      RUN_AUTH_INTEGRATION: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: auth-dacpac
+          path: dacpac
+      - name: Deploy database and test legacy credential cleanup on republish
+        run: |
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 <<'SQL'
+          INSERT dbo.Users(Email, PasswordHash, FirstName, LastName, RefreshToken, RefreshTokenExpiresAt)
+          VALUES ('legacy@example.invalid','fixture','Legacy','Fixture','legacy-fixture',DATEADD(DAY,1,GETUTCDATE())),
+                 ('hashed@example.invalid','fixture','Hash','Fixture','sha256:'+REPLICATE('A',64),DATEADD(DAY,1,GETUTCDATE()));
+          GO
+          SQL
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 <<'SQL'
+          IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email='legacy@example.invalid' AND RefreshToken IS NOT NULL)
+              THROW 51000, 'Legacy verifier was not removed.', 1;
+          IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Email='hashed@example.invalid' AND RefreshToken='sha256:'+REPLICATE('A',64))
+              THROW 51000, 'Valid verifier was removed.', 1;
+          GO
+          SQL
+      - name: Validate session lifecycle
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-test-results" --report-xunit-xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth-test-results
+          path: ${{ runner.temp }}/auth-test-results
