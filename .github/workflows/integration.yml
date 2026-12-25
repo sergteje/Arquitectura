@@ -67,6 +67,10 @@ jobs:
           docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
             < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+      - name: Live SQL and Redis contracts
+        env:
+          RUN_LIVE_INTEGRATION: "1"
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=LiveIntegration" --results-directory "$RUNNER_TEMP/live-test-results" --report-xunit-xml
       - name: Build and start API
         run: |
           dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
@@ -88,6 +92,7 @@ jobs:
         with:
           name: integration-diagnostics
           path: |
+            ${{ runner.temp }}/live-test-results
             Arquitectura.Client/playwright-report
             Arquitectura.Client/test-results
             ${{ runner.temp }}/api.log
