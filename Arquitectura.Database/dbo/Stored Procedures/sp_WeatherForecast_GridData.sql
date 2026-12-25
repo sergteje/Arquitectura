@@ -24,7 +24,7 @@ BEGIN
     IF @PageSize > 100
         SET @PageSize = 100;
 
-    DECLARE @Offset INT = (@Page - 1) * @PageSize;
+    DECLARE @Offset BIGINT = (CONVERT(BIGINT, @Page) - 1) * @PageSize;
 
     -- Whitelisted ordering
     DECLARE @OrderBy NVARCHAR(MAX) = NULL;
@@ -55,6 +55,8 @@ BEGIN
 
     IF @OrderBy IS NULL OR @OrderBy = N''
         SET @OrderBy = N'Id ASC';
+    ELSE IF CHARINDEX(N', Id ', N', ' + @OrderBy) = 0
+        SET @OrderBy = @OrderBy + N', Id ASC';
 
     -- Whitelisted filters (values are read from the JSON parameter inside dynamic SQL)
     DECLARE @Where NVARCHAR(MAX) = N'';
@@ -347,6 +349,9 @@ BEGIN
         WHERE c.Seq = 0;
 
         DECLARE @FirstColumn NVARCHAR(50) = (SELECT ColumnName FROM @GroupCols WHERE Seq = 0);
+        DECLARE @FirstExpr NVARCHAR(100) = (SELECT Expr FROM @GroupCols WHERE Seq = 0);
+        DECLARE @SelectedTopPredicate NVARCHAR(MAX) = N' AND EXISTS (SELECT 1 FROM #TopGroups AS t WHERE ('
+            + @FirstExpr + N' = t.[TopKey] OR (' + @FirstExpr + N' IS NULL AND t.[TopKey] IS NULL)))';
         DECLARE @MultiAggregates NVARCHAR(MAX);
         SELECT @MultiAggregates = STRING_AGG(
             CAST(N', ' + a.Expr + N' AS [' + a.ColumnName + N']' AS NVARCHAR(MAX)), N'')
@@ -376,20 +381,26 @@ BEGIN
             SET @UnionSql += CASE WHEN @Level = 0 THEN N'' ELSE N' UNION ALL ' END
                 + N'SELECT ' + @SelectCols + N', COUNT(*) AS [__count]' + @Aggregate
                 + N', CAST(' + CAST(@Level AS NVARCHAR(10)) + N' AS INT) AS [__level]'
-                + N' FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where
-                + N' GROUP BY ' + @GroupExprs;
+                + N' FROM #SelectedRows GROUP BY ' + @GroupExprs;
             SET @Level += 1;
         END
 
-        SET @Sql = N'SELECT * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
-            + N' SELECT [' + @FirstColumn + N'] AS [TopKey], ROW_NUMBER() OVER (ORDER BY ' + @TopOrderSql
-            + N') AS [rn] INTO #TopGroups FROM (SELECT DISTINCT [' + @FirstColumn
-            + N'] FROM #Groups WHERE [__level] = 0) AS topGroups;'
-            + N' SELECT g.* FROM #Groups AS g INNER JOIN #TopGroups AS t'
-            + N' ON (g.[' + @FirstColumn + N'] = t.[TopKey] OR (g.[' + @FirstColumn + N'] IS NULL AND t.[TopKey] IS NULL))'
-            + N' WHERE t.[rn] > @Offset AND t.[rn] <= @Offset + @PageSize'
-            + N' ORDER BY ' + @OrderSql + N';'
-            + N' SELECT COUNT(*) AS TotalCount FROM #Groups WHERE [__level] = 0;';
+        -- Materialize just the requested top page and a bounded input for its descendants.
+        -- The total count still needs all distinct top keys; do not retain them in tempdb.
+        SET @Sql = N'SELECT [' + @FirstColumn + N'] AS [TopKey], COUNT(*) OVER () AS [TotalCount]'
+            + N' INTO #TopGroups FROM (SELECT DISTINCT ' + @FirstExpr + N' AS [' + @FirstColumn
+            + N'] FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + N') AS topGroups'
+            + N' ORDER BY ' + @TopOrderSql + N' OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;'
+            + N' DECLARE @TotalCount INT = (SELECT MAX([TotalCount]) FROM #TopGroups);'
+            + N' IF @TotalCount IS NULL SELECT @TotalCount = COUNT(*) FROM (SELECT DISTINCT '
+            + @FirstExpr + N' AS [TopKey] FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + N') AS allTopGroups;'
+            + N' SELECT TOP (100001) Id, Date, TemperatureC, Summary, CreatedAt, UpdatedAt, CreatedBy, UpdatedBy'
+            + N' INTO #SelectedRows FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + @SelectedTopPredicate + N';'
+            + N' IF (SELECT COUNT(*) FROM #SelectedRows) > 100000 THROW 50003, ''Grouped input exceeds the maximum of 100000 rows. Refine the query.'', 1;'
+            + N' SELECT TOP (10001) * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
+            + N' IF (SELECT COUNT(*) FROM #Groups) > 10000 THROW 50003, ''Grouped result exceeds the maximum of 10000 rows. Refine the query.'', 1;'
+            + N' SELECT * FROM #Groups ORDER BY ' + @OrderSql + N';'
+            + N' SELECT @TotalCount AS TotalCount;';
     END
     ELSE IF @GroupColumn IS NOT NULL
     BEGIN
@@ -449,7 +460,7 @@ BEGIN
     END
 
     EXEC sys.sp_executesql @Sql,
-        N'@Offset INT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',
+        N'@Offset BIGINT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',
         @Offset = @Offset,
         @PageSize = @PageSize,
         @Search = @Search,
