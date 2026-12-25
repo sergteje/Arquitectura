@@ -37,11 +37,12 @@ public sealed class ApiKeyMiddleware(
             return;
         }
 
-        var validApiKey = context.Request.Path.StartsWithSegments("/api/jobs")
-            ? configuration["Jobs:Api:Key"]
-            : configuration["ApiKey:Key"];
+        var jobsRequest = context.Request.Path.StartsWithSegments("/api/jobs");
+        var generalApiKey = configuration["ApiKey:Key"];
+        var validApiKey = jobsRequest ? configuration["Jobs:Api:Key"] : generalApiKey;
 
-        if (string.IsNullOrWhiteSpace(validApiKey))
+        if (string.IsNullOrWhiteSpace(validApiKey)
+            || (jobsRequest && string.Equals(validApiKey, generalApiKey, StringComparison.Ordinal)))
         {
             logger.LogError("Machine authentication is not configured; rejecting request in production");
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
