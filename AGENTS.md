@@ -77,7 +77,7 @@ docker compose up -d --build   # configure .env and build DACPAC first (see DEPL
   `Newtonsoft.Json` required by `Hangfire.Core`, and `YamlDotNet` required by Aspire).
 - `Directory.Packages.props` enables **Central Package Management**. Never add a `Version` to a
   `PackageReference`; update the version in the central file instead.
-- `global.json` pins SDK `11.0.100` and enables the `Microsoft.Testing.Platform` runner (xunit v3 4.x).
+- `global.json` pins SDK `11.0.101` and enables the `Microsoft.Testing.Platform` runner (xunit v3 4.x).
 - Host and AppHost executable dependency graphs have committed `packages.lock.json` files; CI and the
   Host container restore in locked mode. On intentional dependency changes, regenerate and review the
   lockfiles using `docs/nuget-locks.md`. Do not bypass locked mode in ordinary CI.
