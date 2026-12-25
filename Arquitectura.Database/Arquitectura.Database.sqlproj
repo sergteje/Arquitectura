@@ -316,6 +316,6 @@
     </ArtifactReference>
   </ItemGroup>
   <ItemGroup>
-    <PostDeploy Include="dbo\\PostDeployment\\RevokeLegacyRefreshTokens.sql" />
+    <PostDeploy Include="dbo\PostDeployment\RevokeLegacyRefreshTokens.sql" />
   </ItemGroup>
 </Project>
