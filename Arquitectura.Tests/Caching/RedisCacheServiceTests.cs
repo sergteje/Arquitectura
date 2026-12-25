@@ -88,4 +88,22 @@ public class RedisCacheServiceTests
 
         result.Should().BeNull();
     }
+
+    [Fact]
+    public async Task InvalidateGenerationAsync_OnCacheFailure_ReturnsFalse()
+    {
+        var database = new Mock<IDatabase>();
+        database.Setup(x => x.StringSetAsync(
+                It.IsAny<RedisKey>(),
+                It.IsAny<RedisValue>(),
+                It.IsAny<Expiration>(),
+                It.IsAny<ValueCondition>(),
+                It.IsAny<CommandFlags>()))
+            .ThrowsAsync(new InvalidOperationException("Redis unavailable"));
+        var redis = new Mock<IConnectionMultiplexer>();
+        redis.Setup(x => x.GetDatabase(It.IsAny<int>(), It.IsAny<object>())).Returns(database.Object);
+        var service = new RedisCacheService(redis.Object, NullLogger<RedisCacheService>.Instance);
+
+        Assert.False(await service.InvalidateGenerationAsync("weatherforecast", Token));
+    }
 }

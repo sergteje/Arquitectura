@@ -10,6 +10,9 @@ public interface ICachableQuery
     /// </summary>
     string GetCacheKey();
 
+    /// <summary>Gets the cache namespace invalidated by writes to this query’s data.</summary>
+    string CacheKeyPrefix { get; }
+
     /// <summary>
     /// Gets how long the payload stays cached. Defaults to five minutes.
     /// </summary>
