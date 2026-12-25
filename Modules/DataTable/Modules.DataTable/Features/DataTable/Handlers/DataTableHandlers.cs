@@ -91,8 +91,12 @@ public sealed class CreateDataTableExportCommandHandler(
         }
         catch (Exception exception) when (exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            await repository.CompleteExportRequestAsync(response.RequestId, "Failed", null, null,
+            var completion = await repository.CompleteExportRequestAsync(response.RequestId, "Failed", null, null,
                 DataTableErrors.ExportFailed().Message, cancellationToken);
+            if (completion.TryGetError(out var completionError))
+            {
+                return Result<DataTableExportResponseDto>.Failure(completionError);
+            }
             return Result<DataTableExportResponseDto>.Failure(DataTableErrors.ExportFailed());
         }
     }

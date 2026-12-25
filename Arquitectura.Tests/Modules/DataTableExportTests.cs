@@ -506,6 +506,36 @@ public class DataTableExportTests
         queue.VerifyNoOtherCalls();
     }
 
+    [Theory]
+    [InlineData(true, "EXPORT_FAILED")]
+    [InlineData(false, "EXPORT_ERROR")]
+    public async Task ExportRequest_QueueFailure_RecordsFailureAndPropagatesPersistenceError(
+        bool completionSucceeds, string expectedCode)
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var requestId = Guid.NewGuid();
+        repository.Setup(x => x.CreateExportRequestAsync(
+                7, "WeatherForecasts", It.IsAny<ExportRequestPayload>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Success(new DataTableExportResponseDto
+            {
+                RequestId = requestId,
+                Message = "Export started"
+            }));
+        queue.Setup(x => x.Enqueue(requestId, 7)).Throws(new InvalidOperationException("Queue unavailable"));
+        repository.Setup(x => x.CompleteExportRequestAsync(
+                requestId, "Failed", null, null, DataTableErrors.ExportFailed().Message, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(completionSucceeds ? Result.Success() : Result.Failure(DataTableErrors.ExportError()));
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+
+        var result = await handler.Handle(
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
+            Token);
+
+        result.ShouldFail().Error.Code.Should().Be(expectedCode);
+        repository.Verify(x => x.CompleteExportRequestAsync(
+            requestId, "Failed", null, null, DataTableErrors.ExportFailed().Message, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task ExportStatus_ReturnsOwnerStatusAndErrors()
     {
