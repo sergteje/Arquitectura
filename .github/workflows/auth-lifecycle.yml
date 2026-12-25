@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
       - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: auth-dacpac
           path: Arquitectura.Database/bin/Release/*.dacpac
@@ -83,7 +83,7 @@ jobs:
           SQL
       - name: Validate session lifecycle
         run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-test-results" --report-xunit-xml
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: auth-test-results
@@ -111,7 +111,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npx playwright test auth-session.spec.ts
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: auth-browser-results
