@@ -22,6 +22,8 @@ export function DataGridExportMenu({
 }: DataGridExportMenuProps) {
   const grid = useDataGridContext()
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
+  const { groupBy, groupPath: _groupPath, ...exportQuery } = grid.queryRequest
+  const grouped = Boolean(groupBy?.length)
   const createExport = useCreateGridExport(tableKey, { adapter })
   const [open, setOpen] = useState(false)
   const [requestId, setRequestId] = useState('')
@@ -34,9 +36,10 @@ export function DataGridExportMenu({
   }
 
   const startExport = (allFiltered: boolean) => {
+    if (grouped && !allFiltered) return
     setCreateError(null)
     createExport.mutate(
-      { ...grid.queryRequest, allFiltered },
+      { ...exportQuery, allFiltered },
       {
         onSuccess: (response) => {
           setRequestId(response.requestId)
@@ -74,7 +77,9 @@ export function DataGridExportMenu({
   const status = statusQuery.data
   const statusMessage = createError
     ? createError
-    : status
+    : statusQuery.isError
+      ? `Unable to retrieve export status: ${statusQuery.error.message}`
+      : status
       ? status.status === 'Completed'
         ? `Export ready${status.fileName ? `: ${status.fileName}` : ''}`
         : status.status === 'Failed'
@@ -108,18 +113,20 @@ export function DataGridExportMenu({
           <button
             type="button"
             role="menuitem"
-            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+            disabled={grouped || createExport.isPending}
             onClick={() => startExport(false)}
           >
-            Export current page
+            {grouped ? 'Export current page (ungroup first)' : 'Export current page'}
           </button>
           <button
             type="button"
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            disabled={createExport.isPending}
             onClick={() => startExport(true)}
           >
-            Export all filtered
+            {grouped ? 'Export all filtered rows (ungrouped)' : 'Export all filtered'}
           </button>
         </div>
       )}
@@ -129,7 +136,18 @@ export function DataGridExportMenu({
           {statusMessage}
         </span>
       )}
-      {status?.status === 'Completed' && status.downloadUrl && requestId && (
+      {statusQuery.isError && requestId && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void statusQuery.refetch()}
+          disabled={statusQuery.isFetching}
+        >
+          Retry export status
+        </Button>
+      )}
+      {!statusQuery.isError && status?.status === 'Completed' && status.downloadUrl && requestId && (
         <Button
           type="button"
           variant="outline"

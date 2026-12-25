@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -11,6 +11,7 @@ import {
   gridQueryKeys,
   useDataGridContext,
 } from '@/components/data-grid'
+import { weatherRendererRegistry } from '@/components/weather/weatherRendererRegistry'
 import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
 import type {
   GridDataResponse,
@@ -740,6 +741,43 @@ describe('DataGrid advanced controls', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Expand group Warm' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Group details require a table key.')
+  })
+
+  it('renders the exact Celsius values in WeatherForecast detail cells with the real weather renderer', async () => {
+    const user = userEvent.setup()
+    const weatherDefinition = {
+      ...definition,
+      columns: [...definition.columns, {
+        ...definition.columns[0], key: 'TemperatureC', title: 'Temperatura (°C)',
+        alwaysVisible: false, renderer: 'number', order: 4,
+      }],
+    }
+    const groupSummary = 'Leaf details 2123'
+    const getData = vi.fn().mockResolvedValue({
+      ...data,
+      items: [
+        { Id: 23, Summary: groupSummary, Date: '2026-12-23', TemperatureC: 21 },
+        { Id: 21, Summary: groupSummary, Date: '2026-12-21', TemperatureC: 23 },
+      ],
+      totalCount: 2,
+    })
+    renderWithClient(
+      <DataGrid definition={weatherDefinition} tableKey="WeatherForecasts" persistence={false}
+        renderers={weatherRendererRegistry} adapter={{ getData } as unknown as DataTableRestAdapter}
+        initialQuery={{ groupBy: ['Summary'] }}
+        data={{ ...data, items: [{ Summary: groupSummary, __count: 2 }] }}>
+        <DataGridTable />
+      </DataGrid>,
+    )
+    await user.click(screen.getByRole('button', { name: `Expand group ${groupSummary}` }))
+    await waitFor(() => {
+      const cells = [...document.querySelectorAll<HTMLElement>(
+        'tr[data-detail-row="true"] td[data-column-key="TemperatureC"]',
+      )]
+      expect(cells).toHaveLength(2)
+      expect(cells.filter(cell => within(cell).queryByText('21°C', { exact: true }))).toHaveLength(1)
+      expect(cells.filter(cell => within(cell).queryByText('23°C', { exact: true }))).toHaveLength(1)
+    })
   })
 
   it('bounds the DOM by default for a 10,000-row grouped response', () => {

@@ -30,6 +30,7 @@ public static class JobsApiTestJobs
 {
     /// <summary>Sample Hangfire job method.</summary>
     /// <param name="userId">The sample argument.</param>
+    [AutomaticRetry(Attempts = 0)]
     public static void SampleJob(int userId) => _ = userId;
 }
 
@@ -46,17 +47,19 @@ public class HangfireJobsStoreTests
             : new Job(typeof(JobsApiTestJobs), method, [argument], queue);
     }
 
-    private sealed class FakeJobStorage(IMonitoringApi monitoring) : JobStorage
+    private sealed class FakeJobStorage(IMonitoringApi monitoring, IStorageConnection connection) : JobStorage
     {
         public override IMonitoringApi GetMonitoringApi() => monitoring;
 
-        public override IStorageConnection GetConnection() => throw new NotSupportedException();
+        public override IStorageConnection GetConnection() => connection;
     }
 
     private static (HangfireJobsStore Store, Mock<IMonitoringApi> Monitoring) CreateStore()
     {
         var monitoring = new Mock<IMonitoringApi>();
-        return (new HangfireJobsStore(new FakeJobStorage(monitoring.Object)), monitoring);
+        var connection = new Mock<IStorageConnection>();
+        connection.Setup(x => x.GetStateData("42")).Returns(new StateData { Name = FailedState.StateName });
+        return (new HangfireJobsStore(new FakeJobStorage(monitoring.Object, connection.Object)), monitoring);
     }
 
     [Fact]
@@ -262,16 +265,17 @@ public class HangfireJobsServiceTests
     {
         var (service, store, _, client) = CreateService();
         IState? captured = null;
-        client.Setup(x => x.ChangeState("42", It.IsAny<IState>(), It.IsAny<string>()))
+        client.Setup(x => x.ChangeState("42", It.IsAny<IState>(), FailedState.StateName))
             .Callback<string, IState, string>((_, state, _) => captured = state)
             .Returns(true);
         store.Setup(x => x.GetJob("42")).Returns(Details("critical"));
 
         service.RetryJob("42").ShouldSucceed().Should().Be(new JobActionResponse("42", "Enqueued"));
         captured.Should().BeOfType<EnqueuedState>().Which.Queue.Should().Be("critical");
+        captured!.Reason.Should().Be("Retry requested via the jobs API");
 
         store.Setup(x => x.GetJob("43")).Returns(Details(queue: null));
-        client.Setup(x => x.ChangeState("43", It.IsAny<IState>(), It.IsAny<string>()))
+        client.Setup(x => x.ChangeState("43", It.IsAny<IState>(), FailedState.StateName))
             .Callback<string, IState, string>((_, state, _) => captured = state)
             .Returns(true);
 
@@ -301,10 +305,47 @@ public class HangfireJobsServiceTests
     {
         var (service, store, _, client) = CreateService();
         store.Setup(x => x.GetJob("42")).Returns(Details());
-        client.Setup(x => x.ChangeState("42", It.IsAny<DeletedState>(), It.IsAny<string>())).Returns(true);
+        client.Setup(x => x.ChangeState("42", It.Is<DeletedState>(state => state.Reason == "Deleted via the jobs API"), FailedState.StateName)).Returns(true);
 
         service.DeleteJob("42").ShouldSucceed();
-        client.Verify(x => x.ChangeState("42", It.IsAny<DeletedState>(), It.IsAny<string>()), Times.Once);
+        client.Verify(x => x.ChangeState("42", It.Is<DeletedState>(state => state.Reason == "Deleted via the jobs API"), FailedState.StateName), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Mutations_DistinguishStateConflictFromDisappearedJob(bool retry)
+    {
+        var (service, store, _, client) = CreateService();
+        store.SetupSequence(x => x.GetJob("42"))
+            .Returns(Details())
+            .Returns(Details() with { CurrentState = EnqueuedState.StateName });
+        client.Setup(x => x.ChangeState("42", It.IsAny<IState>(), FailedState.StateName))
+            .Returns(false);
+
+        var conflict = retry
+            ? service.RetryJob("42").ShouldFail().Error
+            : service.DeleteJob("42").ShouldFail().Error;
+        conflict.Code.Should().Be("JOB_STATE_CONFLICT");
+
+        store.SetupSequence(x => x.GetJob("42"))
+            .Returns(Details())
+            .Returns((JobDetailsSummaryDto?)null);
+        var missing = retry
+            ? service.RetryJob("42").ShouldFail().Error
+            : service.DeleteJob("42").ShouldFail().Error;
+        missing.Code.Should().Be("JOB_NOT_FOUND");
+    }
+
+    [Fact]
+    public void Mutations_NeverUseUnconditionalStateChange()
+    {
+        var (service, store, _, client) = CreateService();
+        store.Setup(x => x.GetJob("42")).Returns(Details() with { CurrentState = null });
+
+        service.RetryJob("42").ShouldFail().Error.Code.Should().Be("JOB_STATE_CONFLICT");
+        service.DeleteJob("42").ShouldFail().Error.Code.Should().Be("JOB_STATE_CONFLICT");
+        client.Verify(x => x.ChangeState(It.IsAny<string>(), It.IsAny<IState>(), It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -495,6 +536,63 @@ public class JobsApiEndpointProbeTests
         var request = new HttpRequestMessage(method, url);
         request.Headers.Add("X-API-Key", TestApiKey);
         return request;
+    }
+
+    public static bool LiveServicesEnabled => Arquitectura.Tests.Integration.LiveServiceContractTests.LiveServicesEnabled;
+
+    [Fact(Skip = "Requires the isolated live integration services.", SkipUnless = nameof(LiveServicesEnabled))]
+    [Trait("Category", "LiveIntegration")]
+    public async Task LiveSql_FailedJobCanBeRetriedAndDeletedThroughApi()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        // Keep the probe's storage separate from the application's Hangfire schema.
+        // CI supplies an ephemeral database and authenticated schema creation is permitted there.
+        var storage = new Hangfire.SqlServer.SqlServerStorage(connectionString,
+            new Hangfire.SqlServer.SqlServerStorageOptions
+            {
+                SchemaName = "HangfireApiProbe",
+                PrepareSchemaIfNecessary = true
+            });
+        var background = new BackgroundJobClient(storage);
+        var store = new HangfireJobsStore(storage);
+        var recurring = new RecurringJobManager(storage);
+        var service = new HangfireJobsService(store, recurring, background);
+        var id = background.Create(Job.FromExpression(() => JobsApiTestJobs.SampleJob(42)),
+            new FailedState(new InvalidOperationException("Synthetic failure")));
+        using var client = CreateClient("Development", jobsApiEnabled: true, service: service, loopback: true);
+
+        using var connection = storage.GetConnection();
+        try
+        {
+            connection.GetStateData(id).Name.Should().Be(FailedState.StateName);
+            var failedSnapshot = store.GetJob(id);
+            failedSnapshot.Should().NotBeNull();
+            using var retry = await client.PostAsync($"/api/jobs/{id}/retry", null, Token);
+            retry.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            connection.GetStateData(id).Name.Should().Be(EnqueuedState.StateName);
+
+            // Simulate a state transition between a read and a write, but run the
+            // actual compare-and-change against isolated SQL storage.
+            var staleStore = new Mock<IHangfireJobsStore>();
+            staleStore.SetupSequence(x => x.GetJob(id)).Returns(failedSnapshot).Returns(store.GetJob(id));
+            using var staleClient = CreateClient("Development", jobsApiEnabled: true,
+                service: new HangfireJobsService(staleStore.Object, recurring, background), loopback: true);
+            using var conflict = await staleClient.DeleteAsync($"/api/jobs/{id}", Token);
+            conflict.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await conflict.Content.ReadAsStringAsync(Token)).Should().Contain("JOB_STATE_CONFLICT");
+            connection.GetStateData(id).Name.Should().Be(EnqueuedState.StateName);
+
+            using var delete = await client.DeleteAsync($"/api/jobs/{id}", Token);
+            delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            connection.GetStateData(id).Name.Should().Be(DeletedState.StateName);
+            using var missing = await client.DeleteAsync("/api/jobs/9223372036854775807", Token);
+            missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            background.ChangeState(id, new DeletedState(), null);
+        }
     }
 
     [Fact]

@@ -108,46 +108,53 @@ public sealed class WeatherForecastRepository(
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<WeatherForecastDto>> UpdateAsync(
+    public async Task<Result<WeatherForecastDto>> UpdateAsync(
         int id,
         WeatherForecastDto entity,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
-            async (connection, token) =>
-            {
-                var parameters = new
+        CancellationToken cancellationToken = default)
+    {
+        var updated = await ExecuteAsync(
+            (connection, token) => connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                "dbo.WeatherForecast_Update",
+                new
                 {
                     Id = id,
                     Date = entity.Date.ToDateTime(TimeOnly.MinValue),
                     entity.TemperatureC,
                     entity.Summary
-                };
+                },
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token)),
+            cancellationToken);
 
-                await connection.ExecuteAsync(new CommandDefinition(
-                    "dbo.WeatherForecast_Update",
-                    parameters,
-                    commandType: CommandType.StoredProcedure,
-                    cancellationToken: token));
-
-                return new WeatherForecastDto
+        return updated.Match(
+            rows => rows == 1
+                ? Result<WeatherForecastDto>.Success(new WeatherForecastDto
                 {
                     Id = id,
                     Date = entity.Date,
                     TemperatureC = entity.TemperatureC,
                     Summary = entity.Summary
-                };
-            },
-            cancellationToken);
+                })
+                : Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastNotFound(id)),
+            error => Result<WeatherForecastDto>.Failure(error));
+    }
 
     /// <inheritdoc />
-    public Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default) =>
-        ExecuteUnitAsync(
-            (connection, token) => connection.ExecuteAsync(new CommandDefinition(
+    public async Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var deleted = await ExecuteAsync(
+            (connection, token) => connection.ExecuteScalarAsync<int>(new CommandDefinition(
                 "dbo.WeatherForecast_Delete",
                 new { Id = id },
                 commandType: CommandType.StoredProcedure,
                 cancellationToken: token)),
             cancellationToken);
+
+        return deleted.Match(
+            rows => rows == 1 ? Result.Success() : Result.Failure(WeatherErrors.ForecastNotFound(id)),
+            error => Result.Failure(error));
+    }
 
     private static WeatherForecastDto ToDto(dynamic raw) => new()
     {
@@ -166,19 +173,6 @@ public sealed class WeatherForecastRepository(
                 await using var connection = connectionFactory.CreateConnection();
                 await connection.OpenAsync(token);
                 return await operation(connection, token);
-            },
-            ClassifyFailure,
-            cancellationToken);
-
-    private async Task<Result> ExecuteUnitAsync(
-        Func<DbConnection, CancellationToken, Task> operation,
-        CancellationToken cancellationToken) =>
-        await Result.TryAsync(
-            async token =>
-            {
-                await using var connection = connectionFactory.CreateConnection();
-                await connection.OpenAsync(token);
-                await operation(connection, token);
             },
             ClassifyFailure,
             cancellationToken);

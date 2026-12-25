@@ -162,7 +162,7 @@ export interface SaveGridViewRequest {
   isShared?: boolean
 }
 
-export interface GridExportRequest extends GridQueryRequest {
+export interface GridExportRequest extends Omit<GridQueryRequest, 'groupBy' | 'groupPath'> {
   allFiltered: boolean
 }
 

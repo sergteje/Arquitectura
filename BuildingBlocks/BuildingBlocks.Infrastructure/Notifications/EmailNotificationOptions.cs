@@ -42,7 +42,7 @@ public sealed class EmailNotificationOptions
     /// <summary>Gets or sets the SMTP host.</summary>
     public string Host { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the SMTP port.</summary>
+    /// <summary>Gets or sets the SMTP port. Port 465 uses implicit TLS; all other ports require STARTTLS.</summary>
     public int Port { get; set; } = 587;
 
     /// <summary>Gets or sets the SMTP user name, when authentication is required.</summary>
