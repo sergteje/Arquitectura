@@ -34,8 +34,8 @@ status must not change without updating this document and the frontend.
 | POST | `/api/jobs/recurring/{id}/trigger` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
 | GET | `/api/jobs/failed` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | `?from&count` | 200 `{ total, from, count, items }` |
 | GET | `/api/jobs/{jobId}` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ id, jobType, method, createdAt, expireAt, currentState, history }` |
-| POST | `/api/jobs/{jobId}/retry` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
-| DELETE | `/api/jobs/{jobId}` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 204 |
+| POST | `/api/jobs/{jobId}/retry` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }`; 404 missing, 409 state conflict |
+| DELETE | `/api/jobs/{jobId}` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 204; 404 missing, 409 state conflict |
 | GET | `/health` | anonymous, optional API key (`Health:RequireApiKey`) | - | 200 (all environments) |
 | GET | `/alive` | anonymous | — | 200 (all environments) |
 | GET | `/openapi/v1.json` | anonymous | — | 200 OpenAPI document |

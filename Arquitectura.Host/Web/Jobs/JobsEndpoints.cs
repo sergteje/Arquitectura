@@ -47,12 +47,14 @@ public static class JobsEndpoints
                 jobs.RetryJob(jobId).ToAcceptedHttpResult())
             .Produces<JobActionResponse>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         group.MapDelete("/{jobId}", (string jobId, IHangfireJobsService jobs) =>
                 jobs.DeleteJob(jobId).ToNoContentHttpResult())
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         return app;

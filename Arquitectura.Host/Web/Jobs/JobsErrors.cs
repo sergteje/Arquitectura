@@ -27,4 +27,10 @@ public static partial class JobsErrors
     /// <returns>A not-found error.</returns>
     [ErrorFactory("JOB_NOT_FOUND", ErrorType.NotFound, "Job '{jobId}' was not found.")]
     public static partial Error JobNotFound(string jobId);
+
+    /// <summary>The job's observed state could not be changed.</summary>
+    /// <param name="jobId">The Hangfire job identifier.</param>
+    /// <returns>A conflict error.</returns>
+    [ErrorFactory("JOB_STATE_CONFLICT", ErrorType.Conflict, "Job '{jobId}' changed state or could not make the requested transition. Refresh its state and try again.")]
+    public static partial Error JobStateConflict(string jobId);
 }
