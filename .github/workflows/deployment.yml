@@ -21,15 +21,21 @@ jobs:
     needs: database
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SA_PASSWORD: CiOnly!Password42
-      JWT_KEY: development-smoke-test-jwt-key-only-0123456789
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: deployment-dacpac
           path: .db-artifacts
+      - name: Generate disposable development credentials
+        run: |
+          sa="Ci!Aa1$(openssl rand -hex 24)"
+          jwt="$(openssl rand -hex 32)"
+          grafana="$(openssl rand -hex 24)"
+          echo "::add-mask::$sa"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$grafana"
+          printf 'SA_PASSWORD=%s\nJWT_KEY=%s\nGF_SECURITY_ADMIN_PASSWORD=%s\n' "$sa" "$jwt" "$grafana" >> "$GITHUB_ENV"
       - name: Validate development config
         run: docker compose config --quiet
       - name: Clean development startup
@@ -67,3 +73,19 @@ jobs:
           touch .deployment-secrets/{sql,redis,jwt,machine}
           docker compose -f docker-compose.production.yml config --quiet
           docker compose -f docker-compose.production.yml build
+      - name: Scan production frontend image
+        run: |
+          mkdir -p "$RUNNER_TEMP/frontend-scan"
+          docker save arquitectura-frontend:production -o "$RUNNER_TEMP/frontend-image.tar"
+          docker run --rm \
+            -v "$RUNNER_TEMP/frontend-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/frontend-scan:/reports" \
+            aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
+            --format json --output /reports/trivy.json --exit-code 0
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/frontend-scan/trivy.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-container-vulnerability-scan
+          path: ${{ runner.temp }}/frontend-scan
+          if-no-files-found: error

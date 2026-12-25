@@ -7,10 +7,11 @@ user on port 8080.
 
 ```bash
 docker build -t arquitectura .
-docker run --rm -p 8080:8080 \
+docker run --rm -p 127.0.0.1:8080:8080 \
+  -e ASPNETCORE_ENVIRONMENT=Development \
   -e ConnectionStrings__DefaultConnection="Server=host.docker.internal,1433;Database=Arquitectura;User Id=sa;Password=YOUR_PASSWORD;TrustServerCertificate=True" \
   -e Redis__Connection="host.docker.internal:6379" \
-  -e Jwt__Key="your-super-secret-key-min-32-chars-long!" \
+  -e Jwt__Key="$JWT_KEY" \
   arquitectura
 ```
 
@@ -24,12 +25,13 @@ cp Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac .db-artifacts/
 
 # Configure unique local-development credentials in .env.
 cp .env.example .env
+# Fill SA_PASSWORD, JWT_KEY (at least 32 chars), GF_SECURITY_ADMIN_PASSWORD.
 docker compose up -d --build
 ```
 
 The DACPAC can alternatively come from the Integration workflow artifact built for the same commit.
 Compose publishes it before starting the API and runs the idempotent metadata seed. Failed schema
-publication or seeding prevents the API from starting. Existing data is not deleted automatically.
+publication or seeding prevents the API from starting. Existing data is not deleted automatically. When reusing an existing SQL volume, supply its current administrator password; changing the environment variable does not rotate the database login.
 
 Services: `api` (Host), `frontend`, `sqlserver`, `redis`, `jaeger`, `seq`, `grafana`, `prometheus`.
 
@@ -46,8 +48,7 @@ Use the separate `docker-compose.production.yml` file, never the development sta
 builds the Vite frontend once, serves the static output through Caddy, and routes requests to the API
 on the private Compose network. Only ports 80 and 443 are published; SQL and Redis are externally
 managed services with certificate-validated TLS. The public DNS hostname must resolve to this host for
-Caddy to acquire and renew certificates. Production browser authentication additionally requires the
-separate TD-002 authentication-boundary change; do not deploy this profile without that change.
+Caddy to acquire and renew certificates. Production browser authentication relies on TD-002. The API trusts forwarded addresses from the Caddy service only: `PROD_PROXY_IP` is its static address on `PROD_APP_SUBNET`. Change both variables together if the default private subnet conflicts with your network.
 
 Provision the external database with the approved DACPAC and metadata seed using an administrative
 deployment identity. Provide a **separate application login**, granted only the stored-procedure
@@ -60,7 +61,7 @@ Put each secret in a separate file provisioned by your secret manager, outside t
 read the mounted files; restrict their host permissions to the intended service identity. Do not copy
 them into the image or put credentials in the frontend. The SQL file contains the connection string
 with Encrypt=True and TrustServerCertificate=False, the Redis file contains its TLS connection string, 
-and the two key files contain independent random keys of at least 32 bytes.
+and the two key files contain independent random keys of at least 32 bytes. The jobs API remains disabled in this profile.
 
 ```bash
 cp .env.production.example .env.production
@@ -82,8 +83,8 @@ environment before release.
 | `Jwt:Audience` | no | Defaults to `ArquitecturaClients`. |
 | `ApiKey:Key` | production | Required by `ApiKeyMiddleware` in Production. |
 | `Health:RequireApiKey` | no | `true` makes `/health` require `X-API-Key` in Production; `/alive` stays anonymous. Defaults to `false`. |
-| `RateLimiting:PermitLimit` / `WindowSeconds` / `QueueLimit` | no | Fixed-window limiter applied to every API group. Defaults: `100` requests per `60` seconds, queue `10`. Raise `PermitLimit` (for example `1000`) for automated end-to-end bursts. |
-| `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires `X-API-Key`; non-Production is loopback-only. |
+| `RateLimiting:<policy>:PermitLimit` / `WindowSeconds` | no | Separate scoped fixed-window policies, no queue. For automated E2E bursts use policy-specific overrides; see [rate limiting](docs/rate-limiting.md). |
+| `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires a distinct `Jobs:Api:Key` supplied via `X-API-Key`; non-Production is loopback-only. |
 | `Notifications:Email:Enabled` | no | Kill switch for notification emails. Default `false`: nothing is enqueued or sent. |
 | `Notifications:Email:Host` / `Port` | when enabled | SMTP endpoint. Port defaults to `587`; MailKit uses `SecureSocketOptions.Auto`. |
 | `Notifications:Email:UserName` / `Password` | no | SMTP credentials when the relay requires authentication. Keep them in environment variables/user secrets, never in `appsettings.json`. |
