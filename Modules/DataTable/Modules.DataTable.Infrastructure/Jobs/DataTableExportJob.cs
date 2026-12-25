@@ -45,8 +45,13 @@ public sealed class DataTableExportJob(
         var recordResult = await repository.GetExportRequestAsync(userId, requestId, cancellationToken);
         if (!recordResult.TryGetValue(out var record) || record is null)
         {
-            logger.LogWarning("Export request {RequestId} was not found for user {UserId}.", requestId, userId);
-            return;
+            if (recordResult.TryGetError(out var lookupError) && lookupError.Code == "EXPORT_NOT_FOUND")
+            {
+                logger.LogWarning("Export request {RequestId} was not found for user {UserId}.", requestId, userId);
+                return;
+            }
+
+            throw new InvalidOperationException("Export request lookup failed.");
         }
 
         if (record.Status is "Completed" or "Failed")
@@ -58,67 +63,50 @@ public sealed class DataTableExportJob(
             return;
         }
 
-        var started = (await repository.CompleteExportRequestAsync(
-            requestId,
-            "Processing",
-            null,
-            null,
-            null,
-            cancellationToken)).IsSuccess;
-        if (!started)
-        {
-            logger.LogWarning("Export request {RequestId} could not be marked as processing.", requestId);
-            return;
-        }
+        await PersistStateAsync(requestId, "Processing", null, null, null, cancellationToken);
 
+        Result<ExportFile> outcome;
         try
         {
-            var outcome = await RunAsync(record, cancellationToken);
-            if (outcome.TryGetValue(out var export) && export is not null)
-            {
-                if (!(await repository.CompleteExportRequestAsync(
-                        requestId,
-                        "Completed",
-                        export.FilePath,
-                        export.FileName,
-                        null,
-                        cancellationToken)).IsSuccess)
-                {
-                    logger.LogWarning("Export request {RequestId} could not be marked as completed.", requestId);
-                }
-
-                return;
-            }
-
-            outcome.TryGetError(out var error);
-            if (!(await repository.CompleteExportRequestAsync(
-                    requestId,
-                    "Failed",
-                    null,
-                    null,
-                    error.Message ?? DataTableErrors.ExportRequestInvalid().Message,
-                    cancellationToken)).IsSuccess)
-            {
-                logger.LogWarning("Export request {RequestId} could not be marked as failed.", requestId);
-            }
+            outcome = await RunAsync(record, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Leave a recoverable Processing record; unfinished storage is disposed by RunAsync.
             throw;
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Export request {RequestId} failed unexpectedly.", requestId);
-            if (!(await repository.CompleteExportRequestAsync(
-                    requestId,
-                    "Failed",
-                    null,
-                    null,
-                    DataTableErrors.ExportFailed().Message,
-                    cancellationToken)).IsSuccess)
-            {
-                logger.LogWarning("Export request {RequestId} could not be marked as failed.", requestId);
-            }
+            outcome = Result<ExportFile>.Failure(DataTableErrors.ExportFailed());
+        }
+
+        if (outcome.TryGetValue(out var export) && export is not null)
+        {
+            // A failed/ambiguous completion write must not be overwritten as Failed. Report the
+            // worker failure and leave the request available for reconciliation or retry.
+            await PersistStateAsync(requestId, "Completed", export.FilePath, export.FileName, null,
+                cancellationToken);
+            return;
+        }
+
+        outcome.TryGetError(out var error);
+        await PersistStateAsync(requestId, "Failed", null, null,
+            error.Message ?? DataTableErrors.ExportRequestInvalid().Message, cancellationToken);
+        // Hangfire observes the failed execution as well as the terminal database state.
+        throw new InvalidOperationException("Export execution failed.");
+    }
+
+    private async Task PersistStateAsync(
+        Guid requestId, string status, string? filePath, string? fileName, string? errorMessage,
+        CancellationToken cancellationToken)
+    {
+        var result = await repository.CompleteExportRequestAsync(
+            requestId, status, filePath, fileName, errorMessage, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            logger.LogError("Export request {RequestId} could not be marked as {Status}.", requestId, status);
+            throw new InvalidOperationException("Export state persistence failed.");
         }
     }
 

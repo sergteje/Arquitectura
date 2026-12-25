@@ -712,6 +712,7 @@ public class DataTableExportTests
             try
             {
                 await writer.Content.WriteAsync("ID\n1\n"u8.ToArray(), Token);
+                File.Exists(Path.Combine(tempDir, "badname.csv")).Should().BeFalse("partial content must not be published");
                 var reference = (await writer.CompleteAsync(Token)).ShouldSucceed();
                 reference.Should().Be(Path.Combine(tempDir, "badname.csv"));
                 File.Exists(reference).Should().BeTrue();
@@ -757,6 +758,35 @@ public class DataTableExportTests
             {
                 Directory.Delete(tempDir, recursive: true);
             }
+        }
+    }
+
+    [Fact]
+    public async Task ExportFileStorage_CancelledCompletion_PreservesExistingPublishedFile()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "storage-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var finalPath = Path.Combine(tempDir, "export.csv");
+            await File.WriteAllTextAsync(finalPath, "previous", Token);
+            var storage = LocalStorage(tempDir);
+            var writer = (await storage.OpenWriteAsync("export.csv", Token)).ShouldSucceed();
+            await using (writer)
+            {
+                await writer.Content.WriteAsync("partial"u8.ToArray(), Token);
+                using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+                await cancellation.CancelAsync();
+                await FluentActions.Awaiting(() => writer.CompleteAsync(cancellation.Token))
+                    .Should().ThrowAsync<OperationCanceledException>();
+            }
+
+            (await File.ReadAllTextAsync(finalPath, Token)).Should().Be("previous");
+            Directory.GetFiles(tempDir).Should().Equal(finalPath);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
         }
     }
 
@@ -974,7 +1004,8 @@ public class DataTableExportTests
             storage.Object,
             new RecordingLogger<DataTableExportJob>());
 
-        await job.ExecuteAsync(requestId, 7, Token);
+        await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+                .Should().ThrowAsync<InvalidOperationException>();
 
         completions.Should().Equal(("Processing", null), ("Failed", "Export failed."));
         provider.Verify(
@@ -1017,7 +1048,8 @@ public class DataTableExportTests
                 LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
-            await job.ExecuteAsync(requestId, 7, Token);
+            await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+                .Should().ThrowAsync<InvalidOperationException>();
 
             completions.Should().Equal(("Processing", null), ("Failed", "Reading the export data failed."));
             Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories).Should().BeEmpty();
@@ -1068,7 +1100,8 @@ public class DataTableExportTests
                 LocalStorage(tempDir),
                 new RecordingLogger<DataTableExportJob>());
 
-            await job.ExecuteAsync(requestId, 7, Token);
+            await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+                .Should().ThrowAsync<InvalidOperationException>();
 
             failedError.Should().Be("Export is not enabled for this table.");
             registry.Verify(x => x.Resolve(It.IsAny<string?>()), Times.Never);
@@ -1080,6 +1113,54 @@ public class DataTableExportTests
             {
                 Directory.Delete(tempDir, recursive: true);
             }
+        }
+    }
+
+    [Fact]
+    public async Task ExportJob_RepositoryLookupFailure_IsObservable()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Failure(DataTableErrors.ExportError()));
+        var job = new DataTableExportJob(repository.Object, Mock.Of<IGridDataProviderRegistry>(),
+            Mock.Of<IExportFileStorage>(), new RecordingLogger<DataTableExportJob>());
+        await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+            .Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task ExportJob_CancelledProvider_LeavesProcessingAndCleansPartialFile()
+    {
+        var requestId = Guid.NewGuid();
+        var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId)));
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        repository.Setup(x => x.CompleteExportRequestAsync(requestId, "Processing", null, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        var provider = new Mock<IGridDataProvider>();
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+            .Callback(() => cancellation.Cancel())
+            .ThrowsAsync(new OperationCanceledException(cancellation.Token));
+        var registry = new Mock<IGridDataProviderRegistry>();
+        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+        var job = new DataTableExportJob(repository.Object, registry.Object,
+            LocalStorage(tempDir), new RecordingLogger<DataTableExportJob>());
+        try
+        {
+            await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, cancellation.Token))
+                .Should().ThrowAsync<OperationCanceledException>();
+            repository.Verify(x => x.CompleteExportRequestAsync(requestId, "Failed",
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            Directory.GetFiles(tempDir).Should().BeEmpty();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
         }
     }
 

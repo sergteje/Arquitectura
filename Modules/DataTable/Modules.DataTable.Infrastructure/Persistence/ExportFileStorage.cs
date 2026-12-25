@@ -20,22 +20,24 @@ public sealed class ExportFileStorage(
         string fileName,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var root = Path.GetFullPath(ResolveOutputDirectory());
             Directory.CreateDirectory(root);
             var safeName = SanitizeFileName(fileName, "export.csv");
             var fullPath = Path.Combine(root, safeName);
+            var tempPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".part";
             var stream = new FileStream(
-                fullPath,
-                FileMode.Create,
+                tempPath,
+                FileMode.CreateNew,
                 FileAccess.Write,
-                FileShare.Read,
+                FileShare.None,
                 bufferSize: 81920,
                 useAsync: true);
             return Task.FromResult<Result<IExportFileWriter>>(
                 Result<IExportFileWriter>.Success(
-                    new LocalExportFileWriter(fullPath, stream, logger)));
+                    new LocalExportFileWriter(fullPath, tempPath, stream, logger)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -51,6 +53,7 @@ public sealed class ExportFileStorage(
         string? fileName,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(filePath))
         {
             return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
@@ -63,6 +66,7 @@ public sealed class ExportFileStorage(
             var relative = Path.GetRelativePath(root, fullPath);
             if (Path.IsPathRooted(relative)
                 || relative.StartsWith("..", StringComparison.Ordinal)
+                || fullPath.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
                 || !File.Exists(fullPath))
             {
                 return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
@@ -101,6 +105,7 @@ public sealed class ExportFileStorage(
 
     private sealed class LocalExportFileWriter(
         string filePath,
+        string tempPath,
         FileStream stream,
         ILogger<ExportFileStorage> logger) : IExportFileWriter
     {
@@ -120,6 +125,8 @@ public sealed class ExportFileStorage(
             {
                 await stream.FlushAsync(cancellationToken);
                 await stream.DisposeAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                File.Move(tempPath, filePath, overwrite: true);
                 _completed = true;
                 return Result<string>.Success(filePath);
             }
@@ -146,9 +153,9 @@ public sealed class ExportFileStorage(
             try
             {
                 await stream.DisposeAsync();
-                if (File.Exists(filePath))
+                if (File.Exists(tempPath))
                 {
-                    File.Delete(filePath);
+                    File.Delete(tempPath);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
