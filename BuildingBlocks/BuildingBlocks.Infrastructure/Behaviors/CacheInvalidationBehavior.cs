@@ -38,8 +38,14 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
         {
             // The database write already succeeded. Do not abandon invalidation merely
             // because the client disconnected after commit; the Redis command has its own timeout.
-            await cache.InvalidateGenerationAsync(prefix, CancellationToken.None);
-            logger.LogInformation("Cache invalidated for prefix {CachePrefix}", prefix);
+            if (await cache.InvalidateGenerationAsync(prefix, CancellationToken.None))
+            {
+                logger.LogInformation("Cache invalidated for prefix {CachePrefix}", prefix);
+            }
+            else
+            {
+                logger.LogWarning("Cache invalidation failed for prefix {CachePrefix}; existing cache entries retain their TTL", prefix);
+            }
         }
 
         return response;

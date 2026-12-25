@@ -8,7 +8,8 @@ namespace BuildingBlocks.Infrastructure.Caching;
 /// <summary>
 /// Redis-backed <see cref="IDistributedCacheService"/> built directly on the shared
 /// <see cref="IConnectionMultiplexer"/>. Every failure is logged and swallowed: an unavailable cache
-/// degrades performance, never correctness.
+/// never fails an underlying database operation. Cancellation is propagated; a failed invalidation
+/// can leave stale values until their TTL expires.
 /// </summary>
 /// <param name="redis">The shared Redis multiplexer.</param>
 /// <param name="logger">The logger.</param>
@@ -128,17 +129,18 @@ public sealed class RedisCacheService(
     }
 
     /// <inheritdoc />
-    public async Task InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
+    public async Task<bool> InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            await redis.GetDatabase().StringSetAsync(GenerationKey(keyPrefix), Guid.NewGuid().ToString("N"))
+            return await redis.GetDatabase().StringSetAsync(GenerationKey(keyPrefix), Guid.NewGuid().ToString("N"))
                 .WaitAsync(cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.LogWarning(exception, "Error rotating cache generation {CachePrefix}", keyPrefix);
+            return false;
         }
     }
 

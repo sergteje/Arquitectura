@@ -2,7 +2,8 @@ namespace BuildingBlocks.Abstractions.Caching;
 
 /// <summary>
 /// Distributed cache used by modules for query payloads. Implementations must never throw on
-/// transient cache failures: a broken cache degrades performance, never correctness.
+/// transient cache failures: a broken cache must not fail the underlying operation. Failed invalidation
+/// may leave stale values until their TTL expires.
 /// </summary>
 public interface IDistributedCacheService
 {
@@ -42,8 +43,8 @@ public interface IDistributedCacheService
     /// <summary>Gets or initializes the current generation of a cache namespace; null on failure.</summary>
     Task<string?> GetGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default);
 
-    /// <summary>Rotates the cache generation so older entries cannot be read by subsequent queries.</summary>
-    Task InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default);
+    /// <summary>Rotates the cache generation; returns false on cache failure. Old entries then expire normally.</summary>
+    Task<bool> InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Checks whether a key exists.

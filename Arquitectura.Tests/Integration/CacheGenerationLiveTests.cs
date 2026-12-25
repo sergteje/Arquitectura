@@ -43,9 +43,10 @@ public sealed class CacheGenerationLiveTests
         await loadedOld.Task.WaitAsync(token);
         try
         {
-            await writer.GetOrSetAsync<Payload>(other,
+            var otherSeed = await writer.GetOrSetAsync<Payload>(other,
                 _ => Task.FromResult(Result<Payload>.Success(new Payload("unrelated"))), token);
-            await writer.InvalidateGenerationAsync(query.CacheKeyPrefix, token);
+            Assert.True(otherSeed.IsSuccess);
+            Assert.True(await writer.InvalidateGenerationAsync(query.CacheKeyPrefix, token));
             var fresh = await writer.GetOrSetAsync<Payload>(query,
                 _ => Task.FromResult(Result<Payload>.Success(new Payload("new"))), token);
             Assert.True(fresh.TryGetValue(out var freshValue));
@@ -54,7 +55,9 @@ public sealed class CacheGenerationLiveTests
         finally
         {
             resumeOld.TrySetResult();
-            await stale;
+            var oldResult = await stale;
+            Assert.True(oldResult.TryGetValue(out var oldValue));
+            Assert.Equal("old", oldValue!.Value);
         }
 
         var cached = await reader.GetOrSetAsync<Payload>(query,

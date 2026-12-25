@@ -61,10 +61,10 @@ public class QueryCachingExtensionsTests
         public Task<string?> GetGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
             => Task.FromResult<string?>(_generation);
 
-        public Task InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
+        public Task<bool> InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
         {
             _generation = Guid.NewGuid().ToString("N");
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default) =>
@@ -129,5 +129,40 @@ public class QueryCachingExtensionsTests
 
         result.IsFailure.Should().BeTrue();
         cache.SetCalls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetOrSetAsync_CapturedGenerationCannotOverwriteAfterInvalidation()
+    {
+        var cache = new InMemoryCache();
+        var query = new CacheableQuery("race");
+        var token = TestContext.Current.CancellationToken;
+        var loadedOld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumeOld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stale = cache.GetOrSetAsync<Payload>(query, async cancellationToken =>
+        {
+            loadedOld.SetResult();
+            await resumeOld.Task.WaitAsync(cancellationToken);
+            return Result<Payload>.Success(new Payload("old"));
+        }, token);
+        await loadedOld.Task.WaitAsync(token);
+        try
+        {
+            Assert.True(await cache.InvalidateGenerationAsync(query.CacheKeyPrefix, token));
+            var fresh = await cache.GetOrSetAsync<Payload>(query,
+                _ => Task.FromResult(Result<Payload>.Success(new Payload("new"))), token);
+            Assert.True(fresh.IsSuccess);
+        }
+        finally
+        {
+            resumeOld.TrySetResult();
+            var oldResult = await stale;
+            Assert.True(oldResult.IsSuccess);
+        }
+
+        var cached = await cache.GetOrSetAsync<Payload>(query,
+            _ => throw new InvalidOperationException("The fresh cache entry must survive"), token);
+        Assert.True(cached.TryGetValue(out var value));
+        Assert.Equal("new", value!.Value);
     }
 }
