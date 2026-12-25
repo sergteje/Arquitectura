@@ -1,7 +1,8 @@
 using System.Data;
 using BuildingBlocks.Abstractions.Persistence;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Hangfire;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -47,22 +48,13 @@ public sealed class RedisHealthCheck(IConnectionMultiplexer redis) : IHealthChec
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        const string HealthKey = "__health_check__";
-
         try
         {
-            var expected = DateTime.UtcNow.ToString("O");
-            var database = redis.GetDatabase();
-
-            await database.StringSetAsync(HealthKey, expected, TimeSpan.FromSeconds(5));
-            var actual = await database.StringGetAsync(HealthKey);
-            await database.KeyDeleteAsync(HealthKey);
-
-            return actual == expected
-                ? HealthCheckResult.Healthy("Redis is responding correctly")
-                : HealthCheckResult.Unhealthy("Redis read/write verification failed");
+            cancellationToken.ThrowIfCancellationRequested();
+            await redis.GetDatabase().PingAsync().WaitAsync(cancellationToken);
+            return HealthCheckResult.Healthy("Redis is responding");
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return HealthCheckResult.Unhealthy("Redis is not responding", exception);
         }
@@ -70,34 +62,43 @@ public sealed class RedisHealthCheck(IConnectionMultiplexer redis) : IHealthChec
 }
 
 /// <summary>
-/// Reports whether Hangfire has a configured SQL Server storage.
+/// Checks configured Hangfire storage through its monitoring API.
 /// </summary>
 /// <param name="databaseOptions">The database options.</param>
-/// <param name="logger">The logger.</param>
+/// <param name="services">The service provider for the configured Hangfire storage.</param>
 public sealed class HangfireHealthCheck(
     IOptions<DatabaseOptions> databaseOptions,
-    ILogger<HangfireHealthCheck> logger) : IHealthCheck
+    IServiceProvider services) : IHealthCheck
 {
     /// <inheritdoc />
-    public Task<HealthCheckResult> CheckHealthAsync(
+    public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        var connectionString = databaseOptions.Value.ConnectionString;
-
-        if (string.IsNullOrWhiteSpace(connectionString))
+        if (string.IsNullOrWhiteSpace(databaseOptions.Value.ConnectionString))
         {
-            return Task.FromResult(HealthCheckResult.Unhealthy("Hangfire storage connection is not configured"));
+            return HealthCheckResult.Unhealthy("Hangfire storage is not configured; jobs are disabled");
         }
 
-        logger.LogDebug("Hangfire health check passed");
-
-        return Task.FromResult(HealthCheckResult.Healthy(
-            "Hangfire storage is configured",
-            new Dictionary<string, object>
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var storage = services.GetService<JobStorage>();
+            if (storage is null)
             {
-                ["Status"] = "Healthy",
-                ["Storage"] = "SQL Server"
-            }));
+                return HealthCheckResult.Unhealthy("Hangfire storage is configured but jobs are disabled");
+            }
+
+            // Hangfire exposes a synchronous storage monitoring API. This reads the
+            // actual storage without enqueuing a job or requiring a worker to exist yet.
+            await Task.Run(() => storage.GetMonitoringApi().Servers(), cancellationToken)
+                .WaitAsync(cancellationToken);
+
+            return HealthCheckResult.Healthy("Hangfire storage is responding");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return HealthCheckResult.Unhealthy("Hangfire storage is not responding", exception);
+        }
     }
 }

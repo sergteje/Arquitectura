@@ -79,25 +79,38 @@ public sealed class HangfireJobsService(
         }
 
         var queue = string.IsNullOrWhiteSpace(details.Queue) ? "default" : details.Queue;
-        return backgroundJobClient.ChangeState(
-            jobId,
-            new EnqueuedState(queue),
-            "Retry requested via the jobs API")
-            ? Result<JobActionResponse, RequestError>.Success(new JobActionResponse(jobId, "Enqueued"))
-            : Failure<JobActionResponse>(JobsErrors.JobNotFound(jobId));
+        var state = new EnqueuedState(queue) { Reason = "Retry requested via the jobs API" };
+        return TryChangeState(jobId, details, state,
+            new JobActionResponse(jobId, EnqueuedState.StateName));
     }
 
     /// <inheritdoc />
     public Result<Unit, RequestError> DeleteJob(string jobId)
     {
-        if (!JobIdRules.IsNumeric(jobId)
-            || store.GetJob(jobId) is null
-            || !backgroundJobClient.ChangeState(jobId, new DeletedState(), "Deleted via the jobs API"))
+        var details = JobIdRules.IsNumeric(jobId) ? store.GetJob(jobId) : null;
+        if (details is null)
         {
             return Failure<Unit>(JobsErrors.JobNotFound(jobId));
         }
 
-        return Result<Unit, RequestError>.Success(Unit.Value);
+        return TryChangeState(jobId, details,
+            new DeletedState { Reason = "Deleted via the jobs API" }, Unit.Value);
+    }
+
+    private Result<T, RequestError> TryChangeState<T>(
+        string jobId, JobDetailsSummaryDto details, IState target, T success)
+    {
+        // The third parameter is the expected current state, not the reason.
+        // Never overwrite a concurrent transition or use null (unconditional change).
+        if (!string.IsNullOrWhiteSpace(details.CurrentState)
+            && backgroundJobClient.ChangeState(jobId, target, details.CurrentState))
+        {
+            return Result<T, RequestError>.Success(success);
+        }
+
+        return Failure<T>(store.GetJob(jobId) is null
+            ? JobsErrors.JobNotFound(jobId)
+            : JobsErrors.JobStateConflict(jobId));
     }
 
     private static Result<T, RequestError> Failure<T>(Error error) =>

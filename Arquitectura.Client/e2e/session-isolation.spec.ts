@@ -1,0 +1,52 @@
+import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+
+test('isolates private views and preferences after automatic logout in the same SPA', async ({ page }) => {
+  const privateView = `Private view ${randomUUID()}`
+  const register = async () => {
+    await page.getByRole('button', { name: 'Register' }).click()
+    await page.getByLabel('First Name').fill('Browser')
+    await page.getByLabel('Last Name').fill('Fixture')
+    await page.getByLabel('Email').fill(`session-${randomUUID()}@example.invalid`)
+    await page.getByLabel('Password').fill('Browser-fixture!42')
+    await page.getByRole('button', { name: 'Create Account' }).click()
+    await expect(page.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
+  }
+
+  await page.goto('/login')
+  await page.evaluate(() => { document.documentElement.dataset.sessionProbe = 'same-document' })
+  await register()
+  await page.getByLabel('Density').selectOption('compact')
+  await page.getByRole('button', { name: 'Views' }).click()
+  await page.getByLabel('New view name').fill(privateView)
+  await page.getByRole('button', { name: 'Save view' }).click()
+  await expect(page.getByRole('button', { name: `Apply view ${privateView}` })).toBeVisible()
+
+  // Force the refresh threshold and simulate a rejected renewal without a navigation.
+  await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401 }))
+  await page.clock.setFixedTime(new Date(Date.now() + 24 * 60 * 60 * 1000))
+  await page.getByLabel('Search').fill('Force renewal')
+  await expect(page).toHaveURL(/\/login$/)
+  await page.clock.setFixedTime(new Date())
+  await page.unroute('**/api/auth/refresh')
+
+  // Hold B's list response so the assertion detects an old fresh cache, rather
+  // than passing only because the new response has already overwritten it.
+  const gate = Promise.withResolvers<void>()
+  await page.route('**/api/datatable/WeatherForecasts/views', async route => {
+    if (route.request().method() === 'GET') await gate.promise
+    await route.continue()
+  })
+  const viewsResponse = page.waitForResponse(response => response.url().endsWith('/api/datatable/WeatherForecasts/views') && response.request().method() === 'GET')
+  try {
+    await register()
+    expect(await page.evaluate(() => document.documentElement.dataset.sessionProbe)).toBe('same-document')
+    await expect(page.getByLabel('Density')).toHaveValue('comfortable')
+    await page.getByRole('button', { name: 'Views' }).click()
+    await expect(page.getByRole('button', { name: `Apply view ${privateView}` })).toHaveCount(0)
+  } finally {
+    gate.resolve()
+  }
+  expect((await viewsResponse).ok()).toBe(true)
+  await expect(page.getByRole('button', { name: `Apply view ${privateView}` })).toHaveCount(0)
+})

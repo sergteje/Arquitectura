@@ -4,12 +4,27 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
 
 ## Open
 
-Audit baseline: `master` at `b5bbc2d` (2026-12-24), reviewed 2026-12-25.
-Findings come from static source inspection; reproduce and validate in CI before closing each item.
-P0 = production blocker; P1 = high priority; P2 = planned hardening. The linked issues contain
-scope and acceptance criteria. Move a closed item to Resolved with the relevant PR and verification evidence.
+Second audit baseline: `master` at `749aa72` (2026-12-25), implementation starts after [PR #78](https://github.com/sergteje/Arquitectura/pull/78) refreshed the ResulTus dependencies. Verified cases and acceptance tests are linked below. P1 = high priority; P2 = correction or hardening; P3 = maintenance improvement. Move items to Resolved only after their correcting PR is integrated and verification evidence is recorded. Development and CI only; reassess operational credential/log verification before introducing a real deployment; see [authentication deployment checklist](docs/authentication-deployment.md).
 
-None. The audit remediations are complete at repository level. The maintainer confirmed that there is no production deployment (development and CI only). Reassess operational credential/log verification before introducing a real deployment; see [authentication deployment checklist](docs/authentication-deployment.md).
+- **A01 (P1) — Correct Hangfire retry and delete state transitions** ([#79](https://github.com/sergteje/Arquitectura/issues/79)).
+- **A02 (P1) — Isolate frontend queries and synchronization by authenticated session** ([#80](https://github.com/sergteje/Arquitectura/issues/80)).
+- **A03 (P1) — Prevent a stale preference sync from undoing reset** ([#81](https://github.com/sergteje/Arquitectura/issues/81)).
+- **A04 (P1) — Require encryption for configured SMTP notifications** ([#82](https://github.com/sergteje/Arquitectura/issues/82)).
+- **A05 (P2) — Separate DataGrid detail and normal page cache keys** ([#83](https://github.com/sergteje/Arquitectura/issues/83)).
+- **A06 (P2) — Make grouped row identity and hierarchy ordering unambiguous** ([#84](https://github.com/sergteje/Arquitectura/issues/84)).
+- **A07 (P2) — Use valid precise group drill-down filters and visible error states** ([#85](https://github.com/sergteje/Arquitectura/issues/85)).
+- **A08 (P2) — Return correct Weather update/delete outcomes for missing rows** ([#86](https://github.com/sergteje/Arquitectura/issues/86)).
+- **A09 (P2) — Prevent overflow in legacy Weather pagination** ([#87](https://github.com/sergteje/Arquitectura/issues/87)).
+- **A10 (P2) — Prevent concurrent read-through from resurrecting stale cache entries** ([#88](https://github.com/sergteje/Arquitectura/issues/88)).
+- **A11 (P2) — Make Redis and Hangfire readiness checks reliable** ([#89](https://github.com/sergteje/Arquitectura/issues/89)).
+- **A12 (P2) — Include rejected authentication and rate-limit requests in audit trail** ([#90](https://github.com/sergteje/Arquitectura/issues/90)).
+- **A13 (P2) — Clarify grouped export semantics and recover status polling failures** ([#91](https://github.com/sergteje/Arquitectura/issues/91)).
+- **A14 (P2) — Bound DataGrid filter sizes and define literal pattern semantics** ([#92](https://github.com/sergteje/Arquitectura/issues/92)).
+- **A15 (P2) — Avoid quadratic grouped-row rendering and default to bounded virtualization** ([#93](https://github.com/sergteje/Arquitectura/issues/93)).
+- **A16 (P2) — Introduce measurable module coverage gates including live integration evidence** ([#94](https://github.com/sergteje/Arquitectura/issues/94)).
+- **A17 (P2) — Harden reproducibility and scheduled dependency security scanning** ([#95](https://github.com/sergteje/Arquitectura/issues/95)).
+- **A18 (P3) — Lock the application NuGet dependency graph for reproducible restoration** ([#96](https://github.com/sergteje/Arquitectura/issues/96)).
+- **A19 (P3) — Validate complete integration guarantees for master and minimize duplicate SQL builds** ([#97](https://github.com/sergteje/Arquitectura/issues/97)).
 
 ## Resolved
 

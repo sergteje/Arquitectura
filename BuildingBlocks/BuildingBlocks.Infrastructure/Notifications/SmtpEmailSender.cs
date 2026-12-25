@@ -42,7 +42,10 @@ public sealed class SmtpEmailSender(
         }.ToMessageBody();
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(settings.Host, settings.Port, SecureSocketOptions.Auto, cancellationToken);
+        // Email content and SMTP credentials must never cross an unencrypted connection.
+        // Port 465 uses implicit TLS; other submission ports must support STARTTLS.
+        var security = settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
+        await client.ConnectAsync(settings.Host, settings.Port, security, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(settings.UserName))
         {

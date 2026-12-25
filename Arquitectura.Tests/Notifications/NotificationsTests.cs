@@ -320,6 +320,69 @@ public class SmtpEmailSenderTests
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*Notifications:Email:Host*");
     }
+    [Fact]
+    public async Task SendAsync_RelayWithoutStartTlsReceivesNoAuthenticationOrMessage()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(10));
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var commands = new List<string>();
+            var server = ObservePlaintextRelayAsync(listener, commands, cancellation.Token);
+            var sender = new SmtpEmailSender(
+                Options.Create(new EmailNotificationOptions
+                {
+                    Enabled = true,
+                    Host = "127.0.0.1",
+                    Port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port,
+                    From = "test@example.invalid",
+                    UserName = "synthetic-user",
+                    Password = "synthetic-value"
+                }),
+                NullLogger<SmtpEmailSender>.Instance);
+
+            var act = () => sender.SendAsync(
+                new EmailMessage(["recipient@example.invalid"], "test", "<p>text</p>", "text"),
+                cancellation.Token);
+
+            await act.Should().ThrowAsync<NotSupportedException>();
+            await server;
+            commands.Should().ContainSingle()
+                .Which.Should().StartWith("EHLO ");
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    private static async Task ObservePlaintextRelayAsync(
+        System.Net.Sockets.TcpListener listener, List<string> commands, CancellationToken token)
+    {
+        using var socket = await listener.AcceptTcpClientAsync(token);
+        await using var stream = socket.GetStream();
+        using var reader = new StreamReader(stream);
+        await using var writer = new StreamWriter(stream) { NewLine = "\r\n", AutoFlush = true };
+        await writer.WriteLineAsync("220 localhost ESMTP");
+        while (await reader.ReadLineAsync(token) is { } command)
+        {
+            commands.Add(command);
+            if (command.StartsWith("EHLO ", StringComparison.OrdinalIgnoreCase))
+            {
+                await writer.WriteLineAsync("250-localhost");
+                // An opportunistic client would authenticate without encryption.
+                await writer.WriteLineAsync("250 AUTH PLAIN LOGIN");
+            }
+            else
+            {
+                await writer.WriteLineAsync("535 Authentication not permitted");
+                break;
+            }
+        }
+    }
+
 }
 
 public class LoggingBehaviorAlertTests
