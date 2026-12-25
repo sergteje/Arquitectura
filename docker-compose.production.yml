@@ -1,0 +1,56 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Deployment__RequireSecureSettings: "true"
+      Jobs__Api__Enabled: "false"
+      Health__RequireApiKey: "false"
+    secrets:
+      - source: sql_connection
+        target: ConnectionStrings__DefaultConnection
+      - source: redis_connection
+        target: Redis__Connection
+      - source: jwt_key
+        target: Jwt__Key
+      - source: machine_key
+        target: ApiKey__Key
+    networks:
+      - app
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    restart: unless-stopped
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN to the public DNS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - app
+
+secrets:
+  sql_connection:
+    file: ${PROD_SQL_CONNECTION_FILE:?Set PROD_SQL_CONNECTION_FILE}
+  redis_connection:
+    file: ${PROD_REDIS_CONNECTION_FILE:?Set PROD_REDIS_CONNECTION_FILE}
+  jwt_key:
+    file: ${PROD_JWT_KEY_FILE:?Set PROD_JWT_KEY_FILE}
+  machine_key:
+    file: ${PROD_API_KEY_FILE:?Set PROD_API_KEY_FILE}
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  app:

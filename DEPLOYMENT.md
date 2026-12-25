@@ -17,9 +17,19 @@ docker run --rm -p 8080:8080 \
 ## Docker Compose
 
 ```bash
+# Windows Developer PowerShell / SSDT, from a clean checkout:
+msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+mkdir .db-artifacts
+cp Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac .db-artifacts/
+
+# Configure unique local-development credentials in .env.
 cp .env.example .env
-docker compose up -d
+docker compose up -d --build
 ```
+
+The DACPAC can alternatively come from the Integration workflow artifact built for the same commit.
+Compose publishes it before starting the API and runs the idempotent metadata seed. Failed schema
+publication or seeding prevents the API from starting. Existing data is not deleted automatically.
 
 Services: `api` (Host), `frontend`, `sqlserver`, `redis`, `jaeger`, `seq`, `grafana`, `prometheus`.
 
@@ -29,6 +39,37 @@ available. For a production environment, set `ASPNETCORE_ENVIRONMENT=Production`
 health check keeps working in production; they expose only the aggregate status, never check details.
 Set `Health__RequireApiKey=true` to make `/health` require the `X-API-Key` header in Production
 (`/alive` stays anonymous for liveness probes).
+
+## Production profile
+
+Use the separate `docker-compose.production.yml` file, never the development stack. This profile
+builds the Vite frontend once, serves the static output through Caddy, and routes requests to the API
+on the private Compose network. Only ports 80 and 443 are published; SQL and Redis are externally
+managed services with certificate-validated TLS. The public DNS hostname must resolve to this host for
+Caddy to acquire and renew certificates. Production browser authentication additionally requires the
+separate TD-002 authentication-boundary change; do not deploy this profile without that change.
+
+Provision the external database with the approved DACPAC and metadata seed using an administrative
+deployment identity. Provide a **separate application login**, granted only the stored-procedure
+execution and Hangfire permissions needed by the application; do not use sa or reuse the deployer.
+The secure deployment startup checks reject sa, unencrypted or certificate-unvalidated SQL, unauthenticated
+Redis, and weak JWT/machine credentials. SQL permissions still require review by the database administrator.
+
+Put each secret in a separate file provisioned by your secret manager, outside the Git repository
+(or under the gitignored .deployment-secrets directory). The non-root API container must be able to
+read the mounted files; restrict their host permissions to the intended service identity. Do not copy
+them into the image or put credentials in the frontend. The SQL file contains the connection string
+with Encrypt=True and TrustServerCertificate=False, the Redis file contains its TLS connection string, 
+and the two key files contain independent random keys of at least 32 bytes.
+
+```bash
+cp .env.production.example .env.production
+# Set the public hostname and secret file paths.
+docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+```
+
+This production profile requires a deployment-level smoke test against the intended SQL, Redis and DNS
+environment before release.
 
 ## Required configuration
 

@@ -22,8 +22,8 @@ services:
       # Logs go to Seq's OTLP ingest, never to the trace collector: Jaeger drops them.
       - Seq__Url=${SEQ_URL:-http://seq:5341}
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      database-seed:
+        condition: service_completed_successfully
       redis:
         condition: service_started
       seq:
@@ -71,6 +71,42 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    networks:
+      - arquitectura-network
+
+  # One-shot development provisioning. The DACPAC is built from the same checkout using SSDT.
+  database-init:
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    restart: "no"
+    environment:
+      - CI_SQL_CONNECTION=Server=sqlserver;Database=Arquitectura;User=sa;Password=${SA_PASSWORD:?Set SA_PASSWORD};TrustServerCertificate=True
+    volumes:
+      - ./.db-artifacts:/database:ro
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -f /database/Arquitectura.Database.dacpac || { echo "Build the database DACPAC as documented in DEPLOYMENT.md"; exit 1; }
+        dotnet tool install --tool-path /tmp/sqltools microsoft.sqlpackage --version 170.6.60
+        /tmp/sqltools/sqlpackage /Action:Publish /SourceFile:/database/Arquitectura.Database.dacpac /TargetConnectionString:"$CI_SQL_CONNECTION" /p:BlockOnPossibleDataLoss=True
+    networks:
+      - arquitectura-network
+
+  database-seed:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: "no"
+    environment:
+      - SQLCMDPASSWORD=${SA_PASSWORD:?Set SA_PASSWORD}
+    volumes:
+      - ./Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql:/seed.sql:ro
+    depends_on:
+      database-init:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -C -d Arquitectura -b -r1 -i /seed.sql
     networks:
       - arquitectura-network
 
