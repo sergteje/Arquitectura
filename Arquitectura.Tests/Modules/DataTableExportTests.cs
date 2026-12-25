@@ -1338,6 +1338,177 @@ public class DataTableExportTests
     }
 
     [Fact]
+    public async Task ExportRecovery_FailedReservation_DoesNotEnqueueAnything()
+    {
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportDispatchBatchAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<List<ExportDispatch>>.Failure(DataTableErrors.ExportError()));
+        var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
+        var services = new ServiceCollection()
+            .AddSingleton(repository.Object)
+            .AddSingleton(queue.Object);
+        await using var provider = services.BuildServiceProvider();
+        using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
+            new RecordingLogger<ExportRecoveryService>());
+
+        await FluentActions.Awaiting(() => recovery.RecoverAsync(Token))
+            .Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Export dispatch reservation failed.");
+
+        queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportRecovery_OneQueueFailure_DoesNotSkipRemainingReservedRequests()
+    {
+        var first = new ExportDispatch(Guid.NewGuid(), 7);
+        var second = new ExportDispatch(Guid.NewGuid(), 8);
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportDispatchBatchAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<List<ExportDispatch>>.Success([first, second]));
+        var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
+        queue.Setup(x => x.Enqueue(first.RequestId, first.UserId))
+            .Throws(new InvalidOperationException("Queue unavailable"));
+        queue.Setup(x => x.Enqueue(second.RequestId, second.UserId));
+        var logger = new RecordingLogger<ExportRecoveryService>();
+        var services = new ServiceCollection()
+            .AddSingleton(repository.Object)
+            .AddSingleton(queue.Object)
+            .AddSingleton(LocalStorage(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
+        await using var provider = services.BuildServiceProvider();
+        using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(), logger);
+
+        await recovery.RecoverAsync(Token);
+
+        queue.Verify(x => x.Enqueue(first.RequestId, first.UserId), Times.Once);
+        queue.Verify(x => x.Enqueue(second.RequestId, second.UserId), Times.Once);
+        queue.VerifyNoOtherCalls();
+        logger.Entries.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ExportJob_LeaseAcquisitionFailure_DoesNotReadDataOrPersistCompletion()
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId)));
+        repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Failure(DataTableErrors.ExportError()));
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var storage = new Mock<IExportFileStorage>(MockBehavior.Strict);
+        var job = new DataTableExportJob(repository.Object, registry.Object, storage.Object,
+            new RecordingLogger<DataTableExportJob>());
+
+        await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+            .Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Export execution lease could not be acquired.");
+
+        repository.Verify(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+        repository.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+        storage.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("{", "[]")]
+    [InlineData("{\"filters\":[]}", "[]")]
+    [InlineData("[]", "{")]
+    public async Task ExportJob_InvalidPersistedPayload_FailsBeforeReadingOrPublishing(string filters, string sorting)
+    {
+        var requestId = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId) with
+            {
+                FiltersJson = filters,
+                SortingJson = sorting
+            }));
+        repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        repository.Setup(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), "Failed", null, null,
+            DataTableErrors.ExportRequestInvalid().Message, It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var provider = new Mock<IGridDataProvider>(MockBehavior.Strict);
+        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+        var storage = new Mock<IExportFileStorage>(MockBehavior.Strict);
+        var job = new DataTableExportJob(repository.Object, registry.Object, storage.Object,
+            new RecordingLogger<DataTableExportJob>());
+
+        await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+            .Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Export execution failed.");
+
+        repository.Verify(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), "Failed", null, null,
+            DataTableErrors.ExportRequestInvalid().Message, It.IsAny<CancellationToken>()), Times.Once);
+        provider.VerifyNoOtherCalls();
+        storage.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExportJob_CompletionPersistenceFailure_PreservesPublicationAndRetriesWithNewLease()
+    {
+        var requestId = Guid.NewGuid();
+        var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));
+        var name = $"WeatherForecasts-{requestId:N}.csv";
+        var path = Path.Combine(directory, name);
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Processing")));
+        var leases = new List<Guid>();
+        repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Callback<int, Guid, Guid, CancellationToken>((_, _, lease, _) => leases.Add(lease))
+            .ReturnsAsync(Result<bool>.Success(true));
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        var completions = new List<(Guid Lease, string Status, string? Path, string? Name, string? Error)>();
+        repository.Setup(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), It.IsAny<string>(),
+                It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback<Guid, Guid, string, string?, string?, string?, CancellationToken>((_, lease, status, filePath, fileName, error, _) =>
+                completions.Add((lease, status, filePath, fileName, error)))
+            .ReturnsAsync(() => completions.Count == 1 ? Result.Failure(DataTableErrors.ExportError()) : Result.Success());
+        var provider = new Mock<IGridDataProvider>(MockBehavior.Strict);
+        provider.Setup(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
+                PaginatedResponse<Dictionary<string, object>>.Create(
+                    [new Dictionary<string, object> { ["Id"] = 1, ["Date"] = DBNull.Value, ["Summary"] = "original" }], 1, 2, 1)));
+        var registry = new Mock<IGridDataProviderRegistry>();
+        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+        var job = new DataTableExportJob(repository.Object, registry.Object, LocalStorage(directory),
+            new RecordingLogger<DataTableExportJob>());
+        try
+        {
+            await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+                .Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage("Export state persistence failed.");
+
+            Directory.GetFiles(directory).Should().Equal(path);
+            File.ReadAllLines(path).Should().Equal("ID,Fecha,Resumen", "1,,original");
+            var firstPublication = await File.ReadAllBytesAsync(path, Token);
+            completions.Should().ContainSingle();
+
+            await job.ExecuteAsync(requestId, 7, Token);
+
+            leases.Should().HaveCount(2).And.OnlyHaveUniqueItems();
+            leases.Should().NotContain(Guid.Empty);
+            completions.Should().Equal((leases[0], "Completed", path, name, null),
+                (leases[1], "Completed", path, name, null));
+            provider.Verify(x => x.ExecuteAsync(It.IsAny<DataTableQueryRequestDto>(), It.IsAny<DataTableDefinitionDto>(),
+                It.IsAny<CancellationToken>()), Times.Once);
+            Directory.GetFiles(directory).Should().Equal(path);
+            (await File.ReadAllBytesAsync(path, Token)).Should().Equal(firstPublication);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExportJob_TerminalOrMissingRecord_DoesNothing()
     {
         var requestId = Guid.NewGuid();
