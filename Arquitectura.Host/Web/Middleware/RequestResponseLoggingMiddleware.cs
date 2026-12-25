@@ -1,22 +1,25 @@
 using System.Diagnostics;
 using System.Text;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Arquitectura.Host.Web.Middleware;
 
 /// <summary>
-/// Logs the request and response bodies at <see cref="LogLevel.Debug"/>, with credentials masked.
+/// Logs selected development request and response bodies at <see cref="LogLevel.Debug"/>.
 /// </summary>
 /// <remarks>
-/// Bodies are a debugging aid, not an audit record: the audit trail already logs method, path,
-/// status, duration and user. Keeping the body log at Debug means the default Information level
-/// carries one line per request instead of four, and enabling it never writes a password or a
-/// token — <see cref="LogBodyRedactor"/> masks those members and omits non-JSON bodies entirely.
+/// Bodies are a local debugging aid, never an audit record. Outside Development, and for
+/// authentication or machine traffic in any environment, no body is captured even at Debug.
+/// Development body diagnostics omit raw query strings, mask recognized credential members and
+/// omit non-JSON bodies. The audit trail continues independently with method, path and outcome.
 /// </remarks>
 /// <param name="next">The next middleware.</param>
+/// <param name="environment">The hosting environment.</param>
 /// <param name="logger">The logger.</param>
 public sealed class RequestResponseLoggingMiddleware(
     RequestDelegate next,
+    IHostEnvironment environment,
     ILogger<RequestResponseLoggingMiddleware> logger)
 {
     /// <summary>Runs the middleware.</summary>
@@ -24,7 +27,11 @@ public sealed class RequestResponseLoggingMiddleware(
     /// <returns>A task that completes when the request finishes.</returns>
     public async Task InvokeAsync(HttpContext context)
     {
-        if (!logger.IsEnabled(LogLevel.Debug))
+        if (!logger.IsEnabled(LogLevel.Debug)
+            || !environment.IsDevelopment()
+            || context.Request.Path.StartsWithSegments("/api/auth")
+            || context.Request.Path.StartsWithSegments("/api/jobs")
+            || context.Request.Headers.ContainsKey("X-API-Key"))
         {
             await next(context);
             return;
@@ -52,6 +59,7 @@ public sealed class RequestResponseLoggingMiddleware(
         finally
         {
             stopwatch.Stop();
+            context.Response.Body = originalResponseBody;
 
             memoryStream.Position = 0;
             using var responseReader = new StreamReader(memoryStream, Encoding.UTF8, leaveOpen: true);
@@ -61,17 +69,15 @@ public sealed class RequestResponseLoggingMiddleware(
 
             memoryStream.Position = 0;
             await memoryStream.CopyToAsync(originalResponseBody);
-            context.Response.Body = originalResponseBody;
         }
     }
 
     private void LogRequestResponse(HttpContext context, string requestBody, string responseBody, long elapsedMs)
     {
         logger.LogDebug(
-            "HTTP bodies {Method} {Path}{QueryString} -> {StatusCode} ({ElapsedMilliseconds}ms) | Request: {RequestBody} | Response: {ResponseBody}",
+            "HTTP bodies {Method} {Path} -> {StatusCode} ({ElapsedMilliseconds}ms) | Request: {RequestBody} | Response: {ResponseBody}",
             context.Request.Method,
             context.Request.Path,
-            context.Request.QueryString,
             context.Response.StatusCode,
             elapsedMs,
             LogBodyRedactor.Redact(requestBody),

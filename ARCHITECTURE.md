@@ -122,9 +122,10 @@ name and rejected field names by `LoggingContractValidationFailureMapper`), and 
   `resul_tus.result.duration`, tagged with `outcome` and `error_type` — never with the error code,
   whose cardinality is unbounded. Prometheus scrapes them at `/metrics` and Grafana renders them.
 - **Logs.** One structured line per request. `CorrelationIdMiddleware` pushes `CorrelationId`,
-  `TraceId` and `SpanId` into the log scope, so a log entry joins its span in Jaeger. Bodies are
-  logged at `Debug` only and pass through `LogBodyRedactor`, which masks password- and token-shaped
-  members and refuses to echo anything that is not JSON.
+  `TraceId` and `SpanId` into the log scope, so a log entry joins its span in Jaeger. HTTP bodies are
+  diagnosed only in Development at `Debug`, excluding authentication, jobs and machine-key
+  requests. Raw query strings are omitted; `LogBodyRedactor` masks recognized credential member
+  aliases and refuses to echo anything that is not JSON. Audit status/path logging is independent.
 - **Errors.** Validation failures short-circuit at `ContractValidationBehavior` (order `-1000`) through
   `LoggingContractValidationFailureMapper`, which logs the request name and rejected field names
   (never values). `LoggingBehavior` reports the handler outcome through `ResulTus.Logging` with a level

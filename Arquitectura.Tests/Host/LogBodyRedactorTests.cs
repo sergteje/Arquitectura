@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Arquitectura.Host.Web.Middleware;
 using FluentAssertions;
 using Xunit;
@@ -49,6 +50,32 @@ public class LogBodyRedactorTests
         redacted.Should().Contain("\"name\":\"b\"");
         redacted.Should().NotContain("s1");
         redacted.Should().NotContain("t2");
+    }
+
+    [Theory]
+    [InlineData("access_token")]
+    [InlineData("refresh-token")]
+    [InlineData("id_token")]
+    [InlineData("X-API-Key")]
+    [InlineData("client_secret")]
+    [InlineData("password_hash")]
+    [InlineData("refresh_token_hash")]
+    [InlineData("connection_string")]
+    [InlineData("private-key")]
+    [InlineData("credentials")]
+    public void Redact_CommonCredentialAliases_AreMasked(string member)
+    {
+        var marker = Guid.NewGuid().ToString("N");
+        var body = JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            [member] = marker,
+            ["description"] = "ordinary fixture"
+        });
+
+        var redacted = LogBodyRedactor.Redact(body);
+
+        Assert.False(redacted.Contains(marker, StringComparison.Ordinal), "Credential alias was not redacted.");
+        redacted.Should().Contain(LogBodyRedactor.RedactedValue).And.Contain("ordinary fixture");
     }
 
     [Fact]

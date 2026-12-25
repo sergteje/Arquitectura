@@ -33,7 +33,20 @@ public static class LogBodyRedactor
         "token",
         "apiKey",
         "secret",
-        "authorization"
+        "authorization",
+        "passwordHash",
+        "refreshTokenHash",
+        "idToken",
+        "bearerToken",
+        "jwt",
+        "xApiKey",
+        "accessKey",
+        "clientSecret",
+        "secretKey",
+        "privateKey",
+        "credentials",
+        "connectionString",
+        "connectionStrings"
     };
 
     /// <summary>
@@ -80,7 +93,7 @@ public static class LogBodyRedactor
                 {
                     writer.WritePropertyName(property.Name);
 
-                    if (SensitiveMembers.Contains(property.Name))
+                    if (IsSensitive(property.Name))
                     {
                         writer.WriteStringValue(RedactedValue);
                     }
@@ -109,6 +122,9 @@ public static class LogBodyRedactor
                 break;
         }
     }
+
+    private static bool IsSensitive(string name) => SensitiveMembers.Contains(
+        name.Replace("_", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal));
 
     private static string Truncate(string content) =>
         content.Length <= MaxBodyLength ? content : content[..MaxBodyLength] + "... [truncated]";
