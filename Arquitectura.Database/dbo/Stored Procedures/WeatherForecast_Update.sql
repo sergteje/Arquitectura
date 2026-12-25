@@ -6,6 +6,8 @@ CREATE PROCEDURE dbo.WeatherForecast_Update
     @Summary NVARCHAR(500)
 AS
 BEGIN
+    SET NOCOUNT ON;
+
     UPDATE WeatherForecasts
     SET
         Date = @Date,
@@ -13,4 +15,6 @@ BEGIN
         Summary = @Summary,
         UpdatedAt = GETDATE()
     WHERE Id = @Id;
+
+    SELECT @@ROWCOUNT;
 END

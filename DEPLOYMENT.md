@@ -86,7 +86,7 @@ environment before release.
 | `RateLimiting:<policy>:PermitLimit` / `WindowSeconds` | no | Separate scoped fixed-window policies, no queue. For automated E2E bursts use policy-specific overrides; see [rate limiting](docs/rate-limiting.md). |
 | `Jobs:Api:Enabled` | no | `true` maps the `/api/jobs` admin surface (default `false`, routes are 404). Production requires a distinct `Jobs:Api:Key` supplied via `X-API-Key`; non-Production is loopback-only. |
 | `Notifications:Email:Enabled` | no | Kill switch for notification emails. Default `false`: nothing is enqueued or sent. |
-| `Notifications:Email:Host` / `Port` | when enabled | SMTP endpoint. Port defaults to `587`; MailKit uses `SecureSocketOptions.Auto`. |
+| `Notifications:Email:Host` / `Port` | when enabled | SMTP endpoint. Port defaults to `587` (mandatory STARTTLS); port `465` uses implicit TLS. Relays without TLS or with invalid certificates are rejected before authentication or message delivery. |
 | `Notifications:Email:UserName` / `Password` | no | SMTP credentials when the relay requires authentication. Keep them in environment variables/user secrets, never in `appsettings.json`. |
 | `Notifications:Email:From` / `Recipients` | when enabled | Sender address and default recipient list (`Notifications__Email__Recipients__0`, `...__1`, ...). |
 | `Notifications:Email:EventRecipients:FailureAlert` / `JobSucceeded` / `JobFailed` | no | Optional per-event recipient lists; `null`/omitted falls back to `Recipients`; an explicitly empty list disables that event type. |

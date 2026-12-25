@@ -9,6 +9,9 @@ public record GetWeatherForecastQuery(PaginationRequest Pagination)
     : IQuery<PaginatedResponse<WeatherForecastDto>>, ICachableQuery, IResilientRequest
 {
     /// <inheritdoc />
+    public string CacheKeyPrefix => WeatherCacheKeys.Prefix;
+
+    /// <inheritdoc />
     public string GetCacheKey() => WeatherCacheKeys.ForPage(Pagination.Page, Pagination.PageSize);
 }
 
@@ -17,6 +20,9 @@ public record GetWeatherForecastQuery(PaginationRequest Pagination)
 public record GetWeatherForecastByIdQuery(int Id)
     : IQuery<WeatherForecastDto>, ICachableQuery, IResilientRequest
 {
+    /// <inheritdoc />
+    public string CacheKeyPrefix => WeatherCacheKeys.Prefix;
+
     /// <inheritdoc />
     public string GetCacheKey() => WeatherCacheKeys.ForId(Id);
 }

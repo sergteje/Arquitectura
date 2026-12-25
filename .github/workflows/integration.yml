@@ -111,17 +111,31 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release
+          set -o pipefail
+          # Bind all three reports to this exact set of assembly and PDB bytes. Coverlet must restore them after instrumentation.
+          mkdir -p "$RUNNER_TEMP/coverage-provenance"
+          git rev-parse HEAD > "$RUNNER_TEMP/coverage-provenance/commit.txt"
+          find Arquitectura.Tests/bin/Release/net11.0 -maxdepth 1 -type f \
+            \( -name 'Arquitectura.*.dll' -o -name 'Arquitectura.*.pdb' -o -name 'BuildingBlocks.*.dll' -o -name 'BuildingBlocks.*.pdb' -o -name 'Modules.*.dll' -o -name 'Modules.*.pdb' \) \
+            -print0 | sort -z | xargs -r -0 sha256sum > "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+          test -s "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
       - name: Ordinary coverage
         # Match the ordinary Build job's configuration; live services are for the filtered suites only.
-        run: env -u ASPNETCORE_ENVIRONMENT -u ASPNETCORE_URLS -u ConnectionStrings__DefaultConnection -u Redis__Connection -u Jwt__Key -u RateLimiting__PermitLimit -u RateLimiting__auth__PermitLimit -u RateLimiting__write__PermitLimit -u RateLimiting__export__PermitLimit dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --results-directory "$RUNNER_TEMP/ordinary-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+        run: |
+          env -u ASPNETCORE_ENVIRONMENT -u ASPNETCORE_URLS -u ConnectionStrings__DefaultConnection -u Redis__Connection -u Jwt__Key -u RateLimiting__PermitLimit -u RateLimiting__auth__PermitLimit -u RateLimiting__write__PermitLimit -u RateLimiting__export__PermitLimit dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --results-directory "$RUNNER_TEMP/ordinary-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
       - name: Live SQL and Redis contracts
         env:
           RUN_LIVE_INTEGRATION: "1"
-        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-trait "Category=LiveIntegration" --results-directory "$RUNNER_TEMP/live-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+        run: |
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-trait "Category=LiveIntegration" --results-directory "$RUNNER_TEMP/live-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
       - name: Live auth coverage
         env:
           RUN_AUTH_INTEGRATION: "1"
-        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-coverage-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+        run: |
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-coverage-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
       - name: Module coverage gate and negative regression fixture
         run: |
           set -o pipefail
@@ -152,6 +166,7 @@ jobs:
             ${{ runner.temp }}/live-test-results
             ${{ runner.temp }}/auth-coverage-results
             ${{ runner.temp }}/module-coverage.txt
+            ${{ runner.temp }}/coverage-provenance
             Arquitectura.Client/playwright-report
             Arquitectura.Client/test-results
             ${{ runner.temp }}/api.log

@@ -1,0 +1,56 @@
+name: NuGet lock reproducibility
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - '**/*.csproj'
+      - '**/packages.lock.json'
+      - 'Directory.*.props'
+      - 'global.json'
+      - 'Dockerfile'
+      - '.github/workflows/nuget-lock.yml'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/dependency-security.yml'
+      - '.github/nuget-audit.config'
+  push:
+    branches: [master]
+    paths:
+      - '**/*.csproj'
+      - '**/packages.lock.json'
+      - 'Directory.*.props'
+      - 'global.json'
+      - 'Dockerfile'
+      - '.github/workflows/nuget-lock.yml'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/dependency-security.yml'
+      - '.github/nuget-audit.config'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  locked-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: Locked full solution restore and drift rejection
+        run: |
+          # Work on disposable CI checkout; preserve original central versions even on failure.
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json > "$RUNNER_TEMP/locks.sha256"
+          dotnet restore Arquitectura.Cli.slnf --force -p:CI=true
+          sha256sum -c "$RUNNER_TEMP/locks.sha256"
+          cp Directory.Packages.props "$RUNNER_TEMP/versions.props"
+          trap 'cp "$RUNNER_TEMP/versions.props" Directory.Packages.props' EXIT
+          # Deliberately change a direct dependency range without changing the lock file.
+          sed -i -E 's/(Include="Scalar.AspNetCore" Version=")[^"]+/\1999.0.0/' Directory.Packages.props
+          if dotnet restore Arquitectura.Host/Arquitectura.Host.csproj --force -p:CI=true > "$RUNNER_TEMP/lock-drift.log" 2>&1; then
+            echo "Locked restore accepted version drift"; exit 1
+          fi
+          cat "$RUNNER_TEMP/lock-drift.log"
+          grep -q 'NU1004' "$RUNNER_TEMP/lock-drift.log"
+          sha256sum -c "$RUNNER_TEMP/locks.sha256"

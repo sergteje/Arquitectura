@@ -28,6 +28,20 @@ public class DataTableQueryRequestDto
     /// <summary>Gets or sets the optional ordered group column keys.</summary>
     [JsonConverter(typeof(GroupByJsonConverter))]
     public List<string>? GroupBy { get; init; }
+
+    /// <summary>Exact group key path for a flat detail request. ANDed with ordinary filters.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<DataTableGroupValueDto>? GroupPath { get; init; }
+}
+
+/// <summary>One key value in a grouped row's path, including a distinct JSON null value.</summary>
+public sealed class DataTableGroupValueDto
+{
+    /// <summary>Gets the definition column key.</summary>
+    public string Id { get; init; } = string.Empty;
+
+    /// <summary>Gets the exact grouped scalar value (null is a real group key).</summary>
+    public JsonElement Value { get; init; }
 }
 
 /// <summary>One sort entry of a grid data request.</summary>

@@ -19,8 +19,14 @@ requests; the frontend never adds columns the server did not send.
   and include their descendant group rows; the toolbar lets users add, remove and reorder grouping
   levels, and the table expands or collapses child group rows. Leaf group rows can expand on
   demand to their underlying detail rows, fetched through the same grid data query with the group
-  column values as filters; detail rows are read-only, capped at 500 per group, and not stored in
-  views or exports. Grouped-row aggregates are configured
+  column values as `groupPath` (an array of up to three exact `{ id, value }` keys,
+  with `groupBy: null`). A path is ANDed with search and existing filters without consuming their
+  twenty-rule budget. It permits shared grouping columns regardless of their ordinary filter
+  capabilities, distinguishes null from the empty string, and matches date groups by calendar day.
+  Hidden group columns retain their preferences; the group label and expander appear in the first
+  visible column. Detail rows are read-only, cached separately from regular pages (both are invalidated after
+  mutations), capped at 500 per group, and not stored in views or exports. The table shows a
+  recoverable detail error or an empty-group notice and virtualizes by default at 200 displayed rows. Grouped-row aggregates are configured
   per numeric column through `metadata.aggregate` (`avg`, `sum`, `min` or `max`; the
   `WeatherForecasts.TemperatureC` seed declares `avg`).
 - **Preferences**: `GET|PUT|DELETE /api/datatable/{tableKey}/preferences` store a versioned JSON
@@ -30,7 +36,10 @@ requests; the frontend never adds columns the server did not send.
   table; only the owner can update, delete, set default or toggle sharing.
 - **Export**: `POST /api/datatable/{tableKey}/export` creates an export request through stored
   procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
-  whole filtered set to CSV. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
+  whole filtered set of raw rows to CSV. Grouped summary rows and grouped-page pagination are not
+  supported by export: the UI disables current-page export while grouped and explicitly labels the
+  all-filtered action as ungrouped rows. Status checks retry failures twice and then pause; Retry
+  export status resumes checking the same job without creating a new one. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
   `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the CSV for
   the owner. Writes and reads go through `IExportFileStorage`; the current implementation stores files
   under `DataTable:Export:OutputDirectory` (local filesystem). The `WeatherForecasts` seed enables
@@ -216,6 +225,10 @@ the broadcast channel:
 
 - **Keys**: `datagrid:v1:{userId}:{tableKey}:definition` and
   `datagrid:v1:{userId}:{tableKey}:preferences`; tokens and credentials are never stored.
+- **Session isolation**: the in-memory query client and authenticated grid adapter are bound to an auth
+  session epoch (stable across token rotation). Login/logout replaces the query cache and cancels
+  old requests; late responses and pending retries cannot use a later session. User-specific local
+  preferences remain available when that account signs in again.
 - **Providers**: `createLocalStorageProvider` is the default; `createIndexedDbProvider` is available
   for larger caches; `GridRemotePersistenceProvider` maps preferences and views to the REST adapter.
 - **Cache-first load**: cached definition/preferences apply immediately while the remote definition and
@@ -229,7 +242,9 @@ the broadcast channel:
   while local preferences keep working.
 - **Cross-tab**: `BroadcastChannel` propagates preference changes between tabs without re-broadcasting
   received messages or loops.
-- **Reset**: `grid.resetPreferences()` clears local and remote preferences and emits a reset event.
+- **Reset**: `grid.resetPreferences()` invalidates prior sync generations, waits for an already
+  transmitted preference write to finish, then deletes remote and local preferences. A stale
+  conflict, load or cache response cannot restart a pre-reset write.
 
 ## WeatherList example
 

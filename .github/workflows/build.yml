@@ -29,7 +29,10 @@ jobs:
           # global.json pins 11.0.100 and selects the Microsoft.Testing.Platform runner.
           global-json-file: global.json
           cache: true
-          cache-dependency-path: Directory.Packages.props
+          cache-dependency-path: |
+            Directory.Packages.props
+            Arquitectura.Host/packages.lock.json
+            Arquitectura.AppHost/packages.lock.json
 
       - name: Build (Release)
         run: dotnet build Arquitectura.Cli.slnf -c Release

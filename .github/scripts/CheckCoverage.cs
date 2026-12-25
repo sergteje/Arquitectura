@@ -3,23 +3,24 @@
 using System.Xml.Linq;
 using System.Globalization;
 
-// Initial floors are rounded DOWN from the verified ordinary 51785103356 artifact.
+// Ordinary floors: verified 51785103356 artifact. Combined floors: verified 51805293376
+// artifact 17856413867, after the first real ordinary/SQL/Redis/auth run. Round down measured rates.
 // Live coverage is additive; never average percentages or sum duplicate lines.
-var floors = new Dictionary<string, int>(StringComparer.Ordinal)
+var floors = new Dictionary<string, (int Ordinary, int Combined)>(StringComparer.Ordinal)
 {
-    ["Arquitectura.Host"] = 70,
-    ["BuildingBlocks.Abstractions"] = 94,
-    ["BuildingBlocks.AspNetCore"] = 82,
-    ["BuildingBlocks.Infrastructure"] = 74,
-    ["Modules.Auth"] = 71,
-    ["Modules.Auth.Api"] = 100,
-    ["Modules.Auth.Infrastructure"] = 27,
-    ["Modules.DataTable"] = 96,
-    ["Modules.DataTable.Api"] = 100,
-    ["Modules.DataTable.Infrastructure"] = 69,
-    ["Modules.Weather"] = 57,
-    ["Modules.Weather.Api"] = 100,
-    ["Modules.Weather.Infrastructure"] = 29,
+    ["Arquitectura.Host"] = (70, 76),
+    ["BuildingBlocks.Abstractions"] = (94, 96),
+    ["BuildingBlocks.AspNetCore"] = (82, 82),
+    ["BuildingBlocks.Infrastructure"] = (74, 77),
+    ["Modules.Auth"] = (71, 93),
+    ["Modules.Auth.Api"] = (100, 100),
+    ["Modules.Auth.Infrastructure"] = (27, 79),
+    ["Modules.DataTable"] = (96, 96),
+    ["Modules.DataTable.Api"] = (100, 100),
+    ["Modules.DataTable.Infrastructure"] = (69, 70),
+    ["Modules.Weather"] = (57, 100),
+    ["Modules.Weather.Api"] = (100, 100),
+    ["Modules.Weather.Infrastructure"] = (29, 87),
 };
 
 if (args is ["--self-test"])
@@ -28,12 +29,39 @@ if (args is ["--self-test"])
         new() { [("Module", "a.cs", 1)] = true, [("Module", "a.cs", 2)] = false },
         new() { [("Module", "a.cs", 1)] = true, [("Module", "a.cs", 2)] = true }
     ]);
+    if (SourcePath("/checkout/", "Modules/a.cs") != SourcePath("/checkout/Modules/", "a.cs"))
+        throw new Exception("Coverage from the same source must have one canonical path.");
     if (merged.Count != 2 || merged.Values.Count(hit => hit) != 2)
         throw new Exception("Union must count unique source lines, with hits in either suite.");
-    RequireFloor("negative fixture", merged.Values, 100);
-    try { RequireFloor("negative fixture", new[] { true, false }, 100); }
-    catch (InvalidOperationException) { Console.WriteLine("Negative coverage fixture rejected."); return; }
-    throw new Exception("A coverage regression escaped the gate.");
+    RequireFloor("positive union fixture", merged.Values, 100);
+    var fixture = Directory.CreateTempSubdirectory("coverage-gate-");
+    try
+    {
+        var tests = Path.Combine(fixture.FullName, "fixture.xunit.xml");
+        File.WriteAllText(tests, """
+            <assemblies><assembly passed="1" failed="0" errors="0" not-run="0" skipped="0" /></assemblies>
+            """);
+        File.WriteAllText(Path.Combine(fixture.FullName, "coverage.cobertura.xml"), """
+            <coverage branch-rate="1"><sources><source>/checkout/</source></sources><packages><package name="Module">
+              <classes><class filename="a.cs"><lines><line number="1" hits="1" /><line number="2" hits="0" /></lines></class></classes>
+            </package></packages></coverage>
+            """);
+        var parsed = ReadSuite(fixture.FullName, live: false);
+        var rejected = false;
+        try { RequireFloor("negative XML fixture", parsed.Values, 100); }
+        catch (InvalidOperationException) { rejected = true; }
+        if (!rejected) throw new Exception("A coverage regression escaped the gate.");
+        File.WriteAllText(tests, """
+            <assemblies><assembly passed="1" failed="0" errors="0" not-run="0" skipped="1" /></assemblies>
+            """);
+        rejected = false;
+        try { ReadSuite(fixture.FullName, live: true); }
+        catch (InvalidOperationException) { rejected = true; }
+        if (!rejected) throw new Exception("A skipped live test escaped the gate.");
+        Console.WriteLine("Negative XML regression and skipped-live fixtures rejected.");
+        return;
+    }
+    finally { fixture.Delete(recursive: true); }
 }
 if (args.Length != 3) throw new ArgumentException("Supply ordinary, live and auth report directories.");
 var reports = args.Select((directory, i) => ReadSuite(directory, live: i > 0)).ToArray();
@@ -42,13 +70,17 @@ var combined = Merge(reports);
 // Both ordinary and merged coverage must meet the established floor: live hits cannot hide unit regressions.
 foreach (var (module, floor) in floors)
 {
-    RequireFloor($"ordinary {module}", ordinary.Where(line => line.Key.Module == module).Select(line => line.Value), floor);
-    RequireFloor($"combined {module}", combined.Where(line => line.Key.Module == module).Select(line => line.Value), floor);
+    RequireFloor($"ordinary {module}", ordinary.Where(line => line.Key.Module == module).Select(line => line.Value), floor.Ordinary);
+    RequireFloor($"combined {module}", combined.Where(line => line.Key.Module == module).Select(line => line.Value), floor.Combined);
 }
 RequireFloor("ordinary total", ordinary.Values, 75);
-RequireFloor("combined total", combined.Values, 75);
-if (reports.Skip(1).Any(report => !report.Values.Any(hit => hit)))
-    throw new InvalidOperationException("A live test suite contributed no instrumented coverage.");
+RequireFloor("combined total", combined.Values, 82);
+foreach (var (report, index) in reports.Skip(1).Select((report, index) => (report, index)))
+{
+    var additional = report.Count(line => line.Value && !ordinary.GetValueOrDefault(line.Key));
+    Console.WriteLine($"Live suite {index + 1} additional lines beyond ordinary: {additional}");
+    if (additional == 0) throw new InvalidOperationException("A live suite contributed no unique coverage beyond ordinary tests.");
+}
 
 static Dictionary<(string Module, string File, int Line), bool> ReadSuite(string directory, bool live)
 {
@@ -61,13 +93,15 @@ static Dictionary<(string Module, string File, int Line), bool> ReadSuite(string
     var coverage = XDocument.Load(coverageFile);
     if (!live && decimal.Parse((string?)coverage.Root?.Attribute("branch-rate") ?? "0", CultureInfo.InvariantCulture) < 0.60m)
         throw new InvalidOperationException("Ordinary branch coverage fell below the verified 60% floor.");
+    var sources = coverage.Root?.Element("sources")?.Elements("source").Select(source => source.Value).Distinct().ToArray() ?? [];
+    if (sources.Length != 1) throw new InvalidOperationException($"Ambiguous source roots in {coverageFile}");
     return Merge(coverage.Descendants("package").Select(package =>
     {
         var lines = new Dictionary<(string Module, string File, int Line), bool>();
         var module = (string)package.Attribute("name")!;
         foreach (var @class in package.Descendants("class"))
         {
-            var file = ((string)@class.Attribute("filename")!).Replace('\\', '/');
+            var file = SourcePath(sources[0], (string)@class.Attribute("filename")!);
             // Same workspace, same compiled binaries, same source paths throughout this job.
             foreach (var line in @class.Element("lines")?.Elements("line") ?? [])
             {
@@ -77,6 +111,13 @@ static Dictionary<(string Module, string File, int Line), bool> ReadSuite(string
         }
         return lines;
     }));
+}
+
+static string SourcePath(string root, string filename)
+{
+    var file = filename.Replace('\\', '/');
+    if (file.StartsWith('/') || (file.Length > 1 && file[1] == ':')) return file;
+    return root.Replace('\\', '/').TrimEnd('/') + "/" + file;
 }
 
 static Dictionary<(string Module, string File, int Line), bool> Merge(IEnumerable<Dictionary<(string Module, string File, int Line), bool>> reports)

@@ -1,16 +1,16 @@
 # Stage 1: Build
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0.100@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
 WORKDIR /src
 
 # Copy the whole tree so restore can see every referenced project.
 COPY . .
 
 # Restore and publish the host (the single entry point).
-RUN dotnet restore "Arquitectura.Host/Arquitectura.Host.csproj"
-RUN dotnet publish "Arquitectura.Host/Arquitectura.Host.csproj" -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet restore "Arquitectura.Host/Arquitectura.Host.csproj" -p:CI=true
+RUN dotnet publish "Arquitectura.Host/Arquitectura.Host.csproj" -c Release -o /app/publish /p:UseAppHost=false --no-restore
 
 # Stage 2: Runtime
-FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1@sha256:7307feb1b08419ff3d001b9f0280fbc090f5ec31f8de3caddac5b460e9e284a9 AS final
 WORKDIR /app
 
 # Install curl for health checks

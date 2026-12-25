@@ -12,8 +12,8 @@ status must not change without updating this document and the frontend.
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |
-| PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto` |
-| DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204 |
+| PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto`; 404 when absent |
+| DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204; 404 when absent |
 | GET | `/api/datatable` | bearer | — | 200 `List<DataTableDefinitionSummaryDto>` |
 | GET | `/api/datatable/{tableKey}/definition` | bearer | — | 200 `DataTableDefinitionDto` |
 | GET | `/api/datatable/{tableKey}/preferences` | bearer | — | 200 `DataTablePreferencesResponseDto` |
@@ -34,8 +34,8 @@ status must not change without updating this document and the frontend.
 | POST | `/api/jobs/recurring/{id}/trigger` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
 | GET | `/api/jobs/failed` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | `?from&count` | 200 `{ total, from, count, items }` |
 | GET | `/api/jobs/{jobId}` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ id, jobType, method, createdAt, expireAt, currentState, history }` |
-| POST | `/api/jobs/{jobId}/retry` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
-| DELETE | `/api/jobs/{jobId}` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 204 |
+| POST | `/api/jobs/{jobId}/retry` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }`; 404 missing, 409 state conflict |
+| DELETE | `/api/jobs/{jobId}` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 204; 404 missing, 409 state conflict |
 | GET | `/health` | anonymous, optional API key (`Health:RequireApiKey`) | - | 200 (all environments) |
 | GET | `/alive` | anonymous | — | 200 (all environments) |
 | GET | `/openapi/v1.json` | anonymous | — | 200 OpenAPI document |
@@ -94,7 +94,15 @@ Notes:
   values up to that level, and provider-defined aggregates (`WeatherForecasts` returns average
   `TemperatureC` unless it is a grouped column and groups date columns by calendar day). Pagination
   and `totalCount` refer to top-level groups; each top-level group on the page includes its descendant
-  group rows in depth-first order. Sorting in grouped mode is limited to grouped columns.
+  group rows in depth-first order, with the parent before descendants even for null group keys.
+  Sorting in grouped mode is limited to grouped columns. An optional `groupPath` on a flat data
+  request (`groupBy` absent/null) accepts one to three unique shared definition columns as
+  `{ id, value }` entries for exact drill-down into a grouped row. It is ANDed with search and existing
+  filters, does not consume their twenty-rule budget, distinguishes JSON null from an empty string,
+  and matches date/datetime values by calendar day. It is not a view or export configuration field.
+  Filter scalar strings are limited to 500 UTF-16 code units, IN/NOT IN lists to 100 members, and
+  the combined raw JSON of filter values (flat and nested) to 32,768 characters. Text search and
+  contains/notcontains/startswith/endswith match literal text, including SQL LIKE metacharacters.
 - Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
   document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
   `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries

@@ -11,7 +11,7 @@ import { Background } from '@/components/Background'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { APP_NAME, APP_TAGLINE, API_BASE } from '@/lib/constants'
 import { problemMessage } from '@/lib/problem'
-import { useAuthStore } from '@/stores/authStore'
+import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 
 interface LoginResponse {
   accessToken: string
@@ -45,6 +45,7 @@ export default function Login() {
 
   const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
+    const epoch = useAuthStore.getState().sessionEpoch
     setLoading(true)
     try {
       const response = await fetch(`${API_BASE}/api/auth/login`, {
@@ -53,6 +54,7 @@ export default function Login() {
         body: JSON.stringify({ email, password }),
       })
       const data = await response.json()
+      if (!isCurrentSession(epoch)) return
       if (!response.ok) {
         toast.error(problemMessage(data, 'Login failed'))
         return
@@ -70,7 +72,7 @@ export default function Login() {
       toast.success(`Welcome back, ${result.user.firstName}!`)
       navigate('/')
     } catch {
-      toast.error('An error occurred during login')
+      if (isCurrentSession(epoch)) toast.error('An error occurred during login')
     } finally {
       setLoading(false)
     }
@@ -78,6 +80,7 @@ export default function Login() {
 
   const handleRegister = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
+    const epoch = useAuthStore.getState().sessionEpoch
     setLoading(true)
     try {
       const response = await fetch(`${API_BASE}/api/auth/register`, {
@@ -86,6 +89,7 @@ export default function Login() {
         body: JSON.stringify({ email: registerEmail, password: registerPassword, firstName, lastName }),
       })
       const data = await response.json()
+      if (!isCurrentSession(epoch)) return
       if (!response.ok) {
         toast.error(problemMessage(data, 'Registration failed'))
         return
@@ -103,7 +107,7 @@ export default function Login() {
       toast.success(`Welcome, ${result.user.firstName}!`)
       navigate('/')
     } catch {
-      toast.error('An error occurred during registration')
+      if (isCurrentSession(epoch)) toast.error('An error occurred during registration')
     } finally {
       setLoading(false)
     }

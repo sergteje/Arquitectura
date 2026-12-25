@@ -34,7 +34,7 @@ jobs:
         run: |
           # Audit every project, including tests and the Aspire host, against the official advisory source.
           # Deliberately refresh the audit data, but do not regenerate application lock files.
-          dotnet restore Arquitectura.Cli.slnf --configfile .github/nuget-audit.config --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high -warnaserror:NU1900,NU1903,NU1904,NU1905
+          dotnet restore Arquitectura.Cli.slnf --configfile .github/nuget-audit.config --force --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high -warnaserror:NU1900,NU1903,NU1904,NU1905
   npm:
     runs-on: ubuntu-latest
     defaults:

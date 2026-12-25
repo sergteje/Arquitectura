@@ -11,7 +11,7 @@ import type {
 } from '../types/grid'
 import type { DataTableRestAdapter } from '../adapters/rest/dataTableRestAdapter'
 import { defaultRendererRegistry, type RendererRegistry } from '../renderers'
-import { useGridData, useGridDefinition, useGridPreferences } from '../hooks'
+import { useGridData, useGridDefinition, useGridPreferences, useGridAdapter } from '../hooks'
 import {
   createEngineColumns,
   clearFilters as clearFilterEntries,
@@ -152,7 +152,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     tableKey,
     definition,
     data,
-    adapter,
+    adapter: providedAdapter,
     renderers = defaultRendererRegistry,
     initialQuery,
     initialVisual,
@@ -161,6 +161,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     enabled = true,
   } = options
 
+  const adapter = useGridAdapter({ adapter: providedAdapter })
   const shouldLoadDefinition = Boolean(tableKey) && !definition && enabled
   const definitionQuery = useGridDefinition(tableKey ?? '', {
     adapter,

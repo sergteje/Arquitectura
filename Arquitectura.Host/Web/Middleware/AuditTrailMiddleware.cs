@@ -27,26 +27,13 @@ public sealed class AuditTrailMiddleware(RequestDelegate next, ILogger<AuditTrai
         {
             Timestamp = DateTime.UtcNow,
             Method = context.Request.Method,
-            Path = context.Request.Path,
-            QueryString = context.Request.QueryString.ToString(),
+            // Route templates are application-defined, unlike raw paths (which may contain secrets).
+            Path = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)",
             ClientIp = context.Connection.RemoteIpAddress?.ToString(),
-            UserAgent = context.Request.Headers.UserAgent.ToString()
+            CorrelationId = context.Items.TryGetValue("CorrelationId", out var correlationId)
+                ? correlationId as string
+                : context.TraceIdentifier
         };
-
-        if (context.User.Identity?.IsAuthenticated == true)
-        {
-            auditData.UserId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                               ?? context.User.FindFirstValue("sub");
-            auditData.UserName = context.User.FindFirstValue(ClaimTypes.Name)
-                                 ?? context.User.FindFirstValue("email");
-            auditData.AuthenticationType = context.User.FindFirstValue("AuthenticationType");
-        }
-
-        if (context.Items.ContainsKey(ApiKeyMiddleware.MachineCredentialVerified))
-        {
-            auditData.UserId = "machine";
-            auditData.AuthenticationType = "ApiKey";
-        }
 
         try
         {
@@ -55,6 +42,21 @@ public sealed class AuditTrailMiddleware(RequestDelegate next, ILogger<AuditTrai
         finally
         {
             stopwatch.Stop();
+            // Authentication and machine-key verification occur inside this middleware.
+            // Rejected credentials are not copied from the request into the audit record.
+            if (context.User.Identity?.IsAuthenticated == true)
+            {
+                auditData.UserId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                                   ?? context.User.FindFirstValue("sub");
+                auditData.AuthenticationType = context.User.Identity.AuthenticationType;
+            }
+
+            if (context.Items.ContainsKey(ApiKeyMiddleware.MachineCredentialVerified))
+            {
+                auditData.UserId = "machine";
+                auditData.AuthenticationType = "ApiKey";
+            }
+
             auditData.StatusCode = context.Response.StatusCode;
             auditData.DurationMs = stopwatch.ElapsedMilliseconds;
             LogAudit(auditData);
@@ -72,13 +74,14 @@ public sealed class AuditTrailMiddleware(RequestDelegate next, ILogger<AuditTrai
 
         logger.Log(
             logLevel,
-            "AUDIT: {Method} {Path} -> {StatusCode} ({DurationMs}ms) | User: {UserId} | IP: {ClientIp}",
+            "AUDIT: {Method} {Path} -> {StatusCode} ({DurationMs}ms) | User: {UserId} | IP: {ClientIp} | Correlation: {CorrelationId}",
             audit.Method,
             audit.Path,
             audit.StatusCode,
             audit.DurationMs,
             audit.UserId ?? "anonymous",
-            audit.ClientIp);
+            audit.ClientIp,
+            audit.CorrelationId);
     }
 
     private static bool ShouldSkipAudit(PathString path) =>
@@ -100,17 +103,11 @@ public sealed class AuditData
     /// <summary>Gets or sets the HTTP method.</summary>
     public string Method { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the request path.</summary>
+    /// <summary>Gets or sets the application-defined route template.</summary>
     public string Path { get; set; } = string.Empty;
-
-    /// <summary>Gets or sets the raw query string.</summary>
-    public string? QueryString { get; set; }
 
     /// <summary>Gets or sets the user identifier.</summary>
     public string? UserId { get; set; }
-
-    /// <summary>Gets or sets the user name.</summary>
-    public string? UserName { get; set; }
 
     /// <summary>Gets or sets the authentication scheme.</summary>
     public string? AuthenticationType { get; set; }
@@ -118,8 +115,8 @@ public sealed class AuditData
     /// <summary>Gets or sets the client IP address.</summary>
     public string? ClientIp { get; set; }
 
-    /// <summary>Gets or sets the user agent.</summary>
-    public string? UserAgent { get; set; }
+    /// <summary>Gets or sets the request correlation identifier.</summary>
+    public string? CorrelationId { get; set; }
 
     /// <summary>Gets or sets the response status code.</summary>
     public int StatusCode { get; set; }

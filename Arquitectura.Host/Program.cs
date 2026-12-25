@@ -260,14 +260,15 @@ if (hangfireEnabled && app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 app.UseSecurityHeaders();
-app.UseApiKey();
+// Observe gate rejections as well as requests that reach an endpoint. Body diagnostics
+// remain inside the security gates and are separate from audit logging.
+app.UseCorrelationId();
+app.UseAuditTrail();
 
+app.UseApiKey();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
-
-app.UseCorrelationId();
-app.UseAuditTrail();
 app.UseRequestResponseLogging();
 app.UseExceptionHandler();
 

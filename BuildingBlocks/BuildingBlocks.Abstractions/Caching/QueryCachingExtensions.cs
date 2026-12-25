@@ -10,7 +10,9 @@ namespace BuildingBlocks.Abstractions.Caching;
 /// <remarks>
 /// Caching is explicit rather than a pipeline behavior because <see cref="Result{T}"/> is a readonly
 /// struct without public setters and therefore does not round-trip through a serializer. Only the
-/// successful payload is cached, which is also the only part worth caching.
+/// successful payload is cached, which is also the only part worth caching. Generation rotation is
+/// best-effort: if Redis is unavailable during a successful write, existing entries can remain stale
+/// until their original TTL expires. The committed database write is not reported as failed.
 /// </remarks>
 public static class QueryCachingExtensions
 {
@@ -35,7 +37,15 @@ public static class QueryCachingExtensions
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(factory);
 
-        var cacheKey = query.GetCacheKey();
+        // Capture the namespace before loading data. A concurrent write can rotate it,
+        // but the late reader can only populate its original, now unreachable generation.
+        var generation = await cache.GetGenerationAsync(query.CacheKeyPrefix, cancellationToken);
+        if (generation is null)
+        {
+            return await factory(cancellationToken);
+        }
+
+        var cacheKey = $"query:v2:{query.CacheKeyPrefix}:{generation}:{query.GetCacheKey()}";
 
         var cached = await cache.GetAsync<T>(cacheKey, cancellationToken);
         if (cached is not null)

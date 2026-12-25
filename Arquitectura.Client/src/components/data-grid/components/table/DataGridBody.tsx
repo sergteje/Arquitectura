@@ -31,23 +31,28 @@ export function DataGridBody({
     count: rows.length,
     getScrollElement: () => scrollRef?.current ?? null,
     estimateSize: () => rowHeight,
+    getItemKey: (index) => rows[index]?.id ?? index,
     overscan: 4,
     enabled: virtualize && Boolean(scrollRef),
     initialRect: { width: 800, height: 400 },
   })
 
   const virtualItems = virtualize && scrollRef ? virtualizer.getVirtualItems() : []
-  if (virtualize && virtualItems.length > 0) {
+  if (virtualize && scrollRef) {
+    // A hidden or not-yet-measured viewport must never fall back to the full result.
+    const indexes = virtualItems.length > 0
+      ? virtualItems.map((item) => item.index)
+      : rows.slice(0, 12).map((_, index) => index)
     const first = virtualItems[0]
     const last = virtualItems[virtualItems.length - 1]
     const paddingTop = first?.start ?? 0
-    const paddingBottom = Math.max(0, virtualizer.getTotalSize() - (last?.end ?? 0))
+    const paddingBottom = Math.max(0, virtualizer.getTotalSize() - (last?.end ?? indexes.length * rowHeight))
 
     return (
       <TableBody className={className}>
         <tr aria-hidden="true" style={{ height: `${paddingTop}px` }} />
-        {virtualItems.map((item) => {
-          const row = rows[item.index]
+        {indexes.map((index) => {
+          const row = rows[index]
           if (!row) {
             return null
           }
@@ -55,6 +60,8 @@ export function DataGridBody({
             <DataGridRow
               key={row.id}
               rowId={row.id}
+              virtualIndex={index}
+              measureElement={virtualizer.measureElement}
               showSelection={showSelection}
               rowActions={rowActions}
               actionsLabel={actionsLabel}

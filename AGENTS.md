@@ -54,8 +54,14 @@ cd Arquitectura.Client; npm run test:e2e   # needs SQL Server and the API matchi
 
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
 project on every push and pull request to `master`, plus a `frontend` job on Node 26 that runs
-`npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. The SQL
-project is built with Windows SSDT and deployed to isolated SQL Server in the Integration, Deployment smoke, Auth lifecycle and Grid benchmark workflows; live Redis, Playwright, test/coverage artifacts, high-cardinality SQL query benchmarks and critical-fixable image vulnerability gates are part of CI. See `docs/ci-integration.md`.
+`npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. Integration,
+Deployment smoke, Auth lifecycle and Grid benchmark also run on exact `master` pushes and PRs. The SQL
+project is built with Windows SSDT and deployed only to disposable SQL Server in CI; live Redis,
+Playwright, provenance-bound ordinary/live module coverage gates, high-cardinality SQL benchmarks and
+fixable high/critical image vulnerability gates are part of CI. Dependency Security audits the full
+NuGet/npm graphs and PR dependencies; image scans also run weekly. The temporary, exact upstream
+Caddy binary advisory exceptions and their expiry are documented in `docs/ci-integration.md`.
+No workflow deploys a real environment. See `docs/ci-integration.md`.
 
 ### Docker
 ```powershell
@@ -72,6 +78,9 @@ docker compose up -d --build   # configure .env and build DACPAC first (see DEPL
 - `Directory.Packages.props` enables **Central Package Management**. Never add a `Version` to a
   `PackageReference`; update the version in the central file instead.
 - `global.json` pins SDK `11.0.100` and enables the `Microsoft.Testing.Platform` runner (xunit v3 4.x).
+- Host and AppHost executable dependency graphs have committed `packages.lock.json` files; CI and the
+  Host container restore in locked mode. On intentional dependency changes, regenerate and review the
+  lockfiles using `docs/nuget-locks.md`. Do not bypass locked mode in ordinary CI.
 - `Arquitectura.slnx` groups projects into solution folders (`Backend/Host`, `Backend/BuildingBlocks`,
   `Backend/Modules/*`, `Backend/Tests`, `Infrastructure`, `Frontend`). This is Visual Studio
   organization only; it does not move DLLs or change deployment.
