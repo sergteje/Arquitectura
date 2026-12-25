@@ -22,22 +22,98 @@ public sealed class ProjectReferenceBoundaryTests
         }
     }
 
-    internal static string[] GetProjectFiles()
+    private static string RepositoryRoot()
     {
         DirectoryInfo? root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Arquitectura.slnx")))
             root = root.Parent;
         Assert.NotNull(root);
+        return root!.FullName;
+    }
 
+    internal static string[] GetProjectFiles()
+    {
+        var root = RepositoryRoot();
         return new[] { "Modules", "BuildingBlocks" }
-            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root!.FullName, folder), "*.csproj", SearchOption.AllDirectories))
-            .Append(Path.Combine(root!.FullName, "Arquitectura.Host", "Arquitectura.Host.csproj"))
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.csproj", SearchOption.AllDirectories))
+            .Append(Path.Combine(root, "Arquitectura.Host", "Arquitectura.Host.csproj"))
+            .Append(Path.Combine(root, "Arquitectura.ServiceDefaults", "Arquitectura.ServiceDefaults.csproj"))
+            .Append(Path.Combine(root, "Arquitectura.AppHost", "Arquitectura.AppHost.csproj"))
             .ToArray();
+    }
+
+    private static readonly string[] AbstractionsPackages =
+    [
+        "ResulTus", "ResulTus.Mediator", "ResulTus.Validation",
+        "ResulTus.SourceGenerators", "ResulTus.Analyzers"
+    ];
+
+    [Fact]
+    public void AbstractionsUsesOnlyCoreResulTusDependencies()
+    {
+        var root = RepositoryRoot();
+        var project = Assert.Single(GetProjectFiles(), file =>
+            Path.GetFileNameWithoutExtension(file) == "BuildingBlocks.Abstractions");
+        var files = new List<string> { project };
+
+        // Include shared declarations in the project's ancestors, not just its csproj.
+        for (DirectoryInfo? directory = new(Path.GetDirectoryName(project)!);
+             directory is not null; directory = directory.Parent)
+        {
+            foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets" })
+            {
+                var file = Path.Combine(directory.FullName, name);
+                if (File.Exists(file))
+                    files.Add(file);
+            }
+
+            if (directory.FullName == root)
+                break;
+        }
+
+        foreach (var file in files)
+        {
+            var forbidden = ForbiddenAbstractionsDependencies(XDocument.Load(file)).ToArray();
+            Assert.True(forbidden.Length == 0,
+                $"BuildingBlocks.Abstractions must not depend on {string.Join(", ", forbidden)} in {Path.GetRelativePath(root, file)}");
+        }
+    }
+
+    private static IEnumerable<string> ForbiddenAbstractionsDependencies(XDocument project)
+    {
+        foreach (var item in project.Descendants().Where(element =>
+            element.Name.LocalName is "PackageReference" or "FrameworkReference"))
+        {
+            if ((string?)item.Attribute("Include") is not { } include)
+                continue;
+
+            if (item.Name.LocalName == "FrameworkReference"
+                || !AbstractionsPackages.Contains(include, StringComparer.OrdinalIgnoreCase))
+                yield return $"{item.Name.LocalName} '{include}'";
+        }
+    }
+
+    [Theory]
+    [InlineData("PackageReference", "ResulTus", true)]
+    [InlineData("PackageReference", "ResulTus.Mediator", true)]
+    [InlineData("PackageReference", "ResulTus.Validation", true)]
+    [InlineData("PackageReference", "ResulTus.SourceGenerators", true)]
+    [InlineData("PackageReference", "resultus.analyzers", true)]
+    [InlineData("PackageReference", "Dapper", false)]
+    [InlineData("PackageReference", "StackExchange.Redis", false)]
+    [InlineData("PackageReference", "ResulTus.AspNetCore", false)]
+    [InlineData("FrameworkReference", "Microsoft.AspNetCore.App", false)]
+    public void AbstractionsDependencyRuleDetectsForbiddenReferences(string elementName, string name, bool allowed)
+    {
+        var fixture = new XDocument(new XElement("Project",
+            new XElement("ItemGroup", new XElement(elementName, new XAttribute("Include", name)))));
+        Assert.Equal(allowed, !ForbiddenAbstractionsDependencies(fixture).Any());
     }
 
     private static bool IsKnownProject(string name)
     {
-        if (name is "Arquitectura.Host" or "BuildingBlocks.Abstractions" or "BuildingBlocks.Infrastructure" or "BuildingBlocks.AspNetCore")
+        if (name is "Arquitectura.Host" or "Arquitectura.ServiceDefaults" or "Arquitectura.AppHost"
+            or "BuildingBlocks.Abstractions" or "BuildingBlocks.Infrastructure" or "BuildingBlocks.AspNetCore")
             return true;
         var parts = name.Split('.');
         return parts[0] == "Modules" && (parts.Length == 2
@@ -46,9 +122,11 @@ public sealed class ProjectReferenceBoundaryTests
 
     internal static bool IsAllowedReference(string source, string target)
     {
+        if (source == "Arquitectura.AppHost")
+            return target == "Arquitectura.Host";
         if (source == "Arquitectura.Host")
-            return target != source && (IsKnownProject(target) || target == "Arquitectura.ServiceDefaults");
-        if (source == "BuildingBlocks.Abstractions")
+            return target != source && target != "Arquitectura.AppHost" && IsKnownProject(target);
+        if (source is "BuildingBlocks.Abstractions" or "Arquitectura.ServiceDefaults")
             return false;
         if (source is "BuildingBlocks.Infrastructure" or "BuildingBlocks.AspNetCore")
             return target == "BuildingBlocks.Abstractions";
@@ -85,6 +163,13 @@ public sealed class ProjectReferenceBoundaryTests
     [InlineData("Arquitectura.Host", "Modules.Future.Infrastructure", true)]
     [InlineData("Arquitectura.Host", "Arquitectura.ServiceDefaults", true)]
     [InlineData("Arquitectura.Host", "Arquitectura.Legacy", false)]
+    [InlineData("Arquitectura.Host", "Arquitectura.AppHost", false)]
+    [InlineData("Arquitectura.AppHost", "Arquitectura.Host", true)]
+    [InlineData("Arquitectura.AppHost", "Modules.Auth", false)]
+    [InlineData("Arquitectura.AppHost", "BuildingBlocks.Abstractions", false)]
+    [InlineData("Arquitectura.ServiceDefaults", "Modules.Auth", false)]
+    [InlineData("Arquitectura.ServiceDefaults", "BuildingBlocks.Infrastructure", false)]
+    [InlineData("Arquitectura.ServiceDefaults", "Arquitectura.Host", false)]
     public void ReferencePolicyRejectsForbiddenDependencies(string source, string target, bool allowed)
     {
         Assert.Equal(allowed, IsAllowedReference(source, target));
