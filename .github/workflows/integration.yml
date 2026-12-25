@@ -17,6 +17,16 @@ jobs:
           name: database
           path: Arquitectura.Database/bin/Release/*.dacpac
           if-no-files-found: error
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: .ci-base
+      - run: msbuild .ci-base/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-baseline
+          path: .ci-base/Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
   integration:
     needs: database
     runs-on: ubuntu-latest
@@ -56,10 +66,21 @@ jobs:
         with:
           name: database
           path: dacpac
-      - name: Deploy database
+      - uses: actions/download-artifact@v4
+        with:
+          name: database-baseline
+          path: dacpac-baseline
+      - name: Deploy database and validate upgrade preserves existing data
         run: |
-          dotnet tool install --global microsoft.sqlpackage
-          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac-baseline/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
+            -Q "INSERT dbo.WeatherForecasts ([Date], TemperatureC, Summary) VALUES ('20260101', 42, N'CI upgrade sentinel')"
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
+          docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
+            -Q "IF NOT EXISTS (SELECT 1 FROM dbo.WeatherForecasts WHERE Summary = N'CI upgrade sentinel' AND TemperatureC = 42) THROW 51000, 'Upgrade lost existing data', 1; DELETE dbo.WeatherForecasts WHERE Summary = N'CI upgrade sentinel'"
       - name: Seed DataTable metadata
         env:
           CI_SQL_PASSWORD: CiOnly!Password42
@@ -111,9 +132,11 @@ jobs:
             -v "$RUNNER_TEMP/container-scan:/reports" \
             aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
             --format json --output /reports/trivy.json --exit-code 0
+          # Keep the complete report; fail when a critical vulnerability has an available fix.
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/container-scan/trivy.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: container-vulnerability-scan
           path: ${{ runner.temp }}/container-scan
-          if-no-files-found: warn
+          if-no-files-found: error
