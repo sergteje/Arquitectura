@@ -45,7 +45,7 @@ async function pause(page: Page, milliseconds = 1600) {
 test('DataGrid real demonstration', async ({ page, request }, info) => {
   test.setTimeout(240000)
   const api = process.env.VITE_API_URL ?? 'http://localhost:8080'
-  const prefix = info.retry ? `Demo reintento ${info.retry}` : 'Demo'
+  const prefix = `Demo ${randomUUID().slice(0, 6)}`
   const email = `datagrid-demo-${randomUUID()}@example.invalid`
   const password = `Demo-${randomUUID()}!aA9`
   const viewName = 'Vista soleada'
@@ -207,7 +207,14 @@ test('DataGrid real demonstration', async ({ page, request }, info) => {
   await page.getByRole('button', { name: `Collapse group ${sunny}` }).click()
   await expect(detailRows).toHaveCount(0)
   await page.getByRole('button', { name: 'Add grouping level' }).click()
+  const dateGrouping = page.waitForResponse(response => {
+    if (!response.url().endsWith('/api/datatable/WeatherForecasts/data') || response.request().method() !== 'POST' || !response.ok()) return false
+    const query = response.request().postDataJSON()
+    return JSON.stringify(query.groupBy) === JSON.stringify(['Summary', 'Date'])
+  })
   await page.getByLabel('Group by level 2').selectOption('Date')
+  const groupedData = await (await dateGrouping).json() as { items: unknown[] }
+  expect(groupedData.items).toHaveLength(15)
   await expect(groupRows).toHaveCount(15, { timeout: 15000 })
   await pause(page, 2000)
   await page.getByRole('button', { name: `Collapse group ${sunny}` }).click()
@@ -271,6 +278,16 @@ test('DataGrid real demonstration', async ({ page, request }, info) => {
   await pause(page, 1600)
 
   await chapter(page, '09 · Preferencias persistidas al volver a iniciar sesión')
+  // Applying a view is a transient layout override, not a preference edit. Explicitly
+  // edit the density and wait for the real server write before testing persistence.
+  await page.getByLabel('Density').selectOption('spacious')
+  const savedPreference = page.waitForResponse(response => {
+    if (!response.url().endsWith('/api/datatable/WeatherForecasts/preferences') || response.request().method() !== 'PUT' || !response.ok()) return false
+    return response.request().postDataJSON()?.preferences?.density === 'compact'
+  }, { timeout: 15000 })
+  await page.getByLabel('Density').selectOption('compact')
+  expect((await savedPreference).ok()).toBe(true)
+  await pause(page)
   // Credentials are memory-only; the test account and password are disposable.
   await page.reload()
   await expect(page).toHaveURL(/\/login$/)
