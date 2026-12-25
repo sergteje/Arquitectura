@@ -18,7 +18,7 @@ public record PaginationRequest
     /// <summary>
     /// Gets how many rows to skip.
     /// </summary>
-    public int Skip => (Page - 1) * PageSize;
+    public long Skip => ((long)Page - 1) * PageSize;
 }
 
 /// <summary>

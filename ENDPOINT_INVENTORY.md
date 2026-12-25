@@ -12,8 +12,8 @@ status must not change without updating this document and the frontend.
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |
-| PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto` |
-| DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204 |
+| PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto`; 404 when absent |
+| DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204; 404 when absent |
 | GET | `/api/datatable` | bearer | — | 200 `List<DataTableDefinitionSummaryDto>` |
 | GET | `/api/datatable/{tableKey}/definition` | bearer | — | 200 `DataTableDefinitionDto` |
 | GET | `/api/datatable/{tableKey}/preferences` | bearer | — | 200 `DataTablePreferencesResponseDto` |
