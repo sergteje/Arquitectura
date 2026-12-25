@@ -1252,6 +1252,50 @@ public class DataTableExportTests
     }
 
     [Fact]
+    public async Task ExportJob_RestartAfterPublicationCompletesWithoutRereadingProvider()
+    {
+        var requestId = Guid.NewGuid();
+        var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));
+        var name = $"WeatherForecasts-{requestId:N}.csv";
+        var path = Path.Combine(directory, name);
+        var storage = LocalStorage(directory);
+        var repository = new Mock<IDataTableRepository>();
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Processing")));
+        repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        repository.Setup(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), "Completed", path, name, null,
+            It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
+        var provider = new Mock<IGridDataProvider>();
+        var registry = new Mock<IGridDataProviderRegistry>();
+        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+        var job = new DataTableExportJob(repository.Object, registry.Object, storage, new RecordingLogger<DataTableExportJob>());
+        try
+        {
+            var writer = (await storage.OpenWriteAsync(name, Token)).ShouldSucceed();
+            await using (writer)
+            {
+                await writer.Content.WriteAsync("already published"u8.ToArray(), Token);
+                (await writer.CompleteAsync(Token)).ShouldSucceed();
+            }
+
+            await job.ExecuteAsync(requestId, 7, Token);
+
+            provider.VerifyNoOtherCalls();
+            repository.Verify(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), "Completed", path, name, null,
+                It.IsAny<CancellationToken>()), Times.Once);
+            Directory.GetFiles(directory).Should().Equal(path);
+            (await File.ReadAllTextAsync(path, Token)).Should().Be("already published");
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExportFileStorage_DuplicatePublicationAndExpiryAreSafe()
     {
         var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));

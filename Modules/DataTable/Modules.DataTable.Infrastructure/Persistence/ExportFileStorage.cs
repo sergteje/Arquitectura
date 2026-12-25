@@ -16,6 +16,19 @@ public sealed class ExportFileStorage(
     ILogger<ExportFileStorage> logger) : IExportFileStorage
 {
     /// <inheritdoc />
+    public string? FindPublished(string fileName)
+    {
+        var path = Path.Combine(Path.GetFullPath(ResolveOutputDirectory()), SanitizeFileName(fileName, "export.csv"));
+        if (!File.Exists(path))
+            return null;
+
+        // A previous attempt may have completed atomic publication before its state write
+        // was acknowledged. Recover its file without querying mutable source data again.
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        return path;
+    }
+
+    /// <inheritdoc />
     public Task<Result<IExportFileWriter>> OpenWriteAsync(
         string fileName,
         CancellationToken cancellationToken = default)

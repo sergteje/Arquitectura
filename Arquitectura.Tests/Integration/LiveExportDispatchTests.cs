@@ -108,4 +108,45 @@ public sealed class LiveExportDispatchTests
             await cleanup.ExecuteNonQueryAsync(CancellationToken.None);
         }
     }
+
+    [Fact(Skip = "Requires the isolated live integration service.", SkipUnless = nameof(LiveServicesEnabled))]
+    [Trait("Category", "LiveIntegration")]
+    public async Task ConcurrentCreatesCannotExceedActiveUserQuota()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        var token = TestContext.Current.CancellationToken;
+        var userId = Random.Shared.Next(1_000_000, int.MaxValue);
+        var requests = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
+
+        async Task<string?> Create(Guid request)
+        {
+            await using var connection = new SqlConnection(connectionString);
+            await connection.OpenAsync(token);
+            await using var command = connection.CreateCommand();
+            command.CommandType = CommandType.StoredProcedure;
+            command.CommandText = "dbo.sp_CreateExportRequest";
+            command.Parameters.AddWithValue("@RequestId", request);
+            command.Parameters.AddWithValue("@UserId", userId);
+            command.Parameters.AddWithValue("@TableKey", "WeatherForecasts");
+            return (string?)await command.ExecuteScalarAsync(token);
+        }
+
+        try
+        {
+            var results = await Task.WhenAll(requests.Select(Create));
+            Assert.Equal(3, results.Count(outcome => outcome == "CREATED"));
+            Assert.Equal(3, results.Count(outcome => outcome == "QUOTA"));
+        }
+        finally
+        {
+            await using var connection = new SqlConnection(connectionString);
+            await connection.OpenAsync(CancellationToken.None);
+            await using var cleanup = connection.CreateCommand();
+            cleanup.CommandText = "DELETE FROM dbo.ExportRequests WHERE UserId = @UserId";
+            cleanup.Parameters.AddWithValue("@UserId", userId);
+            await cleanup.ExecuteNonQueryAsync(CancellationToken.None);
+        }
+    }
+
 }

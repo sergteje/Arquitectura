@@ -12,6 +12,11 @@ BEGIN
     WHERE (Status = 'Pending' OR (Status = 'Processing' AND (LeaseUntil IS NULL OR LeaseUntil <= @Now)))
       AND (Attempts >= 3 OR CreatedAt <= DATEADD(DAY, -1, @Now));
 
+    -- Keep terminal status available for a bounded diagnostic window. File retention is
+    -- independently enforced by the recovery service.
+    DELETE TOP (100) FROM dbo.ExportRequests
+    WHERE Status IN ('Completed', 'Failed') AND CompletedAt <= DATEADD(DAY, -7, @Now);
+
     ;WITH Due AS
     (
         SELECT TOP (20) RequestId, UserId, DispatchAfter

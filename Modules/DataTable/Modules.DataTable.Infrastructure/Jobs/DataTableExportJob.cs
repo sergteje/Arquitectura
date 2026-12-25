@@ -184,6 +184,10 @@ public sealed class DataTableExportJob(
         }
 
         var fileName = $"{safeKey}-{record.RequestId:N}.csv";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (fileStorage.FindPublished(fileName) is { } publishedPath)
+            return Result<ExportFile>.Success(new ExportFile(publishedPath, fileName));
+
         var openResult = await fileStorage.OpenWriteAsync(fileName, cancellationToken);
         if (!openResult.TryGetValue(out var fileWriter) || fileWriter is null)
         {

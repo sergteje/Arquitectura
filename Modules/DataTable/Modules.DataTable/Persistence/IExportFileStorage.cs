@@ -6,6 +6,9 @@ namespace Modules.DataTable.Persistence;
 /// <summary>Stores and opens exported files independently of the backing storage.</summary>
 public interface IExportFileStorage
 {
+    /// <summary>Returns the immutable file reference previously published for this request, if any.</summary>
+    string? FindPublished(string fileName);
+
     /// <summary>Opens a new export target for writing.</summary>
     /// <param name="fileName">The requested download file name for the export.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
