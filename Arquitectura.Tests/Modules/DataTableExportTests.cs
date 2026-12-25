@@ -783,7 +783,7 @@ public class DataTableExportTests
                             {
                                 ["Id"] = 2,
                                 ["Date"] = DBNull.Value,
-                                ["Summary"] = "plain"
+                                ["Summary"] = "=1+1"
                             }
                         ],
                         2,
@@ -812,7 +812,7 @@ public class DataTableExportTests
             lines.Should().Equal(
                 "ID,Fecha,Resumen",
                 "1,2026-12-20T00:00:00.0000000Z,\"Warm, \"\"hot\"\"\"",
-                "2,,plain");
+                "2,,'=1+1");
         }
         finally
         {
