@@ -1,18 +1,23 @@
 name: Grid benchmark
 on:
+  push:
+    branches: [master]
   pull_request:
     branches: [master]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   database:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
       - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: grid-benchmark-dacpac
           path: Arquitectura.Database/bin/Release/*.dacpac
@@ -41,11 +46,11 @@ jobs:
       RUN_GRID_BENCHMARK: "1"
       GRID_BENCHMARK_ROWS: ${{ matrix.rows }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: grid-benchmark-dacpac
           path: dacpac
@@ -59,7 +64,7 @@ jobs:
       - name: Capture actual SQL plans, IO and elapsed time
         run: |
           docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -y 0 < Arquitectura.Database/Benchmarks/Measure.sql > "$RUNNER_TEMP/grid-benchmark.log" 2>&1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: grid-benchmark-results-${{ matrix.rows }}

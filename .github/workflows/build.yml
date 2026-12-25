@@ -22,14 +22,17 @@ jobs:
   build-and-test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           # global.json pins 11.0.100 and selects the Microsoft.Testing.Platform runner.
           global-json-file: global.json
           cache: true
-          cache-dependency-path: Directory.Packages.props
+          cache-dependency-path: |
+            Directory.Packages.props
+            Arquitectura.Host/packages.lock.json
+            Arquitectura.AppHost/packages.lock.json
 
       - name: Build (Release)
         run: dotnet build Arquitectura.Cli.slnf -c Release
@@ -44,7 +47,7 @@ jobs:
           if (!(Get-ChildItem $results -Recurse -Filter "*.xunit.xml")) { throw "xUnit report missing" }
           if (!(Get-ChildItem $results -Recurse -Filter "*cobertura*.xml")) { throw "Coverage report missing" }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: backend-test-results
@@ -56,9 +59,9 @@ jobs:
       run:
         working-directory: Arquitectura.Client
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
           cache: npm
@@ -73,7 +76,7 @@ jobs:
       - name: Test
         run: npm run test:run -- --reporter=default --reporter=junit --outputFile=junit.xml
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: frontend-test-results

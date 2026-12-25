@@ -1,18 +1,25 @@
 name: Deployment smoke
 on:
+  push:
+    branches: [master]
   pull_request:
     branches: [master]
+  schedule:
+    - cron: '35 5 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   database:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
       - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: deployment-dacpac
           path: Arquitectura.Database/bin/Release/*.dacpac
@@ -22,8 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: deployment-dacpac
           path: .db-artifacts
@@ -62,7 +69,7 @@ jobs:
       - name: Development logs
         if: always()
         run: docker compose logs --no-color | tee "$RUNNER_TEMP/compose.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: deployment-compose-logs
@@ -79,7 +86,7 @@ jobs:
       PROD_JWT_KEY_FILE: ./.deployment-secrets/jwt
       PROD_API_KEY_FILE: ./.deployment-secrets/machine
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Validate production config and build both images
         run: |
           mkdir -p .deployment-secrets
@@ -95,8 +102,11 @@ jobs:
             -v "$RUNNER_TEMP/frontend-scan:/reports" \
             aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
             --format json --output /reports/trivy.json --exit-code 0
-          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/frontend-scan/trivy.json"
-      - uses: actions/upload-artifact@v4
+          # Exact, expiring Caddy binary exceptions only; every critical finding remains blocking.
+          jq --arg today "$(date -u +%F)" --argjson exceptions "$(cat .github/trivy-frontend-exceptions.json)" -f .github/scripts/BlockingImageFindings.jq "$RUNNER_TEMP/frontend-scan/trivy.json" > "$RUNNER_TEMP/frontend-scan/blocking.json"
+          cat "$RUNNER_TEMP/frontend-scan/blocking.json"
+          jq -e 'length == 0' "$RUNNER_TEMP/frontend-scan/blocking.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: frontend-container-vulnerability-scan
