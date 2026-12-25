@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Mediator;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Persistence;
+using Modules.DataTable.Providers;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -19,7 +20,8 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
     {
         var result = await repository.GetExportRequestAsync(request.UserId, request.RequestId, cancellationToken);
 
-        return result.Map(record =>
+        return result.Ensure(record => GridAccessPolicy.IsSharedTable(record.TableKey),
+            DataTableErrors.ExportNotFound()).Map(record =>
         {
             var ready = record.Status == "Completed"
                 && !string.IsNullOrWhiteSpace(record.FilePath)
@@ -55,6 +57,10 @@ public sealed class GetDataTableExportDownloadQueryHandler(
         var result = await repository.GetExportRequestAsync(
                 request.UserId,
                 request.RequestId,
+                cancellationToken)
+            .EnsureAsync(
+                (record, _) => ValueTask.FromResult(GridAccessPolicy.IsSharedTable(record.TableKey)),
+                DataTableErrors.ExportNotFound(),
                 cancellationToken)
             .EnsureAsync(
                 (record, _) => ValueTask.FromResult(record.Status == "Completed"),

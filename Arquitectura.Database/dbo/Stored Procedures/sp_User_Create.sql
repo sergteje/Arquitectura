@@ -1,15 +1,24 @@
--- sp_User_Create: Create a new user
-CREATE PROCEDURE sp_User_Create
+CREATE PROCEDURE dbo.sp_User_Create
     @Email NVARCHAR(255),
     @PasswordHash NVARCHAR(500),
     @FirstName NVARCHAR(100),
     @LastName NVARCHAR(100),
     @PhoneNumber NVARCHAR(50),
-    @CreatedBy NVARCHAR(100)
+    @CreatedBy NVARCHAR(100),
+    @SessionId UNIQUEIDENTIFIER = NULL,
+    @RefreshTokenHash NVARCHAR(71) = NULL,
+    @ExpiresAt DATETIME2 = NULL
 AS
 BEGIN
-    INSERT INTO Users (Email, PasswordHash, FirstName, LastName, PhoneNumber, CreatedBy)
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT dbo.Users(Email, PasswordHash, FirstName, LastName, PhoneNumber, CreatedBy)
     VALUES (@Email, @PasswordHash, @FirstName, @LastName, @PhoneNumber, @CreatedBy);
-
-    SELECT SCOPE_IDENTITY();
+    DECLARE @UserId INT = CONVERT(INT, SCOPE_IDENTITY());
+    IF @SessionId IS NOT NULL
+        INSERT dbo.UserSessions(SessionId, UserId, RefreshTokenHash, ExpiresAt)
+        VALUES (@SessionId, @UserId, @RefreshTokenHash, @ExpiresAt);
+    COMMIT TRANSACTION;
+    SELECT @UserId;
 END

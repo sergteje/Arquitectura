@@ -9,7 +9,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { useTheme } from '@/lib/theme'
 import { Background } from '@/components/Background'
 import { Header } from '@/components/Header'
-import { useAuthStore } from '@/stores/authStore'
+import { revokeSession, useAuthStore } from '@/stores/authStore'
 
 // Protected route wrapper - uses Zustand store
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -35,7 +35,6 @@ function AppContent() {
   const [modalOpen, setModalOpen] = useState(false)
   const [selectedForecast, setSelectedForecast] = useState<WeatherForecast | null>(null)
   const user = useAuthStore((state) => state.user)
-  const logout = useAuthStore((state) => state.logout)
   const { resolvedTheme } = useTheme()
 
   const isEditMode = selectedForecast !== null
@@ -61,8 +60,7 @@ function AppContent() {
   }
 
   const handleLogout = () => {
-    logout()
-    window.location.href = '/login'
+    void revokeSession().finally(() => { window.location.href = '/login' })
   }
 
   return (

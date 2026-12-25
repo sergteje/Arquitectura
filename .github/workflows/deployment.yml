@@ -1,0 +1,91 @@
+name: Deployment smoke
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v2
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deployment-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  compose:
+    needs: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: deployment-dacpac
+          path: .db-artifacts
+      - name: Generate disposable development credentials
+        run: |
+          sa="Ci!Aa1$(openssl rand -hex 24)"
+          jwt="$(openssl rand -hex 32)"
+          grafana="$(openssl rand -hex 24)"
+          echo "::add-mask::$sa"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$grafana"
+          printf 'SA_PASSWORD=%s\nJWT_KEY=%s\nGF_SECURITY_ADMIN_PASSWORD=%s\n' "$sa" "$jwt" "$grafana" >> "$GITHUB_ENV"
+      - name: Validate development config
+        run: docker compose config --quiet
+      - name: Clean development startup
+        run: |
+          docker compose up -d --build api frontend
+          curl --retry 40 --retry-all-errors --retry-delay 3 --fail http://localhost:8080/health
+          curl --retry 40 --retry-all-errors --retry-delay 3 --fail http://localhost:5173/
+          status=$(curl --silent --show-error --output /tmp/login-probe.json --write-out '%{http_code}' \
+            -H 'Content-Type: application/json' -d '{"email":"","password":""}' http://localhost:5173/api/auth/login)
+          test "$status" = "400"
+      - name: Development logs
+        if: always()
+        run: docker compose logs --no-color | tee "$RUNNER_TEMP/compose.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deployment-compose-logs
+          path: ${{ runner.temp }}/compose.log
+      - name: Stop disposable stack
+        if: always()
+        run: docker compose down --volumes
+  production-images:
+    runs-on: ubuntu-latest
+    env:
+      PUBLIC_DOMAIN: smoke.example.invalid
+      PROD_SQL_CONNECTION_FILE: ./.deployment-secrets/sql
+      PROD_REDIS_CONNECTION_FILE: ./.deployment-secrets/redis
+      PROD_JWT_KEY_FILE: ./.deployment-secrets/jwt
+      PROD_API_KEY_FILE: ./.deployment-secrets/machine
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate production config and build both images
+        run: |
+          mkdir -p .deployment-secrets
+          touch .deployment-secrets/{sql,redis,jwt,machine}
+          docker compose -f docker-compose.production.yml config --quiet
+          docker compose -f docker-compose.production.yml build
+      - name: Scan production frontend image
+        run: |
+          mkdir -p "$RUNNER_TEMP/frontend-scan"
+          docker save arquitectura-frontend:production -o "$RUNNER_TEMP/frontend-image.tar"
+          docker run --rm \
+            -v "$RUNNER_TEMP/frontend-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/frontend-scan:/reports" \
+            aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
+            --format json --output /reports/trivy.json --exit-code 0
+          jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" and ((.FixedVersion // "") | length > 0))] | length == 0' "$RUNNER_TEMP/frontend-scan/trivy.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-container-vulnerability-scan
+          path: ${{ runner.temp }}/frontend-scan
+          if-no-files-found: error

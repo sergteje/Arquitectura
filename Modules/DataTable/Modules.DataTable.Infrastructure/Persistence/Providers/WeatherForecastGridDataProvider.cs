@@ -5,8 +5,8 @@ using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
-using Microsoft.Extensions.Logging;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Providers;
@@ -60,6 +60,7 @@ public sealed class WeatherForecastGridDataProvider(
 
                 var items = rows
                     .Select(row => ((IDictionary<string, object>)row)
+                        .Where(pair => GridAccessPolicy.IsSharedColumn(TableKey, pair.Key) || GridAccessPolicy.IsGroupMetadata(pair.Key))
                         .ToDictionary(pair => pair.Key, pair => pair.Value))
                     .ToList();
 

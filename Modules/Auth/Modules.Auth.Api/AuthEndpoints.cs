@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using BuildingBlocks.Abstractions.Identity;
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.AspNetCore;
 using Microsoft.AspNetCore.Builder;
@@ -19,7 +21,7 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth")
             .WithTags("Authentication")
-            .RequireRateLimiting("fixed");
+            .RequireRateLimiting("auth");
 
         group.MapPost("/login", async (LoginRequest request, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new LoginCommand(request), cancellationToken)).ToHttpResult())
@@ -50,21 +52,28 @@ public static class AuthEndpoints
                 ISender sender,
                 CancellationToken cancellationToken) =>
                 (await sender.Send(new RefreshTokenCommand(request), cancellationToken)).ToHttpResult())
-            .RequireAuthorization()
+            .AllowAnonymous()
             .Produces<RefreshTokenResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests);
 
         group.MapPost("/logout", async (
                 ICurrentUser currentUser,
+                ClaimsPrincipal principal,
                 ISender sender,
                 CancellationToken cancellationToken) =>
-            await currentUser.UserIdResult.Match(
-                async userId => (await sender.Send(new LogoutCommand(userId), cancellationToken))
-                    .ToNoContentHttpResult(),
-                error => Task.FromResult(error.ToProblemHttpResult())))
+            {
+                if (!Guid.TryParse(principal.FindFirst(AuthTokenClaims.SessionId)?.Value, out var sessionId))
+                    return CommonErrors.AuthRequired().ToProblemHttpResult();
+
+                return await currentUser.UserIdResult.Match(
+                    async userId => (await sender.Send(new LogoutCommand(userId, sessionId), cancellationToken))
+                        .ToNoContentHttpResult(),
+                    error => Task.FromResult(error.ToProblemHttpResult()));
+            })
             .RequireAuthorization()
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         return app;
     }
