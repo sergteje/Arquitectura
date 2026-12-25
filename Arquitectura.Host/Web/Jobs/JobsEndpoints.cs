@@ -12,7 +12,7 @@ public static class JobsEndpoints
     public static IEndpointRouteBuilder MapJobsEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/jobs")
-            .RequireRateLimiting("fixed")
+            .RequireRateLimiting("jobs")
             .AddEndpointFilter<JobsApiAuthorizationFilter>();
 
         group.MapGet("/stats", (IHangfireJobsService jobs) =>
