@@ -33,6 +33,8 @@ The DACPAC can alternatively come from the Integration workflow artifact built f
 Compose publishes it before starting the API and runs the idempotent metadata seed. Failed schema
 publication or seeding prevents the API from starting. Existing data is not deleted automatically. When reusing an existing SQL volume, supply its current administrator password; changing the environment variable does not rotate the database login.
 
+The development stack uses SQL Server 2025, Redis 8 and Seq 2026. Before upgrading an existing local stack from SQL Server 2022, Redis 7 or Seq 2024.3, make restorable backups of SQL databases and the stopped persistent Redis/Seq volumes (including Seq's encryption key, stored securely). These are supported forward upgrades ([SQL Server](https://learn.microsoft.com/en-us/sql/database-engine/install-windows/supported-version-and-edition-upgrades-2025), [Redis](https://redis.io/docs/latest/operate/oss_and_stack/install/upgrade/standalone/), [Seq](https://datalust.co/docs/upgrading)). Never downgrade the already-upgraded volumes or run `docker compose down --volumes` on local data you want to keep. Restore the pre-upgrade backups if rollback is necessary. CI uses disposable data; no real environment or existing local volume is modified by CI. The database project retains SQL Server 2022 compatibility level 160.
+
 Services: `api` (Host), `frontend`, `sqlserver`, `redis`, `jaeger`, `seq`, `grafana`, `prometheus`.
 
 The `api` service sets `ASPNETCORE_ENVIRONMENT=Development`, so Scalar and the Hangfire dashboard are
