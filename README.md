@@ -51,7 +51,7 @@ docker compose up -d --build
 | Scalar UI | http://localhost:8080/scalar |
 | OpenAPI document | http://localhost:8080/openapi/v1.json |
 | Frontend | http://localhost:5173 |
-| Seq | http://localhost:5341 |
+| Seq (UI) | http://localhost:5342 |
 | Jaeger | http://localhost:16686 |
 | Grafana | http://localhost:3000 (admin / configured password) |
 
@@ -93,7 +93,7 @@ dotnet user-secrets set "Jwt:Audience" "ArquitecturaClients"
 Arquitectura/
 ├── Directory.Build.props              # Shared TFM, Nullable, ImplicitUsings, LangVersion
 ├── Directory.Packages.props           # Central Package Management (single source of versions)
-├── global.json                        # Pins SDK 11.0.100 and enables the MTP test runner
+├── global.json                        # Pins SDK 11.0.101 and enables the MTP test runner
 ├── Arquitectura.Host/                 # Single ASP.NET Core entry point (composition root)
 ├── BuildingBlocks/
 │   ├── BuildingBlocks.Abstractions/   # Shared technical contracts (mediator, persistence, caching, identity)
