@@ -167,9 +167,11 @@ public class DataTableExportTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task NewExportRequest_PassesQueryShapeThrough(bool nested)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task NewExportRequest_PassesQueryShapeThrough(bool nested, bool allFiltered)
     {
         var (repository, registry, queue) = ExportMocks();
         var requestId = Guid.NewGuid();
@@ -193,7 +195,7 @@ public class DataTableExportTests
         var request = JsonSerializer.Deserialize<DataTableExportRequestDto>(
             $$"""
                 {"tableKey":"WeatherForecasts","page":2,"pageSize":10,"search":"sun",
-                 "sorting":[{"id":"Date","desc":true}],
+                 "sorting":[{"id":"Date","desc":true}],"allFiltered":{{(allFiltered ? "true" : "false")}},
                  "filters":[{"id":"Summary","operator":"contains","value":"sun"}]{{group}}}
                 """,
             new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
@@ -204,7 +206,7 @@ public class DataTableExportTests
         captured!.Page.Should().Be(2);
         captured.PageSize.Should().Be(10);
         captured.Search.Should().Be("sun");
-        captured.AllFiltered.Should().BeFalse();
+        captured.AllFiltered.Should().Be(allFiltered);
         captured.SortingJson.Should().Contain("\"id\":\"Date\"").And.Contain("\"desc\":true");
         captured.FiltersJson.Should().Contain("\"operator\":\"contains\"").And.Contain("\"value\":\"sun\"");
         var stored = Value(captured.FiltersJson);
@@ -879,6 +881,7 @@ public class DataTableExportTests
             requested.Should().NotBeNull();
             requested!.Page.Should().Be(2);
             requested.PageSize.Should().Be(2);
+            requested.GroupBy.Should().BeNull();
             completions[0].Error.Should().BeNull();
             completions.Select(call => call.Status).Should().Equal("Completed");
             var completed = completions[0];
@@ -968,6 +971,7 @@ public class DataTableExportTests
             pages.Select(page => page.PageSize).Should().AllBeEquivalentTo(100);
             foreach (var page in pages)
             {
+                page.GroupBy.Should().BeNull();
                 var json = JsonSerializer.SerializeToElement(page, new JsonSerializerOptions(JsonSerializerDefaults.Web));
                 json.TryGetProperty("filterGroup", out var filterGroup).Should().Be(nested);
                 if (nested)
