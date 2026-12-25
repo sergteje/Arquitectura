@@ -14,6 +14,8 @@ public class QueryCachingExtensionsTests
     {
         public string GetCacheKey() => Key;
 
+        public string CacheKeyPrefix => "test";
+
         public TimeSpan CacheDuration => TimeSpan.FromMinutes(1);
     }
 
@@ -54,6 +56,17 @@ public class QueryCachingExtensionsTests
             return Task.CompletedTask;
         }
 
+        private string _generation = "initial";
+
+        public Task<string?> GetGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
+            => Task.FromResult<string?>(_generation);
+
+        public Task InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default)
+        {
+            _generation = Guid.NewGuid().ToString("N");
+            return Task.CompletedTask;
+        }
+
         public Task<bool> ExistsAsync(string key, CancellationToken cancellationToken = default) =>
             Task.FromResult(_entries.ContainsKey(key));
     }
@@ -86,7 +99,7 @@ public class QueryCachingExtensionsTests
         var cache = new InMemoryCache();
         var query = new CacheableQuery("k2");
 
-        await cache.SetAsync("k2", new Payload("cached"), cancellationToken: TestContext.Current.CancellationToken);
+        await cache.SetAsync("query:v2:test:initial:k2", new Payload("cached"), cancellationToken: TestContext.Current.CancellationToken);
         var factoryCalls = 0;
 
         var result = await cache.GetOrSetAsync<Payload>(

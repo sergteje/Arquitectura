@@ -36,7 +36,9 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
 
         foreach (var prefix in invalidatingRequest.CacheKeyPrefixes)
         {
-            await cache.RemoveByPrefixAsync(prefix, cancellationToken);
+            // The database write already succeeded. Do not abandon invalidation merely
+            // because the client disconnected after commit; the Redis command has its own timeout.
+            await cache.InvalidateGenerationAsync(prefix, CancellationToken.None);
             logger.LogInformation("Cache invalidated for prefix {CachePrefix}", prefix);
         }
 

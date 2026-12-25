@@ -39,6 +39,12 @@ public interface IDistributedCacheService
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     Task RemoveByPrefixAsync(string keyPrefix, CancellationToken cancellationToken = default);
 
+    /// <summary>Gets or initializes the current generation of a cache namespace; null on failure.</summary>
+    Task<string?> GetGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default);
+
+    /// <summary>Rotates the cache generation so older entries cannot be read by subsequent queries.</summary>
+    Task InvalidateGenerationAsync(string keyPrefix, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Checks whether a key exists.
     /// </summary>
