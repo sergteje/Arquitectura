@@ -1,6 +1,6 @@
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
-import { getValidAccessToken } from '@/stores/authStore'
+import { assertCurrentSession, getValidAccessToken, useAuthStore } from '@/stores/authStore'
 import type {
   GridDataResponse,
   GridDefinition,
@@ -23,6 +23,7 @@ export interface GridRequestOptions {
 export interface DataTableRestAdapterOptions {
   baseUrl?: string
   getAccessToken?: () => string | null
+  sessionEpoch?: number
 }
 
 export interface GridApiErrorOptions {
@@ -55,11 +56,13 @@ function isJsonResponse(response: Response): boolean {
 
 export class DataTableRestAdapter {
   private readonly baseUrl: string
-  private readonly getAccessToken: () => string | null | Promise<string | null>
+  private readonly getAccessToken?: () => string | null | Promise<string | null>
+  private readonly sessionEpoch?: number
 
   constructor(options: DataTableRestAdapterOptions = {}) {
     this.baseUrl = (options.baseUrl ?? API_BASE).replace(/\/+$/, '')
-    this.getAccessToken = options.getAccessToken ?? getValidAccessToken
+    this.getAccessToken = options.getAccessToken
+    this.sessionEpoch = options.sessionEpoch
   }
 
   private async request<T>(
@@ -72,7 +75,9 @@ export class DataTableRestAdapter {
       headers.set('Content-Type', 'application/json')
     }
 
-    const accessToken = await this.getAccessToken()
+    const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
+    const accessToken = await (this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch))
+    assertCurrentSession(epoch)
     if (accessToken && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${accessToken}`)
     }
@@ -82,12 +87,14 @@ export class DataTableRestAdapter {
       headers,
     })
 
+    assertCurrentSession(epoch)
     if (!response.ok) {
       let problem: ProblemDetails | null = null
       if (isJsonResponse(response)) {
         problem = (await response.json().catch(() => null)) as ProblemDetails | null
       }
 
+      assertCurrentSession(epoch)
       throw new GridApiError(problemMessage(problem, fallbackMessage), {
         status: response.status,
         code: problem?.code ?? null,
@@ -100,7 +107,9 @@ export class DataTableRestAdapter {
       return undefined as T
     }
 
-    return (await response.json()) as T
+    const result = await response.json() as T
+    assertCurrentSession(epoch)
+    return result
   }
 
   private async requestBlob(
@@ -109,7 +118,9 @@ export class DataTableRestAdapter {
     init: RequestInit = {},
   ): Promise<Blob> {
     const headers = new Headers(init.headers)
-    const accessToken = await this.getAccessToken()
+    const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
+    const accessToken = await (this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch))
+    assertCurrentSession(epoch)
     if (accessToken && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${accessToken}`)
     }
@@ -119,12 +130,14 @@ export class DataTableRestAdapter {
       headers,
     })
 
+    assertCurrentSession(epoch)
     if (!response.ok) {
       let problem: ProblemDetails | null = null
       if (isJsonResponse(response)) {
         problem = (await response.json().catch(() => null)) as ProblemDetails | null
       }
 
+      assertCurrentSession(epoch)
       throw new GridApiError(problemMessage(problem, fallbackMessage), {
         status: response.status,
         code: problem?.code ?? null,
@@ -133,7 +146,9 @@ export class DataTableRestAdapter {
       })
     }
 
-    return response.blob()
+    const blob = await response.blob()
+    assertCurrentSession(epoch)
+    return blob
   }
 
   private tablePath(tableKey: string, suffix: string): string {

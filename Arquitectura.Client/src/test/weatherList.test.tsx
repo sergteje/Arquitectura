@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WeatherList } from '@/pages/WeatherList'
 import { weatherRendererRegistry } from '@/components/weather/weatherRendererRegistry'
 import { WeatherTemperatureRenderer } from '@/components/weather/weatherRenderers'
-import { dataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
+import { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
 import { weatherApi } from '@/services/weatherApi'
 import type { GridDataResponse, GridDefinition } from '@/components/data-grid/types'
 
@@ -162,15 +162,15 @@ describe('WeatherList migration', () => {
   })
 
   it('renders server grid data with weather renderers, stats and row actions', async () => {
-    vi.spyOn(dataTableRestAdapter, 'getDefinition').mockResolvedValue(definition)
-    vi.spyOn(dataTableRestAdapter, 'getPreferences').mockResolvedValue({
+    vi.spyOn(DataTableRestAdapter.prototype, 'getDefinition').mockResolvedValue(definition)
+    vi.spyOn(DataTableRestAdapter.prototype, 'getPreferences').mockResolvedValue({
       schemaVersion: 1,
       revision: 0,
       updatedAt: null,
       preferences: null,
     })
-    vi.spyOn(dataTableRestAdapter, 'getData').mockResolvedValue(data)
-    vi.spyOn(dataTableRestAdapter, 'listViews').mockResolvedValue([])
+    vi.spyOn(DataTableRestAdapter.prototype, 'getData').mockResolvedValue(data)
+    vi.spyOn(DataTableRestAdapter.prototype, 'listViews').mockResolvedValue([])
     const deleteSpy = vi.spyOn(weatherApi, 'delete').mockResolvedValue(undefined)
     const onCreate = vi.fn()
     const onEdit = vi.fn()
@@ -210,6 +210,6 @@ describe('WeatherList migration', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(7, expect.any(Number)))
   })
 })

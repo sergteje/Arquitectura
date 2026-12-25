@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { gridQueryKeys } from '../../adapters/query/gridQueryKeys'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { useGridTableEngine } from '../../engine'
-import { resolveGridAdapter } from '../../hooks/gridHookOptions'
+import { useGridAdapter } from '../../hooks/gridHookOptions'
 import type { GridQueryRequest, GridRow } from '../../types/grid'
 import { DataGridEmptyState, DataGridErrorState, DataGridLoadingState } from '../states'
 import { DataGridBody } from './DataGridBody'
@@ -30,7 +30,7 @@ interface GroupDetailResult {
 }
 
 async function loadGroupDetailRows(
-  adapter: ReturnType<typeof resolveGridAdapter>,
+  adapter: ReturnType<typeof useGridAdapter>,
   tableKey: string,
   request: GridQueryRequest,
   signal: AbortSignal,
@@ -123,7 +123,7 @@ export function DataGridTable({
       ),
     [requestedLeaves, grid.queryRequest, groupBy, detailPageSize],
   )
-  const adapter = resolveGridAdapter({ adapter: grid.adapter })
+  const adapter = useGridAdapter({ adapter: grid.adapter })
   const tableKey = grid.tableKey ?? ''
   const detailState = useQueries({
     queries: detailRequests.map((request) => ({

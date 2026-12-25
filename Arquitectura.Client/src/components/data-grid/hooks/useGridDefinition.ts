@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { gridQueryKeys } from '../adapters/query/gridQueryKeys'
 import type { GridDefinition } from '../types/grid'
-import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, useGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export function useGridDefinition(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
 
   return useQuery<GridDefinition>({
     queryKey: gridQueryKeys.definition(tableKey),
