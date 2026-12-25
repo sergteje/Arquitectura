@@ -141,7 +141,7 @@ services:
 
   # Observability - Seq (Logs)
   seq:
-    image: datalust/seq:2024.3
+    image: datalust/seq:2026.2.17959
     container_name: arquitectura-seq
     restart: unless-stopped
     environment:
