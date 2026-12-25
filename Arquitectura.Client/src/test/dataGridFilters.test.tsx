@@ -308,6 +308,34 @@ describe('DataGridFilters', () => {
     expect(screen.getByText('Name: contains day')).toBeInTheDocument()
   })
 
+  it('edits flat chips and nested chips by path, pruning only emptied groups', async () => {
+    const user = userEvent.setup()
+    renderWithClient(<DataGrid definition={filterDefinition} data={filterData}
+      initialQuery={{ filters: [{ id: 'Name', operator: 'contains', value: 'old' }],
+        filterGroup: { operator: 'or', filters: [{ id: 'Name', operator: 'contains', value: 'outer' }],
+          groups: [{ operator: 'and', filters: [{ id: 'Name', operator: 'contains', value: 'inner' }], groups: [] }] },
+      }}>
+      <FilterProbe />
+      <DataGridFilters />
+    </DataGrid>)
+    await user.click(screen.getByRole('button', { name: 'Edit filter Name' }))
+    await user.clear(screen.getByLabelText('Filter value'))
+    await user.type(screen.getByLabelText('Filter value'), 'new')
+    await user.click(screen.getByRole('button', { name: 'Apply', exact: true }))
+    await user.click(screen.getByRole('button', { name: /Edit group rule 1\.1:/ }))
+    await user.clear(screen.getByLabelText('Filter value'))
+    await user.type(screen.getByLabelText('Filter value'), 'changed')
+    await user.click(screen.getByRole('button', { name: 'Apply rule' }))
+    const getRequest = () => JSON.parse(screen.getByTestId('filter-request').textContent!)
+    expect(getRequest()).toMatchObject({ filters: [{ id: 'Name', value: 'new' }], filterGroup: { operator: 'or',
+      filters: [{ value: 'outer' }], groups: [{ operator: 'and', filters: [{ value: 'changed' }] }] } })
+    await user.click(screen.getByRole('button', { name: /Remove group rule 1\.1:/ }))
+    expect(getRequest().filterGroup).toMatchObject({ operator: 'or', filters: [{ value: 'outer' }], groups: [] })
+    await user.click(screen.getByRole('button', { name: /Remove group rule 1:/ }))
+    expect(getRequest()).not.toHaveProperty('filterGroup')
+    expect(getRequest().filters[0].value).toBe('new')
+  })
+
   it('adds, displays and removes a text filter', async () => {
     const user = userEvent.setup()
     renderWithClient(

@@ -8,6 +8,7 @@ import { DataGridToolbar } from '../toolbar'
 
 export interface DataGridLayoutProps {
   className?: string
+  onRowActivate?: (row: Record<string, unknown>) => void
   rowActions?: (row: Record<string, unknown>) => ReactNode
   actionsLabel?: string
   toolbarChildren?: ReactNode
@@ -26,6 +27,7 @@ export interface DataGridLayoutProps {
 
 export function DataGridLayout({
   className,
+  onRowActivate,
   rowActions,
   actionsLabel,
   toolbarChildren,
@@ -54,6 +56,7 @@ export function DataGridLayout({
       )}
       {showFilters && <DataGridFilters />}
       <DataGridTable
+        onRowActivate={onRowActivate}
         rowActions={rowActions}
         actionsLabel={actionsLabel}
         footer={footer}

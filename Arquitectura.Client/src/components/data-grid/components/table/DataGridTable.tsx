@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { Table } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { gridQueryKeys } from '../../adapters/query/gridQueryKeys'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -57,6 +56,7 @@ async function loadGroupDetailRows(
 
 export interface DataGridTableProps {
   className?: string
+  onRowActivate?: (row: Record<string, unknown>) => void
   rowActions?: (row: Record<string, unknown>) => ReactNode
   actionsLabel?: string
   emptyTitle?: string
@@ -69,6 +69,7 @@ export interface DataGridTableProps {
 
 export function DataGridTable({
   className,
+  onRowActivate,
   rowActions,
   actionsLabel = 'Actions',
   emptyTitle,
@@ -286,14 +287,15 @@ export function DataGridTable({
           className={cn('rounded-md border border-border bg-card text-card-foreground', className)}
           data-density={grid.visual.density}
         >
-          <div ref={scrollRef} className={cn(virtualize && 'max-h-[480px] overflow-auto')}>
-            <Table>
+          <div ref={scrollRef} className="relative max-h-[480px] overflow-auto rounded-md">
+            <table className="w-full caption-bottom text-sm">
               <DataGridHeader
                 showSelection={showSelection}
                 showActions={showActions}
                 actionsLabel={actionsLabel}
               />
               <DataGridBody
+                onRowActivate={grid.query.groupBy.length === 0 ? onRowActivate : undefined}
                 showSelection={showSelection}
                 rowActions={showActions ? rowActions : undefined}
                 actionsLabel={actionsLabel}
@@ -304,7 +306,7 @@ export function DataGridTable({
               <DataGridFooter showSelection={showSelection} showActions={showActions}>
                 {footer}
               </DataGridFooter>
-            </Table>
+            </table>
           </div>
         </div>
       </GridTableContext.Provider>

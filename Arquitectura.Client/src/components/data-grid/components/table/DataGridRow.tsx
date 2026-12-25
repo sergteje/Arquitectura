@@ -33,7 +33,7 @@ export function DataGridRow({
     return null
   }
 
-  const selected = grid.selection.rowSelection[rowId] === true
+  const selected = grid.allMatchingSelected || grid.selection.rowSelection[rowId] === true
   const visibleColumns = table.getVisibleLeafColumns()
   const isGroupRow = row.original.__count !== undefined
   const isDetailRow = row.original.__detail === true
@@ -48,18 +48,20 @@ export function DataGridRow({
     <TableRow
       ref={measureElement}
       data-index={virtualIndex}
+      data-grid-row-id={rowId}
       data-state={selected ? 'selected' : undefined}
       data-density={grid.visual.density}
       data-group-row={isGroupRow ? 'true' : undefined}
       data-group-level={isGroupRow ? getGroupLevel(row.original) : undefined}
       data-detail-row={isDetailRow ? 'true' : undefined}
-      className={cn(densityClass, isGroupRow && 'bg-muted/40 font-medium', className)}
+      className={cn(densityClass, isGroupRow && 'border-t-2 border-border bg-muted/60 font-semibold', className)}
     >
       {showSelection && (
         <TableCell className="w-10">
           {row.depth === 0 && (
             <SelectionCheckbox
               checked={selected}
+              disabled={grid.allMatchingSelected || grid.isFetching}
               onCheckedChange={(checked) => grid.setRowSelected(rowId, checked)}
               ariaLabel={`Select row ${rowId}`}
             />
