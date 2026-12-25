@@ -7,7 +7,7 @@ status must not change without updating this document and the frontend.
 |--------|-------|------|---------|---------|
 | POST | `/api/auth/login` | anonymous | `LoginRequest` | 200 `AuthResponse` |
 | POST | `/api/auth/register` | anonymous | `RegisterRequest` | 201 `AuthResponse` |
-| POST | `/api/auth/refresh` | bearer | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
+| POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
@@ -26,7 +26,7 @@ status must not change without updating this document and the frontend.
 | DELETE | `/api/datatable/{tableKey}/views/{id:int}` | bearer | — | 204 |
 | PUT | `/api/datatable/{tableKey}/views/{id:int}/default` | bearer | — | 200 `DataTableViewDto` |
 | POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
-| POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` |
+| POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` (409 `EXPORT_QUOTA_EXCEEDED` when quota reached) |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` file |
 | GET | `/api/jobs/stats` | API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ servers, recurring, enqueued, queues, scheduled, processing, succeeded, failed, deleted, queueDetails }` |

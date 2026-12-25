@@ -304,6 +304,10 @@
     <Build Include="dbo\Stored Procedures\sp_User_GetById.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>
+    <Build Include="dbo\Tables\UserSessions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_StartSession.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RotateRefreshToken.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RevokeRefreshToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_Create.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>
@@ -321,5 +325,8 @@
       <SuppressMissingDependenciesErrors>False</SuppressMissingDependenciesErrors>
       <DatabaseVariableLiteralValue>master</DatabaseVariableLiteralValue>
     </ArtifactReference>
+  </ItemGroup>
+  <ItemGroup>
+    <PostDeploy Include="dbo\PostDeployment\RevokeLegacyRefreshTokens.sql" />
   </ItemGroup>
 </Project>

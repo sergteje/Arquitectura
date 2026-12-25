@@ -232,7 +232,8 @@ public static class DataTableEndpoints
             })
             .RequireRateLimiting("export")
             .Produces<DataTableExportResponseDto>(StatusCodes.Status202Accepted)
-            .ProducesProblem(StatusCodes.Status400BadRequest);
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapGet("/exports/{requestId:guid}", async (
                 Guid requestId,

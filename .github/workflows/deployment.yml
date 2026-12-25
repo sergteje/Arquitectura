@@ -37,7 +37,14 @@ jobs:
           echo "::add-mask::$grafana"
           printf 'SA_PASSWORD=%s\nJWT_KEY=%s\nGF_SECURITY_ADMIN_PASSWORD=%s\n' "$sa" "$jwt" "$grafana" >> "$GITHUB_ENV"
       - name: Validate development config
-        run: docker compose config --quiet
+        run: |
+          docker compose config --quiet
+          if env -u SA_PASSWORD docker compose config --quiet; then
+            echo "SQL password was not required"; exit 1
+          fi
+          if env -u GF_SECURITY_ADMIN_PASSWORD docker compose config --quiet; then
+            echo "Grafana password was not required"; exit 1
+          fi
       - name: Clean development startup
         run: |
           docker compose up -d --build api frontend

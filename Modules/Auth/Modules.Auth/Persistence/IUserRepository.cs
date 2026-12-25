@@ -20,17 +20,26 @@ public interface IUserRepository
     /// <returns>The user, or a not-found error.</returns>
     Task<Result<User>> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
-    /// <summary>Creates a user and assigns its identifier.</summary>
+    /// <summary>Atomically replaces a valid opaque refresh token hash and returns the owner.</summary>
+    Task<Result<SessionIdentity>> RotateRefreshTokenAsync(string oldHash, string newHash, DateTime expiresAt,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Revokes only the authenticated session's refresh credential.</summary>
+    Task<Result<bool>> RevokeRefreshTokenAsync(int userId, Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates a user and its first authentication session atomically.</summary>
     /// <param name="user">The user to create.</param>
+    /// <param name="sessionId">The first session's stable identifier.</param>
+    /// <param name="refreshHash">The opaque token verifier.</param>
+    /// <param name="expiresAt">The refresh credential expiration (UTC).</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
     /// <returns>The created user.</returns>
-    Task<Result<User>> CreateAsync(User user, CancellationToken cancellationToken = default);
+    Task<Result<User>> CreateAsync(User user, Guid sessionId, string refreshHash, DateTime expiresAt,
+        CancellationToken cancellationToken = default);
 
-    /// <summary>Updates a user.</summary>
-    /// <param name="user">The user to update.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>The updated user.</returns>
-    Task<Result<User>> UpdateAsync(User user, CancellationToken cancellationToken = default);
+    /// <summary>Updates the verified login and creates a separate session atomically.</summary>
+    Task<Result<bool>> StartSessionAsync(User user, string expectedPasswordHash, Guid sessionId,
+        string refreshHash, DateTime expiresAt, CancellationToken cancellationToken = default);
 
     /// <summary>Checks whether an e-mail is already registered.</summary>
     /// <param name="email">The e-mail to check.</param>
@@ -38,3 +47,6 @@ public interface IUserRepository
     /// <returns><c>true</c> when the e-mail exists.</returns>
     Task<Result<bool>> ExistsAsync(string email, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Identity of the session atomically rotated in persistence.</summary>
+public sealed record SessionIdentity(Guid SessionId, int UserId, string Email);
