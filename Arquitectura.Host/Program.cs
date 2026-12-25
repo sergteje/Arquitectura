@@ -1,4 +1,5 @@
 using System.Text;
+using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Arquitectura.Host.Identity;
@@ -13,6 +14,7 @@ using BuildingBlocks.Infrastructure.Jobs;
 using Hangfire;
 using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Modules.Auth.Api;
@@ -189,7 +191,30 @@ builder.Services.AddHealthChecks()
     .AddCheck<HangfireHealthCheck>("hangfire", tags: ["ready"])
     .AddCheck<RedisHealthCheck>("redis", tags: ["ready"]);
 
+// Forward only through explicitly configured reverse proxies. No configuration means
+// forwarded client addresses are ignored, rather than trusting arbitrary request headers.
+var trustedProxies = builder.Configuration.GetSection("RateLimiting:TrustedProxies").Get<string[]>() ?? [];
+if (trustedProxies.Length > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        foreach (var proxy in trustedProxies)
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+    });
+}
+
 var app = builder.Build();
+
+if (trustedProxies.Length > 0)
+{
+    app.UseForwardedHeaders();
+}
 
 if (hangfireEnabled
     && !JobFilterProviders.Providers.OfType<JobLifecycleNotificationFilterProvider>().Any())
