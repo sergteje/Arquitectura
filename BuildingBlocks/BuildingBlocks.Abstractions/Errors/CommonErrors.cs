@@ -22,7 +22,7 @@ public static partial class CommonErrors
 {
     /// <summary>A database operation failed for a reason the classifier does not recognize.</summary>
     /// <returns>A failure error.</returns>
-    [ErrorFactory("DATABASE_ERROR", ErrorType.Failure, "The database operation failed.")]
+    [ErrorFactory("DATABASE_ERROR", ErrorType.Unexpected, "The database operation failed.")]
     public static partial Error DatabaseError();
 
     /// <summary>The operation needs a stored procedure that does not exist.</summary>
