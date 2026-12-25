@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -62,19 +64,82 @@ public sealed class ProductionAuthenticationBoundaryTests
         var environment = new Mock<IHostEnvironment>();
         environment.SetupGet(x => x.EnvironmentName).Returns("Production");
         var logger = new AuditLogger();
-        var audit = new AuditTrailMiddleware(_ => Task.CompletedTask, logger);
-        var middleware = new ApiKeyMiddleware(audit.InvokeAsync, config, environment.Object,
+        var middleware = new ApiKeyMiddleware(_ => Task.CompletedTask, config, environment.Object,
             NullLogger<ApiKeyMiddleware>.Instance);
+        var audit = new AuditTrailMiddleware(middleware.InvokeAsync, logger);
         var context = new DefaultHttpContext();
         context.Request.Path = "/api/machine-test";
         context.Request.Headers["X-API-Key"] = MachineKey;
 
-        await middleware.InvokeAsync(context);
+        await audit.InvokeAsync(context);
 
         context.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
         context.User.Claims.Should().NotContain(claim => claim.Value == MachineKey);
         logger.Messages.Should().ContainSingle();
         logger.Messages[0].Should().Contain("User: machine").And.NotContain(MachineKey);
+    }
+
+    [Fact]
+    public async Task RejectedRequests_AreCorrelatedAndAuditedWithoutCredentials()
+    {
+        var audit = new AuditLogger();
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", JwtKey);
+            builder.UseSetting("ApiKey:Key", MachineKey);
+            builder.UseSetting("Jobs:Api:Enabled", "true");
+            builder.UseSetting("Jobs:Api:Key", "separate-jobs-test-credential");
+            builder.UseSetting("RateLimiting:export:PermitLimit", "1");
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton<ILogger<AuditTrailMiddleware>>(audit));
+        });
+        using var client = factory.CreateClient();
+
+        var bearer = CreateToken();
+        using var unauthorized = new HttpRequestMessage(HttpMethod.Get,
+            "/api/weatherforecast?token=query-test-marker");
+        unauthorized.Headers.Add("Authorization", "Bearer invalid-bearer-test-marker");
+        await AssertAuditedAsync(unauthorized, HttpStatusCode.Unauthorized, "anonymous");
+
+        using var forbidden = new HttpRequestMessage(HttpMethod.Get,
+            "/api/jobs/stats?token=query-test-marker");
+        forbidden.Headers.Add("X-API-Key", "invalid-machine-test-marker");
+        await AssertAuditedAsync(forbidden, HttpStatusCode.Forbidden, "anonymous");
+
+        using var first = Export();
+        await AssertAuditedAsync(first, HttpStatusCode.NotFound, "1");
+        using var rejected = Export();
+        await AssertAuditedAsync(rejected, HttpStatusCode.TooManyRequests, "1");
+
+        HttpRequestMessage Export()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post,
+                "/api/datatable/Users/export?token=query-test-marker")
+            {
+                Content = JsonContent.Create(new { marker = "body-test-marker" })
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+            return request;
+        }
+
+        async Task AssertAuditedAsync(HttpRequestMessage request, HttpStatusCode status, string identity)
+        {
+            var correlation = Guid.NewGuid().ToString();
+            request.Headers.Add("X-Correlation-Id", correlation);
+            var prior = audit.Messages.Count;
+            using var response = await client.SendAsync(request, Token);
+            response.StatusCode.Should().Be(status);
+            response.Headers.GetValues("X-Correlation-Id").Should().ContainSingle().Which.Should().Be(correlation);
+            audit.Messages.Should().HaveCount(prior + 1);
+            audit.Messages[^1].Should().Contain($"-> {(int)status}").And.Contain($"User: {identity}")
+                .And.Contain($"Correlation: {correlation}")
+                .And.NotContain("query-test-marker").And.NotContain("invalid-machine-test-marker")
+                .And.NotContain("invalid-bearer-test-marker").And.NotContain("body-test-marker")
+                .And.NotContain(bearer);
+        }
     }
 
     private static string CreateToken()
