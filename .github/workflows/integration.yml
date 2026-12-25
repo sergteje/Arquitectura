@@ -53,6 +53,9 @@ jobs:
       Redis__Connection: localhost:6379
       Jwt__Key: ci-test-only-key-with-at-least-32-characters
       RateLimiting__PermitLimit: 10000
+      RateLimiting__auth__PermitLimit: 10000
+      RateLimiting__write__PermitLimit: 10000
+      RateLimiting__export__PermitLimit: 10000
       VITE_API_URL: http://localhost:8080
     steps:
       - uses: actions/checkout@v7

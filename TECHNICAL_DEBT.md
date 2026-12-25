@@ -4,9 +4,32 @@ Tracked known issues, ordered by impact. Each item names the affected area and t
 
 ## Open
 
-None.
+Audit baseline: `master` at `b5bbc2d` (2026-12-24), reviewed 2026-12-25.
+Findings come from static source inspection; reproduce and validate in CI before closing each item.
+P0 = production blocker; P1 = high priority; P2 = planned hardening. The linked issues contain
+scope and acceptance criteria. Move a closed item to Resolved with the relevant PR and verification evidence.
+
+### P0 — Release blockers
+
+- [ ] **TD-001 — Complete the authentication session lifecycle** ([#53](https://github.com/sergteje/Arquitectura/issues/53)) — Make refresh-token issuance, validation and persistence consistent. Implement hashed opaque refresh tokens, atomic rotation, expiry and revocation per session. Align the client's expiry and logout behavior with the server, and avoid persistent browser storage of credentials. Keep detailed security findings in the private maintainer audit.
+- [ ] **TD-002 — Harden credential handling and authentication boundaries** ([#54](https://github.com/sergteje/Arquitectura/issues/54)) — Separate user authentication from machine authentication. Use non-secret client identifiers for audit telemetry and keep service credentials server-side. Require an explicit administrative policy for jobs. Handle any detailed security findings through private maintainer channels rather than public issue comments.
+
+### P1 — Reliability and production readiness
+
+- [ ] **TD-003 — Make Docker startup reproducible and separate production deployment** ([#55](https://github.com/sergteje/Arquitectura/issues/55)) — Fix browser-facing API routing; use configured credentials for health probes and remove unsafe production defaults. Provision schema and seed in the development workflow. Deliver a production-built frontend with restricted infrastructure ports, managed secrets, least-privilege SQL credentials and a TLS-terminating reverse proxy.
+- [ ] **TD-004 — Partition and tune API rate limiting** ([#56](https://github.com/sergteje/Arquitectura/issues/56)) — Replace the shared named fixed-window policy with scoped policies for auth, reads, writes and exports. Partition by trusted client identity or IP as appropriate; configure forwarded headers only from trusted proxies.
+- [ ] **TD-005 — Make export dispatch and job outcomes reliable** ([#57](https://github.com/sergteje/Arquitectura/issues/57)) — Persist export creation and a dispatch intent atomically (outbox or equivalent); make dispatch and job execution idempotent and recover pending/processing exports. Align the export status and Hangfire terminal state, handle cancellation and implement bounded quotas, expiry and cleanup.
+- [ ] **TD-006 — Extend CI to validate SQL, Redis and browser workflows** ([#58](https://github.com/sergteje/Arquitectura/issues/58)) — Build/provision a test database, exercise actual stored procedures and Redis, run Playwright with the API and frontend, publish test and coverage artifacts, and build/scan the production container image. Assess SDK-style SQL project migration separately.
+- [ ] **TD-007 — Define grid access control and safe export policy** ([#59](https://github.com/sergteje/Arquitectura/issues/59)) — Before onboarding protected datasets, define table-, row- and column-level access policies. Apply equivalent authorization to definitions, queries and exports. Ensure untrusted CSV text is safe for spreadsheet consumers without corrupting typed numerical fields.
+
+### P2 — Architecture and scalability
+
+- [ ] **TD-008 — Enforce complete module boundaries** ([#60](https://github.com/sergteje/Arquitectura/issues/60)) — Extend assembly checks to module infrastructure and enforce namespace/type restrictions for Host and API consumers. Reconcile cross-module contract documentation with reference rules.
+- [ ] **TD-010 — Benchmark and bound grouped DataGrid queries** ([#62](https://github.com/sergteje/Arquitectura/issues/62)) — Add deterministic sort tie-breakers; test high-cardinality grouping and large offsets. Evaluate lazy child-group queries, query plans/indexes and export snapshot consistency with representative datasets.
 
 ## Resolved
+
+- **TD-009 — Align diagnostic coverage and HTTP error semantics** ([#61](https://github.com/sergteje/Arquitectura/issues/61)) — [PR #65](https://github.com/sergteje/Arquitectura/pull/65) aligns generated contract validation with outer diagnostic behavior, classifies unknown persistence errors as unexpected HTTP 500 failures, and documents compatibility. PR build and [master build](https://github.com/sergteje/Arquitectura/actions/runs/51774112848) passed.
 
 - **Legacy password hashes are upgraded lazily** — a legacy unsalted SHA-256 hash cannot be rehashed
   without the plain-text password, so the login flow upgrades it on the next successful login

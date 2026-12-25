@@ -21,7 +21,7 @@ public static class DataTableEndpoints
         var group = app.MapGroup("/api/datatable")
             .WithTags("DataTable")
             .RequireAuthorization()
-            .RequireRateLimiting("fixed");
+            .RequireRateLimiting("read");
 
         group.MapGet("/", async (
                 ISender sender,
@@ -74,6 +74,7 @@ public static class DataTableEndpoints
                         cancellationToken))
                     .ToHttpResult(),
                 error => Task.FromResult(error.ToProblemHttpResult())))
+            .RequireRateLimiting("write")
             .Produces<DataTablePreferencesResponseDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -90,6 +91,7 @@ public static class DataTableEndpoints
                         cancellationToken))
                     .ToNoContentHttpResult(),
                 error => Task.FromResult(error.ToProblemHttpResult())))
+            .RequireRateLimiting("write")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -141,6 +143,7 @@ public static class DataTableEndpoints
                         error => error.ToProblemHttpResult());
                 },
                 error => Task.FromResult(error.ToProblemHttpResult())))
+            .RequireRateLimiting("write")
             .Produces<DataTableViewDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -158,6 +161,7 @@ public static class DataTableEndpoints
                         cancellationToken))
                     .ToHttpResult(),
                 error => Task.FromResult(error.ToProblemHttpResult())))
+            .RequireRateLimiting("write")
             .Produces<DataTableViewDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -174,6 +178,7 @@ public static class DataTableEndpoints
                         cancellationToken))
                     .ToHttpResult(),
                 error => Task.FromResult(error.ToProblemHttpResult())))
+            .RequireRateLimiting("write")
             .Produces<DataTableViewDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -191,6 +196,7 @@ public static class DataTableEndpoints
                         cancellationToken))
                     .ToNoContentHttpResult(),
                 error => Task.FromResult(error.ToProblemHttpResult())))
+            .RequireRateLimiting("write")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -224,6 +230,7 @@ public static class DataTableEndpoints
                         .ToAcceptedHttpResult(),
                     error => Task.FromResult(error.ToProblemHttpResult()));
             })
+            .RequireRateLimiting("export")
             .Produces<DataTableExportResponseDto>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
