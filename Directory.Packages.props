@@ -17,14 +17,14 @@
     <PackageVersion Include="ResulTus.AspNetCore" Version="1.11.1" />
     <PackageVersion Include="ResulTus.Contracts" Version="1.1.1" />
     <PackageVersion Include="ResulTus.Contracts.Mediator" Version="1.1.1" />
-    <PackageVersion Include="ResulTus.Diagnostics" Version="1.11.0" />
+    <PackageVersion Include="ResulTus.Diagnostics" Version="1.11.1" />
     <PackageVersion Include="ResulTus.Extensions" Version="1.8.0" />
     <PackageVersion Include="ResulTus.Logging" Version="1.10.0" />
-    <PackageVersion Include="ResulTus.Mapper" Version="1.1.0" />
-    <PackageVersion Include="ResulTus.Mapper.SourceGenerators" Version="1.1.1" />
+    <PackageVersion Include="ResulTus.Mapper" Version="1.1.1" />
+    <PackageVersion Include="ResulTus.Mapper.SourceGenerators" Version="1.1.2" />
     <PackageVersion Include="ResulTus.Mediator" Version="1.9.0" />
-    <PackageVersion Include="ResulTus.Mediator.SourceGenerators" Version="1.10.1" />
-    <PackageVersion Include="ResulTus.Resilience" Version="1.1.4" />
+    <PackageVersion Include="ResulTus.Mediator.SourceGenerators" Version="1.10.2" />
+    <PackageVersion Include="ResulTus.Resilience" Version="1.1.5" />
     <PackageVersion Include="ResulTus.Resilience.DependencyInjection" Version="1.1.0" />
     <PackageVersion Include="ResulTus.SourceGenerators" Version="1.9.1" />
     <PackageVersion Include="ResulTus.Testing" Version="1.10.1" />
