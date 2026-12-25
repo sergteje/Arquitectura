@@ -30,9 +30,9 @@ public sealed class DataTableExportJob(
     /// <param name="userId">The owner user identifier.</param>
     [BackgroundJobRetry(Attempts = 0)]
     [DisableConcurrentJobExecution(300)]
-    public async Task ExecuteAsync(Guid requestId, int userId)
+    public async Task ExecuteAsync(Guid requestId, int userId, CancellationToken cancellationToken = default)
     {
-        var cancellationToken = CancellationToken.None;
+        cancellationToken.ThrowIfCancellationRequested();
 
         var recordResult = await repository.GetExportRequestAsync(userId, requestId, cancellationToken);
         if (!recordResult.TryGetValue(out var record) || record is null)
@@ -93,6 +93,10 @@ public sealed class DataTableExportJob(
             {
                 logger.LogWarning("Export request {RequestId} could not be marked as failed.", requestId);
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception exception)
         {
@@ -195,6 +199,7 @@ public sealed class DataTableExportJob(
                     var pageNumber = 1;
                     while (true)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         var pageRequest = new DataTableQueryRequestDto
                         {
                             Page = pageNumber,

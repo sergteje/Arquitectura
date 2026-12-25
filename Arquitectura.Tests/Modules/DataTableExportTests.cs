@@ -1139,7 +1139,7 @@ public class DataTableExportTests
         captured.Should().ContainSingle();
         var call = (MethodCallExpression)((LambdaExpression)captured[0]).Body;
         var args = call.Arguments.Select(argument => Expression.Lambda(argument).Compile().DynamicInvoke()).ToArray();
-        args.Should().Equal(requestId, 7);
+        args.Should().Equal(requestId, 7, CancellationToken.None);
     }
 
     [Fact]

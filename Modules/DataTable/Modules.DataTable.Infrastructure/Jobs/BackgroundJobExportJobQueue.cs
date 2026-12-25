@@ -16,7 +16,7 @@ public sealed class BackgroundJobExportJobQueue(
     {
         try
         {
-            jobs.Enqueue<DataTableExportJob>(job => job.ExecuteAsync(requestId, userId));
+            jobs.Enqueue<DataTableExportJob>(job => job.ExecuteAsync(requestId, userId, CancellationToken.None));
         }
         catch (InvalidOperationException)
         {

@@ -79,11 +79,22 @@ public sealed class CreateDataTableExportCommandHandler(
             payload,
             cancellationToken);
 
-        return exportResult.Map(response =>
+        if (!exportResult.TryGetValue(out var response) || response is null)
+        {
+            return exportResult;
+        }
+
+        try
         {
             exportJobQueue.Enqueue(response.RequestId, userId);
-            return response;
-        });
+            return exportResult;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            await repository.CompleteExportRequestAsync(response.RequestId, "Failed", null, null,
+                DataTableErrors.ExportFailed().Message, cancellationToken);
+            return Result<DataTableExportResponseDto>.Failure(DataTableErrors.ExportFailed());
+        }
     }
 
     private static Result<ExportRequestPayload> BuildPayload(
