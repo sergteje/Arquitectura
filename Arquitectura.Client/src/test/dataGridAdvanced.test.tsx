@@ -705,6 +705,43 @@ describe('DataGrid advanced controls', () => {
     expect(getData.mock.calls[0][1].filters).toEqual(filters)
   })
 
+  it('renders a hidden non-filterable group key and permits its exact drill-down', async () => {
+    const user = userEvent.setup()
+    const hiddenDefinition = {
+      ...definition,
+      columns: [...definition.columns, {
+        ...definition.columns[1], key: 'CreatedBy', title: 'Created by',
+        defaultVisible: false, filterable: false, allowedOperators: [],
+      }],
+    }
+    const getData = vi.fn().mockResolvedValue({ ...data, items: [{ Id: 1, CreatedBy: 'system' }], totalCount: 1 })
+    renderWithClient(
+      <DataGrid definition={hiddenDefinition} tableKey="WeatherForecasts" persistence={false}
+        adapter={{ getData } as unknown as DataTableRestAdapter}
+        initialQuery={{ groupBy: ['CreatedBy'] }}
+        data={{ ...data, items: [{ CreatedBy: 'system', __count: 1 }] }}>
+        <DataGridTable />
+      </DataGrid>,
+    )
+    expect(screen.queryByRole('columnheader', { name: /Created by/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Created by:')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Expand group system' }))
+    await waitFor(() => expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(1))
+    expect(getData.mock.calls[0][1].groupPath).toEqual([{ id: 'CreatedBy', value: 'system' }])
+  })
+
+  it('shows an explicit message when a locally provided group has no table key', async () => {
+    const user = userEvent.setup()
+    renderWithClient(
+      <DataGrid definition={definition} initialQuery={{ groupBy: ['Summary'] }}
+        data={{ ...data, items: [{ Summary: 'Warm', __count: 2 }] }} persistence={false}>
+        <DataGridTable />
+      </DataGrid>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Expand group Warm' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Group details require a table key.')
+  })
+
   it('bounds the DOM by default for a 10,000-row grouped response', () => {
     const items = Array.from({ length: 10_000 }, (_, i) => ({ Id: i + 1, Summary: `G${i}`, __count: 1 }))
     renderWithClient(

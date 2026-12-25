@@ -81,7 +81,7 @@ export function DataGridTable({
   const grid = useDataGridContext()
   const scrollRef = useRef<HTMLDivElement>(null)
   const groupBy = grid.query.groupBy
-  const groupScope = JSON.stringify(grid.queryRequest)
+  const groupScope = JSON.stringify([grid.tableKey, grid.queryRequest])
   const [collapsedByScope, setCollapsedByScope] = useState<Record<string, Set<string>>>({})
   const [expandedLeafByScope, setExpandedLeafByScope] = useState<Record<string, Set<string>>>({})
   const collapsedGroups = collapsedByScope[groupScope] ?? EMPTY_GROUP_SET
@@ -139,7 +139,7 @@ export function DataGridTable({
       results.forEach((result, index) => {
         const leaf = requestedLeaves[index]
         if (!leaf) return
-        if (result.isPending) loadingKeys.add(leaf.key)
+        if (result.isPending && tableKey.trim() !== '') loadingKeys.add(leaf.key)
         const detailLevel = getGroupLevel(leaf.row)
         const mapped: GridRow[] = (result.data?.items ?? []).map((item, itemIndex) => ({
           ...item,
@@ -148,13 +148,15 @@ export function DataGridTable({
           __detailLevel: detailLevel,
           __detailRowKey: `${leaf.key}:${itemIndex}`,
         }))
-        const notice = result.isError
-          ? 'Failed to load group rows. Collapse and expand to retry.'
-          : result.data?.items.length === 0
-            ? 'No rows in this group.'
-            : result.data && result.data.totalCount > result.data.items.length
-              ? `Showing first ${result.data.items.length} of ${result.data.totalCount} rows.`
-              : null
+        const notice = tableKey.trim() === ''
+          ? 'Group details require a table key.'
+          : result.isError
+            ? 'Failed to load group rows. Collapse and expand to retry.'
+            : result.data?.items.length === 0
+              ? 'No rows in this group.'
+              : result.data && result.data.totalCount > result.data.items.length
+                ? `Showing first ${result.data.items.length} of ${result.data.totalCount} rows.`
+                : null
         if (notice) {
           mapped.push({
             __detail: true,
@@ -162,7 +164,7 @@ export function DataGridTable({
             __detailLevel: detailLevel,
             __detailRowKey: `${leaf.key}:notice`,
             __detailNotice: notice,
-            __detailError: result.isError,
+            __detailError: tableKey.trim() === '' || result.isError,
           })
         }
         rowsByKey.set(leaf.key, mapped)

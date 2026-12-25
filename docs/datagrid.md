@@ -23,7 +23,8 @@ requests; the frontend never adds columns the server did not send.
   with `groupBy: null`). A path is ANDed with search and existing filters without consuming their
   twenty-rule budget. It permits shared grouping columns regardless of their ordinary filter
   capabilities, distinguishes null from the empty string, and matches date groups by calendar day.
-  Detail rows are read-only, cached separately from regular pages (both are invalidated after
+  Hidden group columns retain their preferences; the group label and expander appear in the first
+  visible column. Detail rows are read-only, cached separately from regular pages (both are invalidated after
   mutations), capped at 500 per group, and not stored in views or exports. The table shows a
   recoverable detail error or an empty-group notice and virtualizes by default at 200 displayed rows. Grouped-row aggregates are configured
   per numeric column through `metadata.aggregate` (`avg`, `sum`, `min` or `max`; the
