@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useAuthStore } from '@/stores/authStore'
+import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 import type { GridSyncState } from '../core/state'
-import {
-  dataTableRestAdapter,
-  type DataTableRestAdapter,
-} from '../adapters/rest/dataTableRestAdapter'
+import type { DataTableRestAdapter } from '../adapters/rest/dataTableRestAdapter'
+import { useGridAdapter } from '../hooks/gridHookOptions'
 import type { GridDefinition, GridPreferences } from '../types/grid'
 import { GridDefinitionCache, GridPreferencesCache } from './caches'
 import { createGridPersistenceKeys } from './keys'
@@ -55,6 +53,8 @@ export function useGridPersistenceManager(
 ): GridPersistenceController {
   const { tableKey, definition, persistence, adapter } = options
   const persistenceOptions = resolvePersistenceOptions(persistence)
+  const epoch = useAuthStore((state) => state.sessionEpoch)
+  const sessionAdapter = useGridAdapter({ adapter })
   const authUserId = useAuthStore((state) => state.user?.id ?? null)
   const userId = persistenceOptions.userId ?? authUserId
   const cacheTableKey = tableKey ?? definition?.tableKey ?? null
@@ -72,6 +72,8 @@ export function useGridPersistenceManager(
   const [remoteEnvelope, setRemoteEnvelope] = useState<{
     envelope: Awaited<ReturnType<GridPersistenceManager['loadRemote']>>
     key: string
+    manager: GridPersistenceManager
+    generation: number
   } | null>(null)
   const reconciledRemoteKeyRef = useRef<string | null>(null)
 
@@ -108,7 +110,7 @@ export function useGridPersistenceManager(
       persistenceOptions.remoteProvider !== undefined
         ? persistenceOptions.remoteProvider
         : tableKey
-          ? createRemotePersistenceProvider(adapter ?? dataTableRestAdapter, tableKey)
+          ? createRemotePersistenceProvider(sessionAdapter, tableKey)
           : null
 
     return new GridPersistenceManager({
@@ -122,11 +124,14 @@ export function useGridPersistenceManager(
       retryDelayMs: persistenceOptions.retryDelayMs,
       broadcastChannelName: persistenceOptions.broadcastChannelName,
       createBroadcastChannel: persistenceOptions.createBroadcastChannel,
+      isSessionCurrent: () => isCurrentSession(epoch),
+      deferChannel: true,
       onSyncStateChange: setSync,
       onExternalPreferences: publishExternal,
     })
   }, [
-    adapter,
+    sessionAdapter,
+    epoch,
     cacheTableKey,
     enabled,
     persistenceOptions.broadcastChannelName,
@@ -148,9 +153,11 @@ export function useGridPersistenceManager(
     }
 
     let active = true
+    manager.activate()
+    const generation = manager.getGeneration()
     void (async () => {
       const cached = await manager.loadCached()
-      if (!active) {
+      if (!active || !manager.isActive(generation)) {
         return
       }
       setCachedDefinition(cached.definition)
@@ -160,11 +167,13 @@ export function useGridPersistenceManager(
 
       try {
         const envelope = await manager.loadRemote()
-        if (!active || !envelope) {
+        if (!active || !manager.isActive(generation) || !envelope) {
           return
         }
         setRemoteEnvelope({
           envelope,
+          manager,
+          generation,
           key: `${envelope.revision}:${envelope.updatedAt ?? ''}`,
         })
       } catch {
@@ -186,7 +195,7 @@ export function useGridPersistenceManager(
   }, [definition, manager])
 
   useEffect(() => {
-    if (!manager || !definition || !remoteEnvelope?.envelope) {
+    if (!manager || !definition || !remoteEnvelope?.envelope || remoteEnvelope.manager !== manager || !manager.isActive(remoteEnvelope.generation)) {
       return
     }
 
@@ -197,7 +206,7 @@ export function useGridPersistenceManager(
     reconciledRemoteKeyRef.current = key
 
     void manager
-      .reconcileRemote(remoteEnvelope.envelope, definition)
+      .reconcileRemote(remoteEnvelope.envelope, definition, remoteEnvelope.generation)
       .catch(() => undefined)
   }, [definition, manager, remoteEnvelope])
 
@@ -216,8 +225,7 @@ export function useGridPersistenceManager(
       return
     }
     await manager.resetPreferences()
-    publishExternal(null, 'remote')
-  }, [manager, publishExternal])
+  }, [manager])
 
   const flush = useCallback(async () => {
     if (!manager) {

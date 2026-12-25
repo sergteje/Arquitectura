@@ -60,7 +60,7 @@ function AppContent() {
   }
 
   const handleLogout = () => {
-    void revokeSession().finally(() => { window.location.href = '/login' })
+    void revokeSession()
   }
 
   return (

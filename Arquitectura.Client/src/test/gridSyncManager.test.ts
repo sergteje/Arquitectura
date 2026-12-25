@@ -6,14 +6,16 @@ import {
   createDefaultPreferences,
   createPreferencesCacheRecord,
 } from '@/components/data-grid/persistence'
-import { GridApiError } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
+import { DataTableRestAdapter, GridApiError } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
 import type {
   BroadcastChannelLike,
   GridDefinitionCacheRecord,
   GridPreferencesCacheRecord,
   GridRemotePreferencesProvider,
 } from '@/components/data-grid/persistence'
-import type { GridDefinition, GridPreferences } from '@/components/data-grid/types'
+import { createRemotePersistenceProvider } from '@/components/data-grid/persistence'
+import { isCurrentSession, useAuthStore } from '@/stores/authStore'
+import type { GridDefinition, GridPreferences, GridPreferencesEnvelope } from '@/components/data-grid/types'
 import {
   createFakeBroadcastBus,
   createMemoryProvider,
@@ -107,6 +109,7 @@ function createManager(overrides: {
   debounceMs?: number
   maxRetries?: number
   retryDelayMs?: number
+  isSessionCurrent?: () => boolean
   definitionRecord?: GridDefinitionCacheRecord | null
   preferencesRecord?: GridPreferencesCacheRecord | null
   createBroadcastChannel?: (name: string) => BroadcastChannelLike | null
@@ -128,6 +131,7 @@ function createManager(overrides: {
     maxRetries: overrides.maxRetries ?? 2,
     retryDelayMs: overrides.retryDelayMs ?? 0,
     remoteProvider: overrides.remoteProvider,
+    isSessionCurrent: overrides.isSessionCurrent,
     createBroadcastChannel: overrides.createBroadcastChannel,
     onSyncStateChange: (state) => syncStates.push(state.status),
     onExternalPreferences: (record, source) => externalEvents.push(`${source}:${record?.revision ?? 'none'}`),
@@ -138,6 +142,8 @@ function createManager(overrides: {
 describe('GridPersistenceManager', () => {
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
+    useAuthStore.getState().logout()
   })
 
   it('writes local cache immediately, marks pending and syncs through the remote provider', async () => {
@@ -396,4 +402,101 @@ describe('GridPersistenceManager', () => {
     expect(manager.getSyncState()).toEqual({ status: 'synced', error: null })
     manager.dispose()
   })
+  it.each(['conflict', 'success'] as const)('drains a pending PUT before reset and ignores its %s', async (outcome) => {
+    const remote = createRemoteMock()
+    const put = Promise.withResolvers<GridPreferencesEnvelope>()
+    remote.save.mockReturnValueOnce(put.promise)
+    remote.reset.mockResolvedValue(undefined)
+    const { manager, preferencesProvider, externalEvents } = createManager({
+      remoteProvider: remote,
+      preferencesRecord: createPreferencesCacheRecord(preferences(), 5),
+      debounceMs: 60_000,
+    })
+    await manager.loadCached()
+    await manager.savePreferences(preferences({ density: 'compact' }))
+    const flush = manager.flush()
+    expect(remote.save).toHaveBeenCalledWith(preferences({ density: 'compact' }), 5)
+    const reset = manager.resetPreferences()
+    expect(remote.reset).not.toHaveBeenCalled()
+    if (outcome === 'conflict') put.reject(new GridApiError('conflict', { status: 409 }))
+    else put.resolve({ schemaVersion: 1, revision: 6, updatedAt: null, preferences: preferences({ density: 'compact' }) })
+    await expect(flush).resolves.toBe(false)
+    await reset
+
+    expect(remote.load).not.toHaveBeenCalled()
+    expect(remote.save).toHaveBeenCalledTimes(1)
+    expect(remote.reset).toHaveBeenCalledTimes(1)
+    expect(manager.getRevision()).toBe(0)
+    expect(manager.getCachedRecord()).toBeNull()
+    expect(preferencesProvider.value).toBeNull()
+    expect(externalEvents).toEqual(['remote:none'])
+    manager.dispose()
+  })
+
+  it('ignores a stale remote read that finishes after reset', async () => {
+    const remote = createRemoteMock()
+    const read = Promise.withResolvers<GridPreferencesEnvelope>()
+    remote.load.mockReturnValue(read.promise)
+    remote.reset.mockResolvedValue(undefined)
+    const { manager } = createManager({ remoteProvider: remote })
+    const pending = manager.loadRemote()
+    await manager.resetPreferences()
+    read.resolve({ schemaVersion: 1, revision: 5, updatedAt: null, preferences: preferences() })
+    await expect(pending).resolves.toBeNull()
+    expect(manager.getRevision()).toBe(0)
+    manager.dispose()
+  })
+
+  it('cannot retry an account A preference PUT with account B credentials', async () => {
+    const login = (id: number) => useAuthStore.getState().login({
+      user: { id, email: 'fixture@example.invalid', firstName: 'Fixture', lastName: 'User' },
+      accessToken: 'access-' + id,
+      refreshToken: 'refresh-' + id,
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    })
+    login(7)
+    const epoch = useAuthStore.getState().sessionEpoch
+    const put = Promise.withResolvers<Response>()
+    const started = Promise.withResolvers<void>()
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      started.resolve()
+      return put.promise
+    })
+    const adapter = new DataTableRestAdapter({ sessionEpoch: epoch })
+    const { manager, preferencesProvider } = createManager({
+      remoteProvider: createRemotePersistenceProvider(adapter, definition.tableKey),
+      isSessionCurrent: () => isCurrentSession(epoch),
+      debounceMs: 60_000,
+      maxRetries: 3,
+    })
+    await manager.savePreferences(preferences({ density: 'compact' }))
+    const flush = manager.flush()
+    await started.promise
+    expect(new Headers(fetch.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer access-7')
+    // Account changes before React has even disposed the old component.
+    useAuthStore.getState().logout()
+    login(8)
+    put.resolve(new Response(null, { status: 409 }))
+    await expect(flush).resolves.toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(preferencesProvider.value).toMatchObject({ pending: true })
+    await expect(adapter.getPreferences(definition.tableKey)).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    manager.dispose()
+  })
+
+  it('stops conflict recovery and retry after disposal', async () => {
+    const remote = createRemoteMock()
+    const put = Promise.withResolvers<GridPreferencesEnvelope>()
+    remote.save.mockReturnValue(put.promise)
+    const { manager } = createManager({ remoteProvider: remote, debounceMs: 60_000 })
+    await manager.savePreferences(preferences())
+    const flush = manager.flush()
+    manager.dispose()
+    put.reject(new GridApiError('conflict', { status: 409 }))
+    await expect(flush).resolves.toBe(false)
+    expect(remote.load).not.toHaveBeenCalled()
+    expect(remote.save).toHaveBeenCalledTimes(1)
+  })
+
 })

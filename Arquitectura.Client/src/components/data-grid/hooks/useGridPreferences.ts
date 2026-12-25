@@ -4,7 +4,7 @@ import type {
   GridPreferences,
   GridPreferencesEnvelope,
 } from '../types/grid'
-import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, useGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export interface SaveGridPreferencesVariables {
   expectedRevision: number
@@ -13,7 +13,7 @@ export interface SaveGridPreferencesVariables {
 }
 
 export function useGridPreferences(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
 
   return useQuery<GridPreferencesEnvelope>({
     queryKey: gridQueryKeys.preferences(tableKey),
@@ -24,7 +24,7 @@ export function useGridPreferences(tableKey: string, options?: GridHookOptions) 
 }
 
 export function useSaveGridPreferences(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
   const queryClient = useQueryClient()
 
   return useMutation<GridPreferencesEnvelope, Error, SaveGridPreferencesVariables>({
@@ -41,7 +41,7 @@ export function useSaveGridPreferences(tableKey: string, options?: GridHookOptio
 }
 
 export function useResetGridPreferences(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
   const queryClient = useQueryClient()
 
   return useMutation<void, Error, void>({
