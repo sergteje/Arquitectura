@@ -60,6 +60,27 @@ jobs:
           status=$(curl --silent --show-error --output /tmp/login-probe.json --write-out '%{http_code}' \
             -H 'Content-Type: application/json' -d '{"email":"","password":""}' http://localhost:5173/api/auth/login)
           test "$status" = "400"
+      - name: Verify application audit log reaches Seq
+        run: |
+          correlation="seq-smoke-$(cat /proc/sys/kernel/random/uuid)"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            -H "X-Correlation-Id: $correlation" -H 'Content-Type: application/json' \
+            -d '{"email":"","password":""}' http://localhost:8080/api/auth/login)
+          test "$status" = "400"
+          # Query the actual stored log, not just Seq health or a fabricated direct ingestion.
+          # The sink batches events, so wait for the unique request's structured audit record.
+          for i in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 10 --get http://localhost:5342/api/events/signal \
+                --data-urlencode "filter=CorrelationId = '$correlation' and StatusCode = 400" \
+                --data-urlencode 'count=10' --data-urlencode 'render=true' > "$RUNNER_TEMP/seq-audit-probe.json" &&
+               jq -e --arg correlation "$correlation" 'any(.. | objects; ((.RenderedMessage? // "") | startswith("AUDIT: ")) and ((.RenderedMessage? // "") | contains($correlation)))' "$RUNNER_TEMP/seq-audit-probe.json" >/dev/null; then
+              echo "Verified application audit event in Seq for $correlation"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Application audit event did not reach Seq"
+          exit 1
       - name: Verify export volume survives API container replacement
         run: |
           docker compose exec -T api sh -ec 'test -w "$DataTable__Export__OutputDirectory"; printf persistent > "$DataTable__Export__OutputDirectory/.ci-volume-probe"'
