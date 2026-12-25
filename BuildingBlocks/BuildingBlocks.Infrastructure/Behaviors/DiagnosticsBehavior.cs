@@ -16,7 +16,8 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// </remarks>
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
-[ResulTus.Mediator.PipelineBehavior(0)]
+// Contract validation runs at -1000. Keep diagnostics outside even rejected requests.
+[ResulTus.Mediator.PipelineBehavior(-1100)]
 public sealed class DiagnosticsBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
