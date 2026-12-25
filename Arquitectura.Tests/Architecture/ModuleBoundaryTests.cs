@@ -48,7 +48,7 @@ public sealed class ModuleBoundaryTests
             var forbidden = ForbiddenModuleTypes(consumer, assemblies);
             Assert.NotEmpty(forbidden);
             var result = scope.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
-            Assert.True(result.IsSuccess,
+            Assert.True(result.IsSuccessful,
                 $"{consumer} depends on internal module types: {string.Join(", ", result.FailingTypeNames ?? [])}");
         }
     }
@@ -56,11 +56,24 @@ public sealed class ModuleBoundaryTests
     private static string[] ForbiddenModuleTypes(string consumer, IEnumerable<Assembly> assemblies) =>
         assemblies.Where(assembly => assembly.GetName().Name!.StartsWith("Modules.", StringComparison.Ordinal))
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
-                && !CanConsume(consumer, type))
+            .Where(type => !IsCompilerGeneratedType(type) && !CanConsume(consumer, type))
             .Select(type => type.FullName!)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+
+    private static bool IsCompilerGeneratedType(Type type)
+    {
+        for (Type? current = type; current is not null; current = current.DeclaringType)
+        {
+            // Collection-expression helpers can have identical metadata names in different assemblies.
+            // Source code cannot name these compiler-internal types.
+            if (current.Name.StartsWith("<", StringComparison.Ordinal)
+                || current.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+                return true;
+        }
+
+        return false;
+    }
 
     private static bool CanConsume(string consumer, Type target)
     {
@@ -117,7 +130,7 @@ public sealed class ModuleBoundaryTests
         Assert.Equal(fixture, Assert.Single(scope.GetTypes()));
 
         var result = scope.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
-        Assert.Equal(allowed, result.IsSuccess);
+        Assert.Equal(allowed, result.IsSuccessful);
     }
 
     private sealed class HostInternalDependency
