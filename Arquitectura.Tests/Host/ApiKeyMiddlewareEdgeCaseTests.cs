@@ -63,15 +63,15 @@ public class ApiKeyMiddlewareEdgeCaseTests
     [Fact]
     public async Task NonExemptProductionPath_StillFailsClosed()
     {
-        var missing = await InvokeAsync("/api/weatherforecast", requireApiKeyForHealth: true);
+        var missing = await InvokeAsync("/api/machine-test", requireApiKeyForHealth: true);
         missing.NextCalled.Should().BeFalse("production API paths are never exempt");
         missing.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
 
-        var invalid = await InvokeAsync("/api/weatherforecast", requireApiKeyForHealth: true, headerValue: "wrong");
+        var invalid = await InvokeAsync("/api/machine-test", requireApiKeyForHealth: true, headerValue: "wrong");
         invalid.NextCalled.Should().BeFalse();
         invalid.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
 
-        var valid = await InvokeAsync("/api/weatherforecast", requireApiKeyForHealth: true, headerValue: "secret-key");
+        var valid = await InvokeAsync("/api/machine-test", requireApiKeyForHealth: true, headerValue: "secret-key");
         valid.NextCalled.Should().BeTrue();
         valid.StatusCode.Should().Be(StatusCodes.Status200OK);
     }
@@ -79,10 +79,20 @@ public class ApiKeyMiddlewareEdgeCaseTests
     [Fact]
     public async Task NonExemptProductionPath_WithoutConfiguredServerKey_Returns500()
     {
-        var result = await InvokeAsync("/api/weatherforecast", apiKey: null);
+        var result = await InvokeAsync("/api/machine-test", apiKey: null);
 
         result.NextCalled.Should().BeFalse("a missing server key must fail closed");
         result.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+    }
+
+    [Theory]
+    [InlineData("/api/auth/login")]
+    [InlineData("/api/weatherforecast")]
+    [InlineData("/api/datatable")]
+    public async Task BrowserEndpoints_DoNotRequireMachineCredentials(string path)
+    {
+        var result = await InvokeAsync(path, apiKey: null);
+        result.NextCalled.Should().BeTrue("JWT authorization is enforced separately by endpoints");
     }
 
     [Theory]
@@ -153,7 +163,7 @@ public class ApiKeyMiddlewareEdgeCaseTests
     public async Task Development_BypassesMiddleware_ForNonExemptPath()
     {
         var result = await InvokeAsync(
-            "/api/weatherforecast",
+            "/api/machine-test",
             environmentName: "Development",
             requireApiKeyForHealth: true);
 
