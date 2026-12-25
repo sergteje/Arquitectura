@@ -2,6 +2,7 @@ using FluentAssertions;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Features.DataTable.Handlers;
 using Modules.DataTable.Persistence;
+using Modules.DataTable.Jobs;
 using Modules.DataTable.Providers;
 using Moq;
 using ResulTus;
@@ -63,7 +64,7 @@ public sealed class GridAccessPolicyTests
         var view = await new GetDataTableViewQueryHandler(repo.Object, registry)
             .Handle(new GetDataTableViewQuery(key, userId, 10), Token);
         view.ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
-        var export = await new CreateDataTableExportCommandHandler(repo.Object, registry, Mock.Of<Modules.DataTable.Jobs.IExportJobQueue>())
+        var export = await new CreateDataTableExportCommandHandler(repo.Object, registry, Mock.Of<IExportJobQueue>())
             .Handle(new CreateDataTableExportCommand(userId, new DataTableExportRequestDto { TableKey = key }), Token);
         export.ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
         repo.VerifyNoOtherCalls();
