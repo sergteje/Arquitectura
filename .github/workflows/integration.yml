@@ -17,9 +17,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
       - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: database
           path: Arquitectura.Database/bin/Release/*.dacpac
@@ -37,7 +37,7 @@ jobs:
           if ((git -C .ci-base rev-parse HEAD) -ne $env:EXPECTED_BASE) { throw "Upgrade baseline checkout SHA mismatch" }
           Write-Host "Upgrade baseline: $env:EXPECTED_BASE -> $env:GITHUB_SHA"
       - run: msbuild .ci-base/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: database-baseline
           path: .ci-base/Arquitectura.Database/bin/Release/*.dacpac
@@ -80,11 +80,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: database
           path: dacpac
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: database-baseline
           path: dacpac-baseline
@@ -157,7 +157,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: integration-diagnostics
@@ -189,7 +189,7 @@ jobs:
           jq --arg today "$(date -u +%F)" --argjson exceptions '[]' -f .github/scripts/BlockingImageFindings.jq "$RUNNER_TEMP/container-scan/trivy.json" > "$RUNNER_TEMP/container-scan/blocking.json"
           cat "$RUNNER_TEMP/container-scan/blocking.json"
           jq -e 'length == 0' "$RUNNER_TEMP/container-scan/blocking.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: container-vulnerability-scan
