@@ -1,17 +1,7 @@
 # Grid pagination validation (TD-010)
 
-Run against a disposable, representative SQL Server database. Seed duplicate
-TemperatureC/Summary values and at least 100,000 rows, then compare adjacent
-pages sorted by a non-unique column. The union of page IDs must equal the
-corresponding larger page, with no duplicate IDs (without concurrent writes).
-Execute a request with Page=2147483647 and PageSize=100; it must return an
-empty page rather than an arithmetic overflow.
+See [Grouped grid performance](grid-benchmark.md) for limits and the automated benchmark procedure.
 
-Capture actual execution plans, SET STATISTICS IO/TIME, returned row counts,
-and elapsed time for one-, two-, and three-level grouping with both selective
-and non-selective filters. Use the same dataset and parameters before and
-after changes. Record the results before changing the grouped response shape.
+The benchmark covers 100,000 and 250,000 rows. It exercises adjacent pages on tied sort values, a deep offset, Page=2147483647 and PageSize=100, and validates grouped output with filtered NULL keys. The multi-level query caps materialized input at 100,000 rows and output at 10,000; the test suite checks a request that stays inside both limits and rejects oversized input or output. The workflow retains actual SQL plans, IO/TIME, and test reports, rather than relying on estimated execution times.
 
-The tie-breaker does not provide snapshot isolation across requests. The
-multi-level grouping materialization and response-size bound remain to be
-implemented and benchmarked.
+The Id tie-breaker is for deterministic ordering on static data, not snapshot isolation across requests.

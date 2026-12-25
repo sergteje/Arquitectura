@@ -20,6 +20,11 @@ jobs:
   benchmark:
     needs: database
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rows: [100000, 250000]
     services:
       sql:
         image: mcr.microsoft.com/mssql/server:2022-latest
@@ -34,6 +39,7 @@ jobs:
     env:
       ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
       RUN_GRID_BENCHMARK: "1"
+      GRID_BENCHMARK_ROWS: ${{ matrix.rows }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -47,7 +53,7 @@ jobs:
         run: |
           dotnet tool install --global microsoft.sqlpackage --version 170.6.60
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
-          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 < Arquitectura.Database/Benchmarks/Fixture.sql
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 -v Rows="${GRID_BENCHMARK_ROWS}" < Arquitectura.Database/Benchmarks/Fixture.sql
       - name: Verify grouping and paging contracts
         run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=GridBenchmark" --results-directory "$RUNNER_TEMP/grid-benchmark-tests" --report-xunit-xml
       - name: Capture actual SQL plans, IO and elapsed time
@@ -56,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: grid-benchmark-results
+          name: grid-benchmark-results-${{ matrix.rows }}
           path: |
             ${{ runner.temp }}/grid-benchmark-tests
             ${{ runner.temp }}/grid-benchmark.log

@@ -9,6 +9,10 @@ public sealed class GridBenchmarkContractTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_GRID_BENCHMARK") == "1";
 
+    private static int RowCount => int.Parse(
+        Environment.GetEnvironmentVariable("GRID_BENCHMARK_ROWS") ?? "100000",
+        System.Globalization.CultureInfo.InvariantCulture);
+
     private static async Task<SqlConnection> ConnectAsync(CancellationToken token)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
@@ -32,7 +36,7 @@ public sealed class GridBenchmarkContractTests
         return command;
     }
 
-    [Fact(Skip = "Requires the disposable 20000-row benchmark database.", SkipUnless = nameof(Enabled))]
+    [Fact(Skip = "Requires the disposable benchmark database.", SkipUnless = nameof(Enabled))]
     [Trait("Category", "GridBenchmark")]
     public async Task TiedSortPages_AreStableAndDoNotOverlap()
     {
@@ -46,7 +50,7 @@ public sealed class GridBenchmarkContractTests
             while (await reader.ReadAsync(token)) ids.Add(reader.GetInt32(reader.GetOrdinal("Id")));
             Assert.True(await reader.NextResultAsync(token));
             Assert.True(await reader.ReadAsync(token));
-            reader.GetInt32(0).Should().Be(20000);
+            reader.GetInt32(0).Should().Be(RowCount);
             return ids;
         }
 
@@ -56,10 +60,11 @@ public sealed class GridBenchmarkContractTests
         second.Should().HaveCount(100).And.BeInAscendingOrder();
         first.Intersect(second).Should().BeEmpty();
         first.Should().Equal(await ReadPage(1));
-        (await ReadPage(191)).Should().HaveCount(100);
+        (await ReadPage(RowCount / 100 - 9)).Should().HaveCount(100);
+        (await ReadPage(int.MaxValue)).Should().BeEmpty();
     }
 
-    [Fact(Skip = "Requires the disposable 20000-row benchmark database.", SkipUnless = nameof(Enabled))]
+    [Fact(Skip = "Requires the disposable benchmark database.", SkipUnless = nameof(Enabled))]
     [Trait("Category", "GridBenchmark")]
     public async Task GroupedPage_PreservesTopGroupCountsAndRejectsOversizedDescendants()
     {
@@ -82,7 +87,7 @@ public sealed class GridBenchmarkContractTests
             reader.GetInt32(0).Should().Be(25);
         }
 
-        await using (var command = Query(connection, 1, 1, "[\"CreatedBy\",\"Id\"]"))
+        await using (var command = Query(connection, 1, 1, "[\"CreatedBy\",\"Id\"]", "[{\"id\":\"Id\",\"operator\":\"lessthanorequal\",\"value\":20000}]"))
         {
             var failure = await Assert.ThrowsAsync<SqlException>(async () =>
             {
@@ -90,6 +95,105 @@ public sealed class GridBenchmarkContractTests
                 while (await reader.ReadAsync(token)) { }
             });
             failure.Number.Should().Be(50003);
+            failure.Message.Should().Contain("10000 rows");
+        }
+    }
+
+    [Fact(Skip = "Requires the disposable benchmark database.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "GridBenchmark")]
+    public async Task FilteredMultiLevelPage_MatchesCountsAndNullGroups()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = await ConnectAsync(token);
+
+        await using var expected = connection.CreateCommand();
+        expected.CommandText = """
+            SELECT COUNT(*), COUNT(DISTINCT CAST([Date] AS date))
+            FROM dbo.WeatherForecasts
+            WHERE Summary IS NULL AND TemperatureC = 0;
+            SELECT COUNT(*) FROM (
+                SELECT DISTINCT Summary FROM dbo.WeatherForecasts WHERE TemperatureC = 0
+            ) AS topGroups;
+            """;
+        int expectedRows, expectedChildren, expectedTotal;
+        await using (var reader = await expected.ExecuteReaderAsync(token))
+        {
+            Assert.True(await reader.ReadAsync(token));
+            expectedRows = reader.GetInt32(0);
+            expectedChildren = reader.GetInt32(1);
+            Assert.True(await reader.NextResultAsync(token));
+            Assert.True(await reader.ReadAsync(token));
+            expectedTotal = reader.GetInt32(0);
+        }
+
+        await using (var command = Query(connection, 1, 1, "[\"Summary\",\"Date\"]",
+                         "[{\"id\":\"TemperatureC\",\"operator\":\"equals\",\"value\":0}]"))
+        await using (var reader = await command.ExecuteReaderAsync(token))
+        {
+            var topRows = 0;
+            var descendantRows = 0;
+            var descendantCount = 0;
+            while (await reader.ReadAsync(token))
+            {
+                Assert.True(reader.IsDBNull(reader.GetOrdinal("Summary")));
+                if (reader.GetInt32(reader.GetOrdinal("__level")) == 0)
+                {
+                    topRows++;
+                    reader.GetInt32(reader.GetOrdinal("__count")).Should().Be(expectedRows);
+                }
+                else
+                {
+                    descendantRows++;
+                    descendantCount += reader.GetInt32(reader.GetOrdinal("__count"));
+                    Assert.False(reader.IsDBNull(reader.GetOrdinal("Date")));
+                }
+            }
+
+            topRows.Should().Be(1);
+            descendantRows.Should().Be(expectedChildren);
+            descendantCount.Should().Be(expectedRows);
+            Assert.True(await reader.NextResultAsync(token));
+            Assert.True(await reader.ReadAsync(token));
+            reader.GetInt32(0).Should().Be(expectedTotal);
+        }
+
+        await using (var command = Query(connection, int.MaxValue, 100, "[\"Summary\",\"Date\"]"))
+        await using (var reader = await command.ExecuteReaderAsync(token))
+        {
+            Assert.False(await reader.ReadAsync(token));
+            Assert.True(await reader.NextResultAsync(token));
+            Assert.True(await reader.ReadAsync(token));
+            // 100 of the 10,000 synthetic summary keys are replaced with a single NULL key.
+            reader.GetInt32(0).Should().Be(9901);
+        }
+    }
+
+    [Fact(Skip = "Requires the disposable benchmark database.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "GridBenchmark")]
+    public async Task BroadMultiLevelGroup_RejectsOversizedSourceEvenWithFewDescendants()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var connection = await ConnectAsync(token);
+        await using var command = Query(connection, 1, 1, "[\"CreatedBy\",\"TemperatureC\"]");
+        if (RowCount <= 100000)
+        {
+            await using var reader = await command.ExecuteReaderAsync(token);
+            var count = 0;
+            while (await reader.ReadAsync(token)) count++;
+            count.Should().Be(26); // one top group, 25 temperature groups
+            Assert.True(await reader.NextResultAsync(token));
+            Assert.True(await reader.ReadAsync(token));
+            reader.GetInt32(0).Should().Be(1);
+        }
+        else
+        {
+            var failure = await Assert.ThrowsAsync<SqlException>(async () =>
+            {
+                await using var reader = await command.ExecuteReaderAsync(token);
+                while (await reader.ReadAsync(token)) { }
+            });
+            failure.Number.Should().Be(50003);
+            failure.Message.Should().Contain("100000");
         }
     }
 }

@@ -381,18 +381,22 @@ BEGIN
             SET @UnionSql += CASE WHEN @Level = 0 THEN N'' ELSE N' UNION ALL ' END
                 + N'SELECT ' + @SelectCols + N', COUNT(*) AS [__count]' + @Aggregate
                 + N', CAST(' + CAST(@Level AS NVARCHAR(10)) + N' AS INT) AS [__level]'
-                + N' FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + @SelectedTopPredicate
-                + N' GROUP BY ' + @GroupExprs;
+                + N' FROM #SelectedRows GROUP BY ' + @GroupExprs;
             SET @Level += 1;
         END
 
-        -- Page the top-level groups first. Descendant aggregation only touches the selected
-        -- top-level keys, instead of materializing descendants for every group in the dataset.
-        SET @Sql = N'SELECT [' + @FirstColumn + N'] AS [TopKey], ROW_NUMBER() OVER (ORDER BY ' + @TopOrderSql
-            + N') AS [rn] INTO #TopGroups FROM (SELECT DISTINCT ' + @FirstExpr + N' AS [' + @FirstColumn
-            + N'] FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + N') AS topGroups;'
-            + N' DECLARE @TotalCount INT = (SELECT COUNT(*) FROM #TopGroups);'
-            + N' DELETE FROM #TopGroups WHERE [rn] <= @Offset OR [rn] > @Offset + @PageSize;'
+        -- Materialize just the requested top page and a bounded input for its descendants.
+        -- The total count still needs all distinct top keys; do not retain them in tempdb.
+        SET @Sql = N'SELECT [' + @FirstColumn + N'] AS [TopKey], COUNT(*) OVER () AS [TotalCount]'
+            + N' INTO #TopGroups FROM (SELECT DISTINCT ' + @FirstExpr + N' AS [' + @FirstColumn
+            + N'] FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + N') AS topGroups'
+            + N' ORDER BY ' + @TopOrderSql + N' OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;'
+            + N' DECLARE @TotalCount INT = (SELECT MAX([TotalCount]) FROM #TopGroups);'
+            + N' IF @TotalCount IS NULL SELECT @TotalCount = COUNT(*) FROM (SELECT DISTINCT '
+            + @FirstExpr + N' AS [TopKey] FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + N') AS allTopGroups;'
+            + N' SELECT TOP (100001) Id, Date, TemperatureC, Summary, CreatedAt, UpdatedAt, CreatedBy, UpdatedBy'
+            + N' INTO #SelectedRows FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + @SelectedTopPredicate + N';'
+            + N' IF (SELECT COUNT(*) FROM #SelectedRows) > 100000 THROW 50003, ''Grouped input exceeds the maximum of 100000 rows. Refine the query.'', 1;'
             + N' SELECT TOP (10001) * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
             + N' IF (SELECT COUNT(*) FROM #Groups) > 10000 THROW 50003, ''Grouped result exceeds the maximum of 10000 rows. Refine the query.'', 1;'
             + N' SELECT * FROM #Groups ORDER BY ' + @OrderSql + N';'
