@@ -117,6 +117,68 @@ public sealed class AuthLifecycleLiveTests
         expired.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "AuthLive")]
+    public async Task ProductionBrowserLoginAndRead_UseJwtWhileJobsRequireDedicatedMachineKey()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var machineKey = Guid.NewGuid().ToString("N");
+        var jobsKey = Guid.NewGuid().ToString("N");
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            // Production middleware and authorization against the isolated CI database,
+            // not a real production deployment or real service credentials.
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ApiKey:Key", machineKey);
+            builder.UseSetting("Jobs:Api:Key", jobsKey);
+            builder.UseSetting("Jobs:Api:Enabled", "true");
+            builder.UseSetting("RateLimiting:auth:PermitLimit", "1000");
+        });
+        using var client = factory.CreateClient();
+        var email = $"production-boundary-{Guid.NewGuid():N}@example.invalid";
+        var password = Guid.NewGuid().ToString("N") + "Aa1!";
+
+        using var registration = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest(email, password, "Production", "Fixture"), token);
+        registration.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        using var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password), token);
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var loginJson = await login.Content.ReadAsStringAsync(token);
+        Assert.False(loginJson.Contains(machineKey, StringComparison.Ordinal)
+            || loginJson.Contains(jobsKey, StringComparison.Ordinal), "Machine credentials appeared in browser login response.");
+        var session = await login.Content.ReadFromJsonAsync<AuthResponse>(token);
+        Assert.NotNull(session);
+
+        using var anonymousRead = await client.GetAsync("/api/weatherforecast/", token);
+        anonymousRead.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var userRead = new HttpRequestMessage(HttpMethod.Get, "/api/weatherforecast/");
+        userRead.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var read = await client.SendAsync(userRead, token);
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
+        var readJson = await read.Content.ReadAsStringAsync(token);
+        Assert.False(readJson.Contains(machineKey, StringComparison.Ordinal)
+            || readJson.Contains(jobsKey, StringComparison.Ordinal), "Machine credentials appeared in authenticated browser response.");
+
+        using var anonymousJobs = await client.GetAsync("/api/jobs/stats", token);
+        anonymousJobs.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        using var userJobs = new HttpRequestMessage(HttpMethod.Get, "/api/jobs/stats");
+        userJobs.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var rejectedUser = await client.SendAsync(userJobs, token);
+        rejectedUser.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        using var generalJobs = new HttpRequestMessage(HttpMethod.Get, "/api/jobs/stats");
+        generalJobs.Headers.Add("X-API-Key", machineKey);
+        using var rejectedMachine = await client.SendAsync(generalJobs, token);
+        rejectedMachine.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        using var adminJobs = new HttpRequestMessage(HttpMethod.Get, "/api/jobs/stats");
+        adminJobs.Headers.Add("X-API-Key", jobsKey);
+        using var acceptedAdmin = await client.SendAsync(adminJobs, token);
+        acceptedAdmin.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     private static Guid SessionId(string accessToken) =>
         Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(accessToken).Claims
             .Single(claim => claim.Type == AuthTokenClaims.SessionId).Value);

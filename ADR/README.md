@@ -276,7 +276,8 @@ and publishes one span plus one `ResultMetrics.Record` measurement per request. 
 subscribes to the `ResulTus` source and meter, and to the `Microsoft.Data.SqlClient` and
 `StackExchange.Redis` sources, so a trace decomposes HTTP -> mediator -> query. Body logging moves to
 `Debug` and passes through `LogBodyRedactor`, which masks credential-shaped members and omits non-JSON
-bodies. `CorrelationIdMiddleware` pushes `CorrelationId`, `TraceId` and `SpanId` into a log scope, and
+bodies. TD-002 subsequently restricts body diagnostics to Development, excludes authentication,
+jobs and machine-key requests, and omits raw query strings. `CorrelationIdMiddleware` pushes `CorrelationId`, `TraceId` and `SpanId` into a log scope, and
 `LoggingBehavior` names the failing fields on a validation rejection. Logs travel over
 `Serilog.Sinks.Seq` (CLEF over HTTP): Seq's OTLP ingest aborted the OTLP sink's batches, so only
 traces and metrics use OTLP.

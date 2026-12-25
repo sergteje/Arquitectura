@@ -1,7 +1,12 @@
 # Authentication deployment checklist
 
-- Browser endpoints use JWT user authentication, without a shared machine credential.
-- Configure `ApiKey__Key` for machine endpoints that require it; do not expose it through Vite variables or browser storage.
+The maintainer confirmed that Arquitectura currently runs only in development and CI. There is no deployed production environment to review or rotate credentials for. The code-level checks run in CI against disposable services, including a Production-configured host with real SQL/Redis login, authenticated reads and jobs authorization. Repeat the operational checks below before enabling a real deployment.
+
+- Browser endpoints use JWT user authentication, without a shared machine credential. Configure `ApiKey__Key` for machine endpoints that require it; do not expose it through Vite variables or browser storage.
 - The jobs API is opt-in (`Jobs__Api__Enabled=true`). In production provide a separate `Jobs__Api__Key` through the server secret manager. The middleware rejects jobs requests if the configured jobs key equals the general machine key.
-- Treat bearer tokens, refresh tokens and machine keys as credentials. Review deployed logs and telemetry in the maintainer's restricted environment, rotate any affected keys, and invalidate sessions where appropriate.
-- Verify login, authenticated reads and jobs authorization against the actual deployed configuration before release. Local regression probes do not demonstrate that deployed keys have been rotated or logs reviewed.
+- HTTP body diagnostics are Development-only at Debug, and skip authentication endpoints, jobs endpoints and requests bearing a machine key in every environment. Raw query strings are never included in these diagnostics; recognized credential aliases are masked. Audit method/path/outcome remains available independently.
+- Before a production release, verify login and authenticated browser requests without a machine key, jobs rejection for anonymous/general-key callers, and approved jobs access using the separately provisioned credential.
+- Review deployed logs and telemetry in the maintainer's restricted environment: use a disposable synthetic marker rather than copying live credentials, inspect application logs, reverse-proxy logs and trace attributes for credential disclosure (including query strings, headers and bodies), and keep raw request logging disabled. Never paste logs or credential values into issues.
+- Only if a real credential was exposed or an old example value was reused, rotate the affected key through the deployment secret manager and invalidate affected sessions as appropriate. Do not rotate credentials merely because a historical placeholder was flagged.
+
+Local and CI regression probes demonstrate application behavior, not the contents of any future deployed log sink.

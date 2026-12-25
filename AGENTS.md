@@ -162,7 +162,7 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 ## Known Technical Debt
 
-Repository-side audit remediations are tracked in `TECHNICAL_DEBT.md`; remaining open [#54](https://github.com/sergteje/Arquitectura/issues/54) is deployed credential and log review, if applicable. Accepted limitation: legacy password hashes are
+Repository-side audit remediations are closed in `TECHNICAL_DEBT.md`. The maintainer confirmed development and CI only when closing [#54](https://github.com/sergteje/Arquitectura/issues/54); review deployed logs and rotate affected credentials if applicable before a future production release (see `docs/authentication-deployment.md`). Accepted limitation: legacy password hashes are
 rehashed lazily on the next successful login (`Arquitectura.Database/Maintenance/20261221_AuditLegacyPasswordHashes.sql`
 lists dormant legacy accounts). `/health` runs `sqlserver`, `hangfire` and `redis` checks and can
 require the API key in Production (`Health:RequireApiKey=true`).
