@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { API_BASE } from '@/lib/constants'
-import { useAuthStore } from '@/stores/authStore'
+import { getValidAccessToken } from '@/stores/authStore'
 
 import { problemMessage } from '@/lib/problem'
 
@@ -28,7 +28,7 @@ export interface CreateForecastRequest {
 // API functions
 export const weatherApi = {
   create: async (data: CreateForecastRequest): Promise<WeatherForecast> => {
-    const accessToken = useAuthStore.getState().accessToken
+    const accessToken = await getValidAccessToken()
     const res = await fetch(`${API_BASE}/api/weatherforecast`, {
       method: 'POST',
       headers: { 
@@ -42,7 +42,7 @@ export const weatherApi = {
   },
 
   update: async (id: number, data: CreateForecastRequest): Promise<WeatherForecast> => {
-    const accessToken = useAuthStore.getState().accessToken
+    const accessToken = await getValidAccessToken()
     const res = await fetch(`${API_BASE}/api/weatherforecast/${id}`, {
       method: 'PUT',
       headers: { 
@@ -56,7 +56,7 @@ export const weatherApi = {
   },
 
   delete: async (id: number): Promise<void> => {
-    const accessToken = useAuthStore.getState().accessToken
+    const accessToken = await getValidAccessToken()
     const res = await fetch(`${API_BASE}/api/weatherforecast/${id}`, {
       method: 'DELETE',
       headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},

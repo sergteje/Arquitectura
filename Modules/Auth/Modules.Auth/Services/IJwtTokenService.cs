@@ -12,6 +12,9 @@ public sealed record TokenIdentity(int UserId, string Email);
 /// </summary>
 public interface IJwtTokenService
 {
+    /// <summary>Configured access token lifetime.</summary>
+    TimeSpan AccessTokenLifetime { get; }
+
     /// <summary>Creates a signed access token.</summary>
     /// <param name="userId">The user identifier.</param>
     /// <param name="email">The user e-mail.</param>

@@ -5,11 +5,13 @@ CREATE PROCEDURE sp_User_Create
     @FirstName NVARCHAR(100),
     @LastName NVARCHAR(100),
     @PhoneNumber NVARCHAR(50),
-    @CreatedBy NVARCHAR(100)
+    @CreatedBy NVARCHAR(100),
+    @RefreshToken NVARCHAR(500) = NULL,
+    @RefreshTokenExpiresAt DATETIME = NULL
 AS
 BEGIN
-    INSERT INTO Users (Email, PasswordHash, FirstName, LastName, PhoneNumber, CreatedBy)
-    VALUES (@Email, @PasswordHash, @FirstName, @LastName, @PhoneNumber, @CreatedBy);
+    INSERT INTO Users (Email, PasswordHash, FirstName, LastName, PhoneNumber, CreatedBy, RefreshToken, RefreshTokenExpiresAt)
+    VALUES (@Email, @PasswordHash, @FirstName, @LastName, @PhoneNumber, @CreatedBy, @RefreshToken, @RefreshTokenExpiresAt);
 
     SELECT SCOPE_IDENTITY();
 END

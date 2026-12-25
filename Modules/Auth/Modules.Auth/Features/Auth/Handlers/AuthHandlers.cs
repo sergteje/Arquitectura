@@ -17,7 +17,6 @@ public sealed class LoginCommandHandler(
     IJwtTokenService jwtTokenService)
     : IRequestHandler<LoginCommand, AuthResponse>
 {
-    private static readonly TimeSpan AccessTokenExpiration = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
 
     /// <inheritdoc />
@@ -58,7 +57,7 @@ public sealed class LoginCommandHandler(
         var accessToken = jwtTokenService.GenerateAccessToken(user.Id, user.Email);
         var refreshToken = jwtTokenService.GenerateRefreshToken();
 
-        user.UpdateRefreshToken(refreshToken, RefreshTokenExpiration);
+        user.UpdateRefreshToken(RefreshTokenHash.Compute(refreshToken), RefreshTokenExpiration);
         user.LastLoginAt = DateTime.UtcNow;
 
         return (await userRepository.UpdateAsync(user, cancellationToken))
@@ -66,7 +65,7 @@ public sealed class LoginCommandHandler(
             .Map(_ => new AuthResponse(
                 accessToken,
                 refreshToken,
-                DateTime.UtcNow.Add(AccessTokenExpiration),
+                DateTime.UtcNow.Add(jwtTokenService.AccessTokenLifetime),
                 ToDto(user)));
     }
 
@@ -80,7 +79,6 @@ public sealed class LoginCommandHandler(
 public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService)
     : IRequestHandler<RegisterCommand, AuthResponse>
 {
-    private static readonly TimeSpan AccessTokenExpiration = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
 
     /// <inheritdoc />
@@ -116,22 +114,20 @@ public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtT
             CreatedBy = request.Request.Email
         };
 
+        var refreshToken = jwtTokenService.GenerateRefreshToken();
+        user.UpdateRefreshToken(RefreshTokenHash.Compute(refreshToken), RefreshTokenExpiration);
         return (await userRepository.CreateAsync(user, cancellationToken))
             .MapError(_ => AuthErrors.CreateFailed())
-            .Map(BuildResponse);
+            .Map(created => BuildResponse(created, refreshToken));
     }
 
-    private AuthResponse BuildResponse(User user)
+    private AuthResponse BuildResponse(User user, string refreshToken)
     {
         var accessToken = jwtTokenService.GenerateAccessToken(user.Id, user.Email);
-        var refreshToken = jwtTokenService.GenerateRefreshToken();
-
-        user.UpdateRefreshToken(refreshToken, RefreshTokenExpiration);
-
         return new AuthResponse(
             accessToken,
             refreshToken,
-            DateTime.UtcNow.Add(AccessTokenExpiration),
+            DateTime.UtcNow.Add(jwtTokenService.AccessTokenLifetime),
             LoginCommandHandler.ToDto(user));
     }
 }
@@ -142,7 +138,6 @@ public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtT
 public sealed class RefreshTokenCommandHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService)
     : IRequestHandler<RefreshTokenCommand, RefreshTokenResponse>
 {
-    private static readonly TimeSpan AccessTokenExpiration = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
 
     /// <inheritdoc />
@@ -150,46 +145,17 @@ public sealed class RefreshTokenCommandHandler(IUserRepository userRepository, I
         RefreshTokenCommand request,
         CancellationToken cancellationToken)
     {
-        var result = await Task.FromResult(jwtTokenService.ValidateToken(request.Request.RefreshToken))
-            .BindAsync(
-                (identity, token) => LoadAndRotate(identity, request.Request.RefreshToken, token),
-                cancellationToken);
-
-        return result.ToRequestResult();
-    }
-
-    private async ValueTask<Result<RefreshTokenResponse>> LoadAndRotate(
-        TokenIdentity identity,
-        string refreshToken,
-        CancellationToken cancellationToken)
-    {
-        var userResult = (await userRepository.GetByIdAsync(identity.UserId, cancellationToken))
-            .MapError(_ => AuthErrors.UserNotFound());
-
-        return await Task.FromResult(userResult)
-            .EnsureAsync(
-                (user, _) => ValueTask.FromResult(
-                    user.IsRefreshTokenValid() && user.RefreshToken == refreshToken),
-                AuthErrors.RefreshTokenExpired(),
-                cancellationToken)
-            .BindAsync((user, token) => Rotate(user, token), cancellationToken);
-    }
-
-    private async ValueTask<Result<RefreshTokenResponse>> Rotate(
-        User user,
-        CancellationToken cancellationToken)
-    {
-        var accessToken = jwtTokenService.GenerateAccessToken(user.Id, user.Email);
         var refreshToken = jwtTokenService.GenerateRefreshToken();
+        var result = await userRepository.RotateRefreshTokenAsync(
+            RefreshTokenHash.Compute(request.Request.RefreshToken),
+            RefreshTokenHash.Compute(refreshToken),
+            DateTime.UtcNow.Add(RefreshTokenExpiration),
+            cancellationToken);
 
-        user.UpdateRefreshToken(refreshToken, RefreshTokenExpiration);
-
-        return (await userRepository.UpdateAsync(user, cancellationToken))
-            .MapError(_ => AuthErrors.UpdateFailed())
-            .Map(_ => new RefreshTokenResponse(
-                accessToken,
-                refreshToken,
-                DateTime.UtcNow.Add(AccessTokenExpiration)));
+        return result.Map(user => new RefreshTokenResponse(
+            jwtTokenService.GenerateAccessToken(user.Id, user.Email),
+            refreshToken,
+            DateTime.UtcNow.Add(jwtTokenService.AccessTokenLifetime))).ToRequestResult();
     }
 }
 
@@ -203,21 +169,7 @@ public sealed class LogoutCommandHandler(IUserRepository userRepository)
         LogoutCommand request,
         CancellationToken cancellationToken)
     {
-        var userResult = await userRepository.GetByIdAsync(request.UserId, cancellationToken);
-
-        var result = await userResult.Match(
-            user => ClearAndPersist(user, cancellationToken),
-            _ => Task.FromResult(Result.Success()));
-
-        return result.ToUnitRequestResult();
-    }
-
-    private async Task<Result> ClearAndPersist(User user, CancellationToken cancellationToken)
-    {
-        user.ClearRefreshToken();
-
-        return (await userRepository.UpdateAsync(user, cancellationToken))
-            .MapError(_ => AuthErrors.LogoutFailed())
-            .ToUnitResult();
+        var result = await userRepository.RevokeRefreshTokenAsync(request.UserId, cancellationToken);
+        return result.MapError(_ => AuthErrors.LogoutFailed()).ToUnitResult().ToUnitRequestResult();
     }
 }

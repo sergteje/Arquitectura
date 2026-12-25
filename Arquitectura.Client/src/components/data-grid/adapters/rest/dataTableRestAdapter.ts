@@ -1,6 +1,6 @@
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
-import { useAuthStore } from '@/stores/authStore'
+import { getValidAccessToken } from '@/stores/authStore'
 import type {
   GridDataResponse,
   GridDefinition,
@@ -55,11 +55,11 @@ function isJsonResponse(response: Response): boolean {
 
 export class DataTableRestAdapter {
   private readonly baseUrl: string
-  private readonly getAccessToken: () => string | null
+  private readonly getAccessToken: () => string | null | Promise<string | null>
 
   constructor(options: DataTableRestAdapterOptions = {}) {
     this.baseUrl = (options.baseUrl ?? API_BASE).replace(/\/+$/, '')
-    this.getAccessToken = options.getAccessToken ?? (() => useAuthStore.getState().accessToken)
+    this.getAccessToken = options.getAccessToken ?? getValidAccessToken
   }
 
   private async request<T>(
@@ -72,7 +72,7 @@ export class DataTableRestAdapter {
       headers.set('Content-Type', 'application/json')
     }
 
-    const accessToken = this.getAccessToken()
+    const accessToken = await this.getAccessToken()
     if (accessToken && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${accessToken}`)
     }
@@ -109,7 +109,7 @@ export class DataTableRestAdapter {
     init: RequestInit = {},
   ): Promise<Blob> {
     const headers = new Headers(init.headers)
-    const accessToken = this.getAccessToken()
+    const accessToken = await this.getAccessToken()
     if (accessToken && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${accessToken}`)
     }

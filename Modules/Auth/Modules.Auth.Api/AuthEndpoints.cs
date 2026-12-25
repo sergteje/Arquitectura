@@ -50,7 +50,7 @@ public static class AuthEndpoints
                 ISender sender,
                 CancellationToken cancellationToken) =>
                 (await sender.Send(new RefreshTokenCommand(request), cancellationToken)).ToHttpResult())
-            .RequireAuthorization()
+            .AllowAnonymous()
             .Produces<RefreshTokenResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests);

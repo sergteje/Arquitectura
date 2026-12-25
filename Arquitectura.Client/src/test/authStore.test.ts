@@ -23,6 +23,7 @@ describe('useAuthStore', () => {
     expect(state.isAuthenticated).toBe(true)
     expect(state.user?.email).toBe('test@test.com')
     expect(state.accessToken).toBe('token123')
+    expect(localStorage.getItem('auth-storage')).toBeNull()
   })
 
   it('should logout and clear state', () => {

@@ -53,9 +53,29 @@ public class LoginCommandHandlerTests
         var response = result.ShouldSucceed();
         response.AccessToken.Should().Be("access-token");
         response.RefreshToken.Should().Be("refresh-token");
+        user.RefreshToken.Should().StartWith("sha256:").And.NotContain("refresh-token");
         response.User.Email.Should().Be(user.Email);
         user.PasswordHash.Should().StartWith("PBKDF2$", "the legacy hash is upgraded on successful login");
         repository.Verify(x => x.UpdateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Refresh_RotatesOpaqueCredentialWithoutValidatingItAsJwt()
+    {
+        var user = ActiveUser("Password1!");
+        var repository = new Mock<IUserRepository>();
+        var tokens = new Mock<IJwtTokenService>();
+        tokens.Setup(x => x.GenerateRefreshToken()).Returns("next-token");
+        tokens.Setup(x => x.GenerateAccessToken(user.Id, user.Email, null)).Returns("new-access");
+        repository.Setup(x => x.RotateRefreshTokenAsync(
+            "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("old-token"))),
+            "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("next-token"))),
+            It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<User>.Success(user));
+        var result = await new RefreshTokenCommandHandler(repository.Object, tokens.Object)
+            .Handle(new RefreshTokenCommand(new RefreshTokenRequest("old-token")), CancellationToken.None);
+        result.ShouldSucceed().RefreshToken.Should().Be("next-token");
+        tokens.Verify(x => x.ValidateToken(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

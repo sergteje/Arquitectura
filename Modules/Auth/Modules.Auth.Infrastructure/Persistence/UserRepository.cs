@@ -57,6 +57,28 @@ public sealed class UserRepository(
     }
 
     /// <inheritdoc />
+    public async Task<Result<User>> RotateRefreshTokenAsync(string oldHash, string newHash, DateTime expiresAt,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            (connection, token) => connection.QuerySingleOrDefaultAsync<User>(
+                new CommandDefinition("sp_User_RotateRefreshToken", new { OldHash = oldHash, NewHash = newHash, ExpiresAt = expiresAt },
+                    commandType: CommandType.StoredProcedure, cancellationToken: token)),
+            cancellationToken);
+        return result.Bind(user => user is null
+            ? Result<User>.Failure(AuthErrors.InvalidRefreshToken())
+            : Result<User>.Success(user));
+    }
+
+    /// <inheritdoc />
+    public Task<Result<bool>> RevokeRefreshTokenAsync(int userId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async (connection, token) =>
+            await connection.ExecuteScalarAsync<int>(
+                new CommandDefinition("sp_User_RevokeRefreshToken", new { Id = userId },
+                    commandType: CommandType.StoredProcedure, cancellationToken: token)) > 0,
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<User>> CreateAsync(User user, CancellationToken cancellationToken = default) =>
         ExecuteAsync(
             async (connection, token) =>
@@ -68,7 +90,9 @@ public sealed class UserRepository(
                     user.FirstName,
                     user.LastName,
                     user.PhoneNumber,
-                    user.CreatedBy
+                    user.CreatedBy,
+                    user.RefreshToken,
+                    user.RefreshTokenExpiresAt
                 };
 
                 user.Id = await connection.ExecuteScalarAsync<int>(

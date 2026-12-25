@@ -19,6 +19,9 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
     private readonly JwtOptions _options = options.Value;
 
     /// <inheritdoc />
+    public TimeSpan AccessTokenLifetime => TimeSpan.FromMinutes(_options.AccessTokenMinutes);
+
+    /// <inheritdoc />
     public string GenerateAccessToken(int userId, string email, string? role = null)
     {
         var claims = new List<Claim>

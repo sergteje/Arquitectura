@@ -20,6 +20,13 @@ public interface IUserRepository
     /// <returns>The user, or a not-found error.</returns>
     Task<Result<User>> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
+    /// <summary>Atomically replaces a valid opaque refresh token hash and returns the owner.</summary>
+    Task<Result<User>> RotateRefreshTokenAsync(string oldHash, string newHash, DateTime expiresAt,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Revokes the account's current refresh token.</summary>
+    Task<Result<bool>> RevokeRefreshTokenAsync(int userId, CancellationToken cancellationToken = default);
+
     /// <summary>Creates a user and assigns its identifier.</summary>
     /// <param name="user">The user to create.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>

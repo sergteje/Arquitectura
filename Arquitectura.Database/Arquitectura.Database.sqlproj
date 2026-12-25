@@ -295,6 +295,8 @@
     <Build Include="dbo\Stored Procedures\sp_User_GetById.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>
+    <Build Include="dbo\Stored Procedures\sp_User_RotateRefreshToken.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RevokeRefreshToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_Create.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>
