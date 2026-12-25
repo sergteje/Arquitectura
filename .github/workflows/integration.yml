@@ -102,3 +102,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -t arquitectura:ci .
       - run: docker image inspect arquitectura:ci
+      - name: Scan container image for vulnerabilities
+        run: |
+          mkdir -p "$RUNNER_TEMP/container-scan"
+          docker save arquitectura:ci -o "$RUNNER_TEMP/arquitectura-image.tar"
+          docker run --rm \
+            -v "$RUNNER_TEMP/arquitectura-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/container-scan:/reports" \
+            aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
+            --format json --output /reports/trivy.json --exit-code 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-vulnerability-scan
+          path: ${{ runner.temp }}/container-scan
+          if-no-files-found: warn
