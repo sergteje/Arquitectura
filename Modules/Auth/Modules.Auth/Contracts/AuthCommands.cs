@@ -14,6 +14,15 @@ public record RegisterCommand(RegisterRequest Request) : ICommand<AuthResponse>;
 /// <param name="Request">The refresh payload.</param>
 public record RefreshTokenCommand(RefreshTokenRequest Request) : ICommand<RefreshTokenResponse>;
 
-/// <summary>Ends the session by clearing the stored refresh token.</summary>
+/// <summary>Revokes the authenticated session's refresh token.</summary>
 /// <param name="UserId">The authenticated user identifier.</param>
-public record LogoutCommand(int UserId) : ICommand<Unit>;
+/// <param name="SessionId">The session identifier carried by the signed access token.</param>
+public record LogoutCommand(int UserId, Guid SessionId) : ICommand<Unit>;
+
+
+/// <summary>JWT claim names shared by Auth token issuance and endpoints.</summary>
+public static class AuthTokenClaims
+{
+    /// <summary>Stable session identifier, distinct from the per-token jti.</summary>
+    public const string SessionId = "session_id";
+}

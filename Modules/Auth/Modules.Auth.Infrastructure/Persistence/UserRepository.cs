@@ -57,29 +57,30 @@ public sealed class UserRepository(
     }
 
     /// <inheritdoc />
-    public async Task<Result<User>> RotateRefreshTokenAsync(string oldHash, string newHash, DateTime expiresAt,
+    public async Task<Result<SessionIdentity>> RotateRefreshTokenAsync(string oldHash, string newHash, DateTime expiresAt,
         CancellationToken cancellationToken = default)
     {
         var result = await ExecuteAsync(
-            (connection, token) => connection.QuerySingleOrDefaultAsync<User>(
+            (connection, token) => connection.QuerySingleOrDefaultAsync<SessionIdentity>(
                 new CommandDefinition("sp_User_RotateRefreshToken", new { OldHash = oldHash, NewHash = newHash, ExpiresAt = expiresAt },
                     commandType: CommandType.StoredProcedure, cancellationToken: token)),
             cancellationToken);
         return result.Bind(user => user is null
-            ? Result<User>.Failure(AuthErrors.InvalidRefreshToken())
-            : Result<User>.Success(user));
+            ? Result<SessionIdentity>.Failure(AuthErrors.InvalidRefreshToken())
+            : Result<SessionIdentity>.Success(user));
     }
 
     /// <inheritdoc />
-    public Task<Result<bool>> RevokeRefreshTokenAsync(int userId, CancellationToken cancellationToken = default) =>
+    public Task<Result<bool>> RevokeRefreshTokenAsync(int userId, Guid sessionId, CancellationToken cancellationToken = default) =>
         ExecuteAsync(async (connection, token) =>
             await connection.ExecuteScalarAsync<int>(
-                new CommandDefinition("sp_User_RevokeRefreshToken", new { Id = userId },
+                new CommandDefinition("sp_User_RevokeRefreshToken", new { UserId = userId, SessionId = sessionId },
                     commandType: CommandType.StoredProcedure, cancellationToken: token)) > 0,
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<User>> CreateAsync(User user, CancellationToken cancellationToken = default) =>
+    public Task<Result<User>> CreateAsync(User user, Guid sessionId, string refreshHash, DateTime expiresAt,
+        CancellationToken cancellationToken = default) =>
         ExecuteAsync(
             async (connection, token) =>
             {
@@ -91,8 +92,9 @@ public sealed class UserRepository(
                     user.LastName,
                     user.PhoneNumber,
                     user.CreatedBy,
-                    user.RefreshToken,
-                    user.RefreshTokenExpiresAt
+                    SessionId = sessionId,
+                    RefreshTokenHash = refreshHash,
+                    ExpiresAt = expiresAt
                 };
 
                 user.Id = await connection.ExecuteScalarAsync<int>(
@@ -107,37 +109,20 @@ public sealed class UserRepository(
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<Result<User>> UpdateAsync(User user, CancellationToken cancellationToken = default)
-    {
-        var parameters = new
-        {
-            user.Id,
-            user.Email,
-            user.PasswordHash,
-            user.FirstName,
-            user.LastName,
-            user.PhoneNumber,
-            user.IsActive,
-            user.RefreshToken,
-            user.RefreshTokenExpiresAt,
-            user.LastLoginAt,
-            user.UpdatedBy
-        };
-
-        return ExecuteAsync(
-            async (connection, token) =>
-            {
-                await connection.ExecuteAsync(
-                    new CommandDefinition(
-                        "sp_User_Update",
-                        parameters,
-                        commandType: CommandType.StoredProcedure,
-                        cancellationToken: token));
-
-                return user;
-            },
+    public Task<Result<bool>> StartSessionAsync(User user, string expectedPasswordHash, Guid sessionId,
+        string refreshHash, DateTime expiresAt, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async (connection, token) =>
+            await connection.ExecuteScalarAsync<int>(
+                new CommandDefinition("sp_User_StartSession", new
+                {
+                    UserId = user.Id,
+                    ExpectedPasswordHash = expectedPasswordHash,
+                    user.PasswordHash,
+                    SessionId = sessionId,
+                    RefreshTokenHash = refreshHash,
+                    ExpiresAt = expiresAt
+                }, commandType: CommandType.StoredProcedure, cancellationToken: token)) == 1,
             cancellationToken);
-    }
 
     /// <inheritdoc />
     public async Task<Result<bool>> ExistsAsync(string email, CancellationToken cancellationToken = default)

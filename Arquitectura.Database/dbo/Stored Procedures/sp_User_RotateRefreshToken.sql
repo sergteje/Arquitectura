@@ -1,14 +1,16 @@
 CREATE PROCEDURE dbo.sp_User_RotateRefreshToken
-    @OldHash NVARCHAR(500),
-    @NewHash NVARCHAR(500),
-    @ExpiresAt DATETIME
+    @OldHash NVARCHAR(71),
+    @NewHash NVARCHAR(71),
+    @ExpiresAt DATETIME2
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE dbo.Users
-        SET RefreshToken = @NewHash, RefreshTokenExpiresAt = @ExpiresAt
-        OUTPUT inserted.Id, inserted.Email
-        WHERE RefreshToken COLLATE Latin1_General_100_BIN2 = @OldHash
-          AND RefreshTokenExpiresAt > SYSUTCDATETIME()
-          AND IsActive = 1;
+    UPDATE s
+       SET RefreshTokenHash = @NewHash, ExpiresAt = @ExpiresAt
+       OUTPUT inserted.SessionId, inserted.UserId, u.Email
+       FROM dbo.UserSessions AS s
+       INNER JOIN dbo.Users AS u ON u.Id = s.UserId
+       WHERE s.RefreshTokenHash = @OldHash
+         AND s.ExpiresAt > SYSUTCDATETIME()
+         AND u.IsActive = 1;
 END

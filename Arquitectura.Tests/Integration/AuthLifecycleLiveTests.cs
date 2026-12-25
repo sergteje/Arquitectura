@@ -38,6 +38,7 @@ public sealed class AuthLifecycleLiveTests
         var registered = await registration.Content.ReadFromJsonAsync<AuthResponse>(token);
         Assert.NotNull(registered);
         AssertAccessLifetime(registered.AccessToken, registered.ExpiresAt);
+        var registrationSessionId = SessionId(registered.AccessToken);
 
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -45,18 +46,31 @@ public sealed class AuthLifecycleLiveTests
         await connection.OpenAsync(token);
         await using (var read = connection.CreateCommand())
         {
-            read.CommandText = "SELECT RefreshToken FROM dbo.Users WHERE Id = @id";
+            read.CommandText = "SELECT RefreshTokenHash FROM dbo.UserSessions WHERE UserId=@id AND SessionId=@session";
             read.Parameters.Add("@id", SqlDbType.Int).Value = registered.User.Id;
+            read.Parameters.Add("@session", SqlDbType.UniqueIdentifier).Value = registrationSessionId;
             var stored = (string?)await read.ExecuteScalarAsync(token);
             stored.Should().StartWith("sha256:").And.NotBe(registered.RefreshToken);
         }
 
         using var firstRefresh = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(registered.RefreshToken), token);
         firstRefresh.StatusCode.Should().Be(HttpStatusCode.OK);
+        var stillLoggedIn = await firstRefresh.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
+        Assert.NotNull(stillLoggedIn);
+        SessionId(stillLoggedIn.AccessToken).Should().Be(registrationSessionId);
+        using var firstReplay = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(registered.RefreshToken), token);
+        firstReplay.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         using var login = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password), token);
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var session = await login.Content.ReadFromJsonAsync<AuthResponse>(token);
         Assert.NotNull(session);
+        var loginSessionId = SessionId(session.AccessToken);
+        loginSessionId.Should().NotBe(registrationSessionId);
+        // Login from another device cannot replace the original session.
+        using var independentRefresh = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(stillLoggedIn.RefreshToken), token);
+        independentRefresh.StatusCode.Should().Be(HttpStatusCode.OK);
+        var independent = await independentRefresh.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
+        Assert.NotNull(independent);
 
         // Independent simultaneous HTTP requests race the same SQL compare-and-swap.
         var attempts = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
@@ -76,6 +90,7 @@ public sealed class AuthLifecycleLiveTests
         Assert.NotNull(winner);
         winner.RefreshToken.Should().NotBe(session.RefreshToken);
         AssertAccessLifetime(winner.AccessToken, winner.ExpiresAt);
+        SessionId(winner.AccessToken).Should().Be(loginSessionId);
 
         using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
         logout.Headers.Authorization = new AuthenticationHeaderValue("Bearer", winner.AccessToken);
@@ -83,6 +98,9 @@ public sealed class AuthLifecycleLiveTests
         loggedOut.StatusCode.Should().Be(HttpStatusCode.NoContent);
         using var revoked = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(winner.RefreshToken), token);
         revoked.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        // Logging out one session leaves the other device's credentials intact.
+        using var otherStillWorks = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(independent.RefreshToken), token);
+        otherStillWorks.StatusCode.Should().Be(HttpStatusCode.OK);
 
         using var secondLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password), token);
         secondLogin.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -90,13 +108,17 @@ public sealed class AuthLifecycleLiveTests
         Assert.NotNull(expiring);
         await using (var expire = connection.CreateCommand())
         {
-            expire.CommandText = "UPDATE dbo.Users SET RefreshTokenExpiresAt = DATEADD(SECOND,-1,SYSUTCDATETIME()) WHERE Id=@id";
-            expire.Parameters.Add("@id", SqlDbType.Int).Value = expiring.User.Id;
+            expire.CommandText = "UPDATE dbo.UserSessions SET ExpiresAt=DATEADD(SECOND,-1,SYSUTCDATETIME()) WHERE SessionId=@session";
+            expire.Parameters.Add("@session", SqlDbType.UniqueIdentifier).Value = SessionId(expiring.AccessToken);
             (await expire.ExecuteNonQueryAsync(token)).Should().Be(1);
         }
         using var expired = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(expiring.RefreshToken), token);
         expired.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
+
+    private static Guid SessionId(string accessToken) =>
+        Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(accessToken).Claims
+            .Single(claim => claim.Type == AuthTokenClaims.SessionId).Value);
 
     private static void AssertAccessLifetime(string accessToken, DateTime expiresAt)
     {

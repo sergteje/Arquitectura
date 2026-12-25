@@ -118,6 +118,8 @@ export async function revokeSession(): Promise<void> {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
     })
+  } catch {
+    // When offline the server cannot be reached; credentials must still be removed locally.
   } finally {
     useAuthStore.getState().logout()
   }

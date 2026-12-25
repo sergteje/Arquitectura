@@ -1,8 +1,9 @@
 CREATE PROCEDURE dbo.sp_User_RevokeRefreshToken
-    @Id INT
+    @UserId INT,
+    @SessionId UNIQUEIDENTIFIER
 AS
 BEGIN
     SET NOCOUNT ON;
-    UPDATE dbo.Users SET RefreshToken = NULL, RefreshTokenExpiresAt = NULL WHERE Id = @Id;
+    DELETE dbo.UserSessions WHERE UserId = @UserId AND SessionId = @SessionId;
     SELECT @@ROWCOUNT;
 END

@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using BuildingBlocks.Abstractions.Identity;
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.AspNetCore;
 using Microsoft.AspNetCore.Builder;
@@ -57,14 +59,21 @@ public static class AuthEndpoints
 
         group.MapPost("/logout", async (
                 ICurrentUser currentUser,
+                ClaimsPrincipal principal,
                 ISender sender,
                 CancellationToken cancellationToken) =>
-            await currentUser.UserIdResult.Match(
-                async userId => (await sender.Send(new LogoutCommand(userId), cancellationToken))
-                    .ToNoContentHttpResult(),
-                error => Task.FromResult(error.ToProblemHttpResult())))
+            {
+                if (!Guid.TryParse(principal.FindFirst(AuthTokenClaims.SessionId)?.Value, out var sessionId))
+                    return CommonErrors.AuthRequired().ToProblemHttpResult();
+
+                return await currentUser.UserIdResult.Match(
+                    async userId => (await sender.Send(new LogoutCommand(userId, sessionId), cancellationToken))
+                        .ToNoContentHttpResult(),
+                    error => Task.FromResult(error.ToProblemHttpResult()));
+            })
             .RequireAuthorization()
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
 
         return app;
     }

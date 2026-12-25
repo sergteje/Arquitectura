@@ -19,8 +19,9 @@ public interface IJwtTokenService
     /// <param name="userId">The user identifier.</param>
     /// <param name="email">The user e-mail.</param>
     /// <param name="role">An optional role claim.</param>
+    /// <param name="sessionId">The stable authentication session identifier.</param>
     /// <returns>The serialized JWT.</returns>
-    string GenerateAccessToken(int userId, string email, string? role = null);
+    string GenerateAccessToken(int userId, string email, string? role = null, Guid? sessionId = null);
 
     /// <summary>Creates an opaque refresh token.</summary>
     /// <returns>The refresh token.</returns>

@@ -36,11 +36,14 @@ public class LoginCommandHandlerTests
         var repository = new Mock<IUserRepository>();
         repository.Setup(x => x.GetByEmailAsync(user.Email, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<User>.Success(user));
-        repository.Setup(x => x.UpdateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<User>.Success(user));
+        var expectedHash = user.PasswordHash;
+        repository.Setup(x => x.StartSessionAsync(user, expectedHash, It.Is<Guid>(id => id != Guid.Empty),
+                "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("refresh-token"))),
+                It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
 
         var tokens = new Mock<IJwtTokenService>();
-        tokens.Setup(x => x.GenerateAccessToken(user.Id, user.Email, It.IsAny<string?>()))
+        tokens.Setup(x => x.GenerateAccessToken(user.Id, user.Email, null, It.Is<Guid?>(id => id.HasValue && id.Value != Guid.Empty)))
             .Returns("access-token");
         tokens.Setup(x => x.GenerateRefreshToken()).Returns("refresh-token");
 
@@ -53,10 +56,10 @@ public class LoginCommandHandlerTests
         var response = result.ShouldSucceed();
         response.AccessToken.Should().Be("access-token");
         response.RefreshToken.Should().Be("refresh-token");
-        user.RefreshToken.Should().StartWith("sha256:").And.NotContain("refresh-token");
         response.User.Email.Should().Be(user.Email);
         user.PasswordHash.Should().StartWith("PBKDF2$", "the legacy hash is upgraded on successful login");
-        repository.Verify(x => x.UpdateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(x => x.StartSessionAsync(It.IsAny<User>(), expectedHash, It.IsAny<Guid>(),
+            It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -66,15 +69,18 @@ public class LoginCommandHandlerTests
         var repository = new Mock<IUserRepository>();
         var tokens = new Mock<IJwtTokenService>();
         tokens.Setup(x => x.GenerateRefreshToken()).Returns("next-token");
-        tokens.Setup(x => x.GenerateAccessToken(user.Id, user.Email, null)).Returns("new-access");
+        var sessionId = Guid.NewGuid();
+        tokens.Setup(x => x.GenerateAccessToken(user.Id, user.Email, null, sessionId)).Returns("new-access");
         repository.Setup(x => x.RotateRefreshTokenAsync(
             "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("old-token"))),
             "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("next-token"))),
             It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<User>.Success(user));
+            .ReturnsAsync(Result<SessionIdentity>.Success(new SessionIdentity(sessionId, user.Id, user.Email)));
         var result = await new RefreshTokenCommandHandler(repository.Object, tokens.Object)
             .Handle(new RefreshTokenCommand(new RefreshTokenRequest("old-token")), CancellationToken.None);
-        result.ShouldSucceed().RefreshToken.Should().Be("next-token");
+        var response = result.ShouldSucceed();
+        response.RefreshToken.Should().Be("next-token");
+        response.AccessToken.Should().Be("new-access");
         tokens.Verify(x => x.ValidateToken(It.IsAny<string>()), Times.Never);
     }
 

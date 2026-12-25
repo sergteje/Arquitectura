@@ -58,14 +58,19 @@ jobs:
           INSERT dbo.Users(Email, PasswordHash, FirstName, LastName, RefreshToken, RefreshTokenExpiresAt)
           VALUES ('legacy@example.invalid','fixture','Legacy','Fixture','legacy-fixture',DATEADD(DAY,1,GETUTCDATE())),
                  ('hashed@example.invalid','fixture','Hash','Fixture','sha256:'+REPLICATE('A',64),DATEADD(DAY,1,GETUTCDATE()));
+          INSERT dbo.UserSessions(SessionId,UserId,RefreshTokenHash,ExpiresAt)
+          SELECT '643c88be-387c-4338-bef3-90eae0cb3cb3',Id,'sha256:'+REPLICATE('B',64),DATEADD(DAY,1,GETUTCDATE())
+          FROM dbo.Users WHERE Email='hashed@example.invalid';
           GO
           SQL
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
           docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 <<'SQL'
-          IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email='legacy@example.invalid' AND RefreshToken IS NOT NULL)
-              THROW 51000, 'Legacy verifier was not removed.', 1;
-          IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Email='hashed@example.invalid' AND RefreshToken='sha256:'+REPLICATE('A',64))
-              THROW 51000, 'Valid verifier was removed.', 1;
+          IF EXISTS (SELECT 1 FROM dbo.Users WHERE Email IN ('legacy@example.invalid','hashed@example.invalid')
+                     AND (RefreshToken IS NOT NULL OR RefreshTokenExpiresAt IS NOT NULL))
+              THROW 51000, 'Legacy account credential was not removed.', 1;
+          IF NOT EXISTS (SELECT 1 FROM dbo.UserSessions WHERE SessionId='643c88be-387c-4338-bef3-90eae0cb3cb3'
+                         AND RefreshTokenHash='sha256:'+REPLICATE('B',64))
+              THROW 51000, 'New session verifier was removed.', 1;
           GO
           SQL
       - name: Validate session lifecycle
@@ -75,3 +80,33 @@ jobs:
         with:
           name: auth-test-results
           path: ${{ runner.temp }}/auth-test-results
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: Arquitectura.Client/package-lock.json
+      - name: Browser session lifecycle
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          RateLimiting__PermitLimit: '1000'
+          VITE_API_URL: http://localhost:8080
+        run: |
+          dotnet run --project Arquitectura.Host/Arquitectura.Host.csproj -c Release --no-launch-profile --urls http://localhost:8080 > "$RUNNER_TEMP/auth-host.log" 2>&1 &
+          host_pid=$!
+          trap 'kill "$host_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl --fail --silent http://localhost:8080/alive >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail http://localhost:8080/alive || { cat "$RUNNER_TEMP/auth-host.log"; exit 1; }
+          cd Arquitectura.Client
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test auth-session.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auth-browser-results
+          path: |
+            Arquitectura.Client/playwright-report
+            ${{ runner.temp }}/auth-host.log
