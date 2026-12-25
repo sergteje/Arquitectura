@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Arquitectura.Host.Web.Middleware;
 
 /// <summary>
-/// Requires an <c>X-API-Key</c> header in production. Development requests bypass the check.
+/// Requires an <c>X-API-Key</c> header on machine endpoints in production. Development requests bypass the check.
 /// </summary>
 /// <remarks>
 /// The expected key is read from the <c>ApiKey:Key</c> configuration value; there is no hardcoded
@@ -23,6 +23,7 @@ public sealed class ApiKeyMiddleware(
     IHostEnvironment environment,
     ILogger<ApiKeyMiddleware> logger)
 {
+    internal static readonly object MachineCredentialVerified = new();
     private const string ApiKeyHeaderName = "X-API-Key";
 
     /// <summary>Runs the middleware.</summary>
@@ -36,11 +37,13 @@ public sealed class ApiKeyMiddleware(
             return;
         }
 
-        var validApiKey = configuration["ApiKey:Key"];
+        var validApiKey = context.Request.Path.StartsWithSegments("/api/jobs")
+            ? configuration["Jobs:Api:Key"]
+            : configuration["ApiKey:Key"];
 
         if (string.IsNullOrWhiteSpace(validApiKey))
         {
-            logger.LogError("ApiKey:Key is not configured; rejecting request in production");
+            logger.LogError("Machine authentication is not configured; rejecting request in production");
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
             await context.Response.WriteAsJsonAsync(new
             {
@@ -61,7 +64,7 @@ public sealed class ApiKeyMiddleware(
             return;
         }
 
-        if (!IsValidApiKey(extractedApiKey!, validApiKey))
+        if (extractedApiKey.Count != 1 || !IsValidApiKey(extractedApiKey.ToString(), validApiKey))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await context.Response.WriteAsJsonAsync(new
@@ -72,19 +75,16 @@ public sealed class ApiKeyMiddleware(
             return;
         }
 
-        var claims = new[]
-        {
-            new System.Security.Claims.Claim("ApiKey", extractedApiKey!),
-            new System.Security.Claims.Claim("AuthenticationType", "ApiKey")
-        };
-        var identity = new System.Security.Claims.ClaimsIdentity(claims, "ApiKey");
-        context.User = new System.Security.Principal.GenericPrincipal(identity, ["ApiUser"]);
+        context.Items[MachineCredentialVerified] = true;
 
         await next(context);
     }
 
     private bool IsExempt(PathString path) =>
-        path.StartsWithSegments("/swagger")
+        path.StartsWithSegments("/api/auth")
+        || path.StartsWithSegments("/api/weatherforecast")
+        || path.StartsWithSegments("/api/datatable")
+        || path.StartsWithSegments("/swagger")
         || path.StartsWithSegments("/scalar")
         || path.StartsWithSegments("/openapi")
         || path.StartsWithSegments("/hangfire")

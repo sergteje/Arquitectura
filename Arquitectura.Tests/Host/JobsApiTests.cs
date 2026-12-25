@@ -370,11 +370,11 @@ public class JobsApiAuthorizationFilterTests
     }
 
     [Fact]
-    public async Task Production_DelegatesToApiKeyMiddleware()
+    public async Task Production_RejectsWithoutVerifiedMachineCredential()
     {
         var result = await InvokeAsync("Production", IPAddress.Parse("10.0.0.5"));
 
-        result.NextCalled.Should().BeTrue();
+        result.NextCalled.Should().BeFalse();
     }
 }
 
@@ -467,7 +467,7 @@ public class JobsApiEndpointProbeTests
                 builder.UseSetting("Jobs:Api:Enabled", jobsApiEnabled ? "true" : "false");
                 if (productionApiKey)
                 {
-                    builder.UseSetting("ApiKey:Key", TestApiKey);
+                    builder.UseSetting("Jobs:Api:Key", TestApiKey);
                 }
 
                 builder.ConfigureTestServices(services =>

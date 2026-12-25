@@ -42,9 +42,9 @@ public sealed class AuditTrailMiddleware(RequestDelegate next, ILogger<AuditTrai
             auditData.AuthenticationType = context.User.FindFirstValue("AuthenticationType");
         }
 
-        if (context.User.FindFirstValue("ApiKey") is not null)
+        if (context.Items.ContainsKey(ApiKeyMiddleware.MachineCredentialVerified))
         {
-            auditData.UserId = context.User.FindFirstValue("ApiKey");
+            auditData.UserId = "machine";
             auditData.AuthenticationType = "ApiKey";
         }
 
