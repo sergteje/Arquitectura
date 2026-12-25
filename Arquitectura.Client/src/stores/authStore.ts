@@ -111,7 +111,7 @@ export async function getValidAccessToken(epoch = useAuthStore.getState().sessio
       if (!response.ok) throw new Error('Refresh rejected')
       const data = await response.json() as { accessToken: string; refreshToken: string; expiresAt: string }
       if (!isCurrentSession(epoch) || useAuthStore.getState().refreshToken !== oldRefresh) return null
-      useAuthStore.setState(data)
+      useAuthStore.setState({ accessToken: data.accessToken, refreshToken: data.refreshToken, expiresAt: data.expiresAt })
       return data.accessToken
     } catch {
       if (isCurrentSession(epoch) && useAuthStore.getState().refreshToken === oldRefresh) useAuthStore.getState().logout()

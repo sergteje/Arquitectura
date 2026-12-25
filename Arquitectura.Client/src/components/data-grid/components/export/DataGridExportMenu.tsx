@@ -2,12 +2,9 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import {
-  dataTableRestAdapter,
-  type DataTableRestAdapter,
-} from '../../adapters/rest/dataTableRestAdapter'
+import type { DataTableRestAdapter } from '../../adapters/rest/dataTableRestAdapter'
 import { useDataGridContext } from '../../core/DataGridContext'
-import { useCreateGridExport, useGridExportStatus } from '../../hooks'
+import { useCreateGridExport, useGridExportStatus, useGridAdapter } from '../../hooks'
 
 export interface DataGridExportMenuProps {
   adapter?: DataTableRestAdapter
@@ -16,12 +13,15 @@ export interface DataGridExportMenuProps {
 }
 
 export function DataGridExportMenu({
-  adapter,
+  adapter: providedAdapter,
   className,
   label = 'Export',
 }: DataGridExportMenuProps) {
   const grid = useDataGridContext()
+  const adapter = useGridAdapter({ adapter: providedAdapter ?? grid.adapter })
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
+  const { groupBy, ...exportQuery } = grid.queryRequest
+  const grouped = Boolean(groupBy?.length)
   const createExport = useCreateGridExport(tableKey, { adapter })
   const [open, setOpen] = useState(false)
   const [requestId, setRequestId] = useState('')
@@ -34,9 +34,10 @@ export function DataGridExportMenu({
   }
 
   const startExport = (allFiltered: boolean) => {
+    if (grouped && !allFiltered) return
     setCreateError(null)
     createExport.mutate(
-      { ...grid.queryRequest, allFiltered },
+      { ...exportQuery, allFiltered },
       {
         onSuccess: (response) => {
           setRequestId(response.requestId)
@@ -53,7 +54,7 @@ export function DataGridExportMenu({
     if (!requestId) return
     setCreateError(null)
     setDownloading(true)
-    void (adapter ?? dataTableRestAdapter)
+    void adapter
       .downloadExport(requestId)
       .then((blob) => {
         const url = URL.createObjectURL(blob)
@@ -74,7 +75,9 @@ export function DataGridExportMenu({
   const status = statusQuery.data
   const statusMessage = createError
     ? createError
-    : status
+    : statusQuery.isError
+      ? `Unable to retrieve export status: ${statusQuery.error.message}`
+      : status
       ? status.status === 'Completed'
         ? `Export ready${status.fileName ? `: ${status.fileName}` : ''}`
         : status.status === 'Failed'
@@ -108,18 +111,20 @@ export function DataGridExportMenu({
           <button
             type="button"
             role="menuitem"
-            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+            disabled={grouped || createExport.isPending}
             onClick={() => startExport(false)}
           >
-            Export current page
+            {grouped ? 'Export current page (ungroup first)' : 'Export current page'}
           </button>
           <button
             type="button"
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            disabled={createExport.isPending}
             onClick={() => startExport(true)}
           >
-            Export all filtered
+            {grouped ? 'Export all filtered rows (ungrouped)' : 'Export all filtered'}
           </button>
         </div>
       )}
@@ -129,7 +134,18 @@ export function DataGridExportMenu({
           {statusMessage}
         </span>
       )}
-      {status?.status === 'Completed' && status.downloadUrl && requestId && (
+      {statusQuery.isError && requestId && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void statusQuery.refetch()}
+          disabled={statusQuery.isFetching}
+        >
+          Retry export status
+        </Button>
+      )}
+      {!statusQuery.isError && status?.status === 'Completed' && status.downloadUrl && requestId && (
         <Button
           type="button"
           variant="outline"
