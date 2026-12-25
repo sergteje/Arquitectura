@@ -3,6 +3,10 @@
 -- Inserta metadatos de WeatherForecasts
 -- =============================================
 
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF NOT EXISTS (SELECT 1 FROM dbo.TableDefinitions WITH (UPDLOCK, HOLDLOCK) WHERE TableKey = 'WeatherForecasts')
+BEGIN
 -- WeatherForecasts
 INSERT INTO dbo.TableDefinitions
     (TableKey, DisplayName, Description, DefaultPageSize, MaxPageSize, DefaultDensity, DefinitionVersion,
@@ -29,4 +33,6 @@ VALUES
     (@WFTableId, 'UpdatedBy', 'Actualizado por', 'string', 'text', 1, 0, 0, 0, 0, 0, 8, 160, 100, 260, 'left', NULL, NULL);
 
 PRINT 'Seed completado: WeatherForecasts';
+END;
+COMMIT TRANSACTION;
 GO

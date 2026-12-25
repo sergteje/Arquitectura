@@ -35,7 +35,20 @@ jobs:
         run: dotnet build Arquitectura.Cli.slnf -c Release
 
       - name: Test (Release)
-        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --results-directory "$env:RUNNER_TEMP/backend-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+
+      - name: Verify test and coverage reports
+        shell: pwsh
+        run: |
+          $results = "$env:RUNNER_TEMP/backend-test-results"
+          if (!(Get-ChildItem $results -Recurse -Filter "*.xunit.xml")) { throw "xUnit report missing" }
+          if (!(Get-ChildItem $results -Recurse -Filter "*cobertura*.xml")) { throw "Coverage report missing" }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: ${{ runner.temp }}/backend-test-results
 
   frontend:
     runs-on: ubuntu-latest
@@ -58,7 +71,13 @@ jobs:
         run: npm run lint
 
       - name: Test
-        run: npm run test:run
+        run: npm run test:run -- --reporter=default --reporter=junit --outputFile=junit.xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-test-results
+          path: Arquitectura.Client/junit.xml
 
       - name: Build
         run: npm run build

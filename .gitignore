@@ -99,3 +99,7 @@ tokens.json
 
 # Local ATL skill registry
 .atl/
+
+.db-artifacts/
+.deployment-secrets/
+.env.production
