@@ -139,7 +139,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES
 - **Validation**: validators derive from `ResulTus.Contracts.ContractValidator<T>` and run through `ContractValidationBehavior`; rejection logs carry the request name and rejected field names.
 - **Caching**: explicit read-through (`QueryCachingExtensions.GetOrSetAsync`) instead of a behavior, because `Result<T>` is not serializable.
 - **API docs**: native OpenAPI + Scalar (`/openapi/v1.json`, `/scalar`).
-- **DataGrid**: backend-defined definitions, providers, preferences, personal and shared views, nested filters, multi-level grouping with configurable aggregates and leaf detail rows, and async CSV export through `IExportFileStorage`; see [docs/datagrid.md](docs/datagrid.md) for the frontend API, renderers and persistence.
+- **DataGrid**: backend-defined definitions, providers, preferences, personal and shared views, nested filters, multi-level grouping with configurable aggregates and leaf detail rows, and async CSV and Excel (.xlsx) export through `IExportFileStorage`; see [docs/datagrid.md](docs/datagrid.md) for the frontend API, renderers and persistence.
 
 ## API Endpoints
 

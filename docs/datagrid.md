@@ -36,14 +36,25 @@ requests; the frontend never adds columns the server did not send.
   table; only the owner can update, delete, set default or toggle sharing.
 - **Export**: `POST /api/datatable/{tableKey}/export` creates an export request through stored
   procedures and queues a Hangfire job (`DataTableExportJob`) that streams the selected page or the
-  whole filtered set of raw rows to CSV. Grouped summary rows and grouped-page pagination are not
+  whole filtered set of raw rows to CSV (default) or Excel (.xlsx). Both formats use the same
+  query, registered columns in definition order, and quota/lease/recovery pipeline. Set `format: "xlsx"`
+  in the request (otherwise CSV remains the default). Grouped summary rows and grouped-page pagination are not
   supported by export: the UI disables current-page export while grouped and explicitly labels the
   all-filtered action as ungrouped rows. Status checks retry failures twice and then pause; Retry
   export status resumes checking the same job without creating a new one. `GET /api/datatable/exports/{requestId}` returns owner-only status with a
-  `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the CSV for
+  `downloadUrl` once completed; `GET /api/datatable/exports/{requestId}/download` streams the requested format for
   the owner. Writes and reads go through `IExportFileStorage`; the current implementation stores files
   under `DataTable:Export:OutputDirectory` (local filesystem). The `WeatherForecasts` seed enables
   `AllowExport`.
+  - Excel uses SpreadCheetah 1.29.0 (MIT, no net11.0 dependencies) for a forward-only workbook
+    with one `Data` sheet, bold headers and typed numbers, booleans and dates. Text is always an
+    explicit string, including formula-like input and significant leading/trailing whitespace.
+    Values beyond Excel's 15-digit numerical precision, offset-bearing timestamps, subsecond
+    timestamps and pre-March-1900 dates are emitted as exact invariant text (ISO for dates) rather
+    than rounded or coerced. Both formats retain 100,000 rows, 128 MiB and five-minute limits;
+    Excel also caps logical input bytes, columns at 16,384 and text cells at 32,767 characters.
+    Limit violations fail the export instead of truncating it. Downloads use the correct MIME and
+    extension; expiry and abandoned-file cleanup apply to both formats.
 - **SQL**: all DataTable persistence uses stored procedures; see `ENDPOINT_INVENTORY.md` for the frozen
   HTTP contract and `odd/tasks/datagrid.md` for the complete adapted specification.
 
@@ -154,7 +165,7 @@ and pagination. Flat rules and global search are ANDed with the group. A group m
 contain a rule or subgroup. The root counts as level one, with limits of four levels,
 twenty groups and twenty rules total, including flat rules.
 
-Saved views and CSV exports keep the applied group. No group is sent for flat-only
+Saved views and CSV/XLSX exports keep the applied group. No group is sent for flat-only
 queries. The SQL project must publish the updated grid procedure before deploying the
 backend that sends grouped filters. Before rolling that deployment back, finish any
 queued exports with nested groups; an older worker cannot read those requests.
@@ -269,5 +280,7 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
   same interface.
 - Existing databases must apply the idempotent scripts in `Arquitectura.Database/Migrations`
   (`20261219_UserTablePreferences_ToJson`, `20261221_ExportRequests_ExtendedColumns`,
-  `20261224_WeatherForecast_TemperatureC_AggregateMetadata`) before publishing the updated SQL
-  project.
+  `20261224_WeatherForecast_TemperatureC_AggregateMetadata`, `20261225_ExportRequests_DurableDispatch`,
+  `20261226_ExportRequests_Format`) before publishing the updated SQL project. Existing export rows
+  default to CSV; deploy the additive format schema/procedures before the updated worker and finish
+  queued XLSX requests before a rollback to a CSV-only worker.

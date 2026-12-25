@@ -138,6 +138,27 @@ describe('grid export semantics and polling', () => {
     expect(adapter.createExport.mock.calls[1][1]).not.toHaveProperty('groupBy')
   })
 
+  it('requests Excel with the same scope and preserves the grouped-page guard', async () => {
+    const { user, adapter } = setup({ groupBy: ['Summary'], search: 'warm' })
+    adapter.getExportStatus.mockResolvedValue({ ...completed, fileName: 'forecasts.xlsx' })
+    await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+    const disabledPage = screen.getByRole('menuitem', { name: 'Export current page (Excel, ungroup first)' })
+    expect(disabledPage).toBeDisabled()
+    await user.click(disabledPage)
+    expect(adapter.createExport).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('menuitem', { name: 'Export all filtered rows (Excel, ungrouped)' }))
+    await waitFor(() => expect(adapter.createExport).toHaveBeenCalledOnce())
+    expect(adapter.createExport.mock.calls[0][1]).toMatchObject({ format: 'xlsx', allFiltered: true, search: 'warm' })
+    expect(adapter.createExport.mock.calls[0][1]).not.toHaveProperty('groupBy')
+    expect(await screen.findByRole('button', { name: 'Download Excel' })).toBeVisible()
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), '')
+    await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export current page (Excel)', exact: true }))
+    await waitFor(() => expect(adapter.createExport).toHaveBeenCalledTimes(2))
+    expect(adapter.createExport.mock.calls[1][1]).toMatchObject({ format: 'xlsx', allFiltered: false, page: 1 })
+  })
+
   it('recovers automatically from the first status failure before resuming polling', async () => {
     const { user, adapter } = setup()
     adapter.getExportStatus

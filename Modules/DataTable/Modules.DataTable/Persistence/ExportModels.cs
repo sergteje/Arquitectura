@@ -1,3 +1,5 @@
+using Modules.DataTable.Contracts;
+
 namespace Modules.DataTable.Persistence;
 
 /// <summary>Canonical export request payload persisted before the background job runs.</summary>
@@ -9,6 +11,7 @@ namespace Modules.DataTable.Persistence;
 /// <param name="AllFiltered">Whether the whole filtered set is exported instead of one page.</param>
 /// <param name="SortColumn">The legacy sort column (kept for audit).</param>
 /// <param name="SortDirection">The legacy sort direction (kept for audit).</param>
+/// <param name="Format">The requested file format (csv or xlsx).</param>
 public sealed record ExportRequestPayload(
     string FiltersJson,
     string? Search,
@@ -17,7 +20,8 @@ public sealed record ExportRequestPayload(
     int? PageSize,
     bool AllFiltered,
     string? SortColumn,
-    string? SortDirection);
+    string? SortDirection,
+    string Format = DataTableExportFormats.Csv);
 
 /// <summary>Persisted export request row used by the worker and the status endpoint.</summary>
 /// <param name="RequestId">The export request identifier.</param>
@@ -36,6 +40,8 @@ public sealed record ExportRequestPayload(
 /// <param name="ErrorMessage">The failure message.</param>
 /// <param name="CreatedAt">The creation instant (UTC).</param>
 /// <param name="CompletedAt">The completion instant (UTC).</param>
+/// <param name="ExpiresAt">The expiry instant (UTC).</param>
+/// <param name="Format">The persisted file format (csv or xlsx).</param>
 public sealed record ExportRequestRecord(
     Guid RequestId,
     string TableKey,
@@ -53,7 +59,8 @@ public sealed record ExportRequestRecord(
     string? ErrorMessage,
     DateTime? CreatedAt,
     DateTime? CompletedAt,
-    DateTime? ExpiresAt = null);
+    DateTime? ExpiresAt = null,
+    string Format = DataTableExportFormats.Csv);
 
 /// <summary>One persisted export intent reserved for dispatch.</summary>
 public sealed record ExportDispatch(Guid RequestId, int UserId);

@@ -445,7 +445,8 @@
           "BuildingBlocks.Infrastructure": "[1.0.0, )",
           "Dapper": "[2.1.100, )",
           "Microsoft.Data.SqlClient": "[8.0.0, )",
-          "Modules.DataTable": "[1.0.0, )"
+          "Modules.DataTable": "[1.0.0, )",
+          "SpreadCheetah": "[1.29.0, )"
         }
       },
       "modules.weather": {
@@ -749,6 +750,12 @@
           "Serilog": "4.3.1",
           "Serilog.Sinks.File": "7.0.0"
         }
+      },
+      "SpreadCheetah": {
+        "type": "CentralTransitive",
+        "requested": "[1.29.0, )",
+        "resolved": "1.29.0",
+        "contentHash": "y4F2nvc6V516pn+MQ+MWgCf99caFa7DZJ1ggJEMCYpUrGH0ZDklN5JWD17KccO+Xrsz6q9r8WgNhyMq7VNZxIg=="
       },
       "StackExchange.Redis": {
         "type": "CentralTransitive",

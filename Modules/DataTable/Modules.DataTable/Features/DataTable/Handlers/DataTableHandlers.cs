@@ -106,6 +106,9 @@ public sealed class CreateDataTableExportCommandHandler(
             return Result<ExportRequestPayload>.Failure(DataTableErrors.ExportNotSupported());
         }
 
+        if (!DataTableExportFormats.IsSupported(exportRequest.Format))
+            return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
+
         var isLegacy = !DataTableExportShapeRules.IsQueryShape(exportRequest);
 
         DataTableQueryRequestDto query;
@@ -226,6 +229,6 @@ public sealed class CreateDataTableExportCommandHandler(
             return Result<ExportRequestPayload>.Failure(error);
         }
 
-        return Result<ExportRequestPayload>.Success(builtPayload);
+        return Result<ExportRequestPayload>.Success(builtPayload with { Format = exportRequest.Format });
     }
 }

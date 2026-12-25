@@ -19,6 +19,7 @@ BEGIN
         Page,
         PageSize,
         AllFiltered,
+        Format,
         SortColumn,
         SortDirection,
         FileName,

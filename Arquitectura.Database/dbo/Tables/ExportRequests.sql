@@ -14,6 +14,7 @@ CREATE TABLE [dbo].[ExportRequests] (
     [Page]             INT            NULL,
     [PageSize]         INT            NULL,
     [AllFiltered]      BIT            DEFAULT(0) NOT NULL,
+    [Format]           NVARCHAR(4)    NOT NULL CONSTRAINT [DF_ExportRequests_Format] DEFAULT(N'csv'),
     [Status]           NVARCHAR(20)  NOT NULL,
     [FilePath]        NVARCHAR(500)  NULL,
     [FileName]        NVARCHAR(200)  NULL,
@@ -27,6 +28,7 @@ CREATE TABLE [dbo].[ExportRequests] (
     [Attempts]        INT            NOT NULL CONSTRAINT [DF_ExportRequests_Attempts] DEFAULT(0),
     CONSTRAINT [PK_ExportRequests] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [UQ_ExportRequests_RequestId] UNIQUE NONCLUSTERED ([RequestId] ASC),
+    CONSTRAINT [CK_ExportRequests_Format] CHECK ([Format] COLLATE Latin1_General_100_BIN2 IN (N'csv', N'xlsx')),
     CONSTRAINT [CK_ExportRequests_SortingJson] CHECK ([SortingJson] IS NULL OR ISJSON([SortingJson]) = 1)
 );
 GO

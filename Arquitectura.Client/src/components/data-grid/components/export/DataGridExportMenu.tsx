@@ -25,6 +25,7 @@ export function DataGridExportMenu({
   const createExport = useCreateGridExport(tableKey, { adapter })
   const [open, setOpen] = useState(false)
   const [requestId, setRequestId] = useState('')
+  const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx'>('csv')
   const [createError, setCreateError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const statusQuery = useGridExportStatus(tableKey, requestId, { adapter })
@@ -33,13 +34,14 @@ export function DataGridExportMenu({
     return null
   }
 
-  const startExport = (allFiltered: boolean) => {
+  const startExport = (allFiltered: boolean, format: 'csv' | 'xlsx') => {
     if (grouped && !allFiltered) return
     setCreateError(null)
     createExport.mutate(
-      { ...exportQuery, allFiltered },
+      { ...exportQuery, allFiltered, format },
       {
         onSuccess: (response) => {
+          setRequestedFormat(format)
           setRequestId(response.requestId)
           setOpen(false)
         },
@@ -60,7 +62,7 @@ export function DataGridExportMenu({
         const url = URL.createObjectURL(blob)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = statusQuery.data?.fileName ?? 'export.csv'
+        anchor.download = statusQuery.data?.fileName ?? `export.${requestedFormat}`
         document.body.appendChild(anchor)
         anchor.click()
         anchor.remove()
@@ -73,6 +75,7 @@ export function DataGridExportMenu({
   }
 
   const status = statusQuery.data
+  const isExcel = status?.fileName ? status.fileName.toLowerCase().endsWith('.xlsx') : requestedFormat === 'xlsx'
   const statusMessage = createError
     ? createError
     : statusQuery.isError
@@ -106,14 +109,14 @@ export function DataGridExportMenu({
         <div
           role="menu"
           aria-label="Export options"
-          className="absolute right-0 top-full z-50 mt-1 w-48 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
           <button
             type="button"
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
             disabled={grouped || createExport.isPending}
-            onClick={() => startExport(false)}
+            onClick={() => startExport(false, 'csv')}
           >
             {grouped ? 'Export current page (ungroup first)' : 'Export current page'}
           </button>
@@ -122,9 +125,28 @@ export function DataGridExportMenu({
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
             disabled={createExport.isPending}
-            onClick={() => startExport(true)}
+            onClick={() => startExport(true, 'csv')}
           >
             {grouped ? 'Export all filtered rows (ungrouped)' : 'Export all filtered'}
+          </button>
+          <div className="my-1 border-t border-border" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+            disabled={grouped || createExport.isPending}
+            onClick={() => startExport(false, 'xlsx')}
+          >
+            {grouped ? 'Export current page (Excel, ungroup first)' : 'Export current page (Excel)'}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            disabled={createExport.isPending}
+            onClick={() => startExport(true, 'xlsx')}
+          >
+            {grouped ? 'Export all filtered rows (Excel, ungrouped)' : 'Export all filtered (Excel)'}
           </button>
         </div>
       )}
@@ -153,7 +175,7 @@ export function DataGridExportMenu({
           onClick={downloadFile}
           disabled={downloading}
         >
-          Download CSV
+          {isExcel ? 'Download Excel' : 'Download CSV'}
         </Button>
       )}
     </div>

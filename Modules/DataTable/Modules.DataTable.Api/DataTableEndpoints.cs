@@ -211,6 +211,7 @@ public static class DataTableEndpoints
                 var exportRequest = new DataTableExportRequestDto
                 {
                     TableKey = tableKey,
+                    Format = request.Format,
                     Filters = request.Filters,
                     FilterGroup = request.FilterGroup,
                     SortColumn = request.SortColumn,
@@ -265,7 +266,7 @@ public static class DataTableEndpoints
                         error => error.ToProblemHttpResult());
                 },
                 error => Task.FromResult(error.ToProblemHttpResult())))
-            .Produces(StatusCodes.Status200OK, contentType: "text/csv")
+            .Produces(StatusCodes.Status200OK, contentType: "text/csv", additionalContentTypes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
