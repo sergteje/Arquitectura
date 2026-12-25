@@ -1,4 +1,7 @@
 using System.Text;
+using System.Net;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Arquitectura.Host.Identity;
 using Arquitectura.Host.Web.Jobs;
 using Arquitectura.Host.Web.Middleware;
@@ -11,6 +14,7 @@ using BuildingBlocks.Infrastructure.Jobs;
 using Hangfire;
 using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Modules.Auth.Api;
@@ -86,7 +90,7 @@ builder.Services.AddCors(options =>
 
 var rateLimitPermit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100);
 var rateLimitWindowSeconds = builder.Configuration.GetValue("RateLimiting:WindowSeconds", 60);
-var rateLimitQueue = builder.Configuration.GetValue("RateLimiting:QueueLimit", 10);
+
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -105,12 +109,33 @@ builder.Services.AddRateLimiter(options =>
         }, cancellationToken);
     };
 
-    options.AddFixedWindowLimiter("fixed", config =>
+    foreach (var (policy, defaultLimit, useUserId) in new[]
     {
-        config.PermitLimit = rateLimitPermit;
-        config.Window = TimeSpan.FromSeconds(rateLimitWindowSeconds);
-        config.QueueLimit = rateLimitQueue;
-    });
+        ("auth", 10, false),
+        ("read", rateLimitPermit, true),
+        ("write", 30, true),
+        ("export", 5, true),
+        ("jobs", 20, false)
+    })
+    {
+        var limit = builder.Configuration.GetValue($"RateLimiting:{policy}:PermitLimit", defaultLimit);
+        options.AddPolicy(policy, context =>
+        {
+            var userId = useUserId && context.User.Identity?.IsAuthenticated == true
+                ? context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.User.FindFirstValue("sub")
+                : null;
+            var partition = userId is not null
+                ? $"user:{userId}"
+                : $"ip:{context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown"}";
+            return RateLimitPartition.GetFixedWindowLimiter(partition, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limit,
+                Window = TimeSpan.FromSeconds(rateLimitWindowSeconds),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+        });
+    }
 });
 
 builder.Services.AddResponseCaching();
@@ -166,7 +191,30 @@ builder.Services.AddHealthChecks()
     .AddCheck<HangfireHealthCheck>("hangfire", tags: ["ready"])
     .AddCheck<RedisHealthCheck>("redis", tags: ["ready"]);
 
+// Forward only through explicitly configured reverse proxies. No configuration means
+// forwarded client addresses are ignored, rather than trusting arbitrary request headers.
+var trustedProxies = builder.Configuration.GetSection("RateLimiting:TrustedProxies").Get<string[]>() ?? [];
+if (trustedProxies.Length > 0)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        foreach (var proxy in trustedProxies)
+        {
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        }
+    });
+}
+
 var app = builder.Build();
+
+if (trustedProxies.Length > 0)
+{
+    app.UseForwardedHeaders();
+}
 
 if (hangfireEnabled
     && !JobFilterProviders.Providers.OfType<JobLifecycleNotificationFilterProvider>().Any())
@@ -203,10 +251,10 @@ if (hangfireEnabled && app.Environment.IsDevelopment())
 
 app.UseCors("AllowAll");
 app.UseSecurityHeaders();
-app.UseRateLimiter();
 app.UseApiKey();
 
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.UseCorrelationId();

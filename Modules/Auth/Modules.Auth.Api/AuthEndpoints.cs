@@ -19,7 +19,7 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth")
             .WithTags("Authentication")
-            .RequireRateLimiting("fixed");
+            .RequireRateLimiting("auth");
 
         group.MapPost("/login", async (LoginRequest request, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new LoginCommand(request), cancellationToken)).ToHttpResult())

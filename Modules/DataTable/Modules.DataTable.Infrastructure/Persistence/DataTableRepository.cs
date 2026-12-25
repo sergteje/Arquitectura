@@ -7,6 +7,7 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Persistence;
+using Modules.DataTable.Providers;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -71,7 +72,11 @@ public sealed class DataTableRepository(
                 var mappedColumns = new List<DataTableColumnDefinitionDto>();
                 foreach (dynamic column in columns)
                 {
-                    mappedColumns.Add(MapColumn(column));
+                    var mappedColumn = (DataTableColumnDefinitionDto)MapColumn(column);
+                    if (GridAccessPolicy.IsSharedColumn(tableKey, mappedColumn.Key))
+                    {
+                        mappedColumns.Add(mappedColumn);
+                    }
                 }
 
                 return new DataTableDefinitionDto(
