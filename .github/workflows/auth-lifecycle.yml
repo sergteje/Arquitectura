@@ -41,6 +41,9 @@ jobs:
       Redis__Connection: localhost:6379
       Jwt__Key: auth-ci-test-key-only-at-least-32-characters
       RUN_AUTH_INTEGRATION: "1"
+      RateLimiting__auth__PermitLimit: '1000'
+      RateLimiting__read__PermitLimit: '1000'
+      RateLimiting__write__PermitLimit: '1000'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6

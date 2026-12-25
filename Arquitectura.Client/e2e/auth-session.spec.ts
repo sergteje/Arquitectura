@@ -8,6 +8,7 @@ test('refreshes in memory and revokes only the logged-out browser session', asyn
 
   // Keep the genuine signed token but simulate the browser reaching its renewal threshold.
   await page.route('**/api/auth/register', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
     const response = await route.fetch()
     const body = await response.json()
     await route.fulfill({ response, json: { ...body, expiresAt: '2000-01-01T00:00:00Z' } })

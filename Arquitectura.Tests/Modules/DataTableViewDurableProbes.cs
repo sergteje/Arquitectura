@@ -34,6 +34,8 @@ public class DataTableViewDurableProbes : IClassFixture<DataTableViewDurableProb
             builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
             builder.UseSetting("ASPNETCORE_ENVIRONMENT", "Development");
             builder.UseSetting("Jwt:Key", TestJwtKey);
+            // Contract probes share one authenticated identity; throttling is tested separately.
+            builder.UseSetting("RateLimiting:write:PermitLimit", "500");
         }
     }
 

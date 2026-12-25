@@ -27,6 +27,7 @@ public sealed class AuthLifecycleLiveTests
             builder.UseEnvironment("Development");
             builder.UseSetting("Jwt:AccessTokenMinutes", "3");
             builder.UseSetting("RateLimiting:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:auth:PermitLimit", "1000");
         });
         using var client = factory.CreateClient();
         var email = $"auth-live-{Guid.NewGuid():N}@example.invalid";

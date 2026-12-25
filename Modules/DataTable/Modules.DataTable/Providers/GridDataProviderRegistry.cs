@@ -20,9 +20,9 @@ public sealed class GridDataProviderRegistry : IGridDataProviderRegistry
 
     /// <inheritdoc />
     public bool IsRegistered(string? tableKey) =>
-        !string.IsNullOrWhiteSpace(tableKey) && _providers.ContainsKey(tableKey);
+        tableKey is not null && GridAccessPolicy.IsSharedTable(tableKey) && _providers.ContainsKey(tableKey);
 
     /// <inheritdoc />
     public IGridDataProvider? Resolve(string? tableKey) =>
-        string.IsNullOrWhiteSpace(tableKey) ? null : _providers.GetValueOrDefault(tableKey);
+        tableKey is null || !GridAccessPolicy.IsSharedTable(tableKey) ? null : _providers.GetValueOrDefault(tableKey);
 }
