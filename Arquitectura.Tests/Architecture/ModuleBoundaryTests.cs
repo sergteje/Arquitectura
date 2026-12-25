@@ -1,109 +1,176 @@
 using System.Reflection;
-using BuildingBlocks.Abstractions.Mediator;
-using FluentAssertions;
+using Mono.Cecil;
+using NetArchTest.Rules;
 using Xunit;
 
 namespace Arquitectura.Tests.Architecture;
 
-/// <summary>
-/// Enforces the modular-monolith dependency rules at the assembly level.
-/// </summary>
-public class ModuleBoundaryTests
+/// <summary>Checks every discovered project and the module types consumed by Host and API.</summary>
+public sealed class ModuleBoundaryTests
 {
-    private static IEnumerable<string> ReferencedAssemblies(Assembly assembly) =>
-        assembly.GetReferencedAssemblies()
-            .Select(name => name.Name!)
-            .Where(name => name is not null);
+    private const string Host = "Arquitectura.Host";
 
-    private static readonly Assembly AuthContracts = typeof(global::Modules.Auth.Contracts.LoginCommand).Assembly;
-    private static readonly Assembly WeatherContracts = typeof(global::Modules.Weather.Contracts.GetWeatherForecastQuery).Assembly;
-    private static readonly Assembly DataTableContracts = typeof(global::Modules.DataTable.Contracts.GetDataTableDefinitionQuery).Assembly;
-    private static readonly Assembly AuthApi = typeof(global::Modules.Auth.Api.AuthEndpoints).Assembly;
-    private static readonly Assembly WeatherApi = typeof(global::Modules.Weather.Api.WeatherEndpoints).Assembly;
-    private static readonly Assembly DataTableApi = typeof(global::Modules.DataTable.Api.DataTableEndpoints).Assembly;
-    private static readonly Assembly Abstractions = typeof(IRequest<>).Assembly;
-    private static readonly Assembly AspNetCoreBlocks = typeof(BuildingBlocks.AspNetCore.ResultStatus).Assembly;
-    private static readonly Assembly BuildingBlocksInfrastructure =
-        typeof(BuildingBlocks.Infrastructure.DependencyInjection.BuildingBlocksServiceCollectionExtensions).Assembly;
+    private static Assembly[] ProductionAssemblies() =>
+        ProjectReferenceBoundaryTests.GetProjectFiles()
+            .Select(project => Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(project))))
+            .ToArray();
 
     [Fact]
-    public void AuthModule_DoesNotReferenceOtherModules()
+    public void CompiledAssembliesRespectDependencyBoundaries()
     {
-        var references = ReferencedAssemblies(AuthContracts);
+        foreach (var assembly in ProductionAssemblies())
+        {
+            var source = assembly.GetName().Name!;
+            var references = assembly.GetReferencedAssemblies()
+                .Select(reference => reference.Name!)
+                .Where(name => name.StartsWith("Modules.", StringComparison.Ordinal)
+                    || name.StartsWith("BuildingBlocks.", StringComparison.Ordinal)
+                    || name.StartsWith("Arquitectura.", StringComparison.Ordinal));
 
-        references.Should().NotContain(name => name.StartsWith("Modules.Weather", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Modules.DataTable", StringComparison.Ordinal));
+            foreach (var target in references)
+                Assert.True(ProjectReferenceBoundaryTests.IsAllowedReference(source, target),
+                    $"{source} must not reference {target}");
+        }
     }
 
     [Fact]
-    public void WeatherModule_DoesNotReferenceOtherModules()
+    public void HostAndApiConsumeOnlyExposedModuleTypes()
     {
-        var references = ReferencedAssemblies(WeatherContracts);
+        var assemblies = ProductionAssemblies();
+        foreach (var assembly in assemblies)
+        {
+            var consumer = assembly.GetName().Name!;
+            if (consumer != Host && !consumer.EndsWith(".Api", StringComparison.Ordinal))
+                continue;
 
-        references.Should().NotContain(name => name.StartsWith("Modules.Auth", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Modules.DataTable", StringComparison.Ordinal));
+            var code = new ConsumerCode(consumer);
+            var scope = Types.InAssembly(assembly).That().MeetCustomRule(code);
+            var forbidden = ForbiddenModuleTypes(consumer, assemblies);
+            Assert.NotEmpty(forbidden);
+            var result = scope.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+            Assert.True(result.IsSuccessful,
+                $"{consumer} depends on internal module types: {string.Join(", ", result.FailingTypeNames ?? [])}");
+
+            // NetArchTest implicitly excludes some framework namespaces. Verify that every named
+            // application type was scanned without resolving disk-only coverage instrumentation types.
+            foreach (var type in assembly.GetTypes().Where(type => type.DeclaringType is null
+                && !IsCompilerInternalType(type) && !IsGeneratedHostComposition(consumer, type.FullName)))
+                Assert.Contains(type.FullName!, code.ScannedTopLevelNames);
+        }
     }
 
-    [Fact]
-    public void DataTableModule_DoesNotReferenceOtherModules()
-    {
-        var references = ReferencedAssemblies(DataTableContracts);
+    private static string[] ForbiddenModuleTypes(string consumer, IEnumerable<Assembly> assemblies) =>
+        assemblies.Where(assembly => assembly.GetName().Name!.StartsWith("Modules.", StringComparison.Ordinal))
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => !IsCompilerInternalType(type) && !CanConsume(consumer, type))
+            .Select(type => type.FullName!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
 
-        references.Should().NotContain(name => name.StartsWith("Modules.Auth", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Modules.Weather", StringComparison.Ordinal));
+    private static bool IsCompilerInternalType(Type type)
+    {
+        for (Type? current = type; current is not null; current = current.DeclaringType)
+        {
+            // Collection-expression helpers can have identical metadata names in different assemblies.
+            // Source code cannot name these compiler-internal types.
+            if (current.Name.StartsWith("<", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
-    [Fact]
-    public void Abstractions_DoNotReferenceModulesOrLegacyProjects()
+    private static bool CanConsume(string consumer, Type target)
     {
-        var references = ReferencedAssemblies(Abstractions);
+        var targetAssembly = target.Assembly.GetName().Name!;
+        if (consumer == targetAssembly)
+            return true;
 
-        references.Should().NotContain(name => name.StartsWith("Modules.", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Arquitectura.", StringComparison.Ordinal));
+        var module = string.Join(".", targetAssembly.Split('.').Take(2));
+        if (targetAssembly == module
+            && (target.Namespace == module + ".Contracts"
+                || target.Namespace?.StartsWith(module + ".Contracts.", StringComparison.Ordinal) == true))
+            return consumer == Host || consumer == module + ".Api";
+
+        if (consumer != Host)
+            return false;
+
+        var moduleName = module.Split('.')[1];
+        return (targetAssembly == module + ".Api"
+                && target.FullName == $"{module}.Api.{moduleName}Endpoints")
+            || (targetAssembly == module + ".Infrastructure"
+                && target.FullName == $"{module}.Infrastructure.DependencyInjection.{moduleName}ModuleExtensions")
+            || (targetAssembly == "Modules.Weather.Infrastructure"
+                && target.FullName == "Modules.Weather.Infrastructure.Jobs.IJobScheduler");
     }
 
-    [Fact]
-    public void BuildingBlocksInfrastructure_DoesNotReferenceModulesOrLegacyProjects()
-    {
-        var references = ReferencedAssemblies(BuildingBlocksInfrastructure);
+    // The source generator emits these exact composition types in Host. They deliberately
+    // reference concrete handlers; application-written types receive no such exemption.
+    private static bool IsGeneratedHostComposition(string consumer, string? fullName) =>
+        consumer == Host && (fullName is "ResulTus.Mediator.Generated.GeneratedMediator"
+            or "Microsoft.Extensions.DependencyInjection.ResulTusMediatorServiceCollectionExtensions");
 
-        references.Should().NotContain(name => name.StartsWith("Modules.", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Arquitectura.", StringComparison.Ordinal));
+    private sealed class ConsumerCode(string consumer) : ICustomRule
+    {
+        public HashSet<string> ScannedTopLevelNames { get; } = new(StringComparer.Ordinal);
+
+        public bool MeetsRule(TypeDefinition type)
+        {
+            var topLevel = type.DeclaringType is null;
+            while (type.DeclaringType is not null)
+                type = type.DeclaringType;
+
+            if (IsGeneratedHostComposition(consumer, type.FullName))
+                return false;
+
+            if (topLevel)
+                ScannedTopLevelNames.Add(type.FullName);
+
+            return true;
+        }
     }
 
-    [Fact]
-    public void BuildingBlocksAspNetCore_DoesNotReferenceModules()
+    [Theory]
+    [InlineData(typeof(HostInternalDependency), Host, false)]
+    [InlineData(typeof(HostFeatureDependency), Host, false)]
+    [InlineData(typeof(ApiInternalDependency), "Modules.Auth.Api", false)]
+    [InlineData(typeof(ContractDependency), "Modules.Weather.Api", false)]
+    [InlineData(typeof(ContractDependency), Host, true)]
+    [InlineData(typeof(ContractDependency), "Modules.Auth.Api", true)]
+    [InlineData(typeof(CompositionDependency), Host, true)]
+    [InlineData(typeof(CompositionDependency), "Modules.Weather.Api", false)]
+    public void CompiledDependencyRuleDetectsForbiddenReferences(Type fixture, string consumer, bool allowed)
     {
-        var references = ReferencedAssemblies(AspNetCoreBlocks);
+        var forbidden = ForbiddenModuleTypes(consumer, ProductionAssemblies());
+        var scope = Types.InAssembly(typeof(ModuleBoundaryTests).Assembly).That().HaveName(fixture.Name);
+        Assert.Equal(fixture, Assert.Single(scope.GetTypes()));
 
-        references.Should().NotContain(name => name.StartsWith("Modules.", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Arquitectura.", StringComparison.Ordinal));
+        var result = scope.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
+        Assert.Equal(allowed, result.IsSuccessful);
     }
 
-    [Fact]
-    public void AuthApi_DoesNotReferenceOtherModules()
+    private sealed class HostInternalDependency
     {
-        var references = ReferencedAssemblies(AuthApi);
-
-        references.Should().NotContain(name => name.StartsWith("Modules.Weather", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Modules.DataTable", StringComparison.Ordinal));
+        public static Type Target => typeof(global::Modules.Weather.Infrastructure.Persistence.WeatherForecastRepository);
     }
 
-    [Fact]
-    public void WeatherApi_DoesNotReferenceOtherModules()
+    private sealed class HostFeatureDependency
     {
-        var references = ReferencedAssemblies(WeatherApi);
-
-        references.Should().NotContain(name => name.StartsWith("Modules.Auth", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Modules.DataTable", StringComparison.Ordinal));
+        public static Type Target => typeof(global::Modules.Weather.Features.Weather.Handlers.GetWeatherForecastQueryHandler);
     }
 
-    [Fact]
-    public void DataTableApi_DoesNotReferenceOtherModules()
+    private sealed class ApiInternalDependency
     {
-        var references = ReferencedAssemblies(DataTableApi);
+        public static Type Target => typeof(global::Modules.Auth.Persistence.IUserRepository);
+    }
 
-        references.Should().NotContain(name => name.StartsWith("Modules.Auth", StringComparison.Ordinal));
-        references.Should().NotContain(name => name.StartsWith("Modules.Weather", StringComparison.Ordinal));
+    private sealed class ContractDependency
+    {
+        public static Type Target => typeof(global::Modules.Auth.Contracts.LoginCommand);
+    }
+
+    private sealed class CompositionDependency
+    {
+        public static Type Target => typeof(global::Modules.Auth.Infrastructure.DependencyInjection.AuthModuleExtensions);
     }
 }

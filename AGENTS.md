@@ -55,7 +55,7 @@ cd Arquitectura.Client; npm run test:e2e   # needs SQL Server and the API matchi
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
 project on every push and pull request to `master`, plus a `frontend` job on Node 26 that runs
 `npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. The SQL
-project is built with Windows SSDT and deployed to isolated SQL Server in the Integration, Deployment smoke and Auth lifecycle workflows; live Redis, Playwright, test/coverage artifacts and critical-fixable image vulnerability gates are part of CI. See `docs/ci-integration.md`.
+project is built with Windows SSDT and deployed to isolated SQL Server in the Integration, Deployment smoke, Auth lifecycle and Grid benchmark workflows; live Redis, Playwright, test/coverage artifacts, high-cardinality SQL query benchmarks and critical-fixable image vulnerability gates are part of CI. See `docs/ci-integration.md`.
 
 ### Docker
 ```powershell
@@ -162,7 +162,7 @@ barrel without TanStack Table types. `WeatherList` consumes it through
 
 ## Known Technical Debt
 
-Tracked in `TECHNICAL_DEBT.md`, with open issues prioritized P0–P2 and linked to GitHub. Accepted limitation: legacy password hashes are
+Repository-side audit remediations are tracked in `TECHNICAL_DEBT.md`; remaining open [#54](https://github.com/sergteje/Arquitectura/issues/54) is deployed credential and log review, if applicable. Accepted limitation: legacy password hashes are
 rehashed lazily on the next successful login (`Arquitectura.Database/Maintenance/20261221_AuditLegacyPasswordHashes.sql`
 lists dormant legacy accounts). `/health` runs `sqlserver`, `hangfire` and `redis` checks and can
 require the API key in Production (`Health:RequireApiKey=true`).
