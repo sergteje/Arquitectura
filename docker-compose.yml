@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # API Application
   api:
@@ -90,7 +88,7 @@ services:
       - |
         test -f /database/Arquitectura.Database.dacpac || { echo "Build the database DACPAC as documented in DEPLOYMENT.md"; exit 1; }
         dotnet tool install --tool-path /tmp/sqltools microsoft.sqlpackage --version 170.6.60
-        /tmp/sqltools/sqlpackage /Action:Publish /SourceFile:/database/Arquitectura.Database.dacpac /TargetConnectionString:"$CI_SQL_CONNECTION" /p:BlockOnPossibleDataLoss=True
+        /tmp/sqltools/sqlpackage /Action:Publish /SourceFile:/database/Arquitectura.Database.dacpac /TargetConnectionString:"$$CI_SQL_CONNECTION" /p:BlockOnPossibleDataLoss=True
     networks:
       - arquitectura-network
 
