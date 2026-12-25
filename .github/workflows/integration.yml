@@ -60,6 +60,13 @@ jobs:
         run: |
           dotnet tool install --global microsoft.sqlpackage
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+      - name: Seed DataTable metadata
+        env:
+          CI_SQL_PASSWORD: CiOnly!Password42
+        run: |
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
+            < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
       - name: Build and start API
         run: |
           dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
