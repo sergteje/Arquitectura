@@ -2,6 +2,7 @@ using BuildingBlocks.Infrastructure.HealthChecks;
 using BuildingBlocks.Abstractions.Persistence;
 using Hangfire;
 using Hangfire.Storage;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,27 @@ public sealed class InfrastructureReadinessTests
         var result = await check.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
         Assert.Contains("disabled", result.Description);
+    }
+
+    [Fact(Skip = "Requires disposable SQL.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "LiveIntegration")]
+    public async Task ConfiguredHangfireWithoutStorageSchema_IsNotReady()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        // Same isolated database, deliberately nonexistent Hangfire schema. Never bootstrap
+        // or modify it: the monitoring query itself must expose the storage failure.
+        var storage = new SqlServerStorage(connectionString, new SqlServerStorageOptions
+        {
+            SchemaName = $"missing_{Guid.NewGuid():N}",
+            PrepareSchemaIfNecessary = false,
+            TryAutoDetectSchemaDependentOptions = false
+        });
+        using var services = new ServiceCollection().AddSingleton<JobStorage>(storage).BuildServiceProvider();
+        var check = new HangfireHealthCheck(Options.Create(new DatabaseOptions { ConnectionString = connectionString }), services);
+        var result = await check.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.NotNull(result.Exception);
     }
 
     [Fact(Skip = "Requires disposable SQL and Redis.", SkipUnless = nameof(Enabled))]
