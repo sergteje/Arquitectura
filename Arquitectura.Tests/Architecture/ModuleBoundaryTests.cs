@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Mono.Cecil;
 using NetArchTest.Rules;
 using Xunit;
@@ -45,6 +44,13 @@ public sealed class ModuleBoundaryTests
                 continue;
 
             var scope = Types.InAssembly(assembly).That().MeetCustomRule(new ConsumerCode(consumer));
+            // NetArchTest implicitly excludes some framework namespaces. Do not silently skip new
+            // application-defined top-level types if they are declared in one of those namespaces.
+            var scanned = scope.GetTypes().ToHashSet();
+            foreach (var type in assembly.GetTypes().Where(type => type.DeclaringType is null
+                && !IsCompilerInternalType(type) && !IsGeneratedHostComposition(consumer, type.FullName)))
+                Assert.Contains(type, scanned);
+
             var forbidden = ForbiddenModuleTypes(consumer, assemblies);
             Assert.NotEmpty(forbidden);
             var result = scope.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
@@ -56,19 +62,18 @@ public sealed class ModuleBoundaryTests
     private static string[] ForbiddenModuleTypes(string consumer, IEnumerable<Assembly> assemblies) =>
         assemblies.Where(assembly => assembly.GetName().Name!.StartsWith("Modules.", StringComparison.Ordinal))
             .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => !IsCompilerGeneratedType(type) && !CanConsume(consumer, type))
+            .Where(type => !IsCompilerInternalType(type) && !CanConsume(consumer, type))
             .Select(type => type.FullName!)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-    private static bool IsCompilerGeneratedType(Type type)
+    private static bool IsCompilerInternalType(Type type)
     {
         for (Type? current = type; current is not null; current = current.DeclaringType)
         {
             // Collection-expression helpers can have identical metadata names in different assemblies.
             // Source code cannot name these compiler-internal types.
-            if (current.Name.StartsWith("<", StringComparison.Ordinal)
-                || current.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            if (current.Name.StartsWith("<", StringComparison.Ordinal))
                 return true;
         }
 
@@ -99,9 +104,12 @@ public sealed class ModuleBoundaryTests
                 && target.FullName == "Modules.Weather.Infrastructure.Jobs.IJobScheduler");
     }
 
-    // The source generator emits this exact mediator type (with nested wrappers) in Host
-    // and a DI extension under Microsoft.Extensions.DependencyInjection. It deliberately
-    // references concrete handlers; application-written types receive no such exemption.
+    // The source generator emits these exact composition types in Host. They deliberately
+    // reference concrete handlers; application-written types receive no such exemption.
+    private static bool IsGeneratedHostComposition(string consumer, string? fullName) =>
+        consumer == Host && (fullName is "ResulTus.Mediator.Generated.GeneratedMediator"
+            or "Microsoft.Extensions.DependencyInjection.ResulTusMediatorServiceCollectionExtensions");
+
     private sealed class ConsumerCode(string consumer) : ICustomRule
     {
         public bool MeetsRule(TypeDefinition type)
@@ -109,8 +117,7 @@ public sealed class ModuleBoundaryTests
             while (type.DeclaringType is not null)
                 type = type.DeclaringType;
 
-            return consumer != Host
-                || type.FullName != "ResulTus.Mediator.Generated.GeneratedMediator";
+            return !IsGeneratedHostComposition(consumer, type.FullName);
         }
     }
 

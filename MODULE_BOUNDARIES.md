@@ -105,7 +105,9 @@ or `ResulTus.Validation.FluentValidation`), or if an output assembly carries `Fl
 
 The ResulTus Mediator generator intentionally creates concrete handler references in its exact generated
 `ResulTus.Mediator.Generated.GeneratedMediator` type and nested wrappers (and a generated DI extension
-in the Microsoft namespace). The generated dispatcher is exempt from the Host type rule. Handwritten
-Host code, including the global `Program` and its compiler-generated closures/state machines, is checked.
+in the Microsoft namespace). Only those generated composition types are exempt from the Host type rule. The tests also check that
+NetArchTest scans every named top-level application type, so new application namespaces cannot be silently
+excluded. Handwritten Host code, including the global `Program` and its compiler-generated closures/state
+machines, is checked.
 Negative compiled fixtures exercise Host-to-infrastructure/handler, API-to-own-internals and cross-module
 references, and positive fixtures exercise contract and composition dependencies.

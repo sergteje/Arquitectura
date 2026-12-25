@@ -123,63 +123,35 @@ test.describe('Weather App', () => {
 
   test('should edit existing forecast', async ({ page }) => {
     await registerAndLogin(page)
-    
-    // First create a forecast
-    const createBtn = page.getByRole('button', { name: 'Create' })
-    await createBtn.click()
-    
-    const today = new Date().toISOString().split('T')[0]
-    await page.getByLabel('Date').fill(today)
-    await page.getByLabel('Temperature (°C)').fill('20')
-    await page.getByLabel('Summary').fill('Original summary')
-    await page.getByRole('button', { name: 'Create Forecast' }).click()
-    await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
-    
-    // Look for the edit action - could be a button, link, or click on row
-    // Try to find any element with "Edit" text
-    const editLink = page.getByRole('button', { name: 'Edit' })
-    const hasEditBtn = await editLink.isVisible().catch(() => false)
-    
-    if (hasEditBtn) {
-      await editLink.click()
-      // Wait for form with Update button
-      await expect(page.getByRole('button', { name: 'Update Forecast' })).toBeVisible()
-      
-      // Change temperature
-      await page.getByLabel('Temperature (°C)').fill('30')
-      await page.getByRole('button', { name: 'Update Forecast' }).click()
-      
-      // Should show success
-      await expect(page.getByText('Forecast updated successfully')).toBeVisible({ timeout: 15000 })
-    }
+    const summary = `Edit forecast ${randomUUID().slice(0, 8)}`
+    await createForecast(page, summary, 20)
+
+    await page.getByLabel('Search').fill(summary)
+    const row = page.getByRole('row').filter({ hasText: summary })
+    await expect(row).toHaveCount(1)
+    await row.getByRole('button', { name: 'Edit', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Update Forecast' })).toBeVisible()
+    await page.getByLabel('Temperature (°C)').fill('30')
+    await page.getByRole('button', { name: 'Update Forecast' }).click()
+    await expect(page.getByText('Forecast updated successfully').last()).toBeVisible({ timeout: 15000 })
   })
 
   // ===== DELETE FORECAST TESTS =====
 
   test('should delete forecast', async ({ page }) => {
     await registerAndLogin(page)
-    
-    // First create a forecast
-    const createBtn = page.getByRole('button', { name: 'Create' })
-    await createBtn.click()
-    
-    const today = new Date().toISOString().split('T')[0]
-    await page.getByLabel('Date').fill(today)
-    await page.getByLabel('Temperature (°C)').fill('15')
-    await page.getByLabel('Summary').fill('To be deleted')
-    await page.getByRole('button', { name: 'Create Forecast' }).click()
-    await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
-    
-    // Look for delete button
-    const deleteButtons = page.locator('button[name="delete"]')
-    
-    if (await deleteButtons.count() > 0) {
-      await deleteButtons.first().click()
-      // Confirm delete in dialog
-      await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible()
-      await page.getByRole('button', { name: 'Delete' }).click()
-      await expect(page.getByText('Forecast deleted')).toBeVisible({ timeout: 15000 })
-    }
+    const summary = `Delete forecast ${randomUUID().slice(0, 8)}`
+    await createForecast(page, summary, 15)
+
+    await page.getByLabel('Search').fill(summary)
+    const row = page.getByRole('row').filter({ hasText: summary })
+    await expect(row).toHaveCount(1)
+    await row.getByRole('button', { name: 'Delete', exact: true }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.getByText('Forecast deleted').last()).toBeVisible({ timeout: 15000 })
+    await expect(row).toHaveCount(0, { timeout: 10000 })
   })
 
   // ===== GRID SCENARIOS =====

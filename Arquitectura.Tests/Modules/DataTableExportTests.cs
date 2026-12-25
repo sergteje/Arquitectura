@@ -741,8 +741,16 @@ public class DataTableExportTests
             .IsValid.Should().BeTrue();
     }
 
-    [Fact]
-    public async Task ExportJob_SelectedPage_WritesCsvAndCompletes()
+    [Theory]
+    [InlineData("=1+1", "'=1+1")]
+    [InlineData("+1+1", "'+1+1")]
+    [InlineData("-1+1", "'-1+1")]
+    [InlineData("@calc", "'@calc")]
+    [InlineData("  =1+1", "'  =1+1")]
+    [InlineData("\ttext", "'\ttext")]
+    [InlineData("＝1+1", "'＝1+1")]
+    [InlineData("plain", "plain")]
+    public async Task ExportJob_SelectedPage_WritesCsvAndCompletes(string text, string expectedCsv)
     {
         var requestId = Guid.NewGuid();
         var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
@@ -781,9 +789,9 @@ public class DataTableExportTests
                             },
                             new Dictionary<string, object>
                             {
-                                ["Id"] = 2,
+                                ["Id"] = -2,
                                 ["Date"] = DBNull.Value,
-                                ["Summary"] = "plain"
+                                ["Summary"] = text
                             }
                         ],
                         2,
@@ -812,7 +820,7 @@ public class DataTableExportTests
             lines.Should().Equal(
                 "ID,Fecha,Resumen",
                 "1,2026-12-20T00:00:00.0000000Z,\"Warm, \"\"hot\"\"\"",
-                "2,,plain");
+                "-2,," + expectedCsv);
         }
         finally
         {

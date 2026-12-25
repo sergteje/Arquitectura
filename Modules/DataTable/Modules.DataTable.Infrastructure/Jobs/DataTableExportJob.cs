@@ -259,7 +259,8 @@ public sealed class DataTableExportJob(
         var values = new List<string>(columns.Count);
         foreach (var column in columns)
         {
-            values.Add(EscapeCsv(FormatValue(GetRowValue(row, column.Key))));
+            var value = GetRowValue(row, column.Key);
+            values.Add(EscapeCsv(FormatValue(value), value is not (byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal)));
         }
 
         return string.Join(",", values);
@@ -293,9 +294,15 @@ public sealed class DataTableExportJob(
         _ => value.ToString() ?? string.Empty
     };
 
-    private static string EscapeCsv(string? value)
+    private static string EscapeCsv(string? value, bool neutralize = true)
     {
         var text = value ?? string.Empty;
+        var trimmed = text.TrimStart();
+        if (neutralize && ((text.Length > 0 && text[0] is '\t' or '\r' or '\n')
+            || (trimmed.Length > 0 && trimmed[0] is '=' or '+' or '-' or '@' or '＝' or '＋' or '－' or '＠')))
+        {
+            text = "'" + text;
+        }
         if (text.IndexOfAny([',', '"', '\r', '\n']) < 0)
         {
             return text;
