@@ -15,7 +15,7 @@ BEGIN
         UpdatedBy
     FROM WeatherForecasts
     ORDER BY Id DESC
-    OFFSET (@Page - 1) * @PageSize ROWS
+    OFFSET (CAST(@Page AS BIGINT) - 1) * @PageSize ROWS
     FETCH NEXT @PageSize ROWS ONLY;
 
     SELECT COUNT(1) FROM WeatherForecasts;

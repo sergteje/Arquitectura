@@ -3,6 +3,10 @@ CREATE PROCEDURE dbo.WeatherForecast_Delete
     @Id INT
 AS
 BEGIN
+    SET NOCOUNT ON;
+
     DELETE FROM WeatherForecasts
     WHERE Id = @Id;
+
+    SELECT @@ROWCOUNT;
 END
