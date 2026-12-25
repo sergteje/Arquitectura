@@ -40,7 +40,9 @@
 
 ```bash
 cp .env.example .env
-docker compose up -d
+# Fill SA_PASSWORD, JWT_KEY, and GF_SECURITY_ADMIN_PASSWORD.
+# Build/copy the current DACPAC into .db-artifacts first (see DEPLOYMENT.md).
+docker compose up -d --build
 ```
 
 | Service | URL |
@@ -51,7 +53,7 @@ docker compose up -d
 | Frontend | http://localhost:5173 |
 | Seq | http://localhost:5341 |
 | Jaeger | http://localhost:16686 |
-| Grafana | http://localhost:3000 (admin/admin123) |
+| Grafana | http://localhost:3000 (admin / configured password) |
 
 ### Local Development (no Docker)
 
@@ -77,13 +79,13 @@ Secrets are never hardcoded. Configure them through `appsettings`, environment v
 
 ```bash
 cd Arquitectura.Host
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=Arquitectura;User Id=sa;Password=YOUR_PASSWORD;TrustServerCertificate=True"
-dotnet user-secrets set "Jwt:Key" "your-super-secret-key-min-32-chars-long!"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your local SQL connection string>"
+dotnet user-secrets set "Jwt:Key" "<your unique randomly generated key of at least 32 bytes>"
 dotnet user-secrets set "Jwt:Issuer" "Arquitectura"
 dotnet user-secrets set "Jwt:Audience" "ArquitecturaClients"
 ```
 
-`Jwt:Key` is mandatory: the host refuses to start without it. `ApiKey:Key` is only required in Production.
+`Jwt:Key` is mandatory: the host refuses to start without it. Browser-facing endpoints use JWT authentication. `ApiKey:Key` protects machine endpoints in Production; a separate `Jobs:Api:Key` is required when the jobs API is enabled.
 
 ## Project Structure
 
@@ -152,7 +154,7 @@ cd Arquitectura.Client
 npm run test:run   # Vitest + RTL
 npm run lint
 npm run build
-npm run test:e2e   # Playwright (requires SQL Server and the API at the URL configured for the client: local .env uses https://localhost:44358, fallback http://localhost:8080; start the API with RateLimiting__PermitLimit=1000 so the per-IP limiter does not queue the suite)
+npm run test:e2e   # Playwright (requires SQL Server and the API at the URL configured for the client: local .env uses https://localhost:44358, fallback http://localhost:8080; start the API with policy-specific RateLimiting__auth__PermitLimit, RateLimiting__read__PermitLimit, RateLimiting__write__PermitLimit and RateLimiting__export__PermitLimit overrides (e.g. 1000) for test bursts)
 ```
 
 Backend tests cover handlers, validators, hashing, caching, result mapping, DataTable SQL/provider

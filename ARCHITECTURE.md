@@ -135,7 +135,8 @@ name and rejected field names by `LoggingContractValidationFailureMapper`), and 
 - JWT bearer authentication; the signing key is mandatory (`Jwt:Key`), with no hardcoded fallback.
 - Passwords use salted **PBKDF2-HMAC-SHA256** (210k iterations). Legacy SHA-256 hashes still verify and
   are transparently rehashed on the next successful login.
-- An API key middleware protects the API in Production; it is bypassed in Development.
+- Browser endpoints use JWT authentication. In Production, API key middleware protects machine endpoints; jobs administration requires a distinct server-side key and does not create user claims from machine credentials.
+- Auth issues independent opaque, hashed refresh credentials per session; rotation is atomic, logout revokes only the relevant session, and browser credentials are held in memory. Reload requires sign-in; existing access JWTs expire according to their configured lifetime.
 - Security headers and non-cacheable sensitive paths are applied by middleware.
 
 ## Caching
