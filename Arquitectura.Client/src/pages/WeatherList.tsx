@@ -85,9 +85,19 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
       )}
 
       <div className="space-y-3">
-        <DataGridToolbar />
+        <DataGridToolbar bulkActions={(selection) => {
+          const selected = selection.scope === 'rows' && selection.count === 1
+            ? items.find((row, index) => grid.getRowId(row, index) === selection.rowIds[0])
+            : undefined
+          return selected ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => onEdit(toWeatherForecast(selected))}>
+              Open selected forecast
+            </Button>
+          ) : null
+        }} />
         <DataGridFilters />
         <DataGridTable
+          onRowActivate={(row) => onEdit(toWeatherForecast(row))}
           actionsLabel="Actions"
           rowActions={(row) => {
             const forecast = toWeatherForecast(row)

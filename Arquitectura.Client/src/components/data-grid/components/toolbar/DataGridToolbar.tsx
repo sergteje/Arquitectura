@@ -44,27 +44,36 @@ export function DataGridToolbar({
 
   return (
     <div
-      className={cn('flex flex-wrap items-center justify-between gap-2', className)}
+      className={cn('space-y-2', className)}
       role="toolbar"
       aria-label="Grid toolbar"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        {showSearch && <DataGridSearch placeholder={searchPlaceholder} />}
-        {children}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {showSearch && <DataGridSearch placeholder={searchPlaceholder} />}
+          {children}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {showViews && grid.tableKey && <DataGridViewMenu adapter={grid.adapter} />}
+          {showExport && grid.definition?.capabilities.export && (
+            <DataGridExportMenu adapter={grid.adapter} />
+          )}
+          {showGrouping && <DataGridGroupMenu />}
+          {showColumnMenu && <DataGridColumnMenu />}
+          {showDensity && <DataGridDensityMenu />}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {showSelectionSummary && <DataGridSelectionBar />}
-        {bulkActions !== undefined && (
-          <DataGridBulkActions>{bulkActions}</DataGridBulkActions>
-        )}
-        {showViews && grid.tableKey && <DataGridViewMenu adapter={grid.adapter} />}
-        {showExport && grid.definition?.capabilities.export && (
-          <DataGridExportMenu adapter={grid.adapter} />
-        )}
-        {showGrouping && <DataGridGroupMenu />}
-        {showColumnMenu && <DataGridColumnMenu />}
-        {showDensity && <DataGridDensityMenu />}
-      </div>
+      {grid.selectedRowCount > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {showSelectionSummary && <DataGridSelectionBar />}
+          {bulkActions !== undefined && (
+            <DataGridBulkActions>{bulkActions}</DataGridBulkActions>
+          )}
+          {showExport && grid.definition?.capabilities.export && (
+            <span className="text-xs text-muted-foreground">Export menu: current page or all filtered rows, not selected IDs.</span>
+          )}
+        </div>
+      )}
     </div>
   )
 }

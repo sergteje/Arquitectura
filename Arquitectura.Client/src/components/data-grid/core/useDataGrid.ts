@@ -85,6 +85,8 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   resetPreferences: () => Promise<void>
   selectedRowIds: string[]
   selectedRowCount: number
+  allMatchingSelected: boolean
+  selectAllMatching: () => void
   setPage: (page: number) => void
   setPageSize: (pageSize: number) => void
   setSearch: (search: string) => void
@@ -213,7 +215,9 @@ export function useDataGrid<TData extends GridRow = GridRow>(
       preferencesRevision: 0,
     }
   })
-  const [selection, setSelection] = useState<GridSelectionState>({ rowSelection: {} })
+  const [storedSelection, setSelection] = useState<GridSelectionState>({ rowSelection: {} })
+  const [selectionScope, setSelectionScope] = useState('')
+  const [allMatching, setAllMatching] = useState(false)
   const [view, setView] = useState<GridViewState>({ activeViewId: null, activeViewName: null })
 
   const definitionChanged =
@@ -271,6 +275,18 @@ export function useDataGrid<TData extends GridRow = GridRow>(
 
   const query = internalState.query
   const visual = internalState.visual
+  // The page is intentionally excluded: explicit identities survive paging, not changed criteria.
+  const scope = JSON.stringify([tableKey, definitionKey, query.search, query.filters,
+    query.filterGroup ?? null, query.groupBy, query.sorting, query.pageSize])
+  const scopeChanged = selectionScope !== scope
+  const selection = scopeChanged ? { rowSelection: {} } : storedSelection
+  const allMatchingSelected = !scopeChanged && allMatching
+  if (scopeChanged) {
+    setSelectionScope(scope)
+    setSelection({ rowSelection: {} })
+    setAllMatching(false)
+  }
+
   const setQuery = useCallback(
     (updater: (previous: GridQueryState) => GridQueryState) => {
       setInternalState((previous) => ({ ...previous, query: updater(previous.query) }))
@@ -561,36 +577,48 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     setVisualAndTouchPreferences((previous) => ({ ...previous, density }))
   }, [setVisualAndTouchPreferences])
 
+  const selectionReady = query.search === debouncedSearch && !dataQuery.isPlaceholderData
   const toggleRowSelection = useCallback((rowId: string) => {
+    if (!selectionReady || allMatchingSelected) return
     setSelection((previous) => ({
       rowSelection: toggleSelectionState(previous.rowSelection, rowId),
     }))
-  }, [])
+  }, [selectionReady, allMatchingSelected])
 
   const setRowSelected = useCallback((rowId: string, selected: boolean) => {
+    if (!selectionReady || allMatchingSelected) return
     setSelection((previous) => ({
       rowSelection: setRowSelection(previous.rowSelection, rowId, selected),
     }))
-  }, [])
+  }, [selectionReady, allMatchingSelected])
 
   const setRowSelectionState = useCallback((rowSelection: GridRowSelectionState) => {
+    if (!selectionReady || allMatchingSelected) return
     setSelection({ rowSelection: { ...rowSelection } })
-  }, [])
+  }, [selectionReady, allMatchingSelected])
 
   const selectPageRows = useCallback(
     (selected: boolean) => {
+      if (!selectionReady || allMatchingSelected) return
       const items = resolvedData?.items ?? []
       const rowIds = items.map((row, index) => getRowId(row, index))
       setSelection((previous) => ({
         rowSelection: setRowsSelection(previous.rowSelection, rowIds, selected),
       }))
     },
-    [getRowId, resolvedData],
+    [getRowId, resolvedData, selectionReady, allMatchingSelected],
   )
 
   const clearSelection = useCallback(() => {
+    setAllMatching(false)
     setSelection({ rowSelection: clearSelectionState() })
   }, [])
+
+  const selectAllMatching = useCallback(() => {
+    if (!selectionReady || !resolvedData?.totalCount || query.groupBy.length > 0) return
+    setSelection({ rowSelection: {} })
+    setAllMatching(true)
+  }, [selectionReady, resolvedData, query.groupBy])
 
   const applyView = useCallback(
     (nextView: GridView) => {
@@ -746,10 +774,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   ])
 
   const selectedRowIds = useMemo(() => selectionToIds(selection.rowSelection), [selection.rowSelection])
-  const selectedRowCount = useMemo(
-    () => countSelectedRows(selection.rowSelection),
-    [selection.rowSelection],
-  )
+  const selectedRowCount = allMatchingSelected ? resolvedData?.totalCount ?? 0 : countSelectedRows(selection.rowSelection)
 
   const isLoading =
     (!resolvedDefinition && definitionQuery.isLoading)
@@ -801,6 +826,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     resetPreferences: persistence.resetPreferences,
     selectedRowIds,
     selectedRowCount,
+    allMatchingSelected,
+    selectAllMatching,
     setPage,
     setPageSize,
     setSearch,

@@ -21,6 +21,7 @@ export function DataGridFilters({
 }: DataGridFiltersProps) {
   const grid = useDataGridContext()
   const [draft, setDraft] = useState<GridFilterEntry | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const filterableColumns = grid.columns.filter((column) => column.filterable)
   const group = grid.query.filterGroup
 
@@ -33,25 +34,32 @@ export function DataGridFilters({
     : undefined
   const draftValueResult =
     draft && draftColumn
-      ? buildFilterValue(draftColumn, draft.operator, draft.value)
+      ? (['in', 'notin'].includes(draft.operator.toLowerCase()) && Array.isArray(draft.value)
+          ? { valid: draft.value.length > 0, value: draft.value }
+          : buildFilterValue(draftColumn, draft.operator, draft.value))
       : { valid: false }
   const exceedsGroupLimit = Boolean(group && draft
     && grid.query.filters.length + filterGroupSize(group).rules >= maxFilterRules
-    && !grid.query.filters.some((rule) => rule.id === draft.id))
+    && !editingId && !grid.query.filters.some((rule) => rule.id === draft.id))
 
   const openEditor = () => {
     const first = filterableColumns[0]
     if (!first) return
+    setEditingId(null)
     setDraft(newFilterRule(first))
   }
 
   const submit = () => {
     if (!draft || !draftColumn || !draftValueResult.valid || exceedsGroupLimit) return
-    grid.addFilter({
+    const next = {
       id: draftColumn.key,
       operator: draft.operator,
       ...(draftValueResult.value !== undefined ? { value: draftValueResult.value } : {}),
-    })
+    }
+    if (editingId) {
+      grid.setFilters([...grid.query.filters.filter((filter) => filter.id !== editingId && filter.id !== next.id), next])
+    } else grid.addFilter(next)
+    setEditingId(null)
     setDraft(null)
   }
 
@@ -69,12 +77,12 @@ export function DataGridFilters({
           return (
             <span
               key={filter.id}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs"
+              className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-xs"
             >
-              <span>
-                {label}: {filter.operator}
-                {formattedValue !== '' ? ` ${formattedValue}` : ''}
-              </span>
+              {showEditor ? <button type="button" className="font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`Edit filter ${label}`} onClick={() => { setEditingId(filter.id); setDraft({ ...filter }) }}>
+                {label}: {filter.operator}{formattedValue !== '' ? ` ${formattedValue}` : ''}
+              </button> : <span>{label}: {filter.operator}{formattedValue !== '' ? ` ${formattedValue}` : ''}</span>}
               <button
                 type="button"
                 aria-label={`Remove filter ${label}`}
@@ -130,7 +138,7 @@ export function DataGridFilters({
           <Button type="submit" size="sm" disabled={!draftValueResult.valid || exceedsGroupLimit}>
             Apply
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { setDraft(null); setEditingId(null) }}>
             Cancel
           </Button>
         </form>

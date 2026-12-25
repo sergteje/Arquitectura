@@ -28,15 +28,18 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const definition = grid.definition?.columns.find((column) => column.key === columnId)
   const value = getCellValue(row.original, columnId)
   const alignmentClass =
-    definition?.alignment === 'right'
-      ? 'text-right'
+    (definition?.alignment === 'right' || (!definition?.alignment && ['integer', 'decimal', 'number', 'currency', 'percentage'].includes(definition?.dataType.toLowerCase() ?? '')))
+      ? 'text-right tabular-nums'
       : definition?.alignment === 'center'
         ? 'text-center'
         : 'text-left'
 
   if (!definition) {
     return (
-      <TableCell className={cn(alignmentClass, className)}>
+      <TableCell
+        tabIndex={-1}
+        className={cn(alignmentClass, 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]', className)}
+      >
         {formatTextValue(value)}
       </TableCell>
     )
@@ -129,7 +132,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
       )}
       {groupColumnHidden && <span>{groupDefinition?.title ?? groupColumnKey}:</span>}
       {groupValue === null || groupValue === undefined || groupValue === '' ? groupLabel : renderedGroupValue}
-      <span className="text-xs font-normal text-muted-foreground">
+      <span className="rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground">
         ({String(row.original.__count)})
       </span>
     </span>
@@ -173,7 +176,8 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
 
   return (
     <TableCell
-      className={cn(alignmentClass, className)}
+      tabIndex={-1}
+      className={cn(alignmentClass, 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]', className)}
       style={width ? { width: `${width}px` } : undefined}
       data-column-key={definition.key}
     >

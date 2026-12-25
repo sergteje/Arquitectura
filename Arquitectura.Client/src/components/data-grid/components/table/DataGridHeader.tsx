@@ -27,11 +27,11 @@ export function DataGridHeader({
   const selectedOnPage = pageRowIds.filter(
     (rowId) => grid.selection.rowSelection[rowId] === true,
   ).length
-  const allPageSelected = pageRowIds.length > 0 && selectedOnPage === pageRowIds.length
+  const allPageSelected = grid.allMatchingSelected || (pageRowIds.length > 0 && selectedOnPage === pageRowIds.length)
   const somePageSelected = selectedOnPage > 0 && !allPageSelected
 
   return (
-    <TableHeader className={className}>
+    <TableHeader className={cn('sticky top-0 z-10 bg-card shadow-sm', className)}>
       <TableRow className="hover:bg-transparent">
         {showSelection && (
           <TableHead className="w-10">
@@ -40,7 +40,7 @@ export function DataGridHeader({
               indeterminate={somePageSelected}
               onCheckedChange={(checked) => grid.selectPageRows(checked)}
               ariaLabel="Select all rows on page"
-              disabled={pageRowIds.length === 0}
+              disabled={pageRowIds.length === 0 || grid.allMatchingSelected || grid.isFetching}
             />
           </TableHead>
         )}

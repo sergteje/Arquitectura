@@ -16,13 +16,22 @@ export function DataGridSelectionBar({ className }: DataGridSelectionBarProps) {
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-2 rounded-md border border-border bg-muted/50 px-2 py-1 text-sm',
+        'flex flex-wrap items-center gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-2 text-sm',
         className,
       )}
       role="status"
       aria-live="polite"
     >
-      <span>{grid.selectedRowCount} selected</span>
+      <span className="font-semibold">{grid.selectedRowCount} selected</span>
+      <span className="text-xs text-muted-foreground">
+        {grid.allMatchingSelected ? 'All matching rows (live filter)' : 'Explicit row selection'}
+      </span>
+      {!grid.allMatchingSelected && grid.data && grid.data.totalCount > grid.selectedRowCount
+        && grid.tableKey && !grid.isFetching && (
+          <Button type="button" variant="outline" size="sm" onClick={grid.selectAllMatching}>
+            Select all {grid.data.totalCount} matching
+          </Button>
+        )}
       <Button
         type="button"
         variant="ghost"
