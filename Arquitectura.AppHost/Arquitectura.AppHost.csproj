@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <OutputType>Exe</OutputType>
     <UserSecretsId>2b941154-dd4b-4594-96a6-bf4be3377d7b</UserSecretsId>
   </PropertyGroup>
