@@ -46,7 +46,7 @@ public sealed class RequestResponseLoggingMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        Assert.Equal(0, logger.Messages.Count);
+        Assert.Empty(logger.Messages.Select(_ => "Unexpected body diagnostic"));
         context.Response.StatusCode.Should().Be(StatusCodes.Status201Created);
         context.Response.Body.Should().BeSameAs(response);
         Assert.True(string.Equals(Encoding.UTF8.GetString(response.ToArray()), payload, StringComparison.Ordinal),

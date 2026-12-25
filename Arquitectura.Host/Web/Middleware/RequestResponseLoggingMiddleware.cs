@@ -15,6 +15,7 @@ namespace Arquitectura.Host.Web.Middleware;
 /// omit non-JSON bodies. The audit trail continues independently with method, path and outcome.
 /// </remarks>
 /// <param name="next">The next middleware.</param>
+/// <param name="environment">The hosting environment.</param>
 /// <param name="logger">The logger.</param>
 public sealed class RequestResponseLoggingMiddleware(
     RequestDelegate next,
