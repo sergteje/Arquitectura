@@ -28,6 +28,15 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+if (builder.Configuration.GetValue<bool>("Deployment:RequireSecureSettings"))
+{
+    if (!builder.Environment.IsProduction())
+        throw new InvalidOperationException("Secure deployment requires the Production environment.");
+
+    builder.Configuration.AddKeyPerFile("/run/secrets", optional: true);
+    Arquitectura.Host.Configuration.ProductionDeploymentSettings.Validate(builder.Configuration);
+}
+
 builder.AddServiceDefaults();
 
 // Shared technical infrastructure: mediator, Dapper, unit of work and Redis.
