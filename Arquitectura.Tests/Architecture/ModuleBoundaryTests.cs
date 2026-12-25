@@ -43,19 +43,19 @@ public sealed class ModuleBoundaryTests
             if (consumer != Host && !consumer.EndsWith(".Api", StringComparison.Ordinal))
                 continue;
 
-            var scope = Types.InAssembly(assembly).That().MeetCustomRule(new ConsumerCode(consumer));
-            // NetArchTest implicitly excludes some framework namespaces. Do not silently skip new
-            // application-defined top-level types if they are declared in one of those namespaces.
-            var scanned = scope.GetTypes().ToHashSet();
-            foreach (var type in assembly.GetTypes().Where(type => type.DeclaringType is null
-                && !IsCompilerInternalType(type) && !IsGeneratedHostComposition(consumer, type.FullName)))
-                Assert.Contains(type, scanned);
-
+            var code = new ConsumerCode(consumer);
+            var scope = Types.InAssembly(assembly).That().MeetCustomRule(code);
             var forbidden = ForbiddenModuleTypes(consumer, assemblies);
             Assert.NotEmpty(forbidden);
             var result = scope.ShouldNot().HaveDependencyOnAny(forbidden).GetResult();
             Assert.True(result.IsSuccessful,
                 $"{consumer} depends on internal module types: {string.Join(", ", result.FailingTypeNames ?? [])}");
+
+            // NetArchTest implicitly excludes some framework namespaces. Verify that every named
+            // application type was scanned without resolving disk-only coverage instrumentation types.
+            foreach (var type in assembly.GetTypes().Where(type => type.DeclaringType is null
+                && !IsCompilerInternalType(type) && !IsGeneratedHostComposition(consumer, type.FullName)))
+                Assert.Contains(type.FullName!, code.ScannedTopLevelNames);
         }
     }
 
@@ -112,12 +112,21 @@ public sealed class ModuleBoundaryTests
 
     private sealed class ConsumerCode(string consumer) : ICustomRule
     {
+        public HashSet<string> ScannedTopLevelNames { get; } = new(StringComparer.Ordinal);
+
         public bool MeetsRule(TypeDefinition type)
         {
+            var topLevel = type.DeclaringType is null;
             while (type.DeclaringType is not null)
                 type = type.DeclaringType;
 
-            return !IsGeneratedHostComposition(consumer, type.FullName);
+            if (IsGeneratedHostComposition(consumer, type.FullName))
+                return false;
+
+            if (topLevel)
+                ScannedTopLevelNames.Add(type.FullName);
+
+            return true;
         }
     }
 
