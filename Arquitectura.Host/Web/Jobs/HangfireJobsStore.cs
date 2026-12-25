@@ -95,6 +95,11 @@ public sealed class HangfireJobsStore(JobStorage storage) : IHangfireJobsStore
             .Select(entry => new JobStateHistoryDto(entry.StateName, entry.Reason, entry.CreatedAt))
             .ToList();
 
+        // The current state in storage is authoritative. History timestamps can tie or
+        // change concurrently; they are for display, not the optimistic transition guard.
+        using var connection = storage.GetConnection();
+        var currentState = connection.GetStateData(jobId)?.Name;
+
         return new JobDetailsSummaryDto(
             jobId,
             details.Job?.Type?.FullName,
@@ -102,7 +107,7 @@ public sealed class HangfireJobsStore(JobStorage storage) : IHangfireJobsStore
             details.Job?.Queue,
             details.CreatedAt,
             details.ExpireAt,
-            history.FirstOrDefault()?.State,
+            currentState,
             history);
     }
 }
