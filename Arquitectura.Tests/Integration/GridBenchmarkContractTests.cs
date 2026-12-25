@@ -243,6 +243,13 @@ public sealed class GridBenchmarkContractTests
         var emptyKey = nullKey.Replace("\"value\":null", "\"value\":\"\"", StringComparison.Ordinal);
         (await ReadSummaries(nullKey, filterProgram)).Should().Equal((string?)null);
         (await ReadSummaries(emptyKey, filterProgram)).Should().Equal("");
+
+        await using var findId = connection.CreateCommand();
+        findId.Transaction = (SqlTransaction)transaction;
+        findId.CommandText = "SELECT Id FROM dbo.WeatherForecasts WHERE CreatedBy = 'benchmark-drilldown' AND Summary IS NULL;";
+        var id = (int)(await findId.ExecuteScalarAsync(token))!;
+        var idPath = System.Text.Json.JsonSerializer.Serialize(new[] { new { id = "Id", value = id } });
+        (await ReadSummaries(idPath, filterProgram)).Should().Equal((string?)null);
         foreach (var (op, value) in new[] { ("contains", "%_["), ("startswith", "prefix%_["), ("endswith", "[suffix]") })
         {
             var filter = System.Text.Json.JsonSerializer.Serialize(new[] { new { id = "Summary", @operator = op, value } });

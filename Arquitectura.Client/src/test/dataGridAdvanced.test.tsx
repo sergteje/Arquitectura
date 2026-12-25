@@ -616,6 +616,47 @@ describe('DataGrid advanced controls', () => {
     expect(queryClient.getQueryState(gridQueryKeys.groupDetails('WeatherForecasts', ordinary))?.isInvalidated).toBe(true)
   })
 
+  it('partitions actual group expansion, ungrouping and page navigation', async () => {
+    const user = userEvent.setup()
+    const rows = Array.from({ length: 205 }, (_, i) => ({ Id: i + 1, Summary: 'Warm' }))
+    const getData = vi.fn(async (_key: string, request: GridQueryRequest): Promise<GridDataResponse> => {
+      if (request.groupBy?.length) {
+        return { ...data, pageSize: 100, items: [{ Summary: 'Warm', __count: 205 }], totalCount: 1 }
+      }
+      return {
+        ...data, page: request.page, pageSize: request.pageSize,
+        items: rows.slice((request.page - 1) * 100, request.page * 100),
+        totalCount: 205, totalPages: 3, hasNextPage: request.page < 3,
+        hasPreviousPage: request.page > 1,
+      }
+    })
+    renderWithClient(
+      <DataGrid definition={definition} tableKey="WeatherForecasts" persistence={false}
+        adapter={{ getData } as unknown as DataTableRestAdapter}
+        initialQuery={{ pageSize: 100, filters: [{ id: 'Summary', operator: 'equals', value: 'Warm' }] }}>
+        <DataGridToolbar showViews={false} showExport={false} />
+        <DataGridTable virtualizeThreshold={1000} />
+        <DataGridPagination />
+      </DataGrid>,
+    )
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(100))
+    await user.click(screen.getByLabelText('Select row 1'))
+    expect(screen.getByLabelText('Select row 1')).toBeChecked()
+    await user.selectOptions(screen.getByLabelText('Group by'), 'Summary')
+    await user.click(await screen.findByRole('button', { name: 'Expand group Warm' }))
+    await waitFor(() => expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(205))
+    expect(screen.queryByRole('checkbox', { name: /^Select row / })).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Group by'), '')
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(100))
+    expect(screen.getByText('Page 1 of 3')).toBeVisible()
+    expect(screen.queryByText('undefined rows')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    await waitFor(() => expect(screen.getByLabelText('Select row 101')).toBeVisible())
+    expect(screen.queryByLabelText('Select row 1')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(100)
+    expect(getData.mock.calls.filter(([, request]) => request.groupPath).map(([, request]) => request.page)).toEqual([1, 2, 3])
+  })
+
   it('keeps stable group identities even when a group Id equals another group index', async () => {
     const user = userEvent.setup()
     renderWithClient(
@@ -639,7 +680,7 @@ describe('DataGrid advanced controls', () => {
 
   it('drills into non-filterable columns and distinguishes null and empty keys with twenty original filters', async () => {
     const user = userEvent.setup()
-    const filters = Array.from({ length: 20 }, () => ({ id: 'Summary', operator: 'contains', value: 'x' }))
+    const filters = Array.from({ length: 20 }, () => ({ id: 'Date', operator: 'equals', value: '2026-12-20' }))
     const getData = vi.fn()
       .mockRejectedValueOnce(new Error('Server error'))
       .mockResolvedValue({ ...data, items: [], totalCount: 0 })

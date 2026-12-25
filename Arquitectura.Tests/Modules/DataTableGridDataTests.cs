@@ -449,6 +449,9 @@ public class DataTableGridDataTests
 
         Validate(Contains(DataTableLimits.MaxFilterStringLength)).Should().BeNull();
         Validate(Contains(DataTableLimits.MaxFilterStringLength + 1)).Should().NotBeNull();
+        var overSqlJsonLimit = Validate(Contains(4001));
+        overSqlJsonLimit.Should().NotBeNull();
+        (overSqlJsonLimit?.Code).Should().Be("INVALID_FILTER_VALUE");
         Validate(In(DataTableLimits.MaxFilterArrayLength)).Should().BeNull();
         Validate(In(DataTableLimits.MaxFilterArrayLength + 1)).Should().NotBeNull();
         Validate(In(100, 500)).Should().NotBeNull();
