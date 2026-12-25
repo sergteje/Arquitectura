@@ -370,11 +370,11 @@ public class JobsApiAuthorizationFilterTests
     }
 
     [Fact]
-    public async Task Production_DelegatesToApiKeyMiddleware()
+    public async Task Production_RejectsWithoutVerifiedMachineCredential()
     {
         var result = await InvokeAsync("Production", IPAddress.Parse("10.0.0.5"));
 
-        result.NextCalled.Should().BeTrue();
+        result.NextCalled.Should().BeFalse();
     }
 }
 
@@ -467,7 +467,7 @@ public class JobsApiEndpointProbeTests
                 builder.UseSetting("Jobs:Api:Enabled", jobsApiEnabled ? "true" : "false");
                 if (productionApiKey)
                 {
-                    builder.UseSetting("ApiKey:Key", TestApiKey);
+                    builder.UseSetting("Jobs:Api:Key", TestApiKey);
                 }
 
                 builder.ConfigureTestServices(services =>
@@ -515,6 +515,44 @@ public class JobsApiEndpointProbeTests
         var response = await client.GetAsync("/api/jobs/stats", Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Production_RejectsGeneralMachineKeyForJobs()
+    {
+        using var root = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", TestJwtKey);
+            builder.UseSetting("Jobs:Api:Enabled", "true");
+            builder.UseSetting("Jobs:Api:Key", TestApiKey);
+            builder.UseSetting("ApiKey:Key", "separate-machine-test-key");
+        });
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/jobs/stats");
+        request.Headers.Add("X-API-Key", "separate-machine-test-key");
+        using var response = await client.SendAsync(request, Token);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Production_RejectsReusedMachineKeyForJobs()
+    {
+        using var root = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", TestJwtKey);
+            builder.UseSetting("Jobs:Api:Enabled", "true");
+            builder.UseSetting("Jobs:Api:Key", TestApiKey);
+            builder.UseSetting("ApiKey:Key", TestApiKey);
+        });
+        using var client = factory.CreateClient();
+        using var response = await client.SendAsync(WithApiKey(HttpMethod.Get, "/api/jobs/stats"), Token);
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
     }
 
     [Fact]
