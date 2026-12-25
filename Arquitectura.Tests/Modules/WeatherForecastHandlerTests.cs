@@ -103,6 +103,27 @@ public sealed class WeatherForecastHandlerTests
     }
 
     [Fact]
+    public async Task ById_GenerationUnavailable_FallsBackToRepositoryWithoutCaching()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const int id = 42;
+        var forecast = new WeatherForecastDto { Id = id, Date = new DateOnly(2026, 12, 26), TemperatureC = 15, Summary = "Mild" };
+        var repository = new Mock<IWeatherForecastRepository>(MockBehavior.Strict);
+        repository.Setup(x => x.GetByIdAsync(id, token)).ReturnsAsync(Result<WeatherForecastDto>.Success(forecast));
+        var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
+        cache.Setup(x => x.GetGenerationAsync("weatherforecast", token)).ReturnsAsync((string?)null);
+
+        var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)
+            .Handle(new GetWeatherForecastByIdQuery(id), token);
+
+        result.ShouldSucceed().Should().BeSameAs(forecast);
+        repository.VerifyAll();
+        cache.VerifyAll();
+        // A failed generation lookup must bypass both cache reads and stores, not fail the valid database read.
+        cache.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task Page_CacheHit_ReturnsMatchingPageWithoutRepositoryCall()
     {
         var token = TestContext.Current.CancellationToken;
