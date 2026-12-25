@@ -349,6 +349,9 @@ BEGIN
         WHERE c.Seq = 0;
 
         DECLARE @FirstColumn NVARCHAR(50) = (SELECT ColumnName FROM @GroupCols WHERE Seq = 0);
+        DECLARE @FirstExpr NVARCHAR(100) = (SELECT Expr FROM @GroupCols WHERE Seq = 0);
+        DECLARE @SelectedTopPredicate NVARCHAR(MAX) = N' AND EXISTS (SELECT 1 FROM #TopGroups AS t WHERE ('
+            + @FirstExpr + N' = t.[TopKey] OR (' + @FirstExpr + N' IS NULL AND t.[TopKey] IS NULL)))';
         DECLARE @MultiAggregates NVARCHAR(MAX);
         SELECT @MultiAggregates = STRING_AGG(
             CAST(N', ' + a.Expr + N' AS [' + a.ColumnName + N']' AS NVARCHAR(MAX)), N'')
@@ -378,20 +381,22 @@ BEGIN
             SET @UnionSql += CASE WHEN @Level = 0 THEN N'' ELSE N' UNION ALL ' END
                 + N'SELECT ' + @SelectCols + N', COUNT(*) AS [__count]' + @Aggregate
                 + N', CAST(' + CAST(@Level AS NVARCHAR(10)) + N' AS INT) AS [__level]'
-                + N' FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where
+                + N' FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + @SelectedTopPredicate
                 + N' GROUP BY ' + @GroupExprs;
             SET @Level += 1;
         END
 
-        SET @Sql = N'SELECT * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
-            + N' SELECT [' + @FirstColumn + N'] AS [TopKey], ROW_NUMBER() OVER (ORDER BY ' + @TopOrderSql
-            + N') AS [rn] INTO #TopGroups FROM (SELECT DISTINCT [' + @FirstColumn
-            + N'] FROM #Groups WHERE [__level] = 0) AS topGroups;'
-            + N' SELECT g.* FROM #Groups AS g INNER JOIN #TopGroups AS t'
-            + N' ON (g.[' + @FirstColumn + N'] = t.[TopKey] OR (g.[' + @FirstColumn + N'] IS NULL AND t.[TopKey] IS NULL))'
-            + N' WHERE t.[rn] > @Offset AND t.[rn] <= @Offset + @PageSize'
-            + N' ORDER BY ' + @OrderSql + N';'
-            + N' SELECT COUNT(*) AS TotalCount FROM #Groups WHERE [__level] = 0;';
+        -- Page the top-level groups first. Descendant aggregation only touches the selected
+        -- top-level keys, instead of materializing descendants for every group in the dataset.
+        SET @Sql = N'SELECT [' + @FirstColumn + N'] AS [TopKey], ROW_NUMBER() OVER (ORDER BY ' + @TopOrderSql
+            + N') AS [rn] INTO #TopGroups FROM (SELECT DISTINCT ' + @FirstExpr + N' AS [' + @FirstColumn
+            + N'] FROM dbo.WeatherForecasts WHERE 1 = 1' + @Where + N') AS topGroups;'
+            + N' DECLARE @TotalCount INT = (SELECT COUNT(*) FROM #TopGroups);'
+            + N' DELETE FROM #TopGroups WHERE [rn] <= @Offset OR [rn] > @Offset + @PageSize;'
+            + N' SELECT TOP (10001) * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
+            + N' IF (SELECT COUNT(*) FROM #Groups) > 10000 THROW 50003, ''Grouped result exceeds the maximum of 10000 rows. Refine the query.'', 1;'
+            + N' SELECT * FROM #Groups ORDER BY ' + @OrderSql + N';'
+            + N' SELECT @TotalCount AS TotalCount;';
     END
     ELSE IF @GroupColumn IS NOT NULL
     BEGIN

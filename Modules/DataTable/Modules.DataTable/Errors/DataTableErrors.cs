@@ -36,6 +36,10 @@ public static partial class DataTableErrors
     [ErrorFactory("DATA_ERROR", ErrorType.Failure, "Reading the table data failed.")]
     public static partial Error DataError();
 
+    /// <summary>The selected grouped page contains too many descendant rows.</summary>
+    [ErrorFactory("GRID_GROUP_LIMIT_EXCEEDED", ErrorType.Validation, "The grouped result is too large. Narrow the filters or reduce the page size.")]
+    public static partial Error GroupLimitExceeded();
+
     /// <summary>Creating the export request failed.</summary>
     /// <returns>A failure error.</returns>
     [ErrorFactory("EXPORT_ERROR", ErrorType.Failure, "Creating the export failed.")]

@@ -1,0 +1,62 @@
+name: Grid benchmark
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: microsoft/setup-msbuild@v2
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grid-benchmark-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  benchmark:
+    needs: database
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+    env:
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
+      RUN_GRID_BENCHMARK: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: grid-benchmark-dacpac
+          path: dacpac
+      - name: Deploy and load fixture
+        run: |
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 < Arquitectura.Database/Benchmarks/Fixture.sql
+      - name: Verify grouping and paging contracts
+        run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=GridBenchmark" --results-directory "$RUNNER_TEMP/grid-benchmark-tests" --report-xunit-xml
+      - name: Capture actual SQL plans, IO and elapsed time
+        run: |
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -y 0 < Arquitectura.Database/Benchmarks/Measure.sql > "$RUNNER_TEMP/grid-benchmark.log" 2>&1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: grid-benchmark-results
+          path: |
+            ${{ runner.temp }}/grid-benchmark-tests
+            ${{ runner.temp }}/grid-benchmark.log
