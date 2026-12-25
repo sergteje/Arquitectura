@@ -5,6 +5,7 @@ using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
@@ -140,7 +141,9 @@ public sealed class WeatherForecastGridDataProvider(
                     exception,
                     "A grid data query failed in {Provider}.",
                     nameof(WeatherForecastGridDataProvider));
-                return SqlErrorClassification.Classify(exception, DataTableErrors.DataError);
+                return exception is SqlException { Number: 50003 }
+                    ? DataTableErrors.GroupLimitExceeded()
+                    : SqlErrorClassification.Classify(exception, DataTableErrors.DataError);
             },
             cancellationToken);
 }
