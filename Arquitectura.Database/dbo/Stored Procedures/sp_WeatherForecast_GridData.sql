@@ -24,7 +24,7 @@ BEGIN
     IF @PageSize > 100
         SET @PageSize = 100;
 
-    DECLARE @Offset INT = (@Page - 1) * @PageSize;
+    DECLARE @Offset BIGINT = (CONVERT(BIGINT, @Page) - 1) * @PageSize;
 
     -- Whitelisted ordering
     DECLARE @OrderBy NVARCHAR(MAX) = NULL;
@@ -55,6 +55,8 @@ BEGIN
 
     IF @OrderBy IS NULL OR @OrderBy = N''
         SET @OrderBy = N'Id ASC';
+    ELSE IF CHARINDEX(N', Id ', N', ' + @OrderBy) = 0
+        SET @OrderBy = @OrderBy + N', Id ASC';
 
     -- Whitelisted filters (values are read from the JSON parameter inside dynamic SQL)
     DECLARE @Where NVARCHAR(MAX) = N'';
@@ -449,7 +451,7 @@ BEGIN
     END
 
     EXEC sys.sp_executesql @Sql,
-        N'@Offset INT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',
+        N'@Offset BIGINT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',
         @Offset = @Offset,
         @PageSize = @PageSize,
         @Search = @Search,
