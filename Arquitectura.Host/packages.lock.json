@@ -84,9 +84,9 @@
       },
       "ResulTus.SourceGenerators": {
         "type": "Direct",
-        "requested": "[1.9.1, )",
-        "resolved": "1.9.1",
-        "contentHash": "Nw8cVhq6rvlFpoDxDRtBPYN55MpFFu7KKK9oOfscDg2tSp9hsK7TiGMtPwbdOXtg6IAdpNvHHA0ve20HSRsLlQ=="
+        "requested": "[1.9.2, )",
+        "resolved": "1.9.2",
+        "contentHash": "CRjMrg1lrCJc7ZBoOe25yBI0RCXvoeXAGtNsmAXdZrgoRbRVyy+Cb/rdVYRVFwVxyuCj/77SVKCu+gIrPAPlbA=="
       },
       "Scalar.AspNetCore": {
         "type": "Direct",
@@ -357,7 +357,7 @@
         "dependencies": {
           "ResulTus": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
-          "ResulTus.SourceGenerators": "[1.9.1, )",
+          "ResulTus.SourceGenerators": "[1.9.2, )",
           "ResulTus.Validation": "[1.8.0, )"
         }
       },
@@ -396,7 +396,7 @@
           "ResulTus.Contracts": "[1.1.1, )",
           "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
-          "ResulTus.SourceGenerators": "[1.9.1, )"
+          "ResulTus.SourceGenerators": "[1.9.2, )"
         }
       },
       "modules.auth.api": {
@@ -427,7 +427,7 @@
           "ResulTus.Contracts": "[1.1.1, )",
           "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
-          "ResulTus.SourceGenerators": "[1.9.1, )"
+          "ResulTus.SourceGenerators": "[1.9.2, )"
         }
       },
       "modules.datatable.api": {
@@ -457,7 +457,7 @@
           "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mapper": "[1.1.1, )",
           "ResulTus.Mediator": "[1.9.0, )",
-          "ResulTus.SourceGenerators": "[1.9.1, )"
+          "ResulTus.SourceGenerators": "[1.9.2, )"
         }
       },
       "modules.weather.api": {
