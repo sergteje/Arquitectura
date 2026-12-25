@@ -12,7 +12,8 @@ CREATE PROCEDURE [dbo].[sp_WeatherForecast_GridData]
     @GroupByJson NVARCHAR(MAX) = NULL,
     @AggregatesJson NVARCHAR(MAX) = NULL,
     @Page INT = 1,
-    @PageSize INT = 20
+    @PageSize INT = 20,
+    @GroupPathJson NVARCHAR(MAX) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -75,6 +76,7 @@ BEGIN
     DECLARE @fSeq INT, @fId NVARCHAR(100), @fOperator NVARCHAR(50);
     DECLARE @col NVARCHAR(50), @cond NVARCHAR(MAX), @fIdx NVARCHAR(10);
     DECLARE @vRaw NVARCHAR(MAX), @scalar NVARCHAR(MAX), @arrJson NVARCHAR(MAX);
+    DECLARE @like NVARCHAR(MAX);
     DECLARE @elem0 NVARCHAR(MAX), @elem1 NVARCHAR(MAX), @inSelect NVARCHAR(MAX);
     DECLARE @filterCursor CURSOR;
     SET @filterCursor = CURSOR FOR
@@ -103,6 +105,9 @@ BEGIN
             BEGIN
                 SET @fIdx = CAST(@fSeq AS NVARCHAR(10));
                 SET @vRaw = N'JSON_VALUE(@FiltersJson, ''$[' + @fIdx + N'].value'')';
+                -- Escape SQL LIKE metacharacters; user search/filter text is literal.
+                SET @like = N'REPLACE(REPLACE(REPLACE(' + @vRaw
+                    + N', N''['', N''[[]''), N''%'', N''[%]''), N''_'', N''[_]'')';
                 SET @arrJson = N'JSON_QUERY(@FiltersJson, ''$[' + @fIdx + N'].value'')';
 
                 SET @scalar = CASE
@@ -133,10 +138,10 @@ BEGIN
                 SET @cond = CASE @fOperator
                     WHEN N'equals' THEN @col + N' = ' + @scalar
                     WHEN N'notequals' THEN @col + N' <> ' + @scalar
-                    WHEN N'contains' THEN @col + N' LIKE (N''%'' + ' + @vRaw + N' + N''%'')'
-                    WHEN N'notcontains' THEN N'(' + @col + N' IS NULL OR ' + @col + N' NOT LIKE (N''%'' + ' + @vRaw + N' + N''%''))'
-                    WHEN N'startswith' THEN @col + N' LIKE (' + @vRaw + N' + N''%'')'
-                    WHEN N'endswith' THEN @col + N' LIKE (N''%'' + ' + @vRaw + N')'
+                    WHEN N'contains' THEN @col + N' LIKE (N''%'' + ' + @like + N' + N''%'')'
+                    WHEN N'notcontains' THEN N'(' + @col + N' IS NULL OR ' + @col + N' NOT LIKE (N''%'' + ' + @like + N' + N''%''))'
+                    WHEN N'startswith' THEN @col + N' LIKE (' + @like + N' + N''%'')'
+                    WHEN N'endswith' THEN @col + N' LIKE (N''%'' + ' + @like + N')'
                     WHEN N'isempty' THEN N'(' + @col + N' IS NULL OR ' + @col + N' = N'''')'
                     WHEN N'isnotempty' THEN N'(' + @col + N' IS NOT NULL AND ' + @col + N' <> N'''')'
                     WHEN N'greaterthan' THEN @col + N' > ' + @scalar
@@ -220,7 +225,60 @@ BEGIN
     END
 
     IF @Search IS NOT NULL AND LTRIM(RTRIM(@Search)) <> N''
-        SET @Where = @Where + N' AND (Summary LIKE (N''%'' + @Search + N''%''))';
+        SET @Where = @Where + N' AND (Summary LIKE (N''%'' + REPLACE(REPLACE(REPLACE(@Search, N''['', N''[[]''), N''%'', N''[%]''), N''_'', N''[_]'') + N''%''))';
+
+    -- A drill-down uses the exact grouping expressions, not the public filter operators.
+    -- Group keys are independently bounded to three and still use whitelisted identifiers.
+    IF @GroupPathJson IS NOT NULL
+    BEGIN
+        IF ISNULL(ISJSON(@GroupPathJson, ARRAY), 0) <> 1
+            OR (SELECT COUNT(*) FROM OPENJSON(@GroupPathJson)) NOT BETWEEN 1 AND 3
+            THROW 50002, 'Invalid grid group path.', 1;
+
+        DECLARE @pathCursor CURSOR;
+        SET @pathCursor = CURSOR FAST_FORWARD FOR
+            SELECT CONVERT(INT, [key]), JSON_VALUE([value], '$.id')
+            FROM OPENJSON(@GroupPathJson);
+
+        OPEN @pathCursor;
+        FETCH NEXT FROM @pathCursor INTO @fSeq, @fId;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            SET @col = CASE LOWER(ISNULL(@fId, N''))
+                WHEN N'id' THEN N'Id'
+                WHEN N'date' THEN N'Date'
+                WHEN N'temperaturec' THEN N'TemperatureC'
+                WHEN N'summary' THEN N'Summary'
+                WHEN N'createdat' THEN N'CreatedAt'
+                WHEN N'updatedat' THEN N'UpdatedAt'
+                WHEN N'createdby' THEN N'CreatedBy'
+                WHEN N'updatedby' THEN N'UpdatedBy'
+            END;
+            IF @col IS NULL
+                THROW 50002, 'Invalid grid group path.', 1;
+
+            SET @fIdx = CAST(@fSeq AS NVARCHAR(10));
+            SET @vRaw = N'JSON_VALUE(@GroupPathJson, ''$[' + @fIdx + N'].value'')';
+            SET @scalar = CASE
+                WHEN @col IN (N'Date', N'CreatedAt', N'UpdatedAt') THEN N'TRY_CONVERT(DATE, ' + @vRaw + N')'
+                WHEN @col IN (N'Id', N'TemperatureC') THEN N'TRY_CONVERT(DECIMAL(38, 10), ' + @vRaw + N')'
+                ELSE @vRaw
+            END;
+            DECLARE @PathExpr NVARCHAR(100) = CASE
+                WHEN @col IN (N'Date', N'CreatedAt', N'UpdatedAt') THEN N'CAST(' + @col + N' AS DATE)'
+                ELSE @col
+            END;
+
+            -- NULL and the empty string are distinct grouped keys.
+            SET @Where += N' AND (' + @PathExpr + N' = ' + @scalar
+                + N' OR (' + @PathExpr + N' IS NULL AND ' + @vRaw + N' IS NULL))';
+
+            FETCH NEXT FROM @pathCursor INTO @fSeq, @fId;
+        END;
+        CLOSE @pathCursor;
+        DEALLOCATE @pathCursor;
+    END;
+
 
     DECLARE @GroupCols TABLE (
         Seq INT PRIMARY KEY,
@@ -399,7 +457,7 @@ BEGIN
             + N' IF (SELECT COUNT(*) FROM #SelectedRows) > 100000 THROW 50003, ''Grouped input exceeds the maximum of 100000 rows. Refine the query.'', 1;'
             + N' SELECT TOP (10001) * INTO #Groups FROM (' + @UnionSql + N') AS levels;'
             + N' IF (SELECT COUNT(*) FROM #Groups) > 10000 THROW 50003, ''Grouped result exceeds the maximum of 10000 rows. Refine the query.'', 1;'
-            + N' SELECT * FROM #Groups ORDER BY ' + @OrderSql + N';'
+            + N' SELECT * FROM #Groups ORDER BY ' + @OrderSql + N', [__level] ASC;'
             + N' SELECT @TotalCount AS TotalCount;';
     END
     ELSE IF @GroupColumn IS NOT NULL
@@ -460,10 +518,11 @@ BEGIN
     END
 
     EXEC sys.sp_executesql @Sql,
-        N'@Offset BIGINT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX)',
+        N'@Offset BIGINT, @PageSize INT, @Search NVARCHAR(200), @FiltersJson NVARCHAR(MAX), @GroupPathJson NVARCHAR(MAX)',
         @Offset = @Offset,
         @PageSize = @PageSize,
         @Search = @Search,
-        @FiltersJson = @FiltersJson;
+        @FiltersJson = @FiltersJson,
+        @GroupPathJson = @GroupPathJson;
 END
 GO

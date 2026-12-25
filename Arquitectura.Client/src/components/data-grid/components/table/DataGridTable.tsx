@@ -23,7 +23,6 @@ import {
 } from './groupRows'
 
 const EMPTY_GROUP_SET = new Set<string>()
-const EMPTY_COLUMNS: NonNullable<ReturnType<typeof useDataGridContext>['definition']>['columns'] = []
 
 interface GroupDetailResult {
   items: GridRow[]
@@ -76,7 +75,7 @@ export function DataGridTable({
   emptyDescription,
   emptyAction,
   footer,
-  virtualizeThreshold,
+  virtualizeThreshold = 200,
   virtualRowHeight = 44,
 }: DataGridTableProps) {
   const grid = useDataGridContext()
@@ -111,26 +110,24 @@ export function DataGridTable({
         .map((key) => ({ key, row: leafGroups.get(key)! })),
     [expandedLeaves, leafGroups],
   )
-  const definitionColumns = grid.definition?.columns ?? EMPTY_COLUMNS
   const detailPageSize = Math.max(1, Math.min(grid.definition?.maxPageSize ?? 100, 100))
   const detailRequests = useMemo(
     () =>
       requestedLeaves.map(({ row }) =>
         buildGroupDetailRequest(
           grid.queryRequest,
-          definitionColumns,
           groupBy,
           row,
           detailPageSize,
         ),
       ),
-    [requestedLeaves, grid.queryRequest, definitionColumns, groupBy, detailPageSize],
+    [requestedLeaves, grid.queryRequest, groupBy, detailPageSize],
   )
   const adapter = resolveGridAdapter({ adapter: grid.adapter })
   const tableKey = grid.tableKey ?? ''
   const detailState = useQueries({
     queries: detailRequests.map((request) => ({
-      queryKey: gridQueryKeys.data(tableKey, request),
+      queryKey: gridQueryKeys.groupDetails(tableKey, request),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         loadGroupDetailRows(adapter, tableKey, request, signal),
       enabled: tableKey.trim() !== '',
@@ -143,22 +140,29 @@ export function DataGridTable({
         const leaf = requestedLeaves[index]
         if (!leaf) return
         if (result.isPending) loadingKeys.add(leaf.key)
-        if (!result.data) return
         const detailLevel = getGroupLevel(leaf.row)
-        const mapped: GridRow[] = result.data.items.map((item, itemIndex) => ({
+        const mapped: GridRow[] = (result.data?.items ?? []).map((item, itemIndex) => ({
           ...item,
           __detail: true,
           __detailParent: leaf.key,
           __detailLevel: detailLevel,
           __detailRowKey: `${leaf.key}:${itemIndex}`,
         }))
-        if (result.data.totalCount > result.data.items.length) {
+        const notice = result.isError
+          ? 'Failed to load group rows. Collapse and expand to retry.'
+          : result.data?.items.length === 0
+            ? 'No rows in this group.'
+            : result.data && result.data.totalCount > result.data.items.length
+              ? `Showing first ${result.data.items.length} of ${result.data.totalCount} rows.`
+              : null
+        if (notice) {
           mapped.push({
             __detail: true,
             __detailParent: leaf.key,
             __detailLevel: detailLevel,
             __detailRowKey: `${leaf.key}:notice`,
-            __detailNotice: `Showing first ${result.data.items.length} of ${result.data.totalCount} rows.`,
+            __detailNotice: notice,
+            __detailError: result.isError,
           })
         }
         rowsByKey.set(leaf.key, mapped)
@@ -225,6 +229,9 @@ export function DataGridTable({
       if (row.__detail === true && typeof row.__detailParent === 'string') {
         return `detail:${row.__detailParent}:${String(row.__detailRowKey ?? index)}`
       }
+      if (groupBy.length > 0 && row.__count !== undefined) {
+        return `group:${getGroupRowKey(row, groupBy)}`
+      }
       return grid.getRowId(row, index)
     },
     getChildRows,
@@ -268,7 +275,6 @@ export function DataGridTable({
   const showSelection = Boolean(grid.definition?.capabilities.selection) && grid.query.groupBy.length === 0
   const showActions = Boolean(rowActions) && grid.query.groupBy.length === 0
   const virtualize =
-    virtualizeThreshold !== undefined &&
     (getChildRows ? table.getRowModel().rows.length : visibleItems.length) >= virtualizeThreshold
 
   return (

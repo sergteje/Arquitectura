@@ -20,7 +20,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const grid = useDataGridContext()
   const groupContext = useGridGroupContext()
   const table = useGridTableInstance()
-  const row = table.getRowModel().rows.find((candidate) => candidate.id === rowId)
+  const row = table.getRowModel().rowsById[rowId]
   if (!row) {
     return null
   }
@@ -54,6 +54,10 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const isFirstVisibleColumn = table.getVisibleLeafColumns()[0]?.id === columnId
   const groupLevel = getGroupLevel(row.original)
   const isGroupKey = isGroupRow && grid.query.groupBy[groupLevel] === columnId
+  const groupValue = row.original[columnId]
+  const groupLabel = groupValue === null || groupValue === undefined
+    ? '(null)'
+    : groupValue === '' ? '(empty)' : String(groupValue)
   const groupKey = isGroupRow ? getGroupRowKey(row.original, grid.query.groupBy) : ''
   const hasGroupChildren = isGroupRow && groupContext.hasChildren(groupKey)
   const isCollapsed = isGroupRow && groupContext.isCollapsed(groupKey)
@@ -74,7 +78,9 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const RowChevron = isExpanded ? ChevronDown : ChevronRight
   const content = detailNotice ? (
     isFirstVisibleColumn ? (
-      <span className="text-xs italic text-muted-foreground">{detailNotice}</span>
+      <span role={row.original.__detailError === true ? 'alert' : 'status'} className="text-xs italic text-muted-foreground">
+        {detailNotice}
+      </span>
     ) : null
   ) : isGroupKey ? (
     <span
@@ -87,7 +93,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
           variant="ghost"
           size="icon"
           className="size-7 shrink-0"
-          aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} group ${String(row.original[columnId] ?? '')}`}
+          aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} group ${groupLabel}`}
           aria-expanded={!isCollapsed}
           onClick={() => groupContext.toggle(groupKey)}
         >
@@ -99,7 +105,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
           variant="ghost"
           size="icon"
           className="size-7 shrink-0"
-          aria-label={`${isLeafExpanded ? 'Collapse' : 'Expand'} group ${String(row.original[columnId] ?? '')}`}
+          aria-label={`${isLeafExpanded ? 'Collapse' : 'Expand'} group ${groupLabel}`}
           aria-expanded={isLeafExpanded}
           aria-busy={isLeafLoading || undefined}
           onClick={() => groupContext.toggleLeaf(groupKey)}
@@ -107,7 +113,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
           <LeafChevron className="size-4" aria-hidden="true" />
         </Button>
       )}
-      {renderedValue}
+      {groupValue === null || groupValue === undefined || groupValue === '' ? groupLabel : renderedValue}
       <span className="text-xs font-normal text-muted-foreground">
         ({String(row.original.__count)})
       </span>

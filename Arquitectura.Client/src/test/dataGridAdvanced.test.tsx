@@ -8,6 +8,7 @@ import {
   DataGridPagination,
   DataGridTable,
   DataGridToolbar,
+  gridQueryKeys,
   useDataGridContext,
 } from '@/components/data-grid'
 import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
@@ -517,7 +518,8 @@ describe('DataGrid advanced controls', () => {
     expect(getData).toHaveBeenCalledTimes(1)
     const [, request] = getData.mock.calls[0] as [string, GridQueryRequest]
     expect(request.groupBy).toBeNull()
-    expect(request.filters).toEqual([{ id: 'Summary', operator: 'equals', value: 'Cool' }])
+    expect(request.filters).toEqual([])
+    expect(request.groupPath).toEqual([{ id: 'Summary', value: 'Cool' }])
 
     await user.click(screen.getByRole('button', { name: 'Collapse group Cool' }))
     expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(0)
@@ -567,14 +569,112 @@ describe('DataGrid advanced controls', () => {
     )
     const [, request] = getData.mock.calls[0] as [string, GridQueryRequest]
     expect(request.groupBy).toBeNull()
-    expect(request.filters).toEqual([
-      { id: 'Summary', operator: 'equals', value: 'Cool' },
-      {
-        id: 'Date',
-        operator: 'between',
-        value: ['2026-12-20T00:00:00', '2026-12-20T23:59:59.9999999'],
-      },
+    expect(request.filters).toEqual([])
+    expect(request.groupPath).toEqual([
+      { id: 'Summary', value: 'Cool' },
+      { id: 'Date', value: '2026-12-20' },
     ])
+  })
+
+  it('keeps ordinary page data and aggregated group detail pages in separate cache entries', async () => {
+    const user = userEvent.setup()
+    const detailItems = Array.from({ length: 205 }, (_, i) => ({ Id: i + 1, Summary: 'Warm' }))
+    const grouped = { ...data, pageSize: 100, items: [{ Summary: 'Warm', __count: 205 }] }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const getData = vi.fn(async (_key: string, request: GridQueryRequest) =>
+      request.groupBy?.length
+        ? grouped
+        : {
+          ...data, page: request.page, pageSize: request.pageSize, totalCount: 205, totalPages: 3,
+          items: detailItems.slice((request.page - 1) * 100, request.page * 100),
+          hasNextPage: request.page < 3, hasPreviousPage: request.page > 1,
+        })
+    const adapter = { getData } as unknown as DataTableRestAdapter
+    const ordinary: GridQueryRequest = {
+      page: 1, pageSize: 100, search: null, sorting: [], filters: [],
+      groupBy: null, groupPath: [{ id: 'Summary', value: 'Warm' }],
+    }
+    const firstPage = await getData('WeatherForecasts', ordinary)
+    queryClient.setQueryData(gridQueryKeys.data('WeatherForecasts', ordinary), firstPage)
+    getData.mockClear()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DataGrid definition={definition} data={grouped} tableKey="WeatherForecasts"
+          adapter={adapter} initialQuery={{ groupBy: ['Summary'], pageSize: 100 }} persistence={false}>
+          <DataGridTable virtualizeThreshold={1000} />
+        </DataGrid>
+      </QueryClientProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Expand group Warm' }))
+    await waitFor(() => expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(205))
+    expect(getData.mock.calls.map(([, request]) => request.page)).toEqual([1, 2, 3])
+    expect(queryClient.getQueryData(gridQueryKeys.data('WeatherForecasts', ordinary))).toEqual(firstPage)
+    expect(queryClient.getQueryData(gridQueryKeys.groupDetails('WeatherForecasts', ordinary))).toMatchObject({
+      items: detailItems, totalCount: 205,
+    })
+    await queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'], refetchType: 'none' })
+    expect(queryClient.getQueryState(gridQueryKeys.groupDetails('WeatherForecasts', ordinary))?.isInvalidated).toBe(true)
+  })
+
+  it('keeps stable group identities even when a group Id equals another group index', async () => {
+    const user = userEvent.setup()
+    renderWithClient(
+      <DataGrid definition={definition} initialQuery={{ groupBy: ['Summary', 'Id'] }}
+        data={{ ...data, items: [
+          { Summary: 'A', __level: 0, __count: 2 },
+          { Summary: 'A', Id: 2, __level: 1, __count: 1 },
+          { Summary: 'A', Id: 3, __level: 1, __count: 1 },
+          { Summary: 'B', __level: 0, __count: 1 },
+          { Summary: 'B', Id: 4, __level: 1, __count: 1 },
+        ] }}>
+        <DataGridTable />
+      </DataGrid>,
+    )
+    expect(screen.getByRole('button', { name: 'Collapse group B' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Collapse group A' }))
+    expect(screen.getByRole('button', { name: 'Collapse group B' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Expand group 4' })).toBeVisible()
+    expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3)
+  })
+
+  it('drills into non-filterable columns and distinguishes null and empty keys with twenty original filters', async () => {
+    const user = userEvent.setup()
+    const filters = Array.from({ length: 20 }, () => ({ id: 'Summary', operator: 'contains', value: 'x' }))
+    const getData = vi.fn()
+      .mockRejectedValueOnce(new Error('Server error'))
+      .mockResolvedValue({ ...data, items: [], totalCount: 0 })
+    renderWithClient(
+      <DataGrid definition={{ ...definition, columns: definition.columns.map(column =>
+          column.key === 'Summary' ? { ...column, filterable: false, allowedOperators: [] } : column) }}
+        adapter={{ getData } as unknown as DataTableRestAdapter} tableKey="WeatherForecasts"
+        initialQuery={{ groupBy: ['Summary'], filters }} persistence={false}
+        data={{ ...data, items: [
+          { Summary: null, __count: 1 },
+          { Summary: '', __count: 1 },
+        ] }}>
+        <DataGridTable />
+      </DataGrid>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Expand group (null)' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load group rows'))
+    await user.click(screen.getByRole('button', { name: 'Expand group (empty)' }))
+    expect(await screen.findByText('No rows in this group.')).toBeVisible()
+    expect(getData.mock.calls[0][1].groupPath).toEqual([{ id: 'Summary', value: null }])
+    expect(getData.mock.calls[1][1].groupPath).toEqual([{ id: 'Summary', value: '' }])
+    expect(getData.mock.calls[0][1].filters).toEqual(filters)
+  })
+
+  it('bounds the DOM by default for a 10,000-row grouped response', () => {
+    const items = Array.from({ length: 10_000 }, (_, i) => ({ Id: i + 1, Summary: `G${i}`, __count: 1 }))
+    renderWithClient(
+      <DataGrid definition={definition} initialQuery={{ groupBy: ['Id'] }}
+        data={{ ...data, items, totalCount: items.length }} persistence={false}>
+        <DataGridTable />
+      </DataGrid>,
+    )
+    const rendered = document.querySelectorAll('tr[data-group-row="true"]').length
+    expect(rendered).toBeGreaterThan(0)
+    expect(rendered).toBeLessThan(30)
   })
 
   it('shares views and renders views from other owners as read-only', async () => {

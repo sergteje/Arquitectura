@@ -405,6 +405,61 @@ public class DataTableGridDataTests
     }
 
     [Fact]
+    public void GroupPath_ValidatesSharedColumnsWithoutConsumingFilterBudget()
+    {
+        var filters = Enumerable.Range(0, DataTableLimits.MaxFilters)
+            .Select(_ => new DataTableFilterDto { Id = "Summary", Operator = "contains", Value = Value("\"x\"") })
+            .ToList();
+
+        DataTableQueryRequestDto Request(params DataTableGroupValueDto[] path) =>
+            new() { Filters = filters, GroupPath = [.. path] };
+
+        var definition = Definition();
+        var id = new DataTableGroupValueDto { Id = "Id", Value = Value("1") };
+        var empty = new DataTableGroupValueDto { Id = "Summary", Value = Value("\"\"") };
+        var nullKey = new DataTableGroupValueDto { Id = "Summary", Value = Value("null") };
+
+        DataTableQueryRules.Validate(Request(id, empty), definition).Should().BeNull();
+        DataTableQueryRules.Validate(Request(id, nullKey), definition).Should().BeNull();
+        DataTableQueryRules.Validate(Request(id, id), definition).Should().NotBeNull();
+        DataTableQueryRules.Validate(Request(), definition).Should().NotBeNull();
+        DataTableQueryRules.Validate(Request(new DataTableGroupValueDto { Id = "Missing", Value = Value("1") }), definition)
+            .Should().NotBeNull();
+        DataTableQueryRules.Validate(Request(new DataTableGroupValueDto { Id = "Id", Value = Value("\"bad\"") }), definition)
+            .Should().NotBeNull();
+        DataTableQueryRules.Validate(new DataTableQueryRequestDto { GroupBy = ["Id"], GroupPath = [id] }, definition)
+            .Should().NotBeNull();
+    }
+
+    [Fact]
+    public void FilterValues_EnforceScalarArrayAndCombinedBudgets()
+    {
+        var definition = Definition();
+        Error? Validate(params DataTableFilterDto[] filters) => DataTableQueryRules.Validate(
+            new DataTableQueryRequestDto { Filters = [.. filters] }, definition);
+        DataTableFilterDto Contains(int length) => new()
+        {
+            Id = "Summary", Operator = "contains", Value = JsonSerializer.SerializeToElement(new string('x', length))
+        };
+        DataTableFilterDto In(int length, int scalarLength = 1) => new()
+        {
+            Id = "Summary", Operator = "in",
+            Value = JsonSerializer.SerializeToElement(Enumerable.Repeat(new string('x', scalarLength), length))
+        };
+
+        Validate(Contains(DataTableLimits.MaxFilterStringLength)).Should().BeNull();
+        Validate(Contains(DataTableLimits.MaxFilterStringLength + 1)).Should().NotBeNull();
+        Validate(In(DataTableLimits.MaxFilterArrayLength)).Should().BeNull();
+        Validate(In(DataTableLimits.MaxFilterArrayLength + 1)).Should().NotBeNull();
+        Validate(In(100, 500)).Should().NotBeNull();
+        Validate([.. Enumerable.Repeat(Contains(1), DataTableLimits.MaxFilters + 1)]).Should().NotBeNull();
+        DataTableQueryRules.Validate(new DataTableQueryRequestDto
+        {
+            FilterGroup = new DataTableFilterGroupDto { Operator = "or", Filters = [Contains(501)] }
+        }, definition).Should().NotBeNull();
+    }
+
+    [Fact]
     public void GridDataQueryValidator_RejectsInvalidShape()
     {
         var validator = new GetDataTableGridDataQueryValidator();

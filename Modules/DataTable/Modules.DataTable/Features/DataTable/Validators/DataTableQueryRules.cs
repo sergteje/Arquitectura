@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
+using Modules.DataTable.Providers;
 using ResulTus;
 
 namespace Modules.DataTable.Features.DataTable.Validators;
@@ -50,7 +51,47 @@ public static class DataTableQueryRules
             return sortFailure;
         }
 
-        return ValidateFilters(request.Filters, definition, request.FilterGroup);
+        return ValidateGroupPath(request, definition)
+            ?? ValidateFilters(request.Filters, definition, request.FilterGroup);
+    }
+
+    private static Error? ValidateGroupPath(DataTableQueryRequestDto request, DataTableDefinitionDto definition)
+    {
+        if (request.GroupPath is null)
+        {
+            return null;
+        }
+
+        if (request.GroupBy is { Count: > 0 }
+            || request.GroupPath.Count is < 1 or > DataTableLimits.MaxGroupBy)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in request.GroupPath)
+        {
+            if (key is null || string.IsNullOrWhiteSpace(key.Id)
+                || !seen.Add(key.Id)
+                || !GridAccessPolicy.IsSharedColumn(definition.TableKey, key.Id))
+            {
+                return DataTableErrors.InvalidTableRequest();
+            }
+
+            var column = definition.Columns.FirstOrDefault(candidate =>
+                string.Equals(candidate.Key, key.Id, StringComparison.OrdinalIgnoreCase));
+            if (column is null)
+            {
+                return DataTableErrors.InvalidGroupColumn(key.Id);
+            }
+
+            if (key.Value.ValueKind != JsonValueKind.Null && !IsScalarForType(column.DataType, key.Value))
+            {
+                return DataTableErrors.InvalidFilterValue(column.Key);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Validates the ordered group columns against the resolved definition.</summary>
@@ -146,14 +187,14 @@ public static class DataTableQueryRules
         DataTableDefinitionDto definition,
         DataTableFilterGroupDto? group = null)
     {
+        if (filters.Count > DataTableLimits.MaxFilters)
+        {
+            return DataTableErrors.InvalidTableRequest();
+        }
+
         IReadOnlyList<DataTableFilterDto> allFilters = filters;
         if (group is not null)
         {
-            if (filters.Count > DataTableLimits.MaxFilters)
-            {
-                return DataTableErrors.InvalidTableRequest();
-            }
-
             var combined = new List<DataTableFilterDto>(filters);
             var remainingGroups = DataTableLimits.MaxFilterGroups;
             if (!TryAddGroupFilters(group, 1, combined, ref remainingGroups))
@@ -166,6 +207,7 @@ public static class DataTableQueryRules
 
         var columns = definition.Columns.ToDictionary(column => column.Key, StringComparer.OrdinalIgnoreCase);
 
+        var remainingBudget = DataTableLimits.MaxFilterValueBudget;
         foreach (var filter in allFilters)
         {
             if (filter is null)
@@ -184,6 +226,15 @@ public static class DataTableQueryRules
                 || !filterColumn.AllowedOperators.Contains(filter.Operator, StringComparer.OrdinalIgnoreCase))
             {
                 return DataTableErrors.InvalidFilterOperator(filterColumn.Key, filter.Operator ?? string.Empty);
+            }
+
+            if (filter.Value is JsonElement { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } value)
+            {
+                remainingBudget -= value.GetRawText().Length;
+                if (remainingBudget < 0)
+                {
+                    return DataTableErrors.InvalidFilterValue(filterColumn.Key);
+                }
             }
 
             if (!IsValidValue(filterColumn.DataType, filter.Operator, filter.Value))
@@ -266,7 +317,7 @@ public static class DataTableQueryRules
             return false;
         }
 
-        if (length < minimumLength)
+        if (length < minimumLength || length > DataTableLimits.MaxFilterArrayLength)
         {
             return false;
         }
@@ -284,6 +335,18 @@ public static class DataTableQueryRules
 
     private static bool IsScalarForType(string dataType, JsonElement value)
     {
+        if (value.ValueKind == JsonValueKind.String
+            && value.GetString()!.Length > DataTableLimits.MaxFilterStringLength)
+        {
+            return false;
+        }
+
+        if (value.ValueKind == JsonValueKind.Number
+            && (value.GetRawText().Length > 100 || !value.TryGetDecimal(out _)))
+        {
+            return false;
+        }
+
         return dataType.ToLowerInvariant() switch
         {
             "string" or "enum" or "status" => value.ValueKind == JsonValueKind.String,
