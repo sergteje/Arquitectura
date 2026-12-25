@@ -345,8 +345,10 @@ test.describe('Weather App', () => {
 
     await page.getByRole('button', { name: `Expand group ${summary}` }).click()
     await expect(detailRows).toHaveCount(2, { timeout: 10000 })
-    await expect(detailRows.filter({ hasText: '21' })).toHaveCount(1)
-    await expect(detailRows.filter({ hasText: '23' })).toHaveCount(1)
+    const temperatures = detailRows.locator('td[data-column-key="TemperatureC"]')
+    await expect(temperatures).toHaveCount(2)
+    await expect(temperatures.getByText('21°C', { exact: true })).toHaveCount(1)
+    await expect(temperatures.getByText('23°C', { exact: true })).toHaveCount(1)
 
     await page.getByRole('button', { name: `Collapse group ${summary}` }).click()
     await expect(detailRows).toHaveCount(0)

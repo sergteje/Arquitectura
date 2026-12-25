@@ -44,6 +44,7 @@ public sealed class WeatherForecastGridDataProvider(
                     FiltersJson = SerializeFilters(request),
                     GroupBy = groupBy is { Count: 1 } ? groupBy[0] : null,
                     GroupByJson = groupBy is null ? null : JsonSerializer.Serialize(groupBy, JsonOptions),
+                    GroupPathJson = request.GroupPath is null ? null : JsonSerializer.Serialize(request.GroupPath, JsonOptions),
                     AggregatesJson = GridAggregatePlan.Build(definition),
                     request.Page,
                     request.PageSize

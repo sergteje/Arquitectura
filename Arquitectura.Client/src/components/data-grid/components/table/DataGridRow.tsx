@@ -13,6 +13,8 @@ export interface DataGridRowProps {
   rowActions?: (row: Record<string, unknown>) => ReactNode
   actionsLabel?: string
   className?: string
+  virtualIndex?: number
+  measureElement?: (element: HTMLTableRowElement | null) => void
 }
 
 export function DataGridRow({
@@ -21,10 +23,12 @@ export function DataGridRow({
   rowActions,
   actionsLabel = 'Actions',
   className,
+  virtualIndex,
+  measureElement,
 }: DataGridRowProps) {
   const grid = useDataGridContext()
   const table = useGridTableInstance()
-  const row = table.getRowModel().rows.find((candidate) => candidate.id === rowId)
+  const row = table.getRowModel().rowsById[rowId]
   if (!row) {
     return null
   }
@@ -42,6 +46,8 @@ export function DataGridRow({
 
   return (
     <TableRow
+      ref={measureElement}
+      data-index={virtualIndex}
       data-state={selected ? 'selected' : undefined}
       data-density={grid.visual.density}
       data-group-row={isGroupRow ? 'true' : undefined}

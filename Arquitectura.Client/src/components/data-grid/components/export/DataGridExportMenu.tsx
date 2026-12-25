@@ -20,7 +20,7 @@ export function DataGridExportMenu({
   const grid = useDataGridContext()
   const adapter = useGridAdapter({ adapter: providedAdapter ?? grid.adapter })
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
-  const { groupBy, ...exportQuery } = grid.queryRequest
+  const { groupBy, groupPath: _groupPath, ...exportQuery } = grid.queryRequest
   const grouped = Boolean(groupBy?.length)
   const createExport = useCreateGridExport(tableKey, { adapter })
   const [open, setOpen] = useState(false)

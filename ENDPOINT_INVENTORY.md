@@ -94,7 +94,15 @@ Notes:
   values up to that level, and provider-defined aggregates (`WeatherForecasts` returns average
   `TemperatureC` unless it is a grouped column and groups date columns by calendar day). Pagination
   and `totalCount` refer to top-level groups; each top-level group on the page includes its descendant
-  group rows in depth-first order. Sorting in grouped mode is limited to grouped columns.
+  group rows in depth-first order, with the parent before descendants even for null group keys.
+  Sorting in grouped mode is limited to grouped columns. An optional `groupPath` on a flat data
+  request (`groupBy` absent/null) accepts one to three unique shared definition columns as
+  `{ id, value }` entries for exact drill-down into a grouped row. It is ANDed with search and existing
+  filters, does not consume their twenty-rule budget, distinguishes JSON null from an empty string,
+  and matches date/datetime values by calendar day. It is not a view or export configuration field.
+  Filter scalar strings are limited to 500 UTF-16 code units, IN/NOT IN lists to 100 members, and
+  the combined raw JSON of filter values (flat and nested) to 32,768 characters. Text search and
+  contains/notcontains/startswith/endswith match literal text, including SQL LIKE metacharacters.
 - Preferences endpoints are user-scoped from the JWT (`UserId` never comes from the body) and validate the
   document against the current definition (`INVALID_PREFERENCES`, 400). `GET` returns
   `{ schemaVersion, revision: 0, updatedAt: null, preferences: null }` when nothing is stored; `PUT` carries

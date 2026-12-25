@@ -20,6 +20,15 @@ public static class DataTableLimits
     /// <summary>The maximum number of filter entries in one request.</summary>
     public const int MaxFilters = 20;
 
+    /// <summary>The maximum decoded string length of a filter value.</summary>
+    public const int MaxFilterStringLength = 500;
+
+    /// <summary>The maximum number of scalar members in an IN or NOT IN filter.</summary>
+    public const int MaxFilterArrayLength = 100;
+
+    /// <summary>The maximum combined raw JSON character count of filter values.</summary>
+    public const int MaxFilterValueBudget = 32_768;
+
     /// <summary>The maximum number of ordered grouping columns in one request.</summary>
     public const int MaxGroupBy = 3;
 

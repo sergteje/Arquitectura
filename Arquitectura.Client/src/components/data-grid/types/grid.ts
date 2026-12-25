@@ -88,6 +88,8 @@ export interface GridQueryRequest {
   filters: GridFilterEntry[]
   filterGroup?: GridFilterGroup
   groupBy?: string[] | null
+  /** Exact grouped values for a read-only drill-down (distinct from ordinary filters). */
+  groupPath?: { id: string; value: unknown }[]
 }
 
 export interface GridDataResponse<TData extends GridRow = GridRow> {
@@ -160,7 +162,7 @@ export interface SaveGridViewRequest {
   isShared?: boolean
 }
 
-export interface GridExportRequest extends Omit<GridQueryRequest, 'groupBy'> {
+export interface GridExportRequest extends Omit<GridQueryRequest, 'groupBy' | 'groupPath'> {
   allFiltered: boolean
 }
 
