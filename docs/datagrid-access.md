@@ -1,0 +1,7 @@
+# DataGrid access policy
+
+All DataTable API endpoints require an authenticated user. The only approved shared dataset is WeatherForecasts, with the eight existing reviewed columns in GridAccessPolicy. Its rows are common to authenticated users; audit fields in this dataset must not contain confidential identities or other personal data. An unreviewed provider is not published merely because it was registered in DI or has SQL metadata.
+
+The registry applies the same default-deny gate to definition discovery, query, preferences, views and export creation/execution. Stored export status and download additionally check the current dataset allowlist and retain the owner check in the persistence query. The Weather provider and SQL metadata repository restrict the projected columns to the approved set; the grouping count and level keys are retained.
+
+Do not approve protected datasets until a trusted access context is propagated to the provider and row-level predicates and column grants are applied before counts, filtering, grouping and paging. A shared view shares its configuration, not authorization to data. Recheck permissions in the worker and at download time. Test different users, denied columns, grouping inference, and equivalent grid/export access against real protected data before enabling any such provider. The current fail-closed policy is not a general-purpose row-level authorization system.
