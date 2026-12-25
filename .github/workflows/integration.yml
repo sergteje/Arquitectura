@@ -157,6 +157,16 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Upload DataGrid demo recording
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: datagrid-demo-recording
+          path: |
+            Arquitectura.Client/test-results/zz-datagrid-demo*/video.webm
+            Arquitectura.Client/test-results/zz-datagrid-demo*/datagrid-demo.csv
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
