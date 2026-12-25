@@ -518,6 +518,26 @@ public class JobsApiEndpointProbeTests
     }
 
     [Fact]
+    public async Task Production_RejectsGeneralMachineKeyForJobs()
+    {
+        using var root = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", TestJwtKey);
+            builder.UseSetting("Jobs:Api:Enabled", "true");
+            builder.UseSetting("Jobs:Api:Key", TestApiKey);
+            builder.UseSetting("ApiKey:Key", "separate-machine-test-key");
+        });
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/jobs/stats");
+        request.Headers.Add("X-API-Key", "separate-machine-test-key");
+        using var response = await client.SendAsync(request, Token);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Production_WithoutHangfire_Returns503Unavailable()
     {
         var client = CreateClient("Production", jobsApiEnabled: true, productionApiKey: true);
