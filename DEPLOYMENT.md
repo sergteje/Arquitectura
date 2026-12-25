@@ -48,7 +48,7 @@ Use the separate `docker-compose.production.yml` file, never the development sta
 builds the Vite frontend once, serves the static output through Caddy, and routes requests to the API
 on the private Compose network. Only ports 80 and 443 are published; SQL and Redis are externally
 managed services with certificate-validated TLS. The public DNS hostname must resolve to this host for
-Caddy to acquire and renew certificates. Production browser authentication relies on TD-002. The API trusts forwarded addresses from the Caddy service only: `PROD_PROXY_IP` is its static address on `PROD_APP_SUBNET`. Change both variables together if the default private subnet conflicts with your network.
+Caddy to acquire and renew certificates. Production browser authentication relies on TD-002. The API trusts forwarded addresses from the Caddy service only: `PROD_PROXY_IP` is its static address on `PROD_APP_SUBNET`. The dynamic allocation range `PROD_APP_DYNAMIC_RANGE` must be within `PROD_APP_SUBNET`, and the trusted static `PROD_PROXY_IP` must be outside it so dynamic containers cannot take the proxy address. Change all three together if the default private subnet conflicts with your network.
 
 Provision the external database with the approved DACPAC and metadata seed using an administrative
 deployment identity. Provide a **separate application login**, granted only the stored-procedure
@@ -134,7 +134,12 @@ Deploy it with `sqlpackage` or through Visual Studio. It includes the applicatio
 `sp_WeatherForecast_GridData`, `sp_CreateExportRequest` and `sp_CompleteExportRequest`). Existing
 databases must apply the idempotent scripts in `Arquitectura.Database/Migrations`
 (`20261219_UserTablePreferences_ToJson`, `20261221_ExportRequests_ExtendedColumns`,
-`20261224_WeatherForecast_TemperatureC_AggregateMetadata`).
+`20261224_WeatherForecast_TemperatureC_AggregateMetadata`,
+`20261225_ExportRequests_DurableDispatch`).
+
+## Export storage and recovery
+
+Both Compose configurations mount the dedicated `export-data` volume at `/app/exports`, writable by the non-root API user. Keep this volume when replacing or restarting containers: SQL records contain references to these files. Do not mount it into public web roots or remove it while requests remain downloadable. Deploy the export SQL migration/procedures before restarting updated workers, and drain old workers first. For multi-host replicas, use a shared, persistent volume mounted at the same path on every worker/reader; a standalone Docker named volume is scoped to one host. See [export reliability](docs/export-reliability.md) for quotas, lease recovery and cleanup policy.
 
 ## Notification emails
 

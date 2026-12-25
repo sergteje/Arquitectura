@@ -158,16 +158,17 @@ public interface IDataTableRepository
         Guid requestId,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Updates an export request with its processing state and file metadata.</summary>
-    /// <param name="requestId">The export request identifier.</param>
-    /// <param name="status">The new status (<c>Processing</c>, <c>Completed</c> or <c>Failed</c>).</param>
-    /// <param name="filePath">The produced file path.</param>
-    /// <param name="fileName">The produced file name.</param>
-    /// <param name="errorMessage">The failure message.</param>
-    /// <param name="cancellationToken">Token that cancels the operation.</param>
-    /// <returns>A success or failure result.</returns>
+    /// <summary>Atomically acquires an export execution lease for the owner.</summary>
+    Task<Result<bool>> ClaimExportRequestAsync(
+        int userId, Guid requestId, Guid executionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Reserves due pending or interrupted export dispatches.</summary>
+    Task<Result<List<ExportDispatch>>> GetExportDispatchBatchAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Finishes or releases only the specified current execution lease.</summary>
     Task<Result> CompleteExportRequestAsync(
         Guid requestId,
+        Guid executionId,
         string status,
         string? filePath,
         string? fileName,

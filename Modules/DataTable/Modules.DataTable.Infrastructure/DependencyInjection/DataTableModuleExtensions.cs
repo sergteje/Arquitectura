@@ -66,9 +66,12 @@ public static class DataTableModuleExtensions
         services.AddScoped<IGridDataProvider, WeatherForecastGridDataProvider>();
         services.AddScoped<IGridDataProviderRegistry, GridDataProviderRegistry>();
         services.AddScoped<IDataTableRepository, DataTableRepository>();
-        services.AddScoped<IExportFileStorage, ExportFileStorage>();
+        services.AddScoped<ExportFileStorage>();
+        services.AddScoped<IExportFileStorage>(provider => provider.GetRequiredService<ExportFileStorage>());
         services.AddScoped<IExportJobQueue, BackgroundJobExportJobQueue>();
         services.AddScoped<DataTableExportJob>();
+        if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection")))
+            services.AddHostedService<ExportRecoveryService>();
 
         return services;
     }

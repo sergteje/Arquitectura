@@ -21,6 +21,10 @@ CREATE TABLE [dbo].[ExportRequests] (
     [CreatedAt]        DATETIME      DEFAULT(GETUTCDATE()) NOT NULL,
     [CompletedAt]     DATETIME      NULL,
     [ExpiresAt]        DATETIME      NULL,
+    [ExecutionId]     UNIQUEIDENTIFIER NULL,
+    [LeaseUntil]      DATETIME2      NULL,
+    [DispatchAfter]   DATETIME2      NULL,
+    [Attempts]        INT            NOT NULL CONSTRAINT [DF_ExportRequests_Attempts] DEFAULT(0),
     CONSTRAINT [PK_ExportRequests] PRIMARY KEY CLUSTERED ([Id] ASC),
     CONSTRAINT [UQ_ExportRequests_RequestId] UNIQUE NONCLUSTERED ([RequestId] ASC),
     CONSTRAINT [CK_ExportRequests_SortingJson] CHECK ([SortingJson] IS NULL OR ISJSON([SortingJson]) = 1)
