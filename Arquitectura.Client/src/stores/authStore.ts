@@ -18,6 +18,7 @@ interface AuthState {
   refreshToken: string | null
   expiresAt: string | null
   isAuthenticated: boolean
+  sessionEpoch: number
 
   // Actions
   login: (data: {
@@ -41,6 +42,7 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
       expiresAt: null,
       isAuthenticated: false,
+      sessionEpoch: 0,
 
       // Login action
       login: (data) => {
@@ -50,6 +52,7 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: data.refreshToken,
           expiresAt: data.expiresAt,
           isAuthenticated: true,
+          sessionEpoch: get().sessionEpoch + 1,
         })
       },
 
@@ -61,6 +64,7 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: null,
           expiresAt: null,
           isAuthenticated: false,
+          sessionEpoch: get().sessionEpoch + 1,
         })
       },
 
@@ -79,17 +83,26 @@ export const useAuthStore = create<AuthState>()(
     })
 )
 
-let refreshing: { token: string; promise: Promise<string | null> } | null = null
+export function isCurrentSession(epoch: number): boolean {
+  return useAuthStore.getState().sessionEpoch === epoch
+}
 
-export async function getValidAccessToken(): Promise<string | null> {
+export function assertCurrentSession(epoch: number): void {
+  if (!isCurrentSession(epoch)) throw new DOMException('Session changed', 'AbortError')
+}
+
+let refreshing: { token: string; epoch: number; promise: Promise<string | null> } | null = null
+
+export async function getValidAccessToken(epoch = useAuthStore.getState().sessionEpoch): Promise<string | null> {
   const state = useAuthStore.getState()
+  if (!isCurrentSession(epoch)) return null
   if (!state.isTokenExpired()) return state.accessToken
   if (!state.refreshToken || !state.user) return null
   const oldRefresh = state.refreshToken
-  if (refreshing?.token === oldRefresh) return refreshing.promise
-  const user = state.user
+  if (refreshing?.token === oldRefresh && refreshing.epoch === epoch) return refreshing.promise
   const promise: Promise<string | null> = Promise.resolve().then(async () => {
     try {
+      if (!isCurrentSession(epoch)) return null
       const response = await fetch(`${API_BASE}/api/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -97,23 +110,25 @@ export async function getValidAccessToken(): Promise<string | null> {
       })
       if (!response.ok) throw new Error('Refresh rejected')
       const data = await response.json() as { accessToken: string; refreshToken: string; expiresAt: string }
-      if (useAuthStore.getState().refreshToken !== oldRefresh) return null
-      useAuthStore.getState().login({ ...data, user })
+      if (!isCurrentSession(epoch) || useAuthStore.getState().refreshToken !== oldRefresh) return null
+      useAuthStore.setState({ accessToken: data.accessToken, refreshToken: data.refreshToken, expiresAt: data.expiresAt })
       return data.accessToken
     } catch {
-      if (useAuthStore.getState().refreshToken === oldRefresh) useAuthStore.getState().logout()
+      if (isCurrentSession(epoch) && useAuthStore.getState().refreshToken === oldRefresh) useAuthStore.getState().logout()
       return null
     } finally {
       if (refreshing?.promise === promise) refreshing = null
     }
   })
-  refreshing = { token: oldRefresh, promise }
+  refreshing = { token: oldRefresh, epoch, promise }
   return promise
 }
 
 export async function revokeSession(): Promise<void> {
+  const epoch = useAuthStore.getState().sessionEpoch
   try {
-    const accessToken = await getValidAccessToken()
+    const accessToken = await getValidAccessToken(epoch)
+    assertCurrentSession(epoch)
     if (accessToken) await fetch(`${API_BASE}/api/auth/logout`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -121,7 +136,7 @@ export async function revokeSession(): Promise<void> {
   } catch {
     // When offline the server cannot be reached; credentials must still be removed locally.
   } finally {
-    useAuthStore.getState().logout()
+    if (isCurrentSession(epoch)) useAuthStore.getState().logout()
   }
 }
 

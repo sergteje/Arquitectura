@@ -4,7 +4,7 @@ import type {
   GridView,
   SaveGridViewRequest,
 } from '../types/grid'
-import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, useGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export interface UpdateGridViewVariables {
   id: number
@@ -12,7 +12,7 @@ export interface UpdateGridViewVariables {
 }
 
 export function useGridViews(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
 
   return useQuery<GridView[]>({
     queryKey: gridQueryKeys.views(tableKey),
@@ -23,7 +23,7 @@ export function useGridViews(tableKey: string, options?: GridHookOptions) {
 }
 
 export function useGridView(tableKey: string, id: number, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
 
   return useQuery<GridView>({
     queryKey: gridQueryKeys.view(tableKey, id),
@@ -34,7 +34,7 @@ export function useGridView(tableKey: string, id: number, options?: GridHookOpti
 }
 
 export function useCreateGridView(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
   const queryClient = useQueryClient()
 
   return useMutation<GridView, Error, SaveGridViewRequest>({
@@ -47,7 +47,7 @@ export function useCreateGridView(tableKey: string, options?: GridHookOptions) {
 }
 
 export function useUpdateGridView(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
   const queryClient = useQueryClient()
 
   return useMutation<GridView, Error, UpdateGridViewVariables>({
@@ -60,7 +60,7 @@ export function useUpdateGridView(tableKey: string, options?: GridHookOptions) {
 }
 
 export function useDeleteGridView(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
   const queryClient = useQueryClient()
 
   return useMutation<void, Error, number>({
@@ -73,7 +73,7 @@ export function useDeleteGridView(tableKey: string, options?: GridHookOptions) {
 }
 
 export function useSetDefaultGridView(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
   const queryClient = useQueryClient()
 
   return useMutation<GridView, Error, number>({

@@ -219,6 +219,10 @@ the broadcast channel:
 
 - **Keys**: `datagrid:v1:{userId}:{tableKey}:definition` and
   `datagrid:v1:{userId}:{tableKey}:preferences`; tokens and credentials are never stored.
+- **Session isolation**: the in-memory query client and authenticated grid adapter are bound to an auth
+  session epoch (stable across token rotation). Login/logout replaces the query cache and cancels
+  old requests; late responses and pending retries cannot use a later session. User-specific local
+  preferences remain available when that account signs in again.
 - **Providers**: `createLocalStorageProvider` is the default; `createIndexedDbProvider` is available
   for larger caches; `GridRemotePersistenceProvider` maps preferences and views to the REST adapter.
 - **Cache-first load**: cached definition/preferences apply immediately while the remote definition and
@@ -232,7 +236,9 @@ the broadcast channel:
   while local preferences keep working.
 - **Cross-tab**: `BroadcastChannel` propagates preference changes between tabs without re-broadcasting
   received messages or loops.
-- **Reset**: `grid.resetPreferences()` clears local and remote preferences and emits a reset event.
+- **Reset**: `grid.resetPreferences()` invalidates prior sync generations, waits for an already
+  transmitted preference write to finish, then deletes remote and local preferences. A stale
+  conflict, load or cache response cannot restart a pre-reset write.
 
 ## WeatherList example
 

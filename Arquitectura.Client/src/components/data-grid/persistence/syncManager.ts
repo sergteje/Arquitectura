@@ -22,6 +22,8 @@ export interface GridPersistenceManagerOptions {
   broadcastChannelName?: string
   createBroadcastChannel?: (name: string) => BroadcastChannelLike | null
   now?: () => string
+  isSessionCurrent?: () => boolean
+  deferChannel?: boolean
   onSyncStateChange?: (state: GridSyncState) => void
   onExternalPreferences?: (
     record: GridPreferencesCacheRecord | null,
@@ -60,7 +62,10 @@ export class GridPersistenceManager {
     source: 'cache' | 'remote' | 'broadcast',
   ) => void
   private readonly instanceId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  private readonly channel: BroadcastChannelLike | null
+  private channel: BroadcastChannelLike | null = null
+  private readonly channelName: string
+  private readonly channelFactory: (name: string) => BroadcastChannelLike | null
+  private readonly isSessionCurrent: () => boolean
 
   private cachedRecord: GridPreferencesCacheRecord | null = null
   private revision = 0
@@ -68,6 +73,10 @@ export class GridPersistenceManager {
   private syncState: GridSyncState = { status: 'synced', error: null }
   private timer: ReturnType<typeof setTimeout> | null = null
   private flushPromise: Promise<boolean> | null = null
+  private resetPromise: Promise<void> | null = null
+  private cacheWrite: Promise<void> = Promise.resolve()
+  private generation = 0
+  private disposed = false
 
   constructor(options: GridPersistenceManagerOptions) {
     this.tableKey = options.tableKey
@@ -82,11 +91,31 @@ export class GridPersistenceManager {
     this.onSyncStateChange = options.onSyncStateChange
     this.onExternalPreferences = options.onExternalPreferences
 
-    const channelName =
+    this.isSessionCurrent = options.isSessionCurrent ?? (() => true)
+    this.channelName =
       options.broadcastChannelName
       ?? `datagrid:v1:${this.userId}:${this.tableKey}`
-    const factory = options.createBroadcastChannel ?? createDefaultChannel
-    this.channel = factory(channelName)
+    this.channelFactory = options.createBroadcastChannel ?? createDefaultChannel
+    if (!options.deferChannel) this.openChannel()
+  }
+
+  getGeneration(): number {
+    return this.generation
+  }
+
+  isActive(generation = this.generation): boolean {
+    return !this.disposed && this.isSessionCurrent() && generation === this.generation
+  }
+
+  // React StrictMode replays effects; invalidate prior work before reopening the channel.
+  activate(): void {
+    this.disposed = false
+    this.openChannel()
+  }
+
+  private openChannel(): void {
+    if (!this.isActive() || this.channel) return
+    this.channel = this.channelFactory(this.channelName)
     if (this.channel) {
       this.channel.onmessage = (event) => this.handleBroadcast(event)
     }
@@ -105,6 +134,7 @@ export class GridPersistenceManager {
   }
 
   private setSyncState(next: GridSyncState): void {
+    if (!this.isActive()) return
     if (
       this.syncState.status === next.status
       && this.syncState.error === next.error
@@ -119,10 +149,15 @@ export class GridPersistenceManager {
     definition: GridDefinition | null
     preferencesRecord: GridPreferencesCacheRecord | null
   }> {
+    const generation = this.generation
+    this.openChannel()
     const [definitionRecord, preferencesRecord] = await Promise.all([
       this.definitionCache.load(),
       this.preferencesCache.load(),
     ])
+    if (!this.isActive(generation) || this.resetPromise) {
+      return { definition: null, preferencesRecord: null }
+    }
     this.cachedRecord = preferencesRecord
     this.revision = preferencesRecord?.revision ?? 0
     if (preferencesRecord?.pending && this.remoteProvider) {
@@ -136,6 +171,7 @@ export class GridPersistenceManager {
   }
 
   async cacheDefinition(definition: GridDefinition): Promise<void> {
+    if (!this.isActive()) return
     const record: GridDefinitionCacheRecord = {
       definition,
       cachedAt: this.now(),
@@ -148,10 +184,10 @@ export class GridPersistenceManager {
   }
 
   async loadRemote(): Promise<GridPreferencesEnvelope | null> {
-    if (!this.remoteProvider) {
-      return null
-    }
+    if (!this.remoteProvider || !this.isActive() || this.resetPromise) return null
+    const generation = this.generation
     const envelope = await this.remoteProvider.load()
+    if (!this.isActive(generation) || this.resetPromise) return null
     this.revision = envelope.revision
     return envelope
   }
@@ -159,7 +195,9 @@ export class GridPersistenceManager {
   async reconcileRemote(
     envelope: GridPreferencesEnvelope,
     definition: GridDefinition,
+    generation = this.generation,
   ): Promise<GridPreferencesCacheRecord | null> {
+    if (!this.isActive(generation) || this.resetPromise) return null
     this.revision = envelope.revision
     const local = this.cachedRecord
 
@@ -171,11 +209,8 @@ export class GridPersistenceManager {
         cachedAt: this.now(),
       })
       this.cachedRecord = record
-      try {
-        await this.preferencesCache.save(record)
-      } catch {
-        // Keep the in-memory record even if local storage fails.
-      }
+      await this.writeCache(record, generation)
+      if (!this.isActive(generation) || this.resetPromise) return null
       if (this.remoteProvider) {
         this.setSyncState({ status: 'pending', error: null })
         this.scheduleSync()
@@ -193,28 +228,25 @@ export class GridPersistenceManager {
         cachedAt: this.now(),
       })
       this.cachedRecord = record
-      try {
-        await this.preferencesCache.save(record)
-      } catch {
-        // Cache failures do not block the grid.
-      }
+      await this.writeCache(record, generation)
+      if (!this.isActive(generation) || this.resetPromise) return null
       this.setSyncState({ status: 'synced', error: null })
       this.onExternalPreferences?.(record, 'remote')
       return record
     }
 
     this.cachedRecord = null
-    try {
-      await this.preferencesCache.remove()
-    } catch {
-      // Ignore cache removal failures.
-    }
+    await this.writeCache(null, generation)
+    if (!this.isActive(generation) || this.resetPromise) return null
     this.setSyncState({ status: 'synced', error: null })
     this.onExternalPreferences?.(null, 'remote')
     return null
   }
 
   async savePreferences(preferences: GridPreferences): Promise<GridPreferencesCacheRecord> {
+    if (!this.isActive() || this.resetPromise) throw new DOMException('Preferences inactive', 'AbortError')
+    const generation = this.generation
+    this.openChannel()
     this.localVersion += 1
     const hasRemote = this.remoteProvider !== null
     const record = createPreferencesCacheRecord(preferences, this.revision, {
@@ -223,11 +255,8 @@ export class GridPersistenceManager {
       cachedAt: this.now(),
     })
     this.cachedRecord = record
-    try {
-      await this.preferencesCache.save(record)
-    } catch {
-      // Keep working in memory when local storage is unavailable.
-    }
+    await this.writeCache(record, generation)
+    if (!this.isActive(generation) || this.resetPromise) return record
     this.broadcast(record)
     if (hasRemote) {
       this.setSyncState({ status: 'pending', error: null })
@@ -239,26 +268,53 @@ export class GridPersistenceManager {
   }
 
   async resetPreferences(): Promise<void> {
+    if (!this.isActive()) return
+    if (this.resetPromise) return this.resetPromise
+    const generation = ++this.generation
     this.localVersion += 1
     this.clearTimer()
-    if (this.remoteProvider) {
-      await this.remoteProvider.reset()
+
+    const reset = async () => {
+      // Wait for an already transmitted PUT before DELETE. Its response must not
+      // trigger a conflict reload, retry, or cache/broadcast update.
+      await this.flushPromise
+      await this.cacheWrite
+      if (!this.isActive(generation)) return
+      try {
+        await this.remoteProvider?.reset()
+      } catch (error) {
+        // Preserve the pending record on a failed reset; the caller can retry.
+        if (this.isActive(generation)) this.setSyncState({ status: 'error', error: error instanceof Error ? error.message : 'Reset failed' })
+        throw error
+      }
+      if (!this.isActive(generation)) return
+      this.cachedRecord = null
+      this.revision = 0
+      await this.writeCache(null, generation)
+      if (!this.isActive(generation)) return
+      this.broadcast(null)
+      this.setSyncState({ status: 'synced', error: null })
+      this.onExternalPreferences?.(null, 'remote')
     }
-    this.cachedRecord = null
-    this.revision = 0
-    try {
-      await this.preferencesCache.remove()
-    } catch {
-      // Ignore cache removal failures.
-    }
-    this.broadcast(null)
-    this.setSyncState({ status: 'synced', error: null })
+    this.resetPromise = reset().finally(() => { this.resetPromise = null })
+    return this.resetPromise
+  }
+
+  private writeCache(record: GridPreferencesCacheRecord | null, generation: number): Promise<void> {
+    this.cacheWrite = this.cacheWrite.then(async () => {
+      if (!this.isActive(generation)) return
+      try {
+        if (record) await this.preferencesCache.save(record)
+        else await this.preferencesCache.remove()
+      } catch {
+        // Cache storage is best effort.
+      }
+    })
+    return this.cacheWrite
   }
 
   private scheduleSync(): void {
-    if (!this.remoteProvider) {
-      return
-    }
+    if (!this.remoteProvider || !this.isActive() || this.resetPromise) return
     this.clearTimer()
     this.timer = setTimeout(() => {
       this.timer = null
@@ -274,6 +330,7 @@ export class GridPersistenceManager {
   }
 
   async flush(): Promise<boolean> {
+    if (!this.isActive() || this.resetPromise) return false
     if (!this.remoteProvider) {
       return true
     }
@@ -299,12 +356,14 @@ export class GridPersistenceManager {
     }
 
     const version = this.localVersion
+    const generation = this.generation
     let attempts = 0
     let conflictRetried = false
 
-    while (attempts < this.maxRetries) {
+    while (attempts < this.maxRetries && this.isActive(generation) && !this.resetPromise) {
       try {
         const envelope = await remote.save(record.preferences, this.revision)
+        if (!this.isActive(generation) || this.resetPromise) return false
         this.revision = envelope.revision
 
         if (this.localVersion !== version) {
@@ -320,19 +379,18 @@ export class GridPersistenceManager {
           cachedAt: this.now(),
         })
         this.cachedRecord = saved
-        try {
-          await this.preferencesCache.save(saved)
-        } catch {
-          // Ignore cache failures after a successful remote save.
-        }
+        await this.writeCache(saved, generation)
+        if (!this.isActive(generation) || this.resetPromise) return false
         this.broadcast(saved)
         this.setSyncState({ status: 'synced', error: null })
         return true
       } catch (error) {
+        if (!this.isActive(generation) || this.resetPromise) return false
         if (isPreferencesConflictError(error) && !conflictRetried) {
           conflictRetried = true
           try {
             const latest = await remote.load()
+            if (!this.isActive(generation) || this.resetPromise) return false
             this.revision = latest.revision
             continue
           } catch {
@@ -340,6 +398,7 @@ export class GridPersistenceManager {
           }
         }
 
+        if (!this.isActive(generation) || this.resetPromise) return false
         attempts += 1
         if (attempts >= this.maxRetries) {
           const message = error instanceof Error ? error.message : 'Preference sync failed'
@@ -353,14 +412,12 @@ export class GridPersistenceManager {
       }
     }
 
-    this.setSyncState({ status: 'error', error: 'Preference sync failed' })
+    if (this.isActive(generation) && !this.resetPromise) this.setSyncState({ status: 'error', error: 'Preference sync failed' })
     return false
   }
 
   private broadcast(record: GridPreferencesCacheRecord | null): void {
-    if (!this.channel) {
-      return
-    }
+    if (!this.isActive() || !this.channel) return
     const message: BroadcastMessage = {
       type: 'preferences',
       sourceId: this.instanceId,
@@ -376,6 +433,7 @@ export class GridPersistenceManager {
   }
 
   private handleBroadcast(event: MessageEvent): void {
+    if (!this.isActive() || this.resetPromise) return
     const message = event.data as BroadcastMessage | null
     if (!message || message.type !== 'preferences') {
       return
@@ -389,10 +447,12 @@ export class GridPersistenceManager {
     }
 
     if (message.record === null) {
+      this.generation += 1
+      this.clearTimer()
       this.cachedRecord = null
       this.revision = 0
       this.setSyncState({ status: 'synced', error: null })
-      void this.preferencesCache.remove().catch(() => undefined)
+      void this.writeCache(null, this.generation)
       this.onExternalPreferences?.(null, 'broadcast')
       return
     }
@@ -405,16 +465,19 @@ export class GridPersistenceManager {
     } else {
       this.setSyncState({ status: 'pending', error: null })
     }
-    void this.preferencesCache.save(incoming).catch(() => undefined)
+    void this.writeCache(incoming, this.generation)
     this.onExternalPreferences?.(incoming, 'broadcast')
   }
 
   dispose(): void {
+    this.disposed = true
+    this.generation += 1
     this.clearTimer()
     try {
       this.channel?.close?.()
     } catch {
       // Ignore channel close failures.
     }
+    this.channel = null
   }
 }

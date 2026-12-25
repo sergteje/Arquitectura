@@ -2,12 +2,9 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import {
-  dataTableRestAdapter,
-  type DataTableRestAdapter,
-} from '../../adapters/rest/dataTableRestAdapter'
+import type { DataTableRestAdapter } from '../../adapters/rest/dataTableRestAdapter'
 import { useDataGridContext } from '../../core/DataGridContext'
-import { useCreateGridExport, useGridExportStatus } from '../../hooks'
+import { useCreateGridExport, useGridExportStatus, useGridAdapter } from '../../hooks'
 
 export interface DataGridExportMenuProps {
   adapter?: DataTableRestAdapter
@@ -16,11 +13,12 @@ export interface DataGridExportMenuProps {
 }
 
 export function DataGridExportMenu({
-  adapter,
+  adapter: providedAdapter,
   className,
   label = 'Export',
 }: DataGridExportMenuProps) {
   const grid = useDataGridContext()
+  const adapter = useGridAdapter({ adapter: providedAdapter ?? grid.adapter })
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
   const { groupBy, ...exportQuery } = grid.queryRequest
   const grouped = Boolean(groupBy?.length)
@@ -56,7 +54,7 @@ export function DataGridExportMenu({
     if (!requestId) return
     setCreateError(null)
     setDownloading(true)
-    void (adapter ?? dataTableRestAdapter)
+    void adapter
       .downloadExport(requestId)
       .then((blob) => {
         const url = URL.createObjectURL(blob)

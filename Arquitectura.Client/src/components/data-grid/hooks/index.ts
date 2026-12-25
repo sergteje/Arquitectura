@@ -16,4 +16,4 @@ export {
   useUpdateGridView,
   type UpdateGridViewVariables,
 } from './useGridViews'
-export { resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+export { resolveGridAdapter, useGridAdapter, type GridHookOptions } from './gridHookOptions'

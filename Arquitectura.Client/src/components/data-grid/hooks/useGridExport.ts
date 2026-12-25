@@ -5,10 +5,10 @@ import type {
   GridExportResponse,
   GridExportStatus,
 } from '../types/grid'
-import { gridQueryOptions, resolveGridAdapter, type GridHookOptions } from './gridHookOptions'
+import { gridQueryOptions, useGridAdapter, type GridHookOptions } from './gridHookOptions'
 
 export function useCreateGridExport(tableKey: string, options?: GridHookOptions) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
 
   return useMutation<GridExportResponse, Error, GridExportRequest>({
     mutationFn: (request) => adapter.createExport(tableKey, request),
@@ -20,7 +20,7 @@ export function useGridExportStatus(
   requestId: string,
   options?: GridHookOptions,
 ) {
-  const adapter = resolveGridAdapter(options)
+  const adapter = useGridAdapter(options)
 
   return useQuery<GridExportStatus>({
     queryKey: gridQueryKeys.exportStatus(tableKey, requestId),

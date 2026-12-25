@@ -1,6 +1,8 @@
+import { useMemo } from 'react'
+import { useAuthStore } from '@/stores/authStore'
 import {
   dataTableRestAdapter,
-  type DataTableRestAdapter,
+  DataTableRestAdapter,
 } from '../adapters/rest/dataTableRestAdapter'
 
 export interface GridHookOptions {
@@ -12,6 +14,12 @@ export interface GridHookOptions {
 
 export function resolveGridAdapter(options?: GridHookOptions): DataTableRestAdapter {
   return options?.adapter ?? dataTableRestAdapter
+}
+
+export function useGridAdapter(options?: GridHookOptions): DataTableRestAdapter {
+  const sessionEpoch = useAuthStore((state) => state.sessionEpoch)
+  const sessionAdapter = useMemo(() => new DataTableRestAdapter({ sessionEpoch }), [sessionEpoch])
+  return options?.adapter ?? sessionAdapter
 }
 
 export function gridQueryOptions(options?: GridHookOptions): {
