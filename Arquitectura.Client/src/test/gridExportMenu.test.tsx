@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { DataGrid, DataGridToolbar, type GridQueryState } from '@/components/data-grid'
+import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
+import type { GridDataResponse, GridDefinition, GridExportStatus } from '@/components/data-grid/types'
+
+const definition: GridDefinition = {
+  tableKey: 'WeatherForecasts',
+  title: 'Forecasts',
+  description: null,
+  definitionVersion: 1,
+  defaultPageSize: 20,
+  maxPageSize: 100,
+  defaultDensity: 'comfortable',
+  capabilities: {
+    globalSearch: true,
+    columnReorder: true,
+    columnResize: true,
+    columnVisibility: true,
+    columnPinning: true,
+    selection: true,
+    export: true,
+  },
+  columns: [{
+    key: 'Summary',
+    title: 'Summary',
+    description: null,
+    dataType: 'string',
+    renderer: 'text',
+    format: null,
+    defaultVisible: true,
+    order: 1,
+    width: 160,
+    minWidth: 100,
+    maxWidth: 300,
+    alignment: null,
+    sortable: true,
+    filterable: true,
+    searchable: true,
+    resizable: true,
+    reorderable: true,
+    pinnable: true,
+    alwaysVisible: false,
+    filterType: null,
+    allowedOperators: ['contains'],
+    defaultValue: null,
+    metadata: null,
+  }],
+}
+
+const data: GridDataResponse = {
+  items: [],
+  page: 1,
+  pageSize: 20,
+  totalCount: 0,
+  totalPages: 0,
+  hasNextPage: false,
+  hasPreviousPage: false,
+}
+
+const processing: GridExportStatus = {
+  requestId: 'req-1',
+  status: 'Processing',
+  fileName: null,
+  downloadUrl: null,
+  error: null,
+}
+const completed: GridExportStatus = {
+  ...processing,
+  status: 'Completed',
+  fileName: 'forecasts.csv',
+  downloadUrl: '/api/datatable/exports/req-1/download',
+}
+
+function setup(initialQuery?: Partial<GridQueryState>) {
+  const adapter = {
+    createExport: vi.fn().mockResolvedValue({
+      requestId: 'req-1',
+      message: 'Export started',
+      downloadUrl: null,
+      fileName: null,
+    }),
+    getExportStatus: vi.fn().mockResolvedValue(completed),
+  }
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, retryDelay: 10 }, mutations: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <DataGrid
+        tableKey="WeatherForecasts"
+        definition={definition}
+        data={data}
+        adapter={adapter as unknown as DataTableRestAdapter}
+        initialQuery={initialQuery}
+        persistence={false}
+      >
+        <DataGridToolbar showViews={false} />
+      </DataGrid>
+    </QueryClientProvider>,
+  )
+  return { adapter, user: userEvent.setup() }
+}
+
+describe('grid export semantics and polling', () => {
+  it('disables grouped-page export and sends an explicitly ungrouped all-filtered request', async () => {
+    const filterGroup = {
+      operator: 'and' as const,
+      filters: [{ id: 'Summary', operator: 'contains', value: 'rain' }],
+      groups: [],
+    }
+    const { user, adapter } = setup({ groupBy: ['Summary'], search: 'warm', filterGroup })
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    const pageOption = screen.getByRole('menuitem', { name: 'Export current page (ungroup first)' })
+    expect(pageOption).toBeDisabled()
+    await user.click(pageOption)
+    expect(adapter.createExport).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Export all filtered rows (ungrouped)' }))
+    await waitFor(() => expect(adapter.createExport).toHaveBeenCalledOnce())
+    expect(adapter.createExport).toHaveBeenCalledWith(
+      'WeatherForecasts',
+      expect.objectContaining({ allFiltered: true, search: 'warm', filterGroup }),
+    )
+    expect(adapter.createExport.mock.calls[0][1]).not.toHaveProperty('groupBy')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export ready'))
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Group by' }), '')
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    const flatPage = screen.getByRole('menuitem', { name: 'Export current page' })
+    expect(flatPage).toBeEnabled()
+    await user.click(flatPage)
+    await waitFor(() => expect(adapter.createExport).toHaveBeenCalledTimes(2))
+    expect(adapter.createExport.mock.calls[1][1]).toMatchObject({ allFiltered: false, page: 1 })
+    expect(adapter.createExport.mock.calls[1][1]).not.toHaveProperty('groupBy')
+  })
+
+  it('recovers automatically from the first status failure before resuming polling', async () => {
+    const { user, adapter } = setup()
+    adapter.getExportStatus
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce(processing)
+      .mockResolvedValueOnce(completed)
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export current page' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export in progress'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download CSV' })).toBeVisible(), { timeout: 2500 })
+    expect(adapter.getExportStatus).toHaveBeenCalledTimes(3)
+    expect(adapter.createExport).toHaveBeenCalledOnce()
+  })
+
+  it('pauses after bounded retry failures despite stale processing data and lets the user retry the same job', async () => {
+    const { user, adapter } = setup()
+    adapter.getExportStatus
+      .mockResolvedValueOnce(processing)
+      .mockRejectedValue(new Error('Status unavailable'))
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export current page' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export in progress'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Unable to retrieve export status: Status unavailable'), { timeout: 2500 })
+    expect(adapter.getExportStatus).toHaveBeenCalledTimes(4)
+    expect(screen.queryByRole('button', { name: 'Download CSV' })).not.toBeInTheDocument()
+
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(adapter.getExportStatus).toHaveBeenCalledTimes(4)
+    adapter.getExportStatus.mockResolvedValue(completed)
+    await user.click(screen.getByRole('button', { name: 'Retry export status' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Export ready: forecasts.csv'))
+    expect(adapter.getExportStatus).toHaveBeenCalledTimes(5)
+    expect(adapter.getExportStatus).toHaveBeenLastCalledWith('req-1', expect.objectContaining({ signal: expect.anything() }))
+    expect(adapter.createExport).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Retry export status' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeVisible()
+  })
+})
