@@ -25,10 +25,11 @@ scope and acceptance criteria. Move a closed item to Resolved with the relevant 
 ### P2 — Architecture and scalability
 
 - [ ] **TD-008 — Enforce complete module boundaries** ([#60](https://github.com/sergteje/Arquitectura/issues/60)) — Extend assembly checks to module infrastructure and enforce namespace/type restrictions for Host and API consumers. Reconcile cross-module contract documentation with reference rules.
-- [ ] **TD-009 — Align diagnostic coverage and HTTP error semantics** ([#61](https://github.com/sergteje/Arquitectura/issues/61)) — Make diagnostic coverage for validation short-circuits intentional and consistent. Distinguish unexpected persistence failures from caller errors while documenting any compatibility changes. Preserve the existing ResulTus architecture.
 - [ ] **TD-010 — Benchmark and bound grouped DataGrid queries** ([#62](https://github.com/sergteje/Arquitectura/issues/62)) — Add deterministic sort tie-breakers; test high-cardinality grouping and large offsets. Evaluate lazy child-group queries, query plans/indexes and export snapshot consistency with representative datasets.
 
 ## Resolved
+
+- **TD-009 — Align diagnostic coverage and HTTP error semantics** ([#61](https://github.com/sergteje/Arquitectura/issues/61)) — [PR #65](https://github.com/sergteje/Arquitectura/pull/65) aligns generated contract validation with outer diagnostic behavior, classifies unknown persistence errors as unexpected HTTP 500 failures, and documents compatibility. PR build and [master build](https://github.com/sergteje/Arquitectura/actions/runs/51774112848) passed.
 
 - **Legacy password hashes are upgraded lazily** — a legacy unsalted SHA-256 hash cannot be rehashed
   without the plain-text password, so the login flow upgrades it on the next successful login
