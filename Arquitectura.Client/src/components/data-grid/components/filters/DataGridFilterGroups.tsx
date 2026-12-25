@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { GridColumnDefinition, GridFilterGroup } from '../../types/grid'
+import type { GridColumnDefinition, GridFilterEntry, GridFilterGroup } from '../../types/grid'
 import { DataGridFilterFields, filterSelectClass } from './DataGridFilterFields'
 import {
-  filterGroupSize, maxFilterDepth, maxFilterGroups, maxFilterRules, newFilterRule, prepareFilterGroup,
+  formatFilterValue, filterGroupSize, maxFilterDepth, maxFilterGroups, maxFilterRules, newFilterRule, prepareFilterGroup,
 } from './filterValues'
 
 const emptyGroup = (): GridFilterGroup => ({ operator: 'and', filters: [], groups: [] })
@@ -103,6 +104,54 @@ function FilterGroupEditor({
   )
 }
 
+type RuleAddress = { path: number[]; index: number }
+
+function updateRule(group: GridFilterGroup, address: RuleAddress, replacement: GridFilterEntry | null): GridFilterGroup | null {
+  const [child, ...rest] = address.path
+  const next = child === undefined
+    ? { ...group, filters: replacement
+        ? group.filters.map((rule, index) => index === address.index ? replacement : rule)
+        : group.filters.filter((_, index) => index !== address.index) }
+    : { ...group, groups: group.groups.flatMap((entry, index) => {
+        if (index !== child) return [entry]
+        const updated = updateRule(entry, { path: rest, index: address.index }, replacement)
+        return updated ? [updated] : []
+      }) }
+  return next.filters.length || next.groups.length ? next : null
+}
+
+function GroupChips({ group, columns, path = [], onEdit, onRemove }: {
+  group: GridFilterGroup
+  columns: GridColumnDefinition[]
+  path?: number[]
+  onEdit?: (address: RuleAddress, rule: GridFilterEntry) => void
+  onRemove: (address: RuleAddress) => void
+}) {
+  const connector = group.operator.toUpperCase()
+  return <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-primary/25 bg-primary/5 p-1 text-xs">
+    <span className="font-semibold">(</span>
+    {group.filters.map((rule, index) => {
+      const column = columns.find((entry) => entry.key === rule.id)
+      const description = `${column?.title ?? rule.id}: ${rule.operator} ${formatFilterValue(column, rule.operator, rule.value)}`.trim()
+      const address = { path, index }
+      const location = [...path.map((entry) => entry + 1), index + 1].join('.')
+      return <span key={index} className="inline-flex items-center gap-1">
+        {index > 0 && <span className="font-medium text-muted-foreground">{connector}</span>}
+        {onEdit ? <button type="button" className="rounded-full bg-background px-2 py-1 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`Edit group rule ${location}: ${description}`}
+          onClick={() => onEdit(address, rule)}>{description}</button> : <span>{description}</span>}
+        <button type="button" className="rounded-full p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`Remove group rule ${location}: ${description}`} onClick={() => onRemove(address)}><X className="size-3" aria-hidden="true" /></button>
+      </span>
+    })}
+    {group.groups.map((child, index) => <span key={index} className="inline-flex flex-wrap items-center gap-1">
+      {(index > 0 || group.filters.length > 0) && <span className="font-medium text-muted-foreground">{connector}</span>}
+      <GroupChips group={child} columns={columns} path={[...path, index]} onEdit={onEdit} onRemove={onRemove} />
+    </span>)}
+    <span className="font-semibold">)</span>
+  </span>
+}
+
 interface FilterGroupsProps {
   columns: GridColumnDefinition[]
   group: GridFilterGroup | null
@@ -116,24 +165,45 @@ export function DataGridFilterGroups({
   columns, group, flatCount, onChange, showActive, showEditor,
 }: FilterGroupsProps) {
   const [draft, setDraft] = useState<GridFilterGroup | null>(null)
+  const [editing, setEditing] = useState<{ address: RuleAddress; rule: GridFilterEntry; original: GridFilterGroup } | null>(null)
+  const candidate = editing && group === editing.original
+    ? updateRule(group, editing.address, editing.rule) : null
+  const preparedRule = candidate ? prepareFilterGroup(candidate, columns) : null
 
   if (!draft || !showEditor) {
     return (
       <>
         {showActive && group && (
-          <span className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs">
-            {group.operator.toUpperCase()} filter group · {filterGroupSize(group).rules} rules
-          </span>
+          <>
+            <span className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs">
+              {group.operator.toUpperCase()} filter group · {filterGroupSize(group).rules} rules
+            </span>
+            <GroupChips group={group} columns={columns}
+              onEdit={showEditor ? (address, rule) => setEditing({ address, rule, original: group }) : undefined}
+              onRemove={(address) => { setEditing(null); onChange(updateRule(group, address, null)) }} />
+          </>
         )}
         {showEditor && (group || (columns.length > 0 && flatCount < maxFilterRules)) && (
-          <Button type="button" size="sm" variant="outline" onClick={() => setDraft(group ?? emptyGroup())}>
+          <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(null); setDraft(group ?? emptyGroup()) }}>
             {group ? 'Edit filter group' : 'Add filter group'}
           </Button>
         )}
         {showActive && group && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setEditing(null); onChange(null) }}>
             Remove filter group
           </Button>
+        )}
+        {showEditor && editing && group === editing.original && (
+          <form className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (preparedRule) { onChange(preparedRule); setEditing(null) }
+            }}>
+            <DataGridFilterFields columns={columns} rule={editing.rule}
+              onChange={(rule) => setEditing({ ...editing, rule })} />
+            <Button type="submit" size="sm" disabled={!preparedRule}>Apply rule</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+          </form>
         )}
       </>
     )

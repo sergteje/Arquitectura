@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import type { GridQueryRequest } from '../../types/grid'
 import { useDataGridContext } from '../../core/DataGridContext'
 
-export interface DataGridBulkSelection {
-  rowIds: string[]
-  count: number
-}
+export type DataGridBulkSelection =
+  | { scope: 'rows'; rowIds: string[]; count: number }
+  | { scope: 'allMatching'; rowIds: []; count: number; query: GridQueryRequest }
 
 export interface DataGridBulkActionsProps {
   children?: ReactNode | ((selection: DataGridBulkSelection) => ReactNode)
@@ -18,10 +18,11 @@ export function DataGridBulkActions({ children, className }: DataGridBulkActions
     return null
   }
 
-  const selection: DataGridBulkSelection = {
-    rowIds: grid.selectedRowIds,
-    count: grid.selectedRowCount,
-  }
+  if (grid.isFetching || grid.query.search.trim() !== (grid.queryRequest.search ?? '')) return null
+  const selection: DataGridBulkSelection = grid.allMatchingSelected
+    ? { scope: 'allMatching', rowIds: [], count: grid.selectedRowCount,
+        query: structuredClone({ ...grid.queryRequest, page: 1 }) }
+    : { scope: 'rows', rowIds: grid.selectedRowIds, count: grid.selectedRowCount }
   const content = typeof children === 'function' ? children(selection) : children
 
   return (

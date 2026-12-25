@@ -250,6 +250,40 @@ describe('DataGrid components', () => {
     expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
   })
 
+  it('navigates cells with keyboard, selects ranges and activates the configured row', async () => {
+    const user = userEvent.setup()
+    const activate = vi.fn()
+    const { container } = renderWithClient(<DataGrid definition={definition} data={data} onRowActivate={activate} />)
+    const cells = container.querySelectorAll('td[data-column-key="Id"]')
+    await user.click(cells[0])
+    expect(cells[0]).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(container.querySelector('td[data-column-key="Summary"]')).toHaveFocus()
+    await user.keyboard('{ArrowLeft} {Shift>}{ArrowDown}{/Shift}')
+    expect(cells[1]).toHaveFocus()
+    expect(screen.getByText('2 selected')).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByText('2 selected')).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(activate).toHaveBeenCalledWith(data.items[1])
+  })
+
+  it('distinguishes all matching from explicit IDs and clears selection when criteria change', async () => {
+    const user = userEvent.setup()
+    renderWithClient(<DataGrid definition={definition} data={data} tableKey="WeatherForecasts" showViews={false}
+      showExport={false} bulkActions={(selection) => <span data-testid="selection-scope">{JSON.stringify(selection)}</span>} />)
+    await user.click(screen.getByLabelText('Select row 1'))
+    expect(JSON.parse(screen.getByTestId('selection-scope').textContent!)).toEqual({ scope: 'rows', rowIds: ['1'], count: 1 })
+    await user.click(screen.getByRole('button', { name: 'Select all 41 matching' }))
+    const selection = JSON.parse(screen.getByTestId('selection-scope').textContent!)
+    expect(selection).toMatchObject({ scope: 'allMatching', rowIds: [], count: 41, query: { page: 1 } })
+    expect(screen.getByLabelText('Select row 2')).toBeChecked()
+    expect(screen.getByLabelText('Select row 2')).toBeDisabled()
+    await user.type(screen.getByLabelText('Search'), 'warm')
+    expect(screen.queryByTestId('selection-scope')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Select row 2')).not.toBeChecked()
+  })
+
   it('updates search, column visibility and density from the toolbar', async () => {
     const user = userEvent.setup()
     renderWithClient(

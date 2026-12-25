@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { DataGridBulkSelection } from '../components/selection'
 import { DataGridLayout } from '../components/layout/DataGridLayout'
 import type { GridRow } from '../types/grid'
 import { DataGridProvider } from './DataGridProvider'
@@ -8,6 +9,7 @@ export interface DataGridProps<TData extends GridRow = GridRow>
   extends UseDataGridOptions<TData> {
   children?: ReactNode
   className?: string
+  onRowActivate?: (row: TData) => void
   rowActions?: (row: TData) => ReactNode
   actionsLabel?: string
   showToolbar?: boolean
@@ -15,7 +17,7 @@ export interface DataGridProps<TData extends GridRow = GridRow>
   showPagination?: boolean
   showViews?: boolean
   showExport?: boolean
-  bulkActions?: ReactNode | ((selection: { rowIds: string[]; count: number }) => ReactNode)
+  bulkActions?: ReactNode | ((selection: DataGridBulkSelection) => ReactNode)
   footer?: ReactNode
   emptyTitle?: string
   emptyDescription?: string
@@ -26,6 +28,7 @@ export interface DataGridProps<TData extends GridRow = GridRow>
 export function DataGrid<TData extends GridRow = GridRow>({
   children,
   className,
+  onRowActivate,
   rowActions,
   actionsLabel,
   showToolbar,
@@ -48,6 +51,7 @@ export function DataGrid<TData extends GridRow = GridRow>({
       <div className={className} data-data-grid={grid.definition?.tableKey ?? undefined}>
         {children ?? (
           <DataGridLayout
+            onRowActivate={onRowActivate as ((row: Record<string, unknown>) => void) | undefined}
             rowActions={rowActions as ((row: Record<string, unknown>) => ReactNode) | undefined}
             actionsLabel={actionsLabel}
             showToolbar={showToolbar}
