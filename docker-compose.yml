@@ -76,6 +76,7 @@ services:
       - arquitectura-network
 
   # One-shot development provisioning. The DACPAC is built from the same checkout using SSDT.
+  # SqlPackage 170.6.60 targets .NET 10; this SDK is independent of the application's SDK.
   database-init:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     restart: "no"
