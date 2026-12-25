@@ -1,7 +1,7 @@
 # Module Boundaries
 
 These rules are enforced by the compiler (project references) and by
-`Arquitectura.Tests/Architecture/ModuleBoundaryTests.cs`. A change that violates them must be
+the architecture tests in `Arquitectura.Tests/Architecture`. A change that violates them must be
 rejected.
 
 ## Allowed dependencies
@@ -9,8 +9,8 @@ rejected.
 ```
 Arquitectura.Host
   → Modules.*.Contracts.*            (DTOs, commands, queries)
-  → Modules.*.Api                    (only the MapXEndpoints extension)
-  → Modules.*.Infrastructure         (only the AddXModule DI extension)
+  → Modules.*.Api                     (only the XEndpoints composition type)
+  → Modules.*.Infrastructure          (only XModuleExtensions and the Weather scheduler contract)
   → BuildingBlocks.*
   → Arquitectura.ServiceDefaults
 
@@ -23,7 +23,7 @@ Modules.X.Infrastructure
   → BuildingBlocks.Infrastructure
 
 Modules.X.Api
-  → Modules.X
+  → Modules.X.Contracts.*            (only contract types of its own module)
   → BuildingBlocks.Abstractions
   → BuildingBlocks.AspNetCore
 
@@ -42,8 +42,8 @@ BuildingBlocks.Abstractions
 - A module **must not** reference another `Modules.Y` assembly (directly or transitively through
   another module). This includes its `Api` project.
 - A module's `Api` project may reference only its own module, `BuildingBlocks.Abstractions` and
-  `BuildingBlocks.AspNetCore`; it must not reference another module's `Api`, `Contracts` internals,
-  `Domain`, `Features` or `Persistence`.
+  `BuildingBlocks.AspNetCore`; its use of its own module is limited to types under
+  `Modules.X.Contracts.*`. It must not reference any other module or a module's internal types.
 - A module **must not** reference `Arquitectura.Host`, `Arquitectura.Api`, or any legacy
   `Arquitectura.*` project.
 - `BuildingBlocks.*` **must not** reference a module or a legacy project.
@@ -83,23 +83,29 @@ app.MapWeatherEndpoints();
 app.MapDataTableEndpoints();
 ```
 
-A module's `AddXModule` and `MapXEndpoints` are the infrastructure/transport composition entry points. The existing Weather job registration extension is also a composition entry point; this does not permit access to repositories or handlers.
+Only the exact composition types `Modules.X.Api.XEndpoints` and
+`Modules.X.Infrastructure.DependencyInjection.XModuleExtensions`, including the Weather job registration,
+are exposed to Host in addition to the module contracts. The existing
+`Modules.Weather.Infrastructure.Jobs.IJobScheduler` interface is a specific composition contract for scheduling
+recurring jobs; neither its implementation nor other job types are exposed.
 
 ## Enforcement
 
-The architecture test verifies, at the assembly level:
-
-- `Modules.Auth` references no `Modules.Weather` / `Modules.DataTable`;
-- `Modules.Weather` references no `Modules.Auth` / `Modules.DataTable`;
-- `Modules.DataTable` references no `Modules.Auth` / `Modules.Weather`;
-- the same three checks for `Modules.*.Api`;
-- `BuildingBlocks.Abstractions`, `BuildingBlocks.AspNetCore` and `BuildingBlocks.Infrastructure`
-  reference no module and no legacy project.
+`ProjectReferenceBoundaryTests` automatically discovers every module and BuildingBlocks project, plus
+Host, and validates the project dependency matrix above. `ModuleBoundaryTests` loads each discovered
+assembly by name (missing assemblies fail the test) and verifies the actual compiled references with the
+same rules, including all module infrastructure projects and previously unknown modules. It uses
+NetArchTest to check actual type dependencies from Host and API against the types in every module assembly.
+The checks reject use of concrete handlers, services, repositories and other implementation details even
+where the required project reference to contracts/composition is legal.
 
 `ValidationPackageBoundaryTests` additionally fails if any project, central package file or source
 file reintroduces FluentValidation (`FluentValidation`, `FluentValidation.DependencyInjectionExtensions`
 or `ResulTus.Validation.FluentValidation`), or if an output assembly carries `FluentValidation*.dll`.
 
-`ProjectReferenceBoundaryTests` automatically discovers all module and BuildingBlocks projects and validates the exact project dependency matrix above, including infrastructure projects and previously unknown module names. New layer types must be explicitly permitted rather than silently bypassing the rules. Negative cases exercise the same policy used for actual projects.
-
-The assembly checks complement the project matrix. Host-level type usage, including the existing Weather job composition entry point, still requires a source/semantic boundary check beyond project references.
+The ResulTus Mediator generator intentionally creates concrete handler references in its exact generated
+`ResulTus.Mediator.Generated.GeneratedMediator` type and nested wrappers (and a generated DI extension
+in the Microsoft namespace). The generated dispatcher is exempt from the Host type rule. Handwritten
+Host code, including the global `Program` and its compiler-generated closures/state machines, is checked.
+Negative compiled fixtures exercise Host-to-infrastructure/handler, API-to-own-internals and cross-module
+references, and positive fixtures exercise contract and composition dependencies.

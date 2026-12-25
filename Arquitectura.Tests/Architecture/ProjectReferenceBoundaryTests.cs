@@ -6,15 +6,9 @@ namespace Arquitectura.Tests.Architecture;
 public sealed class ProjectReferenceBoundaryTests
 {
     [Fact]
-    public void ModuleAndBuildingBlockProjectsRespectDependencyBoundaries()
+    public void ProductionProjectsRespectDependencyBoundaries()
     {
-        DirectoryInfo? root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Arquitectura.slnx")))
-            root = root.Parent;
-        Assert.NotNull(root);
-
-        foreach (var folder in new[] { "Modules", "BuildingBlocks" })
-        foreach (var project in Directory.EnumerateFiles(Path.Combine(root!.FullName, folder), "*.csproj", SearchOption.AllDirectories))
+        foreach (var project in GetProjectFiles())
         {
             var name = Path.GetFileNameWithoutExtension(project);
             Assert.True(IsKnownProject(name), $"Unknown architectural layer: {name}");
@@ -28,17 +22,32 @@ public sealed class ProjectReferenceBoundaryTests
         }
     }
 
+    internal static string[] GetProjectFiles()
+    {
+        DirectoryInfo? root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Arquitectura.slnx")))
+            root = root.Parent;
+        Assert.NotNull(root);
+
+        return new[] { "Modules", "BuildingBlocks" }
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root!.FullName, folder), "*.csproj", SearchOption.AllDirectories))
+            .Append(Path.Combine(root!.FullName, "Arquitectura.Host", "Arquitectura.Host.csproj"))
+            .ToArray();
+    }
+
     private static bool IsKnownProject(string name)
     {
-        if (name is "BuildingBlocks.Abstractions" or "BuildingBlocks.Infrastructure" or "BuildingBlocks.AspNetCore")
+        if (name is "Arquitectura.Host" or "BuildingBlocks.Abstractions" or "BuildingBlocks.Infrastructure" or "BuildingBlocks.AspNetCore")
             return true;
         var parts = name.Split('.');
         return parts[0] == "Modules" && (parts.Length == 2
             || (parts.Length == 3 && parts[2] is "Infrastructure" or "Api"));
     }
 
-    private static bool IsAllowedReference(string source, string target)
+    internal static bool IsAllowedReference(string source, string target)
     {
+        if (source == "Arquitectura.Host")
+            return target != source && (IsKnownProject(target) || target == "Arquitectura.ServiceDefaults");
         if (source == "BuildingBlocks.Abstractions")
             return false;
         if (source is "BuildingBlocks.Infrastructure" or "BuildingBlocks.AspNetCore")
@@ -72,6 +81,10 @@ public sealed class ProjectReferenceBoundaryTests
     [InlineData("BuildingBlocks.Infrastructure", "Modules.Future", false)]
     [InlineData("BuildingBlocks.Abstractions", "BuildingBlocks.AspNetCore", false)]
     [InlineData("Modules.Future.Unknown", "BuildingBlocks.Abstractions", false)]
+    [InlineData("Arquitectura.Host", "Modules.Future.Api", true)]
+    [InlineData("Arquitectura.Host", "Modules.Future.Infrastructure", true)]
+    [InlineData("Arquitectura.Host", "Arquitectura.ServiceDefaults", true)]
+    [InlineData("Arquitectura.Host", "Arquitectura.Legacy", false)]
     public void ReferencePolicyRejectsForbiddenDependencies(string source, string target, bool allowed)
     {
         Assert.Equal(allowed, IsAllowedReference(source, target));

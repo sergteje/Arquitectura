@@ -13,7 +13,9 @@
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Mono.Cecil" />
     <PackageReference Include="Moq" />
+    <PackageReference Include="NetArchTest.Rules" />
     <PackageReference Include="ResulTus.AspNetCore" />
     <PackageReference Include="ResulTus.Testing" />
     <PackageReference Include="ResulTus.Validation" />
