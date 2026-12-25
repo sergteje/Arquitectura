@@ -5,13 +5,16 @@ using Xunit;
 
 namespace Arquitectura.Tests.Architecture;
 
-/// <summary>Checks every discovered project and the module types consumed by Host and API.</summary>
+/// <summary>Checks runtime assembly dependencies and the module types consumed by Host and API.</summary>
 public sealed class ModuleBoundaryTests
 {
     private const string Host = "Arquitectura.Host";
 
     private static Assembly[] ProductionAssemblies() =>
         ProjectReferenceBoundaryTests.GetProjectFiles()
+            // AppHost is an independent orchestration executable, not linked to the test assembly.
+            // Its project reference declarations are checked by ProjectReferenceBoundaryTests.
+            .Where(project => Path.GetFileNameWithoutExtension(project) != "Arquitectura.AppHost")
             .Select(project => Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(project))))
             .ToArray();
 
