@@ -245,6 +245,7 @@ public class SqlErrorClassificationTests
         var error = SqlErrorClassification.Classify(50000, CommonErrors.DatabaseError);
 
         error.Code.Should().Be("DATABASE_ERROR");
+        error.Type.Should().Be(ErrorType.Unexpected);
         error.Message.Should().Be("The database operation failed.");
     }
 
@@ -294,7 +295,7 @@ public class SqlErrorClassificationTests
     [InlineData(208, StatusCodes.Status500InternalServerError)]
     [InlineData(4060, StatusCodes.Status500InternalServerError)]
     [InlineData(2627, StatusCodes.Status409Conflict)]
-    [InlineData(50000, StatusCodes.Status400BadRequest)]
+    [InlineData(50000, StatusCodes.Status500InternalServerError)]
     public void ClassifiedFailure_ShouldProjectToTheExpectedHttpStatus(int number, int expectedStatus)
     {
         var error = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
