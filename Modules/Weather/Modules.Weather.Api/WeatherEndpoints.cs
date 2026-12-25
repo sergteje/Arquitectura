@@ -21,7 +21,7 @@ public static class WeatherEndpoints
         var group = app.MapGroup("/api/weatherforecast")
             .WithTags("Weather Forecast")
             .RequireAuthorization()
-            .RequireRateLimiting("fixed");
+            .RequireRateLimiting("read");
 
         group.MapGet("/", async (
                 [FromQuery] int? page,
@@ -58,6 +58,7 @@ public static class WeatherEndpoints
                     forecast => Results.Created($"/api/weatherforecast/{forecast.Id}", forecast),
                     error => error.ToProblemHttpResult());
             })
+            .RequireRateLimiting("write")
             .Produces<WeatherForecastDto>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status429TooManyRequests);
@@ -68,6 +69,7 @@ public static class WeatherEndpoints
                 ISender sender,
                 CancellationToken cancellationToken) =>
                 (await sender.Send(new UpdateWeatherForecastCommand(id, request), cancellationToken)).ToHttpResult())
+            .RequireRateLimiting("write")
             .Produces<WeatherForecastDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -75,6 +77,7 @@ public static class WeatherEndpoints
 
         group.MapDelete("/{id:int}", async (int id, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new DeleteWeatherForecastCommand(id), cancellationToken)).ToNoContentHttpResult())
+            .RequireRateLimiting("write")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status429TooManyRequests);
