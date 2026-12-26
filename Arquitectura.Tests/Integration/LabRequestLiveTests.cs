@@ -86,6 +86,38 @@ public sealed class LabRequestLiveTests
                 new{orgB,idA},cancellationToken:token));
             (await crossFk.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(547);
 
+            // Exact optional pricing, old text-only clients and imports stay compatible.
+            var priced=await Save(a,orgA,new SaveLabRequestBody("Priced request",null,["First","Second"],
+                Pricing:new SaveLabRequestPricing("EUR",[new("1250","799"),new("500","1")])),token);
+            var pricedId=long.Parse(priced.RequestId,CultureInfo.InvariantCulture);
+            priced.Pricing.Should().NotBeNull();
+            priced.Pricing!.TotalMinor.Should().Be("1000");
+            priced.Pricing.Lines.Select(x=>x.LineTotalMinor).Should().Equal("999","1");
+            (await Read(a,orgA,pricedId,token)).Should().BeEquivalentTo(priced);
+            var sqlTotals=await db.QueryAsync<long>(new CommandDefinition(
+                "SELECT LineTotalMinor FROM dbo.LabRequestLines WHERE OrganizationId=@orgA AND RequestId=@pricedId ORDER BY LineNumber",
+                new{orgA,pricedId},cancellationToken:token));
+            sqlTotals.Should().Equal(999L,1L);
+            await Status(a.PutAsJsonAsync(Route(orgA,pricedId),new SaveLabRequestBody("Old client",null,["Legacy"],priced.Version),token),
+                HttpStatusCode.Conflict,token,"LAB_REQUEST_CONFLICT");
+            await Status(a.PutAsJsonAsync(Route(orgA,pricedId),new SaveLabRequestBody("Overflow",null,["Big"],priced.Version,
+                Pricing:new SaveLabRequestPricing("EUR",[new("9223372036854775807","9223372036854775807")])),token),
+                HttpStatusCode.BadRequest,token,"SCALED_NUMBER_OVERFLOW");
+            var invalidPrice=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
+                    Subject="Invalid price",Notes=(string?)null,LinesJson="""["Wrong"]""",
+                    PricingJson="""{"currency":"EUR","totalMinor":"1","lines":[{"quantityMilli":"1000","unitPriceMinor":"100","lineTotalMinor":"1"}]}"""},
+                commandType:CommandType.StoredProcedure,cancellationToken:token));
+            invalidPrice.Status.Should().Be(4);
+            (await Read(a,orgA,pricedId,token)).Should().BeEquivalentTo(priced);
+            await db.ExecuteAsync(new CommandDefinition(
+                "DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@orgA AND RoleId=@roleA AND PermissionCode='requests.notes.read'",
+                new{orgA,roleA},cancellationToken:token));
+            (await Read(a,orgA,pricedId,token)).Pricing.Should().BeNull();
+            await db.ExecuteAsync(new CommandDefinition(
+                "INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.notes.read')",
+                new{orgA,roleA},cancellationToken:token));
+
             // HTTP's request body cannot override path scope or signed actor.
             using (var spoof=await a.PutAsJsonAsync(Route(orgA,idA),new
             {

@@ -9,6 +9,8 @@ import { t,useUiLocale,type UiTextKey } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
 import { canReadCustomFields,canWriteRequests,labRequestsApi,validateCustomValue,type CustomFieldSchema,type CustomValue,type LabRequest } from '@/services/labRequestsApi'
 import type { OrganizationFailure } from '@/services/organizationsApi'
+import { RequestLinesEditor,type DraftLine,toPricingInput } from './RequestLinesEditor'
+import { currencyScale,formatScaled } from './linePricing'
 import { CustomValueFields,type CustomDraft } from './CustomValueFields'
 import { LabRequestWorkflowActions,type WorkflowActionState } from './LabRequestWorkflowActions'
 import { LabRequestWorkflowHistory } from './LabRequestWorkflowHistory'
@@ -72,25 +74,27 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
   const locale=useUiLocale();const scope=useOrganizationScope();const client=useQueryClient();const prefix=useId()
   const {record,schema}=loaded
   const writable=canWriteRequests(scope.permissions)&&(!record||record.state==='draft')
-  const initial={subject:record?.subject??'',notes:record?.notes??'',lines:record?.lines.map(line=>line.text)??[''],values:Object.fromEntries(record?.customFields?.values.map(value=>[value.fieldId,value.value])??[]) as CustomDraft}
+  const initial={subject:record?.subject??'',notes:record?.notes??'',lines:record?.lines.map((line,index)=>({text:line.text,quantity:record.pricing?formatScaled(record.pricing.lines[index].quantityMilli,3):'1',price:record.pricing?formatScaled(record.pricing.lines[index].unitPriceMinor,currencyScale(record.pricing.currency)!):'0'}))??[{text:'',quantity:'1',price:'0'}],currency:record?.pricing?.currency??'',values:Object.fromEntries(record?.customFields?.values.map(value=>[value.fieldId,value.value])??[]) as CustomDraft}
   const [subject,setSubject]=useState(initial.subject);const [notes,setNotes]=useState(initial.notes)
-  const [lines,setLines]=useState(initial.lines);const [values,setValues]=useState(initial.values)
+  const [lines,setLines]=useState<DraftLine[]>(initial.lines);const [currency,setCurrency]=useState(initial.currency);const [values,setValues]=useState(initial.values)
   const [saving,setSaving]=useState(false);const [validate,setValidate]=useState(false);const [failure,setFailure]=useState<EditorError|null>(null);const [uncertain,setUncertain]=useState(false)
   const operation=useRef<AbortController|null>(null)
   const [workflowState,setWorkflowState]=useState<WorkflowActionState>({pending:false,blocked:false})
-  const dirty=writable&&(subject!==initial.subject||notes!==initial.notes||JSON.stringify(lines)!==JSON.stringify(initial.lines)||JSON.stringify(values)!==JSON.stringify(initial.values))
+  const dirty=writable&&(subject!==initial.subject||notes!==initial.notes||currency!==initial.currency||JSON.stringify(lines)!==JSON.stringify(initial.lines)||JSON.stringify(values)!==JSON.stringify(initial.values))
   useEffect(()=>{onStatusChange({dirty,saving:saving||workflowState.pending})},[dirty,saving,workflowState.pending,onStatusChange])
   useEffect(()=>()=>{operation.current?.abort()},[])
   const validSubject=subject.trim().length>0&&subject.length<=200
-  const validLines=lines.length>=1&&lines.length<=50&&lines.every(line=>line.trim().length>0&&line.length<=200)
+  const validLines=lines.length>=1&&lines.length<=50&&lines.every(line=>line.text.trim().length>0&&line.text.length<=200)
+  const pricing=currency?toPricingInput(currency,lines):null
+  const validPricing=!currency||pricing!==null
   const validFields=schema?.fields.every(field=>validateCustomValue(field,values[field.fieldId]??null))??true
-  const valid=validSubject&&notes.length<=1000&&validLines&&validFields
+  const valid=validSubject&&notes.length<=1000&&validLines&&validFields&&validPricing
   async function save(){
     if(!writable||operation.current||uncertain||workflowState.blocked||!scope.isCurrent())return
     setValidate(true);if(!valid)return
     const controller=new AbortController();operation.current=controller;setSaving(true);setFailure(null)
     try{
-      const result=await labRequestsApi.save(scope,id,{subject,notes:notes||null,lines,...(record?{version:record.version}:{}),...(schema?{customFields:{schemaVersion:schema.schemaVersion,values:schema.fields.map(field=>({fieldId:field.fieldId,value:typeof values[field.fieldId]==='string'&&!(values[field.fieldId] as string).trim()?null:values[field.fieldId]??null}))}}:{})},controller.signal)
+      const result=await labRequestsApi.save(scope,id,{subject,notes:notes||null,lines:lines.map(line=>line.text),...(pricing?{pricing}:{}),...(record?{version:record.version}:{}),...(schema?{customFields:{schemaVersion:schema.schemaVersion,values:schema.fields.map(field=>({fieldId:field.fieldId,value:typeof values[field.fieldId]==='string'&&!(values[field.fieldId] as string).trim()?null:values[field.fieldId]??null}))}}:{})},controller.signal)
       if(!scope.isCurrent()||controller.signal.aborted)return
       if(!result.ok){
         // An invalid/failed transport receipt can conceal an already committed write.
@@ -111,11 +115,8 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
     <fieldset disabled={!writable||saving||uncertain||workflowState.blocked} className="space-y-3">
       <div className="space-y-1"><label htmlFor={prefix+'-subject'} className="font-medium text-sm">{t('labRequests.subject')}</label><Input id={prefix+'-subject'} value={subject} maxLength={200} aria-invalid={validate&&!validSubject} onChange={event=>setSubject(event.target.value)} />{validate&&!validSubject&&<p role="alert" className="text-sm text-destructive">{t('labRequests.subjectInvalid')}</p>}</div>
       {scope.permissions.includes('requests.notes.read')&&<div className="space-y-1"><label htmlFor={prefix+'-notes'} className="font-medium text-sm">{t('labRequests.notes')}</label><textarea id={prefix+'-notes'} className="resize-y min-h-20 w-full rounded border bg-background p-2 text-sm" value={notes} maxLength={1000} onChange={event=>setNotes(event.target.value)}/></div>}
-      <fieldset className="space-y-2 border rounded p-3"><legend className="font-medium px-1">{t('labRequests.lines')}</legend>
-        {lines.map((line,index)=><div key={index} className="space-y-1"><label htmlFor={`${prefix}-line-${index}`} className="text-sm">{t('labRequests.line',{number:index+1})}</label><div className="flex gap-2"><Input id={`${prefix}-line-${index}`} value={line} maxLength={200} aria-invalid={validate&&!line.trim()} onChange={event=>setLines(previous=>previous.map((item,i)=>i===index?event.target.value:item))}/>{writable&&<Button type="button" variant="outline" disabled={lines.length<=1} onClick={()=>setLines(previous=>previous.filter((_,i)=>i!==index))}>{t('labRequests.removeLine',{number:index+1})}</Button>}</div></div>)}
-        {validate&&!validLines&&<p role="alert" className="text-sm text-destructive">{t('labRequests.linesInvalid')}</p>}
-        {writable&&<Button type="button" variant="outline" disabled={lines.length>=50} onClick={()=>setLines(previous=>[...previous,''])}>{t('labRequests.addLine')}</Button>}
-      </fieldset>
+      <RequestLinesEditor prefix={prefix} lines={lines} currency={currency} pricingLocked={!!record?.pricing} writable={writable}
+        showErrors={validate} onLines={setLines} onCurrency={setCurrency}/>
       {schema&&<CustomValueFields schema={schema} values={values} disabled={!writable||saving||uncertain||workflowState.blocked} showErrors={validate} onChange={(fieldId,value:CustomValue)=>setValues(previous=>({...previous,[fieldId]:value}))}/>}
     </fieldset>
     {failure&&<p role="alert" className="text-sm text-destructive">{problemMessage(failure.problem,t(failure.key))}</p>}

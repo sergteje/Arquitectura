@@ -455,6 +455,7 @@
     <Build Include="dbo\Stored Procedures\sp_LabRequest_SaveCustomValues.sql" />
     <Build Include="dbo\Functions\fn_LabRequest_CustomValuesJson.sql" />
     <Build Include="dbo\Functions\fn_LabRequest_RequiredCustomValuesComplete.sql" />
+    <Build Include="dbo\Functions\fn_LabRequest_PricingComplete.sql" />
     <Build Include="dbo\Tables\LabRequestImportPreviews.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_StorePreview.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_Commit.sql" />

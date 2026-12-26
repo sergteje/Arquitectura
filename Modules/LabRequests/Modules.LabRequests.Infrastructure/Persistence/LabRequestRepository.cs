@@ -49,12 +49,19 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
     {
         if (!LabCustomFieldRules.IsValuesBody(body.CustomFields))
             return Result<LabRequestDto>.Failure(LabCustomFieldErrors.Invalid());
+        var pricing = LabRequestPricingRules.Calculate(body.Pricing, body.Lines?.Count ?? 0);
+        if (!pricing.TryGetValue(out var calculated, out var pricingError))
+            return Result<LabRequestDto>.Failure(pricingError);
         var correlation = LabRequestCorrelation.Generate();
         var result = await ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Save", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = requestId, ExpectedVersion = expectedVersion, body.Subject, body.Notes,
             LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation,
+            PricingJson = calculated is null ? null : JsonSerializer.Serialize(calculated, JsonOptions),
             ExpectedCustomSchemaVersion = body.CustomFields is { } custom ? Convert.FromHexString(custom.SchemaVersion!) : null,
-            CustomValuesJson = body.CustomFields is { } values ? JsonSerializer.Serialize(values.Values, JsonOptions) : null }, value => ValidDetail(value, organizationId, requestId), token);
+            CustomValuesJson = body.CustomFields is { } values ? JsonSerializer.Serialize(values.Values, JsonOptions) : null }, value => ValidDetail(value, organizationId, requestId)
+                && (calculated is null ? value.Pricing is null : value.Pricing is { } pricingDto
+                    && calculated.Currency == pricingDto.Currency && calculated.TotalMinor == pricingDto.TotalMinor
+                    && calculated.Lines.SequenceEqual(pricingDto.Lines)), token);
         return result.Tap(_ => LabRequestCorrelation.SetEffective(correlation));
     }
 
@@ -78,7 +85,8 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
     private static bool ValidDetail(LabRequestDto value, long organizationId, long? requestId) =>
         ValidId(value.OrganizationId, organizationId) && ValidId(value.RequestId, requestId)
         && LabRequestRules.IsVersion(value.Version) && value.Lines is { Count: >= 1 and <= LabRequestRules.MaximumLines }
-        && LabCustomFieldRules.IsValuesProjection(value.CustomFields);
+        && LabCustomFieldRules.IsValuesProjection(value.CustomFields)
+        && LabRequestPricingRules.IsProjection(value.Pricing, value.Lines.Count);
 
     private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, Func<T, bool> validateResponse, CancellationToken cancellationToken)
     {
