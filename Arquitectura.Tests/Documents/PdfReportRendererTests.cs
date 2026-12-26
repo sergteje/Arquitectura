@@ -13,6 +13,33 @@ public sealed class PdfReportRendererTests
     static PdfReportRendererTests() => QuestPDF.Settings.License = LicenseType.Community;
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData(PdfReportLocale.EsEs, "Informe de solicitud")]
+    [InlineData(PdfReportLocale.EnUs, "Request report")]
+    public void Render_NeutralLineCountReportSupportsBothExplicitLocales(PdfReportLocale locale, string title)
+    {
+        using var output = new MemoryStream();
+        var rows = Enumerable.Range(1, 50).Select(index => new PdfReportRow($"Registro {index} " + new string('x', 175), 1)).ToArray();
+        var report = new PdfReport(title, "123 / A1", new DateOnly(2026, 12, 26), rows,
+            "Solicitud ficticia", locale, PdfReportMeasure.LineCount);
+        Assert.True(PdfReportRenderer.Render(report, output, Token).IsSuccess);
+        var pdf = VerifyPdf(output);
+        Assert.Contains($"/Title ({title})", pdf);
+        Assert.True(PageCount(pdf) > 1);
+    }
+
+    [Fact]
+    public void Render_InvalidLocaleSubjectOrMeasure_ReturnsTypedFailure()
+    {
+        using var output = new MemoryStream();
+        AssertFailure(PdfReportRenderer.Render(Report() with { Locale = (PdfReportLocale)99 }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Measure = (PdfReportMeasure)99 }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Subject = new string('x', 201) }, output, Token), "PDF_REPORT_LIMIT_EXCEEDED");
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow("Line", 2)) with { Measure = PdfReportMeasure.LineCount },
+            output, Token), "PDF_REPORT_VALUE_INVALID");
+        Assert.Equal(0, output.Length);
+    }
+
     [Fact]
     public void Render_EmptyReport_WritesOnePageAndLeavesStreamOpen()
     {

@@ -3,6 +3,8 @@ CREATE TABLE dbo.PrivateDocuments (
     StorageScope UNIQUEIDENTIFIER NOT NULL,
     OrganizationId BIGINT NOT NULL,
     OwnerUserId INT NOT NULL,
+    SourceRequestId BIGINT NULL,
+    SourceVersion BINARY(8) NULL,
     FileName NVARCHAR(120) NOT NULL,
     ContentType VARCHAR(100) NOT NULL,
     State TINYINT NOT NULL,
@@ -13,6 +15,10 @@ CREATE TABLE dbo.PrivateDocuments (
     CleanupAttemptAt DATETIMEOFFSET(7) NULL,
     CONSTRAINT FK_PrivateDocuments_Membership FOREIGN KEY (OrganizationId, OwnerUserId)
         REFERENCES dbo.OrganizationMemberships(OrganizationId, UserId),
+    CONSTRAINT FK_PrivateDocuments_SourceRequest FOREIGN KEY (OrganizationId, SourceRequestId)
+        REFERENCES dbo.LabRequests(OrganizationId, RequestId),
+    CONSTRAINT CK_PrivateDocuments_Source CHECK ((SourceRequestId IS NULL AND SourceVersion IS NULL)
+        OR (SourceRequestId IS NOT NULL AND SourceVersion IS NOT NULL)),
     CONSTRAINT CK_PrivateDocuments_State CHECK (State IN (0,1,2)),
     CONSTRAINT CK_PrivateDocuments_Metadata CHECK (
         (State IN (0,2) AND SizeBytes IS NULL AND Sha256 IS NULL)
