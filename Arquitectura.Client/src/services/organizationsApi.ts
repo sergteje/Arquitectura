@@ -35,6 +35,7 @@ export function parsePositiveBigintText(value: unknown): string | null {
     || (value.length === 19 && value > '9223372036854775807')) return null
   return value
 }
+
 export function parseOrganizationId(value: unknown): OrganizationId | null {
   return parsePositiveBigintText(value) as OrganizationId | null
 }

@@ -178,7 +178,10 @@ ephemeral, masked, and present only at issuance/acceptance.
 
 All invitation operations use the existing organization lock and serializable SQL transaction.
 Issuance requires active issuer membership and manage members, all role IDs scoped to the
-organization and all role permissions contained in the issuer's effective grants. The exact
+organization and all role permissions contained in the issuer's effective grants. The current
+role catalogue has twelve explicit codes, including independent own-request and notes-read grants
+from LAB-07; the C# and SQL role-list limits allow the entire current catalogue without widening
+any actor grant. Administration displays localized labels and preserves exact codes. The exact
 role permission snapshot is saved. On acceptance, SQL checks the same organization lock,
 expiry using fresh database time after the lock and all blocking authority reads, matching
 token hash, active signed target, pending state,
@@ -195,7 +198,10 @@ organization returns 409 `ORGANIZATION_MEMBER_ALREADY_EXISTS` at issuance. Missi
 wrong actor, consumed, revoked or invalidated invitation acceptance returns the same
 404 `ORGANIZATION_INVITATION_NOT_FOUND`, never an indication of global account status.
 A final expiry recheck before commit rolls back membership, consumption and audit together if
-a database wait crossed the deadline. The listed invitation state is consumed/revoked/expired/pending;
+a database wait crossed the deadline. Revocation likewise requires fresh pending state and expiry
+after blocking authority reads, and rolls back if the deadline passes during the write.
+All nested role/permission collections serialize explicit empty arrays, never null or omitted; malformed
+persistence payloads fail closed. The listed invitation state is consumed/revoked/expired/pending;
 pending still requires live authorization and an unchanged role permission snapshot before admission.
 
 In Development/CI, register a fresh fictitious recipient, copy their self-disclosed ID, sign in

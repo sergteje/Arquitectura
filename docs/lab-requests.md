@@ -2,7 +2,7 @@
 
 This development/CI laboratory provides a neutral aggregate, not ERP functionality: a subject,
 optional notes and 1–50 ordered text lines. No sales, logistics, financial or inventory fields.
-New requests are draft; transitions and approval are separate future issues. No delete endpoint.
+New requests are draft. LAB-08 adds submission; approval remains a separate future issue. No delete endpoint.
 
 Use the bearer routes under `/api/organizations/{organizationId}/lab-requests`. GET lists the
 caller-authorized organization's summaries, optionally `?page=1&pageSize=20`; GET with a request ID
@@ -33,3 +33,25 @@ For required possibly absent properties, use `.NotNull().Must(predicate)` in Con
 a predicate alone can be skipped for null. A generated concrete mediator dispatch
 regression test covers absent body, subject, lines and version, and confirms that
 validation/authorization/optimistic-concurrency failures travel as Results, not exceptions.
+
+
+## LAB-08: explicit idempotent submission
+
+`POST /api/organizations/{organizationId}/lab-requests/{requestId}/submit` moves only draft to
+submitted. Send the exact prior version in JSON and an opaque `Idempotency-Key` header of 1–128
+ASCII letters/digits or `._:-` characters. Reusing the same key with the same request ID and original
+version returns the exact committed response, even if the request is now submitted. Case of the
+hexadecimal version is immaterial; key case is significant. Reuse with a different payload yields
+`LAB_REQUEST_IDEMPOTENCY_CONFLICT` (409); a stale version or non-draft request with a new key yields
+`LAB_REQUEST_CONFLICT` (409). No failed mutation reserves a key. No automatic retry of writes.
+
+The command invokes a single SQL stored procedure inside the existing IUnitOfWork transaction.
+SQL locks and reauthorizes the active organization, current actor, membership and both request
+permissions **before receipt lookup or replay**, so a revoked actor cannot retrieve a prior
+receipt. The scoped primary key identifies actor, organization, operation and key; SHA-256 over
+fixed-width request ID and version distinguishes request data. The transition and JSON result are
+saved together; the application commits only after validating the returned infrastructure response.
+A SQL/commit interruption can be resolved by the caller explicitly retrying with the same key and
+payload. A successful response is not reconstructed from mutable current data. No nested commits,
+approval, ERP logic, generalized idempotency framework or production rollout. Receipts remain with
+the disposable lab request; retention/deletion policy belongs to future work.

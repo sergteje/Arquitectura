@@ -1,6 +1,8 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "labRequests.title": "Laboratory requests",
+  "labRequests.description": "Fictitious requests in the verified organization scope.",
   "organization.title": "Organization context",
   "organization.description": "Select an organization to verify your membership and permissions. Permissions are checked on the server.",
   "organization.select": "Organization",
@@ -17,6 +19,18 @@ export const en = {
   "organization.verified": "Organization context verified",
   "organization.identifier": "Identifier: {id}",
   "organization.permissions": "Effective permissions",
+  "permissions.rolesManage": "Manage roles",
+  "permissions.membersManage": "Manage members",
+  "permissions.requestsRead": "Read all organization requests",
+  "permissions.requestsReadOwn": "Read only own requests",
+  "permissions.requestsNotesRead": "Read notes of permitted requests",
+  "permissions.requestsWrite": "Create and edit requests (requires broad read and notes)",
+  "permissions.requestsApprove": "Approve requests",
+  "permissions.documentsRead": "Read permitted documents",
+  "permissions.documentsWrite": "Create permitted documents",
+  "permissions.documentsDelete": "Delete permitted documents",
+  "permissions.jobsRead": "Read permitted jobs",
+  "permissions.jobsManage": "Manage permitted jobs",
   "organization.noPermissions": "You have no permissions assigned in this organization.",
   "organization.invitationAccept": "Accept invitation",
   "organization.invitationOwnId": "Your user ID to share with the administrator: {id}",

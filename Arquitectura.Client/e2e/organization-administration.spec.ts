@@ -64,7 +64,9 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await expect(page.getByText('Identificador: ' + south)).toBeVisible()
     await expect.poll(() => page.getByLabel('Token de invitación emitido', { exact: true }).count()).toBe(0)
     await page.getByRole('button', { name: 'Administrar empresa' }).click()
-    await expect(page.getByRole('region', { name: 'Roles de empresa' }).getByText(readerName, { exact: true })).toHaveCount(0)
+    const southRoles = page.getByRole('region', { name: 'Roles de empresa' })
+    await expect(southRoles).toBeVisible()
+    await expect(southRoles.getByText(readerName, { exact: true })).toHaveCount(0)
 
     recipientPage = await context.newPage()
     await login(recipientPage, recipient)
@@ -100,7 +102,8 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await members.getByRole('button', { name: 'Editar miembro ' + recipient.id }).click()
     await members.getByLabel('Pertenencia activa').uncheck()
     await members.getByRole('button', { name: 'Guardar pertenencia' }).click()
-    await expect(members.getByText('Inactivo', { exact: true })).toBeVisible()
+    const recipientRow = members.getByRole('listitem').filter({ has: page.getByText('Usuario ' + recipient.id, { exact: true }) })
+    await expect(recipientRow.getByText('Inactivo', { exact: true })).toBeVisible()
 
     await recipientPage.getByRole('button', { name: 'Actualizar empresas y permisos' }).click()
     await expect(recipientSelect).toHaveValue('')

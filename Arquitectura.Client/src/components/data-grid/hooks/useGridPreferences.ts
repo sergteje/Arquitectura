@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { gridQueryKeys } from '../adapters/query/gridQueryKeys'
+import { gridQueryKeys, scopeGridKey, scopeGridFilters } from '../adapters/query/gridQueryKeys'
 import type {
   GridPreferences,
   GridPreferencesEnvelope,
@@ -16,7 +16,7 @@ export function useGridPreferences(tableKey: string, options?: GridHookOptions) 
   const adapter = useGridAdapter(options)
 
   return useQuery<GridPreferencesEnvelope>({
-    queryKey: gridQueryKeys.preferences(tableKey),
+    queryKey: scopeGridKey(adapter.organizationScope, gridQueryKeys.preferences(tableKey)),
     queryFn: ({ signal }) => adapter.getPreferences(tableKey, { signal }),
     enabled: (options?.enabled ?? true) && tableKey.trim() !== '',
     ...gridQueryOptions(options),
@@ -35,7 +35,9 @@ export function useSaveGridPreferences(tableKey: string, options?: GridHookOptio
         preferences: variables.preferences,
       }),
     onSuccess: (data) => {
-      queryClient.setQueryData(gridQueryKeys.preferences(tableKey), data)
+      if (adapter.organizationScope && !adapter.organizationScope.isCurrent()) return
+      queryClient.setQueryData(scopeGridKey(adapter.organizationScope, gridQueryKeys.preferences(tableKey)), data)
+      if (adapter.organizationScope) void queryClient.invalidateQueries(scopeGridFilters(adapter.organizationScope, gridQueryKeys.preferences(tableKey)))
     },
   })
 }
@@ -47,7 +49,8 @@ export function useResetGridPreferences(tableKey: string, options?: GridHookOpti
   return useMutation<void, Error, void>({
     mutationFn: () => adapter.resetPreferences(tableKey),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: gridQueryKeys.preferences(tableKey) })
+      if (adapter.organizationScope && !adapter.organizationScope.isCurrent()) return
+      void queryClient.invalidateQueries(scopeGridFilters(adapter.organizationScope, gridQueryKeys.preferences(tableKey)))
     },
   })
 }

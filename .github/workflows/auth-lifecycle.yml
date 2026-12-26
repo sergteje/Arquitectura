@@ -81,6 +81,13 @@ jobs:
               THROW 51000, 'New session verifier was removed.', 1;
           GO
           SQL
+      - name: Seed DataTable metadata for scoped grid lifecycle
+        env:
+          CI_SQL_PASSWORD: CiOnly!Password42
+        run: |
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
+            < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
       - name: Validate session lifecycle
         run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-test-results" --report-xunit-xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

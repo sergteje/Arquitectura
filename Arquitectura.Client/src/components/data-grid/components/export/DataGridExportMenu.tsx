@@ -41,6 +41,7 @@ export function DataGridExportMenu({
     rowIds: grid.selectedRowIds,
     allMatching: grid.allMatchingSelected,
     identityKey: grid.selectedExportKey,
+    identityKind: grid.selectedExportIdentity,
     remote: grid.isRemoteData,
     ready: !grid.isFetching && !grid.error && grid.query.search.trim() === (grid.queryRequest.search ?? ''),
   })
@@ -79,6 +80,7 @@ export function DataGridExportMenu({
     void adapter
       .downloadExport(requestId)
       .then((blob) => {
+        if (adapter.organizationScope && !adapter.organizationScope.isCurrent()) return
         const url = URL.createObjectURL(blob)
         const anchor = document.createElement('a')
         anchor.href = url

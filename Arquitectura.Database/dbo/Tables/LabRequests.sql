@@ -14,5 +14,5 @@ CREATE TABLE [dbo].[LabRequests] (
     CONSTRAINT [FK_LabRequests_CreatedBy] FOREIGN KEY ([CreatedByUserId]) REFERENCES [dbo].[Users] ([Id]),
     CONSTRAINT [FK_LabRequests_UpdatedBy] FOREIGN KEY ([UpdatedByUserId]) REFERENCES [dbo].[Users] ([Id]),
     CONSTRAINT [CK_LabRequests_Subject] CHECK (LEN(LTRIM(RTRIM([Subject]))) > 0),
-    CONSTRAINT [CK_LabRequests_State] CHECK ([State] = 'draft')
+    CONSTRAINT [CK_LabRequests_State] CHECK ([State] IN ('draft','submitted'))
 );

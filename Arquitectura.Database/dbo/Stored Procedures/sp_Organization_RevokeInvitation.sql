@@ -9,9 +9,6 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Status INT=0, @Payload NVARCHAR(MAX)=NULL, @Active BIT, @NowUtc DATETIME2;
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
-        -- Observe expiry after acquiring the shared RBAC organization lock.
-        SET @NowUtc=SYSUTCDATETIME();
-
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS(
             SELECT 1 FROM dbo.OrganizationMemberships m JOIN dbo.Users u ON u.Id=m.UserId
             WHERE m.OrganizationId=@OrganizationId AND m.UserId=@ActorUserId AND m.IsActive=1 AND u.IsActive=1)
@@ -23,13 +20,19 @@ BEGIN
             IF NOT EXISTS(SELECT 1 FROM @ActorPermissions WHERE Code='organizations.members.manage') SET @Status=2;
         END;
 
-        IF @Status=0 AND NOT EXISTS(SELECT 1 FROM dbo.OrganizationInvitations
+        DECLARE @ExpiresAtUtc DATETIME2;
+        IF @Status=0
+        BEGIN
+            SELECT @ExpiresAtUtc=ExpiresAtUtc FROM dbo.OrganizationInvitations
             WHERE OrganizationId=@OrganizationId AND InvitationId=@InvitationId
-                AND ConsumedAtUtc IS NULL AND RevokedAtUtc IS NULL AND ExpiresAtUtc>@NowUtc)
-            SET @Status=7;
+                AND ConsumedAtUtc IS NULL AND RevokedAtUtc IS NULL;
+            IF @ExpiresAtUtc IS NULL OR @ExpiresAtUtc<=SYSUTCDATETIME() SET @Status=7;
+        END;
         IF @Status=0 AND EXISTS(SELECT PermissionCode FROM dbo.OrganizationInvitationPermissions
             WHERE OrganizationId=@OrganizationId AND InvitationId=@InvitationId EXCEPT SELECT Code FROM @ActorPermissions)
             SET @Status=2;
+        SET @NowUtc=SYSUTCDATETIME();
+        IF @Status=0 AND @ExpiresAtUtc<=@NowUtc SET @Status=7;
         IF @Status=0
         BEGIN
             UPDATE dbo.OrganizationInvitations SET RevokedAtUtc=@NowUtc
@@ -39,6 +42,11 @@ BEGIN
             SET @Payload=N'true';
         END;
 
+        IF @Status=0 AND @ExpiresAtUtc<=SYSUTCDATETIME()
+        BEGIN
+            SET @Status=7;
+            SET @Payload=NULL;
+        END;
         IF @Status=0 COMMIT TRANSACTION;
         ELSE ROLLBACK TRANSACTION;
         SELECT @Status AS Status, @Payload AS Payload;

@@ -185,50 +185,9 @@ public sealed class OrganizationInvitationLiveTests
             // expiry, hold that lock through the SQL clock deadline, then verify all effects roll back.
             var expiresWhileBlocked = await Issue(a, first, dId, [reader.ToString()], token);
             var blockedInvitationId = long.Parse(expiresWhileBlocked.InvitationId, System.Globalization.CultureInfo.InvariantCulture);
-            await db.ExecuteAsync(new CommandDefinition("""
-                UPDATE dbo.OrganizationInvitations
-                SET CreatedAtUtc=DATEADD(HOUR,-24,SYSUTCDATETIME()),
-                    ExpiresAtUtc=DATEADD(SECOND,8,SYSUTCDATETIME())
-                WHERE OrganizationId=@org AND InvitationId=@id
-                """, new { org = first, id = blockedInvitationId }, cancellationToken: token));
-            await using (var transaction = (SqlTransaction)await db.BeginTransactionAsync(token))
-            {
-                await db.QuerySingleAsync<int>(new CommandDefinition(
-                    "SELECT Id FROM dbo.Users WITH (XLOCK,ROWLOCK,HOLDLOCK) WHERE Id=@id",
-                    new { id = dId }, transaction, cancellationToken: token));
-                var pending = d.PostAsJsonAsync(AcceptPath(first), new AcceptOrganizationInvitationRequest(expiresWhileBlocked.Token), token);
-                await using var observation = new SqlConnection(cs);
-                await observation.OpenAsync(token);
-                var blockedBeforeExpiry = false;
-                for (var attempt = 0; attempt < 100; attempt++)
-                {
-                    blockedBeforeExpiry = await observation.QuerySingleAsync<bool>(new CommandDefinition("""
-                        SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.OrganizationInvitations
-                            WHERE OrganizationId=@org AND InvitationId=@id AND ExpiresAtUtc>SYSUTCDATETIME()) AND EXISTS (
-                            SELECT 1 FROM sys.dm_exec_requests r
-                            CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
-                            WHERE r.blocking_session_id=@blocker
-                              AND t.objectid=OBJECT_ID('dbo.sp_Organization_AcceptInvitation')) THEN 1 ELSE 0 END AS BIT)
-                        """, new { org=first, id=blockedInvitationId, blocker = db.ServerProcessId }, cancellationToken: token));
-                    if (blockedBeforeExpiry) break;
-                    await Task.Delay(TimeSpan.FromMilliseconds(50), token);
-                }
-                var expiredAtRelease = false;
-                for (var attempt = 0; attempt < 250; attempt++)
-                {
-                    expiredAtRelease = await observation.QuerySingleAsync<bool>(new CommandDefinition("""
-                        SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.OrganizationInvitations
-                            WHERE OrganizationId=@org AND InvitationId=@id AND ExpiresAtUtc<=SYSUTCDATETIME())
-                            THEN 1 ELSE 0 END AS BIT)
-                        """, new { org=first, id=blockedInvitationId }, cancellationToken: token));
-                    if (expiredAtRelease) break;
-                    await Task.Delay(TimeSpan.FromMilliseconds(50), token);
-                }
-                await transaction.CommitAsync(token);
-                await Status(pending, HttpStatusCode.NotFound, "ORGANIZATION_INVITATION_NOT_FOUND");
-                blockedBeforeExpiry.Should().BeTrue("the acceptance must have reached its target-account lock before expiry");
-                expiredAtRelease.Should().BeTrue("the account lock must remain held through the database deadline");
-            }
+            await AssertExpiresWhileAccountLocked(db, cs, first, blockedInvitationId, dId,
+                "dbo.sp_Organization_AcceptInvitation",
+                () => d.PostAsJsonAsync(AcceptPath(first), new AcceptOrganizationInvitationRequest(expiresWhileBlocked.Token), token), token);
             (await db.QuerySingleAsync<int>(new CommandDefinition("""
                 SELECT COUNT(*) FROM dbo.OrganizationInvitations
                 WHERE OrganizationId=@org AND InvitationId=@id AND ConsumedAtUtc IS NULL
@@ -240,6 +199,22 @@ public sealed class OrganizationInvitationLiveTests
                 SELECT COUNT(*) FROM dbo.OrganizationRbacAudit
                 WHERE OrganizationId=@org AND ActionCode='invitation.accept' AND TargetId=@id
                 """, new { org = first, id = blockedInvitationId }, cancellationToken: token))).Should().Be(0);
+
+            // Revocation also applies only to pending invitations. A blocked issuer-account
+            // read must not change the state or write an audit once the deadline has passed.
+            var revokeExpiresWhileBlocked = await Issue(a, first, dId, [reader.ToString()], token);
+            var revokeBlockedId = long.Parse(revokeExpiresWhileBlocked.InvitationId, System.Globalization.CultureInfo.InvariantCulture);
+            await AssertExpiresWhileAccountLocked(db, cs, first, revokeBlockedId, aId,
+                "dbo.sp_Organization_RevokeInvitation",
+                () => a.DeleteAsync($"{Path(first)}/{revokeExpiresWhileBlocked.InvitationId}", token), token);
+            (await db.QuerySingleAsync<int>(new CommandDefinition("""
+                SELECT COUNT(*) FROM dbo.OrganizationInvitations
+                WHERE OrganizationId=@org AND InvitationId=@id AND RevokedAtUtc IS NULL AND ConsumedAtUtc IS NULL
+                """, new { org=first, id=revokeBlockedId }, cancellationToken: token))).Should().Be(1);
+            (await db.QuerySingleAsync<int>(new CommandDefinition("""
+                SELECT COUNT(*) FROM dbo.OrganizationRbacAudit
+                WHERE OrganizationId=@org AND ActionCode='invitation.revoke' AND TargetId=@id
+                """, new { org=first, id=revokeBlockedId }, cancellationToken: token))).Should().Be(0);
 
             // A role edited after issuance must never silently expand that invitation,
             // even when the issuer still holds the newly added permission.
@@ -292,6 +267,34 @@ public sealed class OrganizationInvitationLiveTests
             invitations.Single(x => x.InvitationId == admission.InvitationId).State.Should().Be("consumed");
             invitations.Single(x => x.InvitationId == revoked.InvitationId).State.Should().Be("revoked");
             invitations.Single(x => x.InvitationId == expired.InvitationId).State.Should().Be("expired");
+            invitations.Single(x => x.InvitationId == nonexistent.InvitationId).Roles.Should().NotBeNull().And.BeEmpty();
+
+            // Empty arrays are a stable API contract, not missing or null JSON.
+            var emptyRole = await SeedRole(db, first, "Empty permission role", [], token);
+            var allRoles = (await recovery.GetFromJsonAsync<List<OrganizationRoleDto>>($"/api/organizations/{first}/roles", token))!;
+            allRoles.Single(x => x.RoleId == emptyRole.ToString()).Permissions.Should().NotBeNull().And.BeEmpty();
+            await Status(recovery.PutAsJsonAsync($"/api/organizations/{first}/members/{cId}",
+                new SetOrganizationMemberRequest(false, []), token), HttpStatusCode.NoContent);
+            var allMembers = (await recovery.GetFromJsonAsync<List<OrganizationMemberDto>>($"/api/organizations/{first}/members", token))!;
+            var inactiveMembership = allMembers.Single(x => x.UserId == cId);
+            inactiveMembership.IsActive.Should().BeFalse();
+            inactiveMembership.Roles.Should().NotBeNull().And.BeEmpty();
+            // The orthogonal #155 read-own and Notes grants extend the original ten-code
+            // catalog. A fully authorized fixture administrator can explicitly assign all twelve.
+            string[] allCodes = [ManageRoles, ManageMembers, ReadRequests, ReadOwnRequests, ReadRequestNotes,
+                WriteRequests, ApproveRequests, ReadDocuments, WriteDocuments, DeleteDocuments, ReadJobs, ManageJobs];
+            var fixtureFullRole = await SeedRole(db, first, "Trusted full catalog fixture", allCodes, token);
+            await db.ExecuteAsync(new CommandDefinition("""
+                INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId) VALUES(@org,@user,@role)
+                """, new { org=first, user=recoveryId, role=fixtureFullRole }, cancellationToken: token));
+            using (var complete = await recovery.PostAsJsonAsync($"/api/organizations/{first}/roles",
+                new SetOrganizationRoleRequest("Complete catalog", allCodes.Select(code => (string?)code).ToList()), token))
+            {
+                complete.StatusCode.Should().Be(HttpStatusCode.Created);
+                var created = (await complete.Content.ReadFromJsonAsync<OrganizationRoleRefDto>(token))!;
+                var refreshed = (await recovery.GetFromJsonAsync<List<OrganizationRoleDto>>($"/api/organizations/{first}/roles", token))!;
+                refreshed.Single(x => x.RoleId == created.RoleId).Permissions.Select(x => x.Code).Should().BeEquivalentTo(allCodes);
+            }
             (await db.QuerySingleAsync<int>(new CommandDefinition(
                 "SELECT COUNT(*) FROM dbo.OrganizationRbacAudit WHERE OrganizationId=@org AND ActionCode='invitation.accept'",
                 new { org = first }, cancellationToken: token))).Should().Be(1);
@@ -315,6 +318,55 @@ public sealed class OrganizationInvitationLiveTests
                     DELETE dbo.Organizations WHERE Id=@org;
                     """, new { org }, cancellationToken: token));
             }
+        }
+    }
+
+    private static async Task AssertExpiresWhileAccountLocked(SqlConnection db, string cs, long org,
+        long invitationId, int lockedUserId, string procedure, Func<Task<HttpResponseMessage>> send, CancellationToken token)
+    {
+        await db.ExecuteAsync(new CommandDefinition("""
+            UPDATE dbo.OrganizationInvitations
+            SET CreatedAtUtc=DATEADD(HOUR,-24,SYSUTCDATETIME()),
+                ExpiresAtUtc=DATEADD(SECOND,8,SYSUTCDATETIME())
+            WHERE OrganizationId=@org AND InvitationId=@id
+            """, new { org, id = invitationId }, cancellationToken: token));
+        await using (var transaction = (SqlTransaction)await db.BeginTransactionAsync(token))
+        {
+            await db.QuerySingleAsync<int>(new CommandDefinition(
+                "SELECT Id FROM dbo.Users WITH (XLOCK,ROWLOCK,HOLDLOCK) WHERE Id=@id",
+                new { id = lockedUserId }, transaction, cancellationToken: token));
+            var pending = send();
+            await using var observation = new SqlConnection(cs);
+            await observation.OpenAsync(token);
+            var blockedBeforeExpiry = false;
+            for (var attempt = 0; attempt < 100; attempt++)
+            {
+                blockedBeforeExpiry = await observation.QuerySingleAsync<bool>(new CommandDefinition("""
+                    SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.OrganizationInvitations
+                        WHERE OrganizationId=@org AND InvitationId=@id AND ExpiresAtUtc>SYSUTCDATETIME()) AND EXISTS (
+                        SELECT 1 FROM sys.dm_exec_requests r
+                        CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
+                        WHERE r.blocking_session_id=@blocker
+                          AND t.objectid=OBJECT_ID(@procedure)) THEN 1 ELSE 0 END AS BIT)
+                    """, new { org, id=invitationId, blocker = db.ServerProcessId, procedure }, cancellationToken: token));
+                if (blockedBeforeExpiry) break;
+                await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+            }
+            var expiredAtRelease = false;
+            for (var attempt = 0; attempt < 250; attempt++)
+            {
+                expiredAtRelease = await observation.QuerySingleAsync<bool>(new CommandDefinition("""
+                    SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.OrganizationInvitations
+                        WHERE OrganizationId=@org AND InvitationId=@id AND ExpiresAtUtc<=SYSUTCDATETIME())
+                        THEN 1 ELSE 0 END AS BIT)
+                    """, new { org, id=invitationId }, cancellationToken: token));
+                if (expiredAtRelease) break;
+                await Task.Delay(TimeSpan.FromMilliseconds(50), token);
+            }
+            await transaction.CommitAsync(token);
+            await Status(pending, HttpStatusCode.NotFound, "ORGANIZATION_INVITATION_NOT_FOUND");
+            blockedBeforeExpiry.Should().BeTrue("the actual procedure must have reached its account lock before expiry");
+            expiredAtRelease.Should().BeTrue("the account lock must remain held through the database deadline");
         }
     }
 

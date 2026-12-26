@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionQueryProvider } from '@/components/SessionQueryProvider'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
 import { organizationAdministrationApi, parseUserIdText } from '@/services/organizationAdministrationApi'
-import { parseOrganizationId } from '@/services/organizationsApi'
+import { organizationsApi, parseOrganizationId } from '@/services/organizationsApi'
 import { setUiLocale } from '@/lib/uiText'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -14,7 +14,7 @@ const role = '9223372036854775807'
 const marker = 'a'.repeat(64) // synthetic test-only marker, never a live invitation
 const expiry = '2027-01-01T10:00:00Z'
 const memberships = [{ organizationId: north, name: 'North' }, { organizationId: south, name: 'South' }]
-const permissions = ['organizations.members.manage', 'organizations.roles.manage', 'requests.read', 'future.read']
+const permissions = ['organizations.members.manage', 'organizations.roles.manage', 'requests.read', 'requests.read.own', 'requests.notes.read', 'future.read']
 function login(id = 1) {
   useAuthStore.getState().login({ user: { id, email: 'fixture@example.invalid', firstName: 'Fixture', lastName: 'User' },
     accessToken: 'access-' + id, refreshToken: 'refresh-' + id, expiresAt: new Date(Date.now() + 3600000).toISOString() })
@@ -81,6 +81,41 @@ describe('organization invitation and administration', () => {
     await select(north)
     expect(screen.queryByRole('button', { name: 'Administrar empresa' })).not.toBeInTheDocument()
     expect(fetch.mock.calls.some(([url]) => /\/(roles|members|invitations)$/.test(path(url)))).toBe(false)
+  })
+
+  it('decodes independent own and Notes grants directly, never inferring broad read', async () => {
+    const id = parseOrganizationId(north)!
+    const epoch = useAuthStore.getState().sessionEpoch
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ organizationId: north }))
+      .mockResolvedValueOnce(json([{ code: 'requests.read.own' }, { code: 'requests.notes.read' }, { code: 'future.read' }]))
+    const decoded = await organizationsApi.resolve(id, epoch, new AbortController().signal)
+    expect(decoded).toEqual({ ok: true, value: { organizationId: north, permissions: ['future.read', 'requests.notes.read', 'requests.read.own'] } })
+  })
+
+  it('explains broad, own and Notes independently and sends only selected raw codes', async () => {
+    let written:unknown
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const suffix = path(url)
+      if (suffix.endsWith('/roles') && init?.method === 'POST') { written = JSON.parse(String(init.body)); return json({ roleId: role }, 201) }
+      return adminResponse(suffix)
+    })
+    renderWorkspace()
+    await select(north)
+    fireEvent.click(screen.getByRole('button', { name: 'Administrar empresa' }))
+    const roles = await screen.findByRole('region', { name: 'Roles de empresa' })
+    expect(within(roles).getByRole('checkbox', { name: 'requests.read', exact: true })).toHaveAccessibleDescription('Consultar todas las solicitudes de la empresa')
+    const own = within(roles).getByRole('checkbox', { name: 'requests.read.own', exact: true })
+    const notes = within(roles).getByRole('checkbox', { name: 'requests.notes.read', exact: true })
+    expect(own).toHaveAccessibleDescription('Consultar solo las solicitudes propias')
+    expect(notes).toHaveAccessibleDescription('Consultar notas de las solicitudes permitidas')
+    fireEvent.change(within(roles).getByLabelText('Nombre del rol'), { target: { value: 'Own request notes' } })
+    fireEvent.click(own)
+    fireEvent.click(notes)
+    expect(within(roles).getByRole('checkbox', { name: 'requests.read', exact: true })).not.toBeChecked()
+    fireEvent.click(within(roles).getByRole('button', { name: 'Crear rol' }))
+    await waitFor(() => expect(written).toEqual({ name: 'Own request notes', permissionCodes: ['requests.read.own', 'requests.notes.read'] }))
+    act(() => setUiLocale('en-US'))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'requests.read.own', exact: true })).toHaveAccessibleDescription('Read only own requests'))
   })
 
   it('uses the actor effective permission codes dynamically and preserves typed business failures', async () => {
@@ -156,6 +191,26 @@ describe('organization invitation and administration', () => {
     expect(document.body.textContent?.includes(marker)).toBe(false)
     expect(Object.values(localStorage).some(value => String(value).includes(marker))).toBe(false)
     expect(Object.values(sessionStorage).some(value => String(value).includes(marker))).toBe(false)
+  })
+
+  it('accepts explicit empty role and permission arrays but rejects missing or null arrays', async () => {
+    const id = parseOrganizationId(north)!
+    const epoch = useAuthStore.getState().sessionEpoch
+    const signal = new AbortController().signal
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    fetch.mockResolvedValueOnce(json([{ userId: 2, isActive: false, roles: [] }]))
+    expect(await organizationAdministrationApi.members(id, epoch, signal)).toEqual({ ok: true, value: [{ userId: 2, isActive: false, roleIds: [] }] })
+    fetch.mockResolvedValueOnce(json([{ roleId: role, name: 'Empty', permissions: [] }]))
+    expect(await organizationAdministrationApi.roles(id, epoch, signal)).toEqual({ ok: true, value: [{ roleId: role, name: 'Empty', permissions: [] }] })
+    const invitation = { invitationId: role, targetUserId: 2, issuerUserId: 1, expiresAtUtc: expiry, state: 'pending' }
+    fetch.mockResolvedValueOnce(json([{ ...invitation, roles: [] }]))
+    expect(await organizationAdministrationApi.invitations(id, epoch, signal)).toEqual({ ok: true, value: [{ ...invitation, roleIds: [] }] })
+    fetch.mockResolvedValueOnce(json([{ userId: 2, isActive: false, roles: null }]))
+    expect((await organizationAdministrationApi.members(id, epoch, signal)).ok).toBe(false)
+    fetch.mockResolvedValueOnce(json([{ roleId: role, name: 'Empty' }]))
+    expect((await organizationAdministrationApi.roles(id, epoch, signal)).ok).toBe(false)
+    fetch.mockResolvedValueOnce(json([{ ...invitation, roles: null }]))
+    expect((await organizationAdministrationApi.invitations(id, epoch, signal)).ok).toBe(false)
   })
 
   it('rejects malformed BIGINT/token/user responses and returns expected failures as data', async () => {

@@ -14,7 +14,7 @@ BEGIN
         SELECT v.TableId
         FROM dbo.UserTableViews AS v
         INNER JOIN dbo.TableDefinitions AS t ON t.Id = v.TableId
-        WHERE v.Id = @Id AND v.UserId = @UserId AND t.IsActive = 1
+        WHERE v.OrganizationId IS NULL AND v.AccessMask=0 AND v.Id = @Id AND v.UserId = @UserId AND t.IsActive = 1
     );
 
     IF @TableId IS NULL
@@ -28,11 +28,11 @@ BEGIN
 
         UPDATE dbo.UserTableViews
         SET IsDefault = 0, UpdatedAt = GETUTCDATE()
-        WHERE UserId = @UserId AND TableId = @TableId AND IsDefault = 1 AND Id <> @Id;
+        WHERE OrganizationId IS NULL AND AccessMask=0 AND UserId = @UserId AND TableId = @TableId AND IsDefault = 1 AND Id <> @Id;
 
         UPDATE dbo.UserTableViews
         SET IsDefault = 1, UpdatedAt = GETUTCDATE()
-        WHERE Id = @Id AND UserId = @UserId;
+        WHERE OrganizationId IS NULL AND AccessMask=0 AND Id = @Id AND UserId = @UserId;
 
         COMMIT TRANSACTION;
         SELECT 'SAVED' AS Outcome;

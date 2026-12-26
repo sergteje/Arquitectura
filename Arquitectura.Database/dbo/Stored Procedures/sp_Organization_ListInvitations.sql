@@ -9,9 +9,6 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Status INT=0, @Payload NVARCHAR(MAX)=NULL, @Active BIT, @NowUtc DATETIME2;
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
-        -- Observe expiry after acquiring the shared RBAC organization lock.
-        SET @NowUtc=SYSUTCDATETIME();
-
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS(
             SELECT 1 FROM dbo.OrganizationMemberships m JOIN dbo.Users u ON u.Id=m.UserId
             WHERE m.OrganizationId=@OrganizationId AND m.UserId=@ActorUserId AND m.IsActive=1 AND u.IsActive=1)
@@ -24,6 +21,8 @@ BEGIN
         END;
 
         IF @Status=0
+        BEGIN
+            SET @NowUtc=SYSUTCDATETIME();
             SET @Payload=(
                 SELECT TOP(100) CONVERT(VARCHAR(20),i.InvitationId) AS invitationId,
                     i.TargetUserId AS targetUserId,i.IssuerUserId AS issuerUserId,
@@ -31,11 +30,12 @@ BEGIN
                     CASE WHEN i.ConsumedAtUtc IS NOT NULL THEN 'consumed'
                          WHEN i.RevokedAtUtc IS NOT NULL THEN 'revoked'
                          WHEN i.ExpiresAtUtc<=@NowUtc THEN 'expired' ELSE 'pending' END AS state,
-                    JSON_QUERY((SELECT CONVERT(VARCHAR(20),ir.RoleId) AS roleId FROM dbo.OrganizationInvitationRoles ir
+                    JSON_QUERY(COALESCE((SELECT CONVERT(VARCHAR(20),ir.RoleId) AS roleId FROM dbo.OrganizationInvitationRoles ir
                         WHERE ir.OrganizationId=i.OrganizationId AND ir.InvitationId=i.InvitationId
-                        ORDER BY ir.RoleId FOR JSON PATH)) AS roles
+                        ORDER BY ir.RoleId FOR JSON PATH),N'[]')) AS roles
                 FROM dbo.OrganizationInvitations i WHERE i.OrganizationId=@OrganizationId
                 ORDER BY i.InvitationId DESC FOR JSON PATH);
+        END;
         IF @Status=0 AND @Payload IS NULL SET @Payload=N'[]';
 
         IF @Status=0 COMMIT TRANSACTION;

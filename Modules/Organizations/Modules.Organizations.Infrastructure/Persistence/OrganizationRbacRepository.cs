@@ -15,7 +15,11 @@ public sealed class OrganizationRbacRepository(
     IDbConnectionFactory connectionFactory,
     ILogger<OrganizationRbacRepository> logger) : IOrganizationRbacRepository, IOrganizationInvitationRepository
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true
+    };
 
     public Task<Result<List<OrganizationPermissionDto>>> PermissionsAsync(long organizationId, int actorUserId, CancellationToken token) =>
         ReadAsync<List<OrganizationPermissionDto>>(organizationId, actorUserId, "permissions", token);
@@ -99,11 +103,25 @@ public sealed class OrganizationRbacRepository(
                 });
 
             var payload = JsonSerializer.Deserialize<T>(row.Payload ?? throw new InvalidOperationException("Missing RBAC response."), JsonOptions);
-            return Result<T>.Success(payload ?? throw new InvalidOperationException("Null organization RBAC response."));
+            if (payload is null || HasInvalidRows(payload))
+                throw new InvalidOperationException("Invalid organization RBAC response.");
+            return Result<T>.Success(payload);
         }, sensitive ? ClassifySensitiveFailure : ClassifyFailure, cancellationToken);
 
         return result.Match(value => value, error => Result<T>.Failure(error));
     }
+
+    // System.Text.Json checks required constructor members and nullable annotations above,
+    // but generic collection element nullability is not enforced by the runtime serializer.
+    // Malformed persistence payload is exceptional, never a successful list with phantom grants.
+    private static bool HasInvalidRows<T>(T payload) => payload switch
+    {
+        List<OrganizationPermissionDto> rows => rows.Any(row => row is null),
+        List<OrganizationRoleDto> rows => rows.Any(row => row?.Permissions is null || row.Permissions.Any(permission => permission is null)),
+        List<OrganizationMemberDto> rows => rows.Any(row => row?.Roles is null || row.Roles.Any(role => role is null)),
+        List<OrganizationInvitationDto> rows => rows.Any(row => row?.Roles is null || row.Roles.Any(role => role is null)),
+        _ => false
+    };
 
     private Error ClassifyFailure(Exception exception)
     {

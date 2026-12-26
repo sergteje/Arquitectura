@@ -31,7 +31,7 @@ import {
   type ToggleSortOptions,
 } from '../engine'
 import { useDebouncedValue } from '../utils'
-import { resolveSelectedExportKey } from '../engine/selectionEngine'
+import { resolveSelectedExportKey, resolveSelectedExportIdentity, type SelectedExportIdentity } from '../engine/selectionEngine'
 import {
   arePreferencesEqual,
   preferencesFromState,
@@ -90,6 +90,7 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   selectedRowCount: number
   isRemoteData: boolean
   selectedExportKey: string | null
+  selectedExportIdentity: SelectedExportIdentity | null
   allMatchingSelected: boolean
   selectAllMatching: () => void
   setPage: (page: number) => void
@@ -188,7 +189,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     enabled: shouldLoadPreferences,
   })
 
-  const rawDefinition = definition ?? definitionQuery.data ?? persistence.cachedDefinition ?? null
+  // A scoped grid must obtain its current server-authorized definition; never use a disk-only schema.
+  const rawDefinition = definition ?? definitionQuery.data ?? (adapter.organizationScope ? null : persistence.cachedDefinition) ?? null
   const resolvedDefinition = useMemo(() => localizeGridDefinition(rawDefinition, locale), [rawDefinition, locale])
   const definitionKey = resolvedDefinition
     ? `${resolvedDefinition.tableKey}:${resolvedDefinition.definitionVersion}`
@@ -352,7 +354,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   )
 
   const selectedExportKey = resolveSelectedExportKey(resolvedDefinition, rowIdKey, shouldLoadData)
-  const getRowId = useMemo(() => createRowIdGetter(rowIdKey, selectedExportKey !== null), [rowIdKey, selectedExportKey])
+  const selectedExportIdentity = resolveSelectedExportIdentity(resolvedDefinition, selectedExportKey)
+  const getRowId = useMemo(() => createRowIdGetter(rowIdKey, selectedExportIdentity ?? false), [rowIdKey, selectedExportIdentity])
 
   const setPage = useCallback((page: number) => {
     setQuery((previous) => ({ ...previous, page: Math.max(1, Math.trunc(page)) }))
@@ -835,6 +838,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     selectedRowCount,
     isRemoteData: shouldLoadData,
     selectedExportKey,
+    selectedExportIdentity,
     allMatchingSelected,
     selectAllMatching,
     setPage,

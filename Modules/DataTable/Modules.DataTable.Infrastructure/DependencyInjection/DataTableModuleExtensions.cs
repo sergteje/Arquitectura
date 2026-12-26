@@ -11,6 +11,8 @@ using Modules.DataTable.Infrastructure.Persistence.Providers;
 using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
+using Modules.DataTable.Scoped;
+using Modules.DataTable.Infrastructure.Persistence.Scoped;
 
 namespace Modules.DataTable.Infrastructure.DependencyInjection;
 
@@ -66,6 +68,9 @@ public static class DataTableModuleExtensions
         services.AddScoped<IGridDataProvider, WeatherForecastGridDataProvider>();
         services.AddScoped<IGridDataProviderRegistry, GridDataProviderRegistry>();
         services.AddScoped<IDataTableRepository, DataTableRepository>();
+        services.AddScoped<ILabRequestGridRepository, LabRequestGridRepository>();
+        services.AddScoped<ILabRequestGridProvider, LabRequestGridDataProvider>();
+        services.AddScoped<LabRequestGridService>();
         services.AddScoped<ExportFileStorage>();
         services.AddScoped<IExportFileStorage>(provider => provider.GetRequiredService<ExportFileStorage>());
         services.AddScoped<IExportJobQueue, BackgroundJobExportJobQueue>();

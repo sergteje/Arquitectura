@@ -10,7 +10,7 @@ BEGIN
     SET NOCOUNT ON;
 
     DELETE FROM dbo.UserTableViews
-    WHERE Id = @Id AND UserId = @UserId;
+    WHERE OrganizationId IS NULL AND AccessMask=0 AND Id = @Id AND UserId = @UserId;
 
     SELECT @@ROWCOUNT AS DeletedRows;
 END

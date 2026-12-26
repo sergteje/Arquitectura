@@ -14,10 +14,11 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/reset-password` | anonymous, single-use reset token | `ResetPasswordRequest` | 204; refresh sessions revoked |
 | POST | `/api/auth/request-email-verification` | bearer; issuance requires live signed session | — | 202 generic acknowledgement |
 | POST | `/api/auth/verify-email` | anonymous, single-use verification token | `VerifyEmailRequest` | 204; email verification state updated |
-| GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read | `?page&pageSize` | 200 scoped page |
-| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read | — | 200 detail; 404 unavailable |
-| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write | `SaveLabRequestBody` without version | 201 detail |
-| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write | `SaveLabRequestBody` with version | 200 detail; 409 stale or non-draft |
+| GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read or requests.read.own | `?page&pageSize` | 200 scoped page |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read or requests.read.own | — | 200 detail; Notes requires independent requests.notes.read, otherwise null; 404 unavailable |
+| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without version | 201 detail |
+| POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/submit` | bearer + requests.read/write | `Idempotency-Key` + version | 200 exact submitted receipt/replay; 409 mismatch/stale |
+| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` with version | 200 detail; 409 stale or non-draft |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
@@ -50,6 +51,21 @@ status must not change without updating this document and the frontend.
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` (409 `EXPORT_QUOTA_EXCEEDED` when quota reached) |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` file |
+| GET | `/api/organizations/{organizationId:long}/datatable` | bearer + organization grant | — | 200 `List<DataTableDefinitionSummaryDto>` |
+| GET | `/api/organizations/{organizationId:long}/datatable/{tableKey}/definition` | bearer + organization grant | — | 200 `DataTableDefinitionDto` |
+| GET | `/api/organizations/{organizationId:long}/datatable/{tableKey}/preferences` | bearer + organization grant | — | 200 `DataTablePreferencesResponseDto` |
+| PUT | `/api/organizations/{organizationId:long}/datatable/{tableKey}/preferences` | bearer + organization grant | `SaveDataTablePreferencesRequestDto` | 200 `DataTablePreferencesResponseDto` |
+| DELETE | `/api/organizations/{organizationId:long}/datatable/{tableKey}/preferences` | bearer + organization grant | — | 204 |
+| GET | `/api/organizations/{organizationId:long}/datatable/{tableKey}/views` | bearer + organization grant | — | 200 `List<DataTableViewDto>` |
+| GET | `/api/organizations/{organizationId:long}/datatable/{tableKey}/views/{id:int}` | bearer + organization grant | — | 200 `DataTableViewDto` |
+| POST | `/api/organizations/{organizationId:long}/datatable/{tableKey}/views` | bearer + organization grant | `SaveDataTableViewRequestDto` | 201 `DataTableViewDto` |
+| PUT | `/api/organizations/{organizationId:long}/datatable/{tableKey}/views/{id:int}` | bearer + organization grant | `SaveDataTableViewRequestDto` | 200 `DataTableViewDto` |
+| DELETE | `/api/organizations/{organizationId:long}/datatable/{tableKey}/views/{id:int}` | bearer + organization grant | — | 204 |
+| PUT | `/api/organizations/{organizationId:long}/datatable/{tableKey}/views/{id:int}/default` | bearer + organization grant | — | 200 `DataTableViewDto` |
+| POST | `/api/organizations/{organizationId:long}/datatable/{tableKey}/data` | bearer + organization grant | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
+| POST | `/api/organizations/{organizationId:long}/datatable/{tableKey}/export` | bearer + organization grant | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` (409 `EXPORT_QUOTA_EXCEEDED` when quota reached) |
+| GET | `/api/organizations/{organizationId:long}/datatable/exports/{requestId:guid}` | bearer + organization grant | — | 200 `DataTableExportStatusDto` |
+| GET | `/api/organizations/{organizationId:long}/datatable/exports/{requestId:guid}/download` | bearer + organization grant | — | 200 `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` file |
 | POST | `/api/documents/{organizationId:long}?fileName=...` | bearer, scoped documents.write | raw PDF/CSV/XLSX stream (10 MiB) | 201 `DocumentDto` |
 | GET | `/api/documents/{organizationId:long}/{id:guid}` | bearer, scoped documents.read, owner | — | 200 `DocumentDto` |
 | GET | `/api/documents/{organizationId:long}/{id:guid}/content` | bearer, scoped documents.read, owner | — | 200 verified attachment stream |
@@ -96,8 +112,9 @@ Notes:
   Recurring summaries retain a nullable `error` field that signals a load/scheduling error using fixed safe text; underlying exception/stack text is not returned.
 - Rate limiting uses separate fixed-window budgets for auth, read, write, export and jobs (no queue), partitioned by signed user ID or trusted client IP. Configure `RateLimiting:<policy>:PermitLimit` and `RateLimiting:WindowSeconds`; see [rate limiting](docs/rate-limiting.md).
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
-- DataTable endpoints accept only explicitly approved and registered table keys (currently `WeatherForecasts`); any other key
+- Global DataTable endpoints accept only explicitly approved and registered table keys (currently `WeatherForecasts`); any other key
   answers 404 `TABLE_NOT_FOUND` before reaching the database, and the seed no longer defines `Users`.
+- Organization DataTable routes expose only the neutral `LabRequests` dataset. The signed actor and explicit route organization are authorized in SQL. `requests.read` includes all organization rows; `requests.read.own` includes only the creator's rows; `requests.notes.read` independently enables Notes across the projection and all query shapes. The `Id` is a canonical Int64 decimal string, never a JS number. Preferences/views are partitioned by organization, actor, and exact access class; only broad-read views may be shared with callers having the same class. Exports carry the immutable demanded access class and require current grants at create, execution, each page, completion, status, and download. Global Weather stays isolated.
 - The legacy `/api/datatable/{tableKey}` config endpoints, legacy `GET /api/datatable/{tableKey}/data`
   projection and `sp_GetTableData` procedure were removed in T12; the React client consumes the definition,
   grid data, preferences, views and export endpoints through the DataGrid core.

@@ -34,6 +34,8 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "labRequests.title": "Solicitudes de laboratorio",
+  "labRequests.description": "Solicitudes ficticias del ámbito de empresa verificado.",
   "organization.title": "Contexto de empresa",
   "organization.description": "Selecciona una empresa para verificar tu pertenencia y permisos. Los permisos se comprueban en el servidor.",
   "organization.select": "Empresa",
@@ -50,6 +52,18 @@ export const es = {
   "organization.verified": "Contexto de empresa verificado",
   "organization.identifier": "Identificador: {id}",
   "organization.permissions": "Permisos efectivos",
+  "permissions.rolesManage": "Administrar roles",
+  "permissions.membersManage": "Administrar miembros",
+  "permissions.requestsRead": "Consultar todas las solicitudes de la empresa",
+  "permissions.requestsReadOwn": "Consultar solo las solicitudes propias",
+  "permissions.requestsNotesRead": "Consultar notas de las solicitudes permitidas",
+  "permissions.requestsWrite": "Crear y editar solicitudes (requiere lectura global y notas)",
+  "permissions.requestsApprove": "Aprobar solicitudes",
+  "permissions.documentsRead": "Consultar documentos permitidos",
+  "permissions.documentsWrite": "Crear documentos permitidos",
+  "permissions.documentsDelete": "Eliminar documentos permitidos",
+  "permissions.jobsRead": "Consultar trabajos permitidos",
+  "permissions.jobsManage": "Gestionar trabajos permitidos",
   "organization.noPermissions": "No tienes permisos asignados en esta empresa.",
   "organization.invitationAccept": "Aceptar invitación",
   "organization.invitationOwnId": "Tu ID de usuario para compartir con el administrador: {id}",
