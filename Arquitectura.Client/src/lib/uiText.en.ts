@@ -1,6 +1,25 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "workspace.overview": "Overview",
+  "workspace.navigation": "Module navigation",
+  "workspace.modules": "Modules",
+  "workspace.favorites": "Favorites",
+  "workspace.favorite": "Toggle favorite: {name}",
+  "workspace.tabs": "Workspace tabs",
+  "workspace.closeTab": "Close tab: {name}",
+  "workspace.search": "Global request search",
+  "workspace.searchHint": "Search authorized requests (Ctrl+K)",
+  "workspace.searchButton": "Search requests",
+  "workspace.clear": "Clear search",
+  "workspace.searching": "Searching requests…",
+  "workspace.searchFailed": "Could not complete the search.",
+  "workspace.results": "Search results",
+  "workspace.noResults": "No authorized matches.",
+  "workspace.recordTabs": "Open documents",
+  "workspace.recordTab": "Request #{id}",
+  "workspace.closeRecord": "Close document #{id}",
+
   "labRequests.approved": "Approved",
   "labRequests.rejected": "Rejected",
   "labRequests.executed": "Executed",
