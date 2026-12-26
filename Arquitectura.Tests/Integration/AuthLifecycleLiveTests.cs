@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Arquitectura.Tests.Integration;
 
-public sealed class AuthLifecycleLiveTests
+public sealed partial class AuthLifecycleLiveTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
 
@@ -73,25 +73,31 @@ public sealed class AuthLifecycleLiveTests
         var independent = await independentRefresh.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
         Assert.NotNull(independent);
 
-        // Independent simultaneous HTTP requests race the same SQL compare-and-swap.
-        var attempts = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ =>
-            client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(session.RefreshToken), token)));
-        RefreshTokenResponse? winner;
-        try
+        // Repeated independent, simultaneous HTTP requests race the same SQL CAS.
+        // Every round must have one winner and strict 401 losers (never a deadlock).
+        var winner = new RefreshTokenResponse(session.AccessToken, session.RefreshToken, session.ExpiresAt);
+        for (var round = 0; round < 4; round++)
         {
-            attempts.Count(response => response.StatusCode == HttpStatusCode.OK).Should().Be(1);
-            attempts.Count(response => response.StatusCode == HttpStatusCode.Unauthorized).Should().Be(1);
-            winner = await attempts.Single(response => response.StatusCode == HttpStatusCode.OK)
-                .Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
+            var previousRefresh = winner.RefreshToken;
+            var attempts = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ =>
+                client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(previousRefresh), token)));
+            try
+            {
+                attempts.Count(response => response.StatusCode == HttpStatusCode.OK).Should().Be(1);
+                attempts.Count(response => response.StatusCode == HttpStatusCode.Unauthorized).Should().Be(3);
+                var next = await attempts.Single(response => response.StatusCode == HttpStatusCode.OK)
+                    .Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
+                Assert.NotNull(next);
+                winner = next;
+            }
+            finally
+            {
+                foreach (var response in attempts) response.Dispose();
+            }
+            winner.RefreshToken.Should().NotBe(previousRefresh);
+            AssertAccessLifetime(winner.AccessToken, winner.ExpiresAt);
+            SessionId(winner.AccessToken).Should().Be(loginSessionId);
         }
-        finally
-        {
-            foreach (var response in attempts) response.Dispose();
-        }
-        Assert.NotNull(winner);
-        winner.RefreshToken.Should().NotBe(session.RefreshToken);
-        AssertAccessLifetime(winner.AccessToken, winner.ExpiresAt);
-        SessionId(winner.AccessToken).Should().Be(loginSessionId);
 
         using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
         logout.Headers.Authorization = new AuthenticationHeaderValue("Bearer", winner.AccessToken);
@@ -102,6 +108,29 @@ public sealed class AuthLifecycleLiveTests
         // Logging out one session leaves the other device's credentials intact.
         using var otherStillWorks = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(independent.RefreshToken), token);
         otherStillWorks.StatusCode.Should().Be(HttpStatusCode.OK);
+        var remaining = await otherStillWorks.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
+        Assert.NotNull(remaining);
+        using var competingLogout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
+        competingLogout.Headers.Authorization = new AuthenticationHeaderValue("Bearer", remaining.AccessToken);
+        var rotateTask = client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(remaining.RefreshToken), token);
+        var logoutTask = client.SendAsync(competingLogout, token);
+        await Task.WhenAll(rotateTask, logoutTask);
+        using var rotated = await rotateTask;
+        using var revokedConcurrent = await logoutTask;
+        revokedConcurrent.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Assert.Contains(rotated.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Unauthorized });
+        if (rotated.StatusCode == HttpStatusCode.OK)
+        {
+            var rotatedSession = await rotated.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
+            Assert.NotNull(rotatedSession);
+            using var rejectedRotation = await client.PostAsJsonAsync("/api/auth/refresh",
+                new RefreshTokenRequest(rotatedSession.RefreshToken), token);
+            rejectedRotation.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+        using var rejectedOriginal = await client.PostAsJsonAsync("/api/auth/refresh",
+            new RefreshTokenRequest(remaining.RefreshToken), token);
+        rejectedOriginal.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
 
         using var secondLogin = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, password), token);
         secondLogin.StatusCode.Should().Be(HttpStatusCode.OK);

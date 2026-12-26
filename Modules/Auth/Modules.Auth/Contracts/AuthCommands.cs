@@ -20,6 +20,9 @@ public record RefreshTokenCommand(RefreshTokenRequest Request) : ICommand<Refres
 public record LogoutCommand(int UserId, Guid SessionId) : ICommand<Unit>;
 
 
+/// <summary>Changes the signed-in user's password and revokes their refresh sessions.</summary>
+public record ChangePasswordCommand(int UserId, Guid SessionId, ChangePasswordRequest Request) : ICommand<Unit>;
+
 /// <summary>JWT claim names shared by Auth token issuance and endpoints.</summary>
 public static class AuthTokenClaims
 {

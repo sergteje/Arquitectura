@@ -66,7 +66,7 @@ test('explicit organization selection verifies real BIGINT context and isolates 
   const southName = 'South-' + tag
   const restrictedName = 'Restricted-' + tag
   const ids = `${north},${south},${restricted}`
-  const select = page.getByLabel('Empresa')
+  const select = page.getByRole('combobox', { name: 'Empresa', exact: true })
   const refresh = page.getByRole('button', { name: 'Actualizar empresas y permisos' })
   await login(page, member)
   await expect(page.getByText('No tienes pertenencias activas a ninguna empresa.')).toBeVisible()
@@ -118,7 +118,7 @@ test('explicit organization selection verifies real BIGINT context and isolates 
     const other = await context.newPage()
     try {
       await login(other, admin)
-      const otherSelect = other.getByLabel('Empresa')
+      const otherSelect = other.getByRole('combobox', { name: 'Empresa', exact: true })
       await expect(otherSelect.locator('option', { hasText: restrictedName })).toHaveCount(1)
       await expect(otherSelect).toHaveValue('')
       await otherSelect.selectOption(restricted)
