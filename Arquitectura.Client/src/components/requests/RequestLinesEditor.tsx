@@ -2,34 +2,9 @@ import { useState,type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { t,useUiLocale } from '@/lib/uiText'
-import { calculatePricing,currencies,currencyScale,decimalToScaled,formatScaled } from './linePricing'
-import type { LabPricingInput } from '@/services/labRequestsApi'
+import { calculatePricing,currencies,currencyScale,formatScaled,toPricingInput,parsePastedLines,type DraftLine } from './linePricing'
 
-export interface DraftLine {text:string;quantity:string;price:string}
 const emptyLine=():DraftLine=>({text:'',quantity:'1',price:'0'})
-export function toPricingInput(currency:string,lines:readonly DraftLine[]):LabPricingInput|null {
-  const scale=currencyScale(currency)
-  if(scale===undefined)return null
-  const prices:LabPricingInput['lines']=[]
-  for(const line of lines){
-    const quantityMilli=decimalToScaled(line.quantity,3),unitPriceMinor=decimalToScaled(line.price,scale)
-    if(quantityMilli===null||unitPriceMinor===null)return null
-    prices.push({quantityMilli,unitPriceMinor})
-  }
-  return calculatePricing(currency,prices)?{currency,lines:prices}:null
-}
-export function parsePastedLines(value:string,priced:boolean):DraftLine[]|null {
-  if(value.length>25000)return null
-  const rows=value.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n')
-  if(rows.length<1||rows.length>50)return null
-  const parsed:DraftLine[]=[]
-  for(const row of rows){
-    const columns=row.split('\t')
-    if(columns.length!==(priced?3:1)||!columns[0].trim()||columns[0].length>200)return null
-    parsed.push({text:columns[0],quantity:priced?columns[1]:'1',price:priced?columns[2]:'0'})
-  }
-  return parsed
-}
 interface Props{
   prefix:string;lines:DraftLine[];currency:string;pricingLocked:boolean;writable:boolean;showErrors:boolean
   onLines:(lines:DraftLine[])=>void;onCurrency:(currency:string)=>void

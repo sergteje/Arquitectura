@@ -1,8 +1,8 @@
 import {cleanup,fireEvent,render,screen} from '@testing-library/react'
 import {afterEach,describe,expect,it} from 'vitest'
 import {useState} from 'react'
-import {RequestLinesEditor,parsePastedLines,toPricingInput,type DraftLine} from '@/components/requests/RequestLinesEditor'
-import {calculatePricing,decimalToScaled,parseScaledInteger} from '@/components/requests/linePricing'
+import {RequestLinesEditor} from '@/components/requests/RequestLinesEditor'
+import {calculatePricing,decimalToScaled,parseScaledInteger,parsePastedLines,toPricingInput,type DraftLine} from '@/components/requests/linePricing'
 
 afterEach(cleanup)
 describe('exact pricing and line editor',()=>{
