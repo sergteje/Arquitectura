@@ -17,6 +17,10 @@ export function LabRequestsGrid({ onRowActivate }: Props) {
   const scope = useOrganizationScope()
   const pdf = useGeneratePdfJob()
   if (!scope.permissions.includes('requests.read') && !scope.permissions.includes('requests.read.own')) return null
+  function activate(value:unknown){
+    const id=parsePositiveBigintText(value)
+    if(id&&scope.isCurrent())onRowActivate?.(id)
+  }
   return <section aria-label={t('labRequests.title')} className="space-y-3">
     <h3 className="font-semibold">{t('labRequests.title')}</h3>
     <p className="text-sm text-muted-foreground">{t('labRequests.description')}</p>
@@ -25,11 +29,8 @@ export function LabRequestsGrid({ onRowActivate }: Props) {
         const id = selection.scope === 'rows' && selection.count === 1 ? parsePositiveBigintText(selection.rowIds[0]) : null
         return id ? <Button type="button" variant="outline" size="sm" disabled={pdf.pending} onClick={() => void pdf.generate(id)}>{t('jobs.generatePdf')}</Button> : null
       } : undefined}
-      onRowActivate={onRowActivate ? row => {
-        const id = parsePositiveBigintText(row.Id)
-        // No guessed/fallback identity; a scope change cannot open the old record.
-        if (id && scope.isCurrent()) onRowActivate(id)
-      } : undefined} />
+      onRowActivate={onRowActivate ? row=>activate(row.Id) : undefined}
+      rowActions={onRowActivate ? row=>{const id=parsePositiveBigintText(row.Id);return id?<Button type="button" variant="outline" size="sm" aria-label={t('labRequests.open',{id})} onClick={()=>activate(id)}>{t('labRequests.detail')}</Button>:null}:undefined} />
     {pdf.notice && <p role={pdf.notice.error ? 'alert' : 'status'} className="text-sm">{pdf.notice.text}</p>}
   </section>
 }

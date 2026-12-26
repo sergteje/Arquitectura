@@ -6,6 +6,6 @@ CREATE TABLE dbo.OrganizationRolePermissions (
     CONSTRAINT FK_OrganizationRolePermissions_Role FOREIGN KEY (OrganizationId, RoleId)
         REFERENCES dbo.OrganizationRoles(OrganizationId, RoleId),
     CONSTRAINT CK_OrganizationRolePermissions_KnownCode CHECK (
-        PermissionCode IN ('organizations.roles.manage', 'organizations.members.manage', 'requests.read', 'requests.read.own', 'requests.notes.read', 'requests.write', 'requests.approve', 'documents.read', 'documents.write', 'documents.delete', 'jobs.read', 'jobs.manage', 'notifications.read.own')
+        PermissionCode IN ('organizations.roles.manage', 'organizations.members.manage', 'requests.read', 'requests.read.own', 'requests.notes.read', 'requests.customFields.manage', 'requests.write', 'requests.approve', 'documents.read', 'documents.write', 'documents.delete', 'jobs.read', 'jobs.manage', 'notifications.read.own')
         AND DATALENGTH(PermissionCode)=LEN(PermissionCode))
 );

@@ -22,7 +22,10 @@ public static class LabRequestsModuleExtensions
             .AddContractRequestValidation<GetLabRequestQuery, LabRequestDto>(new GetLabRequestValidator())
             .AddContractRequestValidation<CreateLabRequestCommand, LabRequestDto>(new CreateLabRequestValidator())
             .AddContractRequestValidation<UpdateLabRequestCommand, LabRequestDto>(new UpdateLabRequestValidator())
-            .AddContractRequestValidation<SubmitLabRequestCommand, LabRequestSubmissionDto>(new SubmitLabRequestValidator());
+            .AddContractRequestValidation<SubmitLabRequestCommand, LabRequestSubmissionDto>(new SubmitLabRequestValidator())
+            .AddContractRequestValidation<GetLabCustomFieldSchemaQuery, LabCustomFieldSchemaDto>(new GetLabCustomFieldSchemaValidator())
+            .AddContractRequestValidation<CreateLabCustomFieldCommand, MutationLabCustomFieldDto>(new CreateLabCustomFieldValidator())
+            .AddContractRequestValidation<UpdateLabCustomFieldCommand, MutationLabCustomFieldDto>(new UpdateLabCustomFieldValidator());
         services.AddContractRequestValidation<PreviewLabRequestImportCommand,LabRequestImportPreview>(new PreviewLabRequestImportValidator())
             .AddContractRequestValidation<CommitLabRequestImportCommand,LabRequestImportReceipt>(new CommitLabRequestImportValidator());
         services.AddSingleton(new LabRequestImportAvailability(importEnabled));

@@ -68,6 +68,27 @@ public class JobsAbstractionTests
     }
 
     [Fact]
+    public void HangfireRegistrationsKeepDefaultAndNeutralFiltersWithoutGlobalMutation()
+    {
+        var before = JobFilterProviders.Providers.ToArray();
+        var services = new ServiceCollection();
+        services.AddHangfireJobs();
+        using var first = services.BuildServiceProvider();
+        using var second = services.BuildServiceProvider();
+        var filters = first.GetRequiredService<IJobFilterProvider>();
+        filters.Should().NotBeSameAs(second.GetRequiredService<IJobFilterProvider>());
+        filters.GetFilters(Job.FromExpression<JobsAbstractionTestJob>(job => job.PlainAsync(1)))
+            .Select(filter => filter.Instance).OfType<AutomaticRetryAttribute>().Should().ContainSingle();
+        filters.GetFilters(Job.FromExpression<JobsAbstractionTestJob>(job => job.RetryAsync()))
+            .Select(filter => filter.Instance).OfType<AutomaticRetryAttribute>().Should().ContainSingle()
+            .Which.Attempts.Should().Be(3);
+        filters.GetFilters(Job.FromExpression<JobsAbstractionTestJob>(job => job.ConcurrentAsync()))
+            .Select(filter => filter.Instance).OfType<DisableConcurrentExecutionAttribute>().Should().ContainSingle()
+            .Which.TimeoutSec.Should().Be(120);
+        JobFilterProviders.Providers.Should().Equal(before);
+    }
+
+    [Fact]
     public void HangfireBackgroundJobQueue_EnqueuesThroughClient()
     {
         var client = new Mock<IBackgroundJobClient>();

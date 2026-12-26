@@ -18,13 +18,17 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/reset-password` | anonymous, single-use reset token | `ResetPasswordRequest` | 204; refresh sessions revoked |
 | POST | `/api/auth/request-email-verification` | bearer; issuance requires live signed session | — | 202 generic acknowledgement |
 | POST | `/api/auth/verify-email` | anonymous, single-use verification token | `VerifyEmailRequest` | 204; email verification state updated |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/custom-fields` | bearer + row read scope + Notes | — | 200 active schema, exact version |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/custom-fields/admin` | bearer + requests.customFields.manage | — | 200 all definitions, exact version |
+| POST | `/api/organizations/{organizationId:long}/lab-requests/custom-fields` | bearer + requests.customFields.manage | typed definition + schema version | 201 field ID/schema version |
+| PUT | `/api/organizations/{organizationId:long}/lab-requests/custom-fields/{fieldId:long}` | bearer + requests.customFields.manage | typed definition + schema version | 200 field ID/schema version; 409 stale or invariant |
 | GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read or requests.read.own | `?page&pageSize` | 200 scoped page |
-| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read or requests.read.own | — | 200 detail; Notes requires independent requests.notes.read, otherwise null; 404 unavailable |
-| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without version | 201 detail |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read or requests.read.own | — | 200 detail; Notes and active custom values require independent requests.notes.read, otherwise null; 404 unavailable |
+| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without request version; customFields version/full values required if active schema exists | 201 detail; 409 stale schema |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/submit` | bearer + requests.read/write | `Idempotency-Key` + version | 200 exact submitted receipt/replay; 409 mismatch/stale |
-| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` with version | 200 detail; 409 stale or non-draft |
+| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` with request and (if active) schema version/full values | 200 detail; 409 stale request/schema or non-draft |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{documentId:guid}/preview` | bearer + requests.read/write/notes.read + documents.read | — | 200 immutable scoped preview, row errors; 400 malformed file; 403/404 |
-| POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{previewId:guid}/commit` | bearer + requests.read/write/notes.read + documents.read | — | 200 exact scoped receipt/replay; 409 invalid preview |
+| POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{previewId:guid}/commit` | bearer + requests.read/write/notes.read + documents.read | — | 200 exact scoped receipt/replay; 409 invalid preview or required extension fields |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/jobs` | bearer, jobs.read and underlying current scoped grants, own | page, pageSize (max 100) | 200 `OrganizationJobPage` |

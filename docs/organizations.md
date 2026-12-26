@@ -28,10 +28,11 @@ remove the organization fixtures. No production rollout or tenant migration is i
 Roles belong to an organization. Membership/role and role/permission foreign keys include
 the organization identifier, so SQL rejects a cross-organization assignment. The finite
 permission catalog is enforced in SQL and `OrganizationPermissionCodes`:
-`organizations.roles.manage`, `organizations.members.manage`, `requests.read`, `requests.read.own`,
-`requests.notes.read`, `requests.write`, `requests.approve`, `documents.read`, `documents.write`,
+`organizations.roles.manage`, `organizations.members.manage`, `requests.read`,
+`requests.read.own`, `requests.notes.read`, `requests.customFields.manage`,
+`requests.write`, `requests.approve`, `documents.read`, `documents.write`,
 `documents.delete`, `jobs.read`, `jobs.manage`, and `notifications.read.own`. Future actions must add an explicit known code where
-needed; these names alone do not enable any future module or endpoint.
+needed; these names alone do not enable any future module or endpoint. Custom-field schema administration is explicitly separate from request row and Notes access; no grant is added automatically.
 
 Every query checks active user + organization + membership against SQL, and effective
 permissions are the union of assigned role grants. Organization responses are marked HTTP `Cache-Control: no-store`, including authorization denials; browser or proxy caching must not preserve a stale role/member snapshot. There is no wildcard, implicit administrator,

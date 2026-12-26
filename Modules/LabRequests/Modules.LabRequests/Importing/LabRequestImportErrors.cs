@@ -22,4 +22,6 @@ public static partial class LabRequestImportErrors
 
     [ErrorFactory("LAB_IMPORT_SNAPSHOT_INVALID", ErrorType.Unexpected, "The server could not create or validate the import snapshot.")]
     public static partial Error InvalidSnapshot();
+    [ErrorFactory("LAB_IMPORT_CUSTOM_FIELDS_REQUIRED", ErrorType.Conflict, "The active schema requires custom fields not supported by this import template.")]
+    public static partial Error RequiredCustomFields();
 }

@@ -1,9 +1,9 @@
 import { useUiLocale, t } from '@/lib/uiText'
 import { useState } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
+import { LabRequestsWorkspace } from '@/components/requests/LabRequestsWorkspace'
 import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
 import { OrganizationJobsPanel } from '@/components/jobs/OrganizationJobsPanel'
-import { LabRequestsGrid } from '@/components/requests/LabRequestsGrid'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
 import { OrganizationInbox } from '@/components/notifications/OrganizationInbox'
 import { signalRInboxWakeTransport } from '@/components/notifications/signalRInboxWakeTransport'
@@ -43,11 +43,12 @@ function AppContent() {
   useUiLocale()
   const [modalOpen, setModalOpen] = useState(false)
   const [formStatus, setFormStatus] = useState<FormStatus>({ dirty: false, saving: false })
+  const [requestStatus, setRequestStatus] = useState<FormStatus>({ dirty: false, saving: false })
   const [selectedForecast, setSelectedForecast] = useState<WeatherForecast | null>(null)
   const user = useAuthStore((state) => state.user)
   const { resolvedTheme } = useTheme()
   const epoch = useAuthStore(state => state.sessionEpoch)
-  const guard = useFormLeaveGuard(modalOpen ? formStatus : { dirty: false, saving: false },
+  const guard = useFormLeaveGuard(modalOpen ? formStatus : requestStatus,
     () => isCurrentSession(epoch) && useAuthStore.getState().isAuthenticated)
 
   const isEditMode = selectedForecast !== null
@@ -85,7 +86,7 @@ function AppContent() {
       
       <main className="container mx-auto py-8 px-4 max-w-6xl relative">
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-500">
-          <OrganizationWorkspace><OrganizationInbox transport={signalRInboxWakeTransport} /><LabRequestsGrid /><ImportRequestsPanel /><OrganizationJobsPanel /></OrganizationWorkspace>
+          <OrganizationWorkspace><OrganizationInbox transport={signalRInboxWakeTransport} /><LabRequestsWorkspace onStatusChange={setRequestStatus} requestLeave={guard.requestLeave} clearLeave={guard.cancelLeave} /><ImportRequestsPanel /><OrganizationJobsPanel /></OrganizationWorkspace>
           <p className="text-sm text-muted-foreground">{t('organization.weatherGlobal')}</p>
           <WeatherList onCreate={handleCreate} onEdit={handleEdit} />
         </div>

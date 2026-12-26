@@ -139,6 +139,7 @@
     <None Include="Migrations\20261226_WeatherForecast_SelectedExportIdentity.sql" />
     <None Include="Migrations\20261226_WeatherForecast_SpanishOptionLabels.sql" />
     <None Include="Migrations\20261226_LabRequestGridScope.sql" />
+    <None Include="Migrations\20261226_LabCustomFieldPermission.sql" />
     <None Include="Maintenance\20261221_AuditLegacyPasswordHashes.sql" />
     <None Include="dbo\Seed\DataTable_Metadata_Seed.sql" />
     <None Include="Benchmarks\Fixture.sql" />
@@ -433,6 +434,15 @@
     <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Preferences.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Definition.sql" />
     <Build Include="dbo\Functions\fn_LabRequestReadMask.sql" />
+    <Build Include="dbo\Tables\LabRequestCustomSchemas.sql" />
+    <Build Include="dbo\Tables\LabRequestCustomFields.sql" />
+    <Build Include="dbo\Tables\LabRequestCustomOptions.sql" />
+    <Build Include="dbo\Tables\LabRequestCustomValues.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_CustomFields_Read.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_CustomFields_Save.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_SaveCustomValues.sql" />
+    <Build Include="dbo\Functions\fn_LabRequest_CustomValuesJson.sql" />
+    <Build Include="dbo\Functions\fn_LabRequest_RequiredCustomValuesComplete.sql" />
     <Build Include="dbo\Tables\LabRequestImportPreviews.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_StorePreview.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_Commit.sql" />

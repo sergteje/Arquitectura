@@ -30,7 +30,7 @@ public static class LabRequestsEndpoints
             return result.Match<IResult>(value => Results.Created($"/api/organizations/{value.OrganizationId}/lab-requests/{value.RequestId}", value),
                 error => error.ToProblemHttpResult());
         }).RequireRateLimiting("write").Produces<LabRequestDto>(201)
-            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
 
         group.MapPut("/{requestId:long}", async (long organizationId, long requestId, SaveLabRequestBody body, ISender sender, CancellationToken token) =>
             (await sender.Send(new UpdateLabRequestCommand(organizationId, requestId, body), token)).ToHttpResult())
@@ -44,6 +44,26 @@ public static class LabRequestsEndpoints
             .RequireRateLimiting("write").Produces<LabRequestSubmissionDto>()
             .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
 
+        group.MapGet("/custom-fields", async (long organizationId, ISender sender, CancellationToken token) =>
+            (await sender.Send(new GetLabCustomFieldSchemaQuery(organizationId, false), token)).ToHttpResult())
+            .Produces<LabCustomFieldSchemaDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        group.MapGet("/custom-fields/admin", async (long organizationId, ISender sender, CancellationToken token) =>
+            (await sender.Send(new GetLabCustomFieldSchemaQuery(organizationId, true), token)).ToHttpResult())
+            .Produces<LabCustomFieldSchemaDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        group.MapPost("/custom-fields", async (long organizationId, SaveLabCustomFieldBody body, ISender sender, CancellationToken token) =>
+        {
+            var result = await sender.Send(new CreateLabCustomFieldCommand(organizationId, body), token);
+            return result.Match<IResult>(value => Results.Created($"/api/organizations/{organizationId}/lab-requests/custom-fields/{value.FieldId}", value),
+                error => error.ToProblemHttpResult());
+        }).RequireRateLimiting("write").Produces<MutationLabCustomFieldDto>(201)
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
+        group.MapPut("/custom-fields/{fieldId:long}", async (long organizationId, long fieldId, SaveLabCustomFieldBody body, ISender sender, CancellationToken token) =>
+            (await sender.Send(new UpdateLabCustomFieldCommand(organizationId, fieldId, body), token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<MutationLabCustomFieldDto>()
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
         if (importEnabled)
         {
             group.MapPost("/imports/{documentId:guid}/preview",

@@ -7,6 +7,7 @@ const labels:Readonly<Record<string,UiTextKey>>={
   'requests.read':'permissions.requestsRead',
   'requests.read.own':'permissions.requestsReadOwn',
   'requests.notes.read':'permissions.requestsNotesRead',
+  'requests.customFields.manage':'permissions.requestsCustomFieldsManage',
   'requests.write':'permissions.requestsWrite',
   'requests.approve':'permissions.requestsApprove',
   'documents.read':'permissions.documentsRead',

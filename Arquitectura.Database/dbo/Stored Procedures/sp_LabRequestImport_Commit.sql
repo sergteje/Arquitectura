@@ -50,10 +50,15 @@ BEGIN
         -- snapshot enters the write transaction; receipt and all requests/lines commit together.
         IF @Status=0 AND @CommittedAt IS NULL
         BEGIN
+            -- A fixed CSV/XLSX template cannot populate active required
+            -- custom definitions. Recheck under the same org lock; an
+            -- authorized already-committed replay still returns its receipt.
+            IF EXISTS(SELECT 1 FROM dbo.LabRequestCustomFields WHERE OrganizationId=@OrganizationId AND IsActive=1 AND IsRequired=1)
+                SET @Status=20;
             DECLARE @Rows TABLE (RowNumber INT NOT NULL PRIMARY KEY, Subject NVARCHAR(200) NOT NULL,
                 Notes NVARCHAR(1000) NULL, LineText NVARCHAR(200) NOT NULL);
 
-            IF ISJSON(@SnapshotJson, ARRAY)<>1 OR @RowCount NOT BETWEEN 1 AND 500
+            IF @Status=0 AND (ISJSON(@SnapshotJson, ARRAY)<>1 OR @RowCount NOT BETWEEN 1 AND 500)
                 SET @Status=4;
             IF @Status=0
             BEGIN

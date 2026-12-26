@@ -8,9 +8,13 @@ public sealed record LabRequestSummaryDto(string OrganizationId, string RequestI
     string State, string Version, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
 public sealed record LabRequestDto(string OrganizationId, string RequestId, string Subject, string? Notes,
     string State, string Version, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc,
-    List<LabRequestLineDto> Lines);
+    List<LabRequestLineDto> Lines)
+{
+    public LabCustomFieldValuesDto? CustomFields { get; init; }
+}
 public sealed record LabRequestPage(List<LabRequestSummaryDto> Items, long TotalCount, int Page, int PageSize);
-public sealed record SaveLabRequestBody(string? Subject, string? Notes, List<string?>? Lines, string? Version = null);
+public sealed record SaveLabRequestBody(string? Subject, string? Notes, List<string?>? Lines, string? Version = null,
+    SaveLabCustomFieldValues? CustomFields = null);
 
 public sealed record ListLabRequestsQuery(long OrganizationId, int Page, int PageSize) : IQuery<LabRequestPage>;
 public sealed record GetLabRequestQuery(long OrganizationId, long RequestId) : IQuery<LabRequestDto>;

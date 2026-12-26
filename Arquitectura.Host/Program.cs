@@ -7,12 +7,10 @@ using Arquitectura.Host.Web.Jobs;
 using Arquitectura.Host.Web.Middleware;
 using Arquitectura.Host.Web.Notifications;
 using BuildingBlocks.Abstractions.Identity;
-using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using BuildingBlocks.Infrastructure.HealthChecks;
 using BuildingBlocks.Infrastructure.Jobs;
 using Hangfire;
-using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -200,7 +198,9 @@ if (hangfireEnabled)
             }));
 
         builder.Services.AddHangfireServer();
-        builder.Services.AddHangfireJobs();
+        builder.Services.AddSingleton<JobLifecycleNotificationFilter>();
+        builder.Services.AddHangfireJobs(services => new JobLifecycleNotificationFilterProvider(
+            services.GetRequiredService<JobLifecycleNotificationFilter>()));
         builder.Services.AddWeatherModuleJobs();
         builder.Services.AddSingleton<IHangfireJobsStore>(services =>
             new HangfireJobsStore(services.GetService<JobStorage>() ?? JobStorage.Current));
@@ -249,15 +249,6 @@ var app = builder.Build();
 if (trustedProxies.Length > 0)
 {
     app.UseForwardedHeaders();
-}
-
-if (hangfireEnabled
-    && !JobFilterProviders.Providers.OfType<JobLifecycleNotificationFilterProvider>().Any())
-{
-    var jobLifecycleFilter = new JobLifecycleNotificationFilter(
-        app.Services.GetRequiredService<IJobLifecycleEventQueue>(),
-        app.Services.GetRequiredService<ILogger<JobLifecycleNotificationFilter>>());
-    JobFilterProviders.Providers.Add(new JobLifecycleNotificationFilterProvider(jobLifecycleFilter));
 }
 
 app.UseOpenTelemetryPrometheusScrapingEndpoint();
