@@ -23,12 +23,12 @@ status must not change without updating this document and the frontend.
 | POST | `/api/organizations/{organizationId:long}/lab-requests/custom-fields` | bearer + requests.customFields.manage | typed definition + schema version | 201 field ID/schema version |
 | PUT | `/api/organizations/{organizationId:long}/lab-requests/custom-fields/{fieldId:long}` | bearer + requests.customFields.manage | typed definition + schema version | 200 field ID/schema version; 409 stale or invariant |
 | GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read or requests.read.own | `?page&pageSize` | 200 scoped page |
-| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read or requests.read.own | — | 200 detail; Notes and active custom values require independent requests.notes.read, otherwise null; 404 unavailable |
-| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without request version; customFields version/full values required if active schema exists | 201 detail; 409 stale schema |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read or requests.read.own | — | 200 detail; Notes, active custom values and optional pricing require independent requests.notes.read, otherwise null; 404 unavailable |
+| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without request version; customFields version/full values required if active schema exists; optional pricing with exact scaled strings | 201 detail; 409 stale schema |
 | GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/history` | bearer + current broad/own read | bounded page, pageSize <= 50 | 200 safe persisted history; 403/404 scoped denial |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/transitions/{action}` | bearer + broad read/action permission | `Idempotency-Key` + version, action approve/reject/execute | 200 exact transition receipt/replay; 403 separation/permission; 409 mismatch/stale |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/submit` | bearer + requests.read/write | `Idempotency-Key` + version | 200 exact submitted receipt/replay; 409 mismatch/stale |
-| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` with request and (if active) schema version/full values | 200 detail; 409 stale request/schema or non-draft |
+| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` with request and (if active) schema version/full values; pricing required when already priced; currency immutable | 200 detail; 409 stale request/schema or non-draft |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{documentId:guid}/preview` | bearer + requests.read/write/notes.read + documents.read | — | 200 immutable scoped preview, row errors; 400 malformed file; 403/404 |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{previewId:guid}/commit` | bearer + requests.read/write/notes.read + documents.read | — | 200 exact scoped receipt/replay; 409 invalid preview or required extension fields |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
@@ -204,3 +204,5 @@ Notes:
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.
+
+- Optional laboratory line pricing uses signed Int64 canonical strings (quantity thousandths, price/amount minor units, explicit currency). The application computes rounded line/total amounts and SQL verifies the exact product; pricing does not widen existing Notes authorization. See [line editor](docs/lab-request-line-editor.md).
