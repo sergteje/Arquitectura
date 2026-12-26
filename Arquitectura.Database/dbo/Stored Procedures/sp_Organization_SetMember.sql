@@ -54,6 +54,7 @@ BEGIN
         IF @Status=0
         BEGIN
             UPDATE dbo.OrganizationMemberships SET IsActive=@IsActive WHERE OrganizationId=@OrganizationId AND UserId=@TargetUserId;
+            IF @IsActive=0 DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=@OrganizationId AND UserId=@TargetUserId;
             DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@OrganizationId AND UserId=@TargetUserId;
             INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId) SELECT @OrganizationId,@TargetUserId,Id FROM @RequestedRoles;
             IF dbo.fn_OrganizationHasAdministrator(@OrganizationId)=0 SET @Status=5;

@@ -52,6 +52,7 @@ BEGIN
         IF @Status=0 AND @RequestId IS NOT NULL AND NOT EXISTS(
             SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId)
             SET @Status=3;
+        IF @Status=0 AND @RequestId IS NOT NULL SET @Status=dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId);
         IF @Status=0
         BEGIN
             DECLARE @Now DATETIME2(7)=SYSUTCDATETIME(),@BeforeState VARCHAR(16)=NULL,@BeforeVersion BINARY(8)=NULL,
