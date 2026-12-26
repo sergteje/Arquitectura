@@ -37,6 +37,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` (409 `EXPORT_QUOTA_EXCEEDED` when quota reached) |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` file |
+| POST | `/api/documents/{organizationId:long}?fileName=...` | bearer, scoped documents.write | raw PDF/CSV/XLSX stream (10 MiB) | 201 `DocumentDto` |
+| GET | `/api/documents/{organizationId:long}/{id:guid}` | bearer, scoped documents.read, owner | — | 200 `DocumentDto` |
+| GET | `/api/documents/{organizationId:long}/{id:guid}/content` | bearer, scoped documents.read, owner | — | 200 verified attachment stream |
+| DELETE | `/api/documents/{organizationId:long}/{id:guid}` | bearer, scoped documents.delete, owner | — | 204 logical deletion |
 | GET | `/api/jobs/stats` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ servers, recurring, enqueued, queues, scheduled, processing, succeeded, failed, deleted, queueDetails }` |
 | GET | `/api/jobs/recurring` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `[{ id, cron, queue, jobType, method, nextExecution, lastExecution, lastJobId, lastJobState, error, timeZoneId, removed }]` |
 | POST | `/api/jobs/recurring/{id}/trigger` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
@@ -69,6 +73,7 @@ Notes:
 - An unhandled exception answers 500 with the fixed detail `An unexpected error occurred.` and the code
   `INTERNAL_ERROR`. The exception is logged; exceptions the handler maps to a 4xx (400/401/404/409) keep
   their message in `detail`.
+- Documents API is lab-only: enabled by default in Development, disabled otherwise unless server config `Documents:Enabled=true`; see [private document lifecycle](odd/tasks/lab-10-private-documents.md).
 - The jobs API is mapped only when `Jobs:Api:Enabled=true` (default `false`, otherwise 404). In
   Production the API key middleware requires the distinct `Jobs:Api:Key` through `X-API-Key`; outside Production only loopback
   requests are accepted (403 `JOBS_API_FORBIDDEN`). When Hangfire storage is not configured every
