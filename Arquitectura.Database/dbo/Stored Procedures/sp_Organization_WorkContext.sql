@@ -80,7 +80,7 @@ AS BEGIN
  END;
  IF @Status=0 AND @Action<>'read'
  BEGIN
-   INSERT dbo.OrganizationWorkContextAudit(OrganizationId,ActorUserId,Action,TargetId,OccurredAtUtc) VALUES(@OrganizationId,@ActorUserId,@Action,@Target,SYSUTCDATETIME());
+   INSERT dbo.OrganizationWorkContextAudit(OrganizationId,ActorUserId,Action,TargetId,TargetUserId,OccurredAtUtc) VALUES(@OrganizationId,@ActorUserId,@Action,@Target,CASE WHEN @Action IN ('grant','revoke') THEN @TargetUserId END,SYSUTCDATETIME());
  END;
  IF @Status=0
  BEGIN

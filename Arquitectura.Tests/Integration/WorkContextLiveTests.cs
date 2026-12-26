@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Modules.Auth.Contracts;
+using Modules.LabRequests.Contracts;
 using Modules.Organizations.Contracts;
 using Xunit;
 using static BuildingBlocks.Abstractions.Identity.OrganizationPermissionCodes;
@@ -83,17 +84,35 @@ public sealed class WorkContextLiveTests
             await Mutate(new("reopen",FiscalYearId:year,PeriodId:period));
             (await Mutate(assign)).Assignments.Should().ContainSingle();
             await Status(a.PostAsJsonAsync(Path(first,"work-context"),assign,token),HttpStatusCode.Conflict);
+            var current=await db.QuerySingleAsync<string>(new CommandDefinition("SELECT CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2) FROM dbo.LabRequests WHERE OrganizationId=@org AND RequestId=@id",new{org=first,id=requestId},cancellationToken:token));
+            // Hold the exact common lock, start a real HTTP submit, observe its lock wait,
+            // then close the period before release. It must not trust a stale preflight.
+            await using(var transaction=(SqlTransaction)await db.BeginTransactionAsync(token))
+            {
+                await db.QuerySingleAsync<long>(new CommandDefinition("SELECT Id FROM dbo.Organizations WITH(UPDLOCK,HOLDLOCK) WHERE Id=@org",new{org=first},transaction,cancellationToken:token));
+                using var submit=new HttpRequestMessage(HttpMethod.Post,Path(first,$"lab-requests/{requestId}/submit"))
+                    {Content=JsonContent.Create(new SubmitLabRequestBody(current))};
+                submit.Headers.Add("Idempotency-Key","context-test");
+                var pending=a.SendAsync(submit,token);
+                await using var observation=new SqlConnection(Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection"));
+                await observation.OpenAsync(token);
+                var blocked=false;
+                for(var attempt=0;attempt<100;attempt++)
+                {
+                    blocked=await observation.QuerySingleAsync<bool>(new CommandDefinition(
+                        "SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id=@blocker) THEN 1 ELSE 0 END AS BIT)",new{blocker=db.ServerProcessId},cancellationToken:token));
+                    if(blocked)break;
+                    await Task.Delay(TimeSpan.FromMilliseconds(50),token);
+                }
+                // Same atomic fence as the admin close procedure.
+                await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationFiscalPeriods SET IsClosed=1 WHERE OrganizationId=@org AND PeriodId=@period",new{org=first,period=long.Parse(period,System.Globalization.CultureInfo.InvariantCulture)},transaction,cancellationToken:token));
+                await transaction.CommitAsync(token);
+                await Status(pending,HttpStatusCode.Conflict);
+                blocked.Should().BeTrue();
+            }
+            await Mutate(new("reopen",FiscalYearId:year,PeriodId:period));
             await Mutate(new("close",FiscalYearId:year,PeriodId:period));
-            var current=await db.QuerySingleAsync<byte[]>(new CommandDefinition("SELECT Version FROM dbo.LabRequests WHERE OrganizationId=@org AND RequestId=@id",new{org=first,id=requestId},cancellationToken:token));
-            var status=await db.QuerySingleAsync<int>(new CommandDefinition("""
-                DECLARE @Result TABLE(Status INT,Payload NVARCHAR(MAX));
-                BEGIN TRANSACTION;
-                INSERT @Result EXEC dbo.sp_LabRequest_Submit @OrganizationId=@org,@ActorUserId=@user,@RequestId=@id,@IdempotencyKey='context-test',@ExpectedVersion=@ver;
-                ROLLBACK TRANSACTION;
-                SELECT Status FROM @Result;
-                """,new{org=first,user=aId,id=requestId,ver=current},cancellationToken:token));
-            status.Should().Be(6);
-            (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.OrganizationWorkContextAudit WHERE OrganizationId=@org AND Action IN ('close','reopen')",new{org=first},cancellationToken:token))).Should().Be(3);
+            (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.OrganizationWorkContextAudit WHERE OrganizationId=@org AND Action IN ('close','reopen')",new{org=first},cancellationToken:token))).Should().Be(4);
         }
         finally
         {
