@@ -1,7 +1,9 @@
+using System.Collections;
 using System.Text;
 using System.Text.RegularExpressions;
 using BuildingBlocks.Infrastructure.Documents;
 using QuestPDF.Infrastructure;
+using ResulTus;
 using Xunit;
 
 namespace Arquitectura.Tests.Documents;
@@ -9,12 +11,13 @@ namespace Arquitectura.Tests.Documents;
 public sealed class PdfReportRendererTests
 {
     static PdfReportRendererTests() => QuestPDF.Settings.License = LicenseType.Community;
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
     public void Render_EmptyReport_WritesOnePageAndLeavesStreamOpen()
     {
         using var output = new MemoryStream();
-        PdfReportRenderer.Render(Report(), output, TestContext.Current.CancellationToken);
+        Assert.True(PdfReportRenderer.Render(Report(), output, Token).IsSuccess);
 
         var pdf = VerifyPdf(output);
         Assert.Equal(1, PageCount(pdf));
@@ -26,8 +29,8 @@ public sealed class PdfReportRendererTests
     public void Render_SmallReport_WritesOnePage()
     {
         using var output = new MemoryStream();
-        PdfReportRenderer.Render(Report(new("Medición", 1234.56m), new("Ajuste", -10.25m)),
-            output, TestContext.Current.CancellationToken);
+        Assert.True(PdfReportRenderer.Render(Report(new("Medición", 1234.56m), new("Ajuste", -10.25m)),
+            output, Token).IsSuccess);
 
         Assert.Equal(1, PageCount(VerifyPdf(output)));
     }
@@ -39,7 +42,7 @@ public sealed class PdfReportRendererTests
             .Select(index => new PdfReportRow($"Registro {index}", index / 100m)).ToArray();
         using var output = new MemoryStream();
 
-        PdfReportRenderer.Render(Report(rows), output, TestContext.Current.CancellationToken);
+        Assert.True(PdfReportRenderer.Render(Report(rows), output, Token).IsSuccess);
 
         var pdf = VerifyPdf(output);
         var pageCount = PageCount(pdf);
@@ -51,45 +54,81 @@ public sealed class PdfReportRendererTests
     [InlineData("")]
     [InlineData("  ")]
     [InlineData("a\nb")]
-    public void Render_InvalidText_RejectsBeforeWriting(string value)
+    [InlineData(null)]
+    public void Render_InvalidText_ReturnsFailureBeforeWriting(string? value)
     {
         using var output = new MemoryStream();
-        Assert.Throws<ArgumentException>(() => PdfReportRenderer.Render(
-            Report(new PdfReportRow(value, 1)), output, TestContext.Current.CancellationToken));
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow(value!, 1)), output, Token), "PDF_REPORT_INVALID");
         Assert.Equal(0, output.Length);
     }
 
     [Fact]
-    public void Render_OverLimit_RejectsBeforeWriting()
+    public void Render_NullArgumentsAndMalformedUnicode_ReturnFailureBeforeWriting()
+    {
+        using var output = new MemoryStream();
+        AssertFailure(PdfReportRenderer.Render(null, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Rows = null! }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report((PdfReportRow)null!), output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Title = null! }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Reference = "" }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow(new string((char)0xD800, 1), 0)), output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow(new string((char)0xDC00, 1), 0)), output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow(new string((char)0xD800, 1) + "x", 0)), output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow(char.ConvertFromUtf32(0x1F600), 0.001m)), output, Token), "PDF_REPORT_VALUE_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report(), null, Token), "PDF_DESTINATION_INVALID");
+        Assert.Equal(0, output.Length);
+    }
+
+    [Fact]
+    public void Render_OverLimit_ReturnsTypedFailureBeforeWriting()
     {
         using var output = new MemoryStream();
         var rows = Enumerable.Repeat(new PdfReportRow("Registro", 0), PdfReportRenderer.MaxRows + 1).ToArray();
-        Assert.Throws<ArgumentException>(() => PdfReportRenderer.Render(
-            Report(rows), output, TestContext.Current.CancellationToken));
-        Assert.Throws<ArgumentException>(() => PdfReportRenderer.Render(
-            Report(new PdfReportRow(new string('x', PdfReportRenderer.MaxDescriptionLength + 1), 0)),
-            output, TestContext.Current.CancellationToken));
-        Assert.Throws<ArgumentException>(() => PdfReportRenderer.Render(
-            Report() with { Title = new string('x', 101) }, output, TestContext.Current.CancellationToken));
+        AssertFailure(PdfReportRenderer.Render(Report(rows), output, Token), "PDF_REPORT_LIMIT_EXCEEDED");
+        AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow(new string('x', PdfReportRenderer.MaxDescriptionLength + 1), 0)),
+            output, Token), "PDF_REPORT_LIMIT_EXCEEDED");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Title = new string('x', 101) }, output, Token), "PDF_REPORT_LIMIT_EXCEEDED");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Reference = new string('x', 81) }, output, Token), "PDF_REPORT_LIMIT_EXCEEDED");
         Assert.Equal(0, output.Length);
     }
 
     [Fact]
-    public void Render_InvalidValues_RejectsBeforeWriting()
+    public void Render_DishonestOrMutatedCollection_IsBoundedAndRejected()
+    {
+        using var output = new MemoryStream();
+        var row = new PdfReportRow("Registro", 1);
+        AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(-1, [row]) }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(0, [row]) }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(1, [row], failBeforeEnumeration: true) },
+            output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with
+        {
+            Rows = new ReportRows(1, Enumerable.Repeat(row, PdfReportRenderer.MaxRows + 1))
+        }, output, Token), "PDF_REPORT_LIMIT_EXCEEDED");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(2, Mutating()) }, output, Token), "PDF_REPORT_INVALID");
+        Assert.Equal(0, output.Length);
+
+        IEnumerable<PdfReportRow> Mutating()
+        {
+            yield return row;
+            throw new InvalidOperationException("Fixture collection changed during enumeration.");
+        }
+    }
+
+    [Fact]
+    public void Render_InvalidValues_ReturnFailureBeforeWriting()
     {
         using var output = new MemoryStream();
         foreach (var value in new[] { PdfReportRenderer.MaxAbsoluteValue + 0.01m, -PdfReportRenderer.MaxAbsoluteValue - 0.01m, 1.001m })
-            Assert.Throws<ArgumentException>(() => PdfReportRenderer.Render(
-                Report(new PdfReportRow("Registro", value)), output, TestContext.Current.CancellationToken));
+            AssertFailure(PdfReportRenderer.Render(Report(new PdfReportRow("Registro", value)), output, Token), "PDF_REPORT_VALUE_INVALID");
         Assert.Equal(0, output.Length);
     }
 
     [Fact]
-    public void Render_UnwritableStream_Rejects()
+    public void Render_UnwritableStream_ReturnsFailure()
     {
         using var output = new MemoryStream([], writable: false);
-        Assert.Throws<ArgumentException>(() => PdfReportRenderer.Render(
-            Report(), output, TestContext.Current.CancellationToken));
+        AssertFailure(PdfReportRenderer.Render(Report(), output, Token), "PDF_DESTINATION_INVALID");
     }
 
     [Fact]
@@ -102,14 +141,33 @@ public sealed class PdfReportRendererTests
         Assert.Equal(0, output.Length);
     }
 
-    [Fact]
-    public void Render_WriteFails_PropagatesIoFailureWithoutClosingDestination()
+    [Theory]
+    [InlineData("io")]
+    [InlineData("permission")]
+    [InlineData("disposed")]
+    [InlineData("unsupported")]
+    public void Render_WriteFails_ReturnsTypedFailureWithoutClosingDestination(string kind)
     {
-        using var output = new FailingStream();
-        var failure = Assert.Throws<IOException>(() => PdfReportRenderer.Render(
-            Report(), output, TestContext.Current.CancellationToken));
+        const string privateMessage = "Deliberate private write failure";
+        using var output = new FailingStream(kind switch
+        {
+            "permission" => new UnauthorizedAccessException(privateMessage),
+            "disposed" => new ObjectDisposedException(privateMessage),
+            "unsupported" => new NotSupportedException(privateMessage),
+            _ => new IOException(privateMessage)
+        });
+        var result = PdfReportRenderer.Render(Report(), output, Token);
+        AssertFailure(result, "PDF_WRITE_FAILED");
+        Assert.True(result.TryGetError(out var error));
+        Assert.DoesNotContain("private", error.Message);
+        Assert.True(output.CanWrite);
+    }
 
-        Assert.Equal("Deliberate write failure", failure.Message);
+    [Fact]
+    public void Render_UnexpectedWriteBug_RemainsExceptional()
+    {
+        using var output = new FailingStream(new InvalidOperationException("Unexpected fixture fault"));
+        Assert.Throws<InvalidOperationException>(() => PdfReportRenderer.Render(Report(), output, Token));
         Assert.True(output.CanWrite);
     }
 
@@ -119,9 +177,17 @@ public sealed class PdfReportRendererTests
         using var source = new CancellationTokenSource();
         using var output = new CancellingStream(source);
 
-        Assert.Throws<OperationCanceledException>(() => PdfReportRenderer.Render(
-            Report(), output, source.Token));
+        Assert.Throws<OperationCanceledException>(() => PdfReportRenderer.Render(Report(), output, source.Token));
         Assert.True(output.CanWrite);
+    }
+
+    private sealed class ReportRows(int count, IEnumerable<PdfReportRow> rows, bool failBeforeEnumeration = false) : IReadOnlyList<PdfReportRow>
+    {
+        public int Count => count;
+        public PdfReportRow this[int index] => rows.ElementAt(index);
+        public IEnumerator<PdfReportRow> GetEnumerator() => failBeforeEnumeration
+            ? throw new InvalidOperationException("Fixture collection cannot be enumerated.") : rows.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     private sealed class CancellingStream(CancellationTokenSource source) : MemoryStream
@@ -139,13 +205,16 @@ public sealed class PdfReportRendererTests
         }
     }
 
-    private sealed class FailingStream : MemoryStream
+    private sealed class FailingStream(Exception exception) : MemoryStream
     {
-        public override void Write(byte[] buffer, int offset, int count) =>
-            throw new IOException("Deliberate write failure");
+        public override void Write(byte[] buffer, int offset, int count) => throw exception;
+        public override void Write(ReadOnlySpan<byte> buffer) => throw exception;
+    }
 
-        public override void Write(ReadOnlySpan<byte> buffer) =>
-            throw new IOException("Deliberate write failure");
+    private static void AssertFailure(Result result, string code)
+    {
+        Assert.True(result.TryGetError(out var error));
+        Assert.Equal(code, error.Code);
     }
 
     private static PdfReport Report(params PdfReportRow[] rows) =>

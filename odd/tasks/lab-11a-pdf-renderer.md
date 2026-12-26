@@ -1,6 +1,7 @@
 # LAB-11a — Neutral PDF renderer (#168)
 
-Status: implemented for development and CI. Follow-up integration in #159.
+Status: implemented for development and CI (#168), Result/ROP contract corrected in #179.
+Follow-up integration in #159.
 
 ## Contract
 
@@ -15,12 +16,17 @@ Status: implemented for development and CI. Follow-up integration in #159.
 - Cancellation is checked before work, while validating/snapshotting and composing rows,
   and after native rendering. QuestPDF's synchronous native rendering cannot be forcibly
   interrupted by a cancellation token. The caller must discard temporary/partial output
-  after any exception or cancellation. The renderer does not close, rewind or own the
+  after any failure Result, exception or cancellation. The renderer does not close, rewind or own the
   stream, and does not allocate a complete PDF byte array. The library itself may buffer.
-- Invalid input produces argument exceptions; renderer/native and stream failures
-  propagate unchanged for the future integration layer to classify and clean up.
+- The public render contract returns `ResulTus.Result`. Invalid arguments, text,
+  snapshot counts, size/row/value limits and destination produce typed validation
+  failures without starting output. Known destination IO faults produce
+  `PDF_WRITE_FAILED` (fixed infrastructure error, no private exception message).
+  Genuine unexpected renderer/programming faults and cancellation remain exceptional.
+  The caller must handle the Result and discard partial output before publication.
 - Tests exercise actual PDF bytes and detect page objects for short and multipage reports,
-  plus input validation, stream ownership and cancellation.
+  plus exact typed validation/IO failures, inconsistent/mutating snapshots, stream ownership,
+  exceptional fault propagation and cancellation.
 
 ## Dependency and licensing
 
