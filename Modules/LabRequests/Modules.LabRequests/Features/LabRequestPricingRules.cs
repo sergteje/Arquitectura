@@ -34,8 +34,8 @@ public static class LabRequestPricingRules
                     .Ensure(amount => amount.MinorUnits >= 0, () => LabRequestErrors.Invalid())
                     .Bind(amount => amount.Multiply(quantity).Map(value => new LabRequestPriceDto(
                         quantity.ToWireString(), amount.ToWireString(), value.ToWireString()))));
-            if (!price.TryGetValue(out var entry, out var error))
-                return Result<LabRequestPricingDto>.Failure(error);
+            if (!price.TryGetValue(out var entry, out var error) || entry is null)
+                return Result<LabRequestPricingDto>.Failure(price.IsFailure ? error : LabRequestErrors.Invalid());
             calculated.Add(entry);
             total = total.Bind(previous => Money.Parse(entry.LineTotalMinor, currency.Code).Bind(previous.Add));
             if (total.TryGetError(out var totalError))
