@@ -25,6 +25,7 @@ status must not change without updating this document and the frontend.
 | GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read or requests.read.own | `?page&pageSize` | 200 scoped page |
 | GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read or requests.read.own | — | 200 detail; Notes and active custom values require independent requests.notes.read, otherwise null; 404 unavailable |
 | POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without request version; customFields version/full values required if active schema exists | 201 detail; 409 stale schema |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/audit` | bearer + requests.audit.read and request broad/own read | optional requestId, actorUserId, action, page, pageSize <= 50 | 200 scoped audit page with safe before/after state/line counts; 403/404 |
 | GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/history` | bearer + current broad/own read | bounded page, pageSize <= 50 | 200 safe persisted history; 403/404 scoped denial |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/transitions/{action}` | bearer + broad read/action permission | `Idempotency-Key` + version, action approve/reject/execute | 200 exact transition receipt/replay; 403 separation/permission; 409 mismatch/stale |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/submit` | bearer + requests.read/write | `Idempotency-Key` + version | 200 exact submitted receipt/replay; 409 mismatch/stale |
@@ -208,3 +209,8 @@ Notes:
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.
+
+### Laboratory traceability
+- GET `/api/organizations/{organizationId}/lab-requests/{requestId}/trace` returns the authorized relation projection and the caller's ready, unexpired source documents with immutable source versions; latest 50 actual audit snapshots contain version, state, line count and UTC only.
+- POST `.../{requestId}/links/{otherId}` with kind (related/predecessor/replacement) and exact 16-hex versions of both requests; 409 for stale versions or bounded link count. All links canonicalize lower ID to higher ID, so directed predecessor/replacement graphs are acyclic. Duplicate exact links are no-ops.
+- POST `.../{requestId}/attachments/{documentId}` with exact request version; available only with Documents enabled. It associates an existing private upload owned by the caller in the current storage scope. Reads and downloads never grant access to another owner; existing generated reports appear alongside uploads. Deleting/expiring the file removes it from the list without changing links. No Notes, file storage paths, or tokens in trace responses.

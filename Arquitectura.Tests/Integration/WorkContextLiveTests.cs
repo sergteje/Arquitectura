@@ -75,6 +75,8 @@ public sealed class WorkContextLiveTests
                 INSERT dbo.LabRequests(OrganizationId,Subject,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
                 OUTPUT INSERTED.RequestId VALUES(@org,'Context fixture','draft',@user,@user,SYSUTCDATETIME(),SYSUTCDATETIME());
                 """,new{org=first,user=aId},cancellationToken:token));
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@org,@request,1,'Context fixture line')",
+                new{org=first,request=requestId},cancellationToken:token));
             var version=await db.QuerySingleAsync<string>(new CommandDefinition("""
                 SELECT CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2) FROM dbo.LabRequests WHERE OrganizationId=@org AND RequestId=@id
                 """,new{org=first,id=requestId},cancellationToken:token));
@@ -113,6 +115,12 @@ public sealed class WorkContextLiveTests
             }
             await Mutate(new("reopen",FiscalYearId:year,PeriodId:period));
             await Mutate(new("close",FiscalYearId:year,PeriodId:period));
+            using(var detail=await a.GetAsync(Path(first,$"lab-requests/{requestId}"),token))
+            {
+                detail.StatusCode.Should().Be(HttpStatusCode.OK);
+                using var json=System.Text.Json.JsonDocument.Parse(await detail.Content.ReadAsStringAsync(token));
+                json.RootElement.GetProperty("canSubmit").GetBoolean().Should().BeFalse();
+            }
             (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.OrganizationWorkContextAudit WHERE OrganizationId=@org AND Action IN ('close','reopen')",new{org=first},cancellationToken:token))).Should().Be(4);
         }
         finally
@@ -120,6 +128,7 @@ public sealed class WorkContextLiveTests
             await db.ExecuteAsync(new CommandDefinition("""
                 DELETE dbo.OrganizationWorkContextAudit WHERE OrganizationId IN (@first,@second);
                 DELETE dbo.LabRequestWorkContexts WHERE OrganizationId IN (@first,@second);
+                DELETE dbo.LabRequestLines WHERE OrganizationId IN (@first,@second);
                 DELETE dbo.LabRequests WHERE OrganizationId IN (@first,@second);
                 DELETE dbo.OrganizationFiscalPeriods WHERE OrganizationId IN (@first,@second);
                 DELETE dbo.OrganizationFiscalYears WHERE OrganizationId IN (@first,@second);

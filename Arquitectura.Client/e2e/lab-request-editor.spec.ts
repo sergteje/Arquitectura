@@ -17,7 +17,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
       INSERT dbo.OrganizationMemberships(OrganizationId,UserId,IsActive) VALUES (${north},${member.id},1),(${south},${member.id},1),(${north},${administrator.id},1),(${south},${administrator.id},1);
       INSERT dbo.OrganizationRoles(OrganizationId,Name) VALUES (${north},N'Editor member'),(${south},N'Editor member'),(${north},N'Editor admin'),(${south},N'Editor admin');
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
-      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.write'),('requests.notes.read'),('requests.customFields.manage')) c(Code) WHERE r.OrganizationId=${north} AND r.Name=N'Editor member';
+      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.write'),('requests.notes.read'),('requests.customFields.manage'),('requests.audit.read')) c(Code) WHERE r.OrganizationId=${north} AND r.Name=N'Editor member';
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) SELECT OrganizationId,RoleId,'requests.read.own' FROM dbo.OrganizationRoles WHERE OrganizationId=${south} AND Name=N'Editor member';
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
       SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('organizations.members.manage'),('organizations.roles.manage')) c(Code) WHERE r.OrganizationId IN (${ids}) AND r.Name=N'Editor admin';
@@ -43,8 +43,53 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await row.getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel(`${labels.decimal} *`,{exact:true})).toHaveValue('99999999999999.9999');await expect(dialog.getByLabel(`${labels.boolean} *`,{exact:true})).toHaveValue('false')
     await dialog.getByLabel('Asunto').fill('Discard draft');await page.keyboard.press('Escape');const confirm=page.getByRole('alertdialog');await expect(confirm).toBeVisible();await confirm.getByRole('button',{name:'Seguir editando'}).click();await expect(dialog.getByLabel('Asunto')).toHaveValue('Discard draft')
     await dialog.getByLabel('Asunto').fill(updated);await dialog.getByRole('button',{name:'Añadir línea'}).click();await dialog.getByLabel('Línea 2',{exact:true}).fill('Second line');await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(confirm).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toBeVisible()
+    const recordTabs=page.getByRole('navigation',{name:'Documentos abiertos',exact:true})
+    await expect(recordTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(1)
+    await recordTabs.getByRole('button',{name:/^Solicitud #/}).click()
+    dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true})
+    await expect(dialog.getByLabel('Asunto')).toHaveValue(updated)
+    await dialog.getByRole('button',{name:'Cancelar',exact:true}).click()
+    await expect(dialog).toHaveCount(0)
+
+    // Two opened document identities, both revalidated by the real API.
+    const firstTabName=await recordTabs.getByRole('button',{name:/^Solicitud #/}).innerText()
+    const another=`Second document ${tag}`
+    await page.getByRole('button',{name:'Nueva solicitud',exact:true}).click()
+    const createDialog=page.getByRole('dialog',{name:'Nueva solicitud',exact:true})
+    await createDialog.getByLabel('Asunto').fill(another)
+    await createDialog.getByLabel('Línea 1',{exact:true}).fill('Another line')
+    await createDialog.getByLabel(`${labels.text} *`,{exact:true}).fill('Other value')
+    await createDialog.getByLabel(`${labels.decimal} *`,{exact:true}).fill('1.0000')
+    await createDialog.getByLabel(`${labels.boolean} *`,{exact:true}).selectOption('true')
+    await createDialog.getByLabel(`${labels.date} *`,{exact:true}).fill('2028-03-01')
+    await createDialog.getByLabel(`${labels.enum} *`,{exact:true}).selectOption('approved')
+    await createDialog.getByRole('button',{name:'Guardar',exact:true}).click()
+    await expect(createDialog).toHaveCount(0)
+    await grid.getByRole('row').filter({hasText:another}).getByRole('button',{name:/Abrir solicitud /}).click()
+    dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true})
+    await expect(dialog.getByLabel('Asunto')).toHaveValue(another)
+    const dialogTabs=dialog.getByRole('navigation',{name:'Documentos abiertos',exact:true})
+    await expect(dialogTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(2)
+    await dialog.getByLabel('Asunto').fill('Unsaved second document')
+    await dialogTabs.getByRole('button',{name:firstTabName,exact:true}).click()
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole('button',{name:'Seguir editando'}).click()
+    await expect(dialog.getByLabel('Asunto')).toHaveValue('Unsaved second document')
+    await dialogTabs.getByRole('button',{name:firstTabName,exact:true}).click()
+    await confirm.getByRole('button',{name:'Descartar cambios'}).click()
+    await expect(dialog.getByLabel('Asunto')).toHaveValue(updated)
+    await dialog.getByRole('button',{name:'Cancelar',exact:true}).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(recordTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(2)
     await grid.getByRole('row').filter({hasText:updated}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveValue('Second line');await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveValue('Literal value');await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();await expect(dialog).toHaveCount(0)
-    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
+    const audit=page.getByRole('region',{name:'Centro de auditoría'});await expect(audit).toBeVisible()
+    await expect(audit.getByRole('row').filter({hasText:'Actualización'})).toHaveCount(1)
+    await audit.getByRole('combobox',{name:'Acción',exact:true}).selectOption('updated');await audit.getByRole('button',{name:'Aplicar filtros'}).click()
+    await expect(audit.getByRole('row').filter({hasText:'Actualización'})).toHaveCount(1)
+    await expect(audit.getByText('Líneas: 1',{exact:true})).toBeVisible()
+    await expect(audit.getByText('Líneas: 2',{exact:true})).toBeVisible()
+    await expect(audit.getByText('Private lab note')).toHaveCount(0)
+    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(audit).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
     await grid.getByRole('row').filter({hasText:own}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Asunto')).toHaveValue(own);await expect(dialog.getByLabel('Asunto')).toBeDisabled();await expect(dialog.getByLabel('Notas')).toHaveCount(0);await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Guardar',exact:true})).toHaveCount(0)
   }finally{
     // Disposable rows only; these scoped tables own no production or user data.

@@ -26,7 +26,7 @@ BEGIN
         IF @Status=0 AND (@Name IS NULL OR LEN(LTRIM(RTRIM(@Name)))=0 OR @PermissionCodes IS NULL OR ISJSON(@PermissionCodes, ARRAY)<>1)
             SET @Status=4;
         IF @Status=0 AND EXISTS (SELECT 1 FROM OPENJSON(@PermissionCodes)
-            WHERE [type]<>1 OR [value] COLLATE Latin1_General_100_BIN2 NOT IN ('organizations.roles.manage', 'organizations.members.manage', 'requests.read', 'requests.read.own', 'requests.notes.read', 'requests.customFields.manage', 'requests.write', 'requests.approve', 'requests.execute', 'documents.read', 'documents.write', 'documents.delete', 'jobs.read', 'jobs.manage', 'notifications.read.own')
+            WHERE [type]<>1 OR [value] COLLATE Latin1_General_100_BIN2 NOT IN ('organizations.roles.manage', 'organizations.members.manage', 'requests.read', 'requests.read.own', 'requests.audit.read', 'requests.notes.read', 'requests.customFields.manage', 'requests.write', 'requests.approve', 'requests.execute', 'documents.read', 'documents.write', 'documents.delete', 'jobs.read', 'jobs.manage', 'notifications.read.own')
             OR DATALENGTH([value])<>2*LEN([value]))
             SET @Status=4;
         IF @Status=0 AND (SELECT COUNT(*) FROM OPENJSON(@PermissionCodes))>15 SET @Status=4;

@@ -23,6 +23,7 @@ test('work context creates branch and fiscal calendar and assigns a draft',async
       INSERT dbo.OrganizationMembershipRoles SELECT OrganizationId,${actor.id},RoleId FROM dbo.OrganizationRoles WHERE OrganizationId=${org};
       INSERT dbo.LabRequests(OrganizationId,Subject,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
         VALUES(${org},N'Documento de prueba','draft',${actor.id},${actor.id},SYSUTCDATETIME(),SYSUTCDATETIME());
+      INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(${org},CONVERT(BIGINT,SCOPE_IDENTITY()),1,N'Línea de prueba');
       COMMIT;`)
     await login(page,actor)
     await page.getByRole('combobox',{name:'Empresa',exact:true}).selectOption(org)
@@ -63,11 +64,13 @@ test('work context creates branch and fiscal calendar and assigns a draft',async
     sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
       DELETE dbo.OrganizationWorkContextAudit WHERE OrganizationId=${org};
       DELETE dbo.LabRequestWorkContexts WHERE OrganizationId=${org};
+      DELETE dbo.LabRequestLines WHERE OrganizationId=${org};
       DELETE dbo.LabRequests WHERE OrganizationId=${org};
       DELETE dbo.OrganizationFiscalPeriods WHERE OrganizationId=${org};
       DELETE dbo.OrganizationFiscalYears WHERE OrganizationId=${org};
       DELETE dbo.OrganizationWorkCenters WHERE OrganizationId=${org};
       DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=${org};
+      DELETE dbo.OrganizationBranches WHERE OrganizationId=${org};
       DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=${org};
       DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=${org};
       DELETE dbo.OrganizationRoles WHERE OrganizationId=${org};

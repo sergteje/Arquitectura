@@ -11,6 +11,7 @@ import { canReadCustomFields,canWriteRequests,labRequestsApi,validateCustomValue
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { CustomValueFields,type CustomDraft } from './CustomValueFields'
 import { LabRequestWorkflowActions,type WorkflowActionState } from './LabRequestWorkflowActions'
+import { LabRequestTracePanel } from './LabRequestTracePanel'
 import { LabRequestWorkflowHistory } from './LabRequestWorkflowHistory'
 import type { WorkflowReceipt } from '@/services/labRequestWorkflowApi'
 
@@ -55,6 +56,7 @@ export function LabRequestEditor(props:EditorProps) {
     if(!scope.isCurrent())return
     setReceipt(value)
     void client.invalidateQueries(scopeGridFilters(scope,gridQueryKeys.all('LabRequests')))
+    void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','audit']))
     void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','history',value.requestId]))
     reloadDetail()
   }
@@ -65,6 +67,7 @@ export function LabRequestEditor(props:EditorProps) {
     {receipt&&<p role="status" className="text-sm">{t('workflow.receipt',{state:t(`labRequests.${receipt.state}`),time:new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(receipt.occurredAtUtc))})}</p>}
     <RequestDraft {...props} loaded={loaded} onWorkflowCommitted={committed} onWorkflowReload={()=>{setReceipt(null);reloadDetail()}}/>
     {workflowProjection&&loaded.record&&<LabRequestWorkflowHistory requestId={loaded.record.requestId}/>}
+    {loaded.record&&<LabRequestTracePanel key={loaded.record.version} record={loaded.record}/>}
   </>
 }
 
@@ -98,6 +101,7 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
         setFailure({key:'labRequests.saveFailed',problem:result.error});return
       }
       void client.invalidateQueries(scopeGridFilters(scope,gridQueryKeys.all('LabRequests')))
+      void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','audit']))
       onStatusChange({dirty:false,saving:false});onSuccess()
     }catch{if(scope.isCurrent()&&!controller.signal.aborted){setUncertain(true);setFailure({key:'labRequests.saveUnconfirmed'})}}
     finally{if(operation.current===controller){operation.current=null;if(scope.isCurrent()&&!controller.signal.aborted)setSaving(false)}}

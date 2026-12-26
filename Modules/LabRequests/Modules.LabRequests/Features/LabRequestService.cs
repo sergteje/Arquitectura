@@ -11,6 +11,12 @@ namespace Modules.LabRequests.Features;
 /// <summary>Obtains the authenticated actor; SQL verifies current membership and permission atomically with resource access.</summary>
 public sealed class LabRequestService(ICurrentUser currentUser, ILabRequestRepository repository)
 {
+    public Task<Result<LabRequestAuditPage>> ListAuditAsync(ListLabRequestAuditQuery query, CancellationToken token) =>
+        Actor(query.OrganizationId)
+            .Ensure(_ => LabRequestAuditRules.IsValid(query), () => LabRequestErrors.Invalid())
+            .Match(user => repository.ListAuditAsync(user, query, token),
+                error => Task.FromResult(Result<LabRequestAuditPage>.Failure(error)));
+
     public Task<Result<LabRequestPage>> ListAsync(ListLabRequestsQuery query, CancellationToken token) =>
         Actor(query.OrganizationId)
             .Ensure(_ => query.Page is >= 1 and <= LabRequestRules.MaximumPage
