@@ -24,6 +24,37 @@ Continuar el [laboratorio original](laboratorio-nexara.md) con capacidades trans
 - **Ola B:** 02 y 03 tras contexto, 07 tras núcleo exacto, 09 tras contexto y shell. Actualizar contratos y composición del host de forma secuencial. Revisión de cambios comunes (SQL, proyecto, permisos, traducciones, endpoint inventory, cobertura) con CI del estado candidato exacto; sin force-push.
 - **Aceptación integral:** ejecutar regresión de primera ola y segunda ola, gates existentes, ROP, accesibilidad, aislamiento, versiones y locks. Cerrar #209 al verificar el master y entregar la demostración real extensa, capítulos ES, acciones a velocidad normal, datos ficticios y resultados de archivos; usar rama temporal sin merge.
 
+## Aceptación técnica de la segunda ola
+
+Master de referencia aceptado: `0933481044571a728ae8d640d6b15ab23516e0a5` (árbol `1c9411fc781ad1567f2378cfbfacf697049ccbe2`). Las nueve capacidades se han integrado, sus issues están cerradas y cada PR fue validada en su SHA candidato exacto. No se modificó Nexara, no se incorporaron nuevas dependencias y no se desplegó producción.
+
+| Bloque | PR integrada |
+|---|---|
+| LAB2-01 — contexto operativo | [#222](https://github.com/sergteje/Arquitectura/pull/222) |
+| LAB2-02 — numeración transaccional | [#228](https://github.com/sergteje/Arquitectura/pull/228) |
+| LAB2-03 — configuración tipada | [#227](https://github.com/sergteje/Arquitectura/pull/227) |
+| LAB2-04 — trazabilidad y adjuntos | [#224](https://github.com/sergteje/Arquitectura/pull/224) |
+| LAB2-05 — cantidades e importes exactos | [#220](https://github.com/sergteje/Arquitectura/pull/220) |
+| LAB2-06 — espacio de trabajo | [#223](https://github.com/sergteje/Arquitectura/pull/223) |
+| LAB2-07 — editor de líneas | [#226](https://github.com/sergteje/Arquitectura/pull/226) |
+| LAB2-08 — auditoría funcional | [#221](https://github.com/sergteje/Arquitectura/pull/221) |
+| LAB2-09 — indicadores operativos | [#225](https://github.com/sergteje/Arquitectura/pull/225) |
+
+La integración detectó y corrigió dos regresiones reproducibles: [#229](https://github.com/sergteje/Arquitectura/issues/229), autorización de vínculos y adjuntos en el contexto operativo ([PR #230](https://github.com/sergteje/Arquitectura/pull/230)); y [#232](https://github.com/sergteje/Arquitectura/issues/232), posible pérdida de borrador al pulsar Escape inmediatamente después de editar ([PR #228](https://github.com/sergteje/Arquitectura/pull/228)). La prueba negativa del guard falla con el código anterior y pasa con la corrección. No se relajaron comprobaciones, aserciones ni el rechazo de pruebas inestables.
+
+### Evidencia de CI en master
+
+- Seis workflows verdes: [Build](https://github.com/sergteje/Arquitectura/actions/runs/51957939928), [Integration](https://github.com/sergteje/Arquitectura/actions/runs/51957939902), [Auth lifecycle](https://github.com/sergteje/Arquitectura/actions/runs/51957939996), [Grid benchmark](https://github.com/sergteje/Arquitectura/actions/runs/51957939960), [Deployment smoke](https://github.com/sergteje/Arquitectura/actions/runs/51957939918) y [Dependency security](https://github.com/sergteje/Arquitectura/actions/runs/51957939982).
+- Backend ordinario: 1.374 superadas, 0 fallos, 51 omisiones previstas de infraestructura; suite SQL/Redis real: 12/12; AuthLive: 33/33. Las suites con servicios se ejecutan por separado en infraestructura desechable.
+- Frontend: 273/273 pruebas, 37/37 archivos; navegador real: 44/44, sin pruebas inestables.
+- Cobertura combinada: 11.170 de 12.244 líneas (91,23 %); todos los umbrales por módulo satisfechos. En particular, los tres proyectos de solicitudes y los tres de organizaciones alcanzaron el 100 % de líneas medidas. Se verificaron también actualización del esquema conservando datos, procedencia de binarios y fixture negativo de cobertura.
+
+### Demostración extensa de ambas olas
+
+La grabación se verificó en la rama exclusiva de demostración [PR #233](https://github.com/sergteje/Arquitectura/pull/233) (SHA `350cec2fb85afc85b7c10878aeb02ec64c0b273f`), sin integrarla en master. La [CI de captura](https://github.com/sergteje/Arquitectura/actions/runs/51958119635) completó 44/44 casos normales y 31/31 escenarios de demostración con la aplicación real y datos ficticios; sin omisiones ni casos inestables. La captura incluye funcionalidades de las dos olas, acciones pausadas y validaciones reales. Sus seis workflows concluyeron correctamente.
+
+**Estado de entrega:** vídeo final entregado de forma privada al propietario del proyecto. Duración 19:38, 14 capítulos, 31 escenarios reales a velocidad normal (1×), resolución 1440 × 960 y decodificación completa verificada. La documentación no publica vínculos al vídeo ni identificadores de los archivos privados. Se han satisfecho los criterios de aceptación técnica y de entrega de [#209](https://github.com/sergteje/Arquitectura/issues/209).
+
 ## Principios obligatorios
 
 - Monolito modular, módulos con núcleo/API/infraestructura y contratos explícitos cuando la colaboración lo requiera; host sólo composición. Dapper + SP y SQL Server, sin EF. Reutilizar código existente; no construir motores genéricos especulativos.
