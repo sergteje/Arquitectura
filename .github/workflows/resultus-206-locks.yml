@@ -1,0 +1,48 @@
+name: ResulTus #206 lock regeneration (isolated)
+on:
+  push:
+    branches: ['ci/resultus-206-locks']
+permissions:
+  contents: read
+jobs:
+  locks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Regenerate and validate executable locks
+        shell: bash
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/nuget-206
+          DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+        run: |
+          set -euo pipefail
+          dotnet --version
+          dotnet restore Arquitectura.Cli.slnf --force-evaluate -p:RestoreLockedMode=false --configfile .github/nuget-audit.config
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json > "$RUNNER_TEMP/locks.sha256"
+          dotnet restore Arquitectura.Cli.slnf --force -p:CI=true --configfile .github/nuget-audit.config
+          sha256sum -c "$RUNNER_TEMP/locks.sha256"
+          mkdir "$RUNNER_TEMP/lock-result"
+          cp Arquitectura.Host/packages.lock.json "$RUNNER_TEMP/lock-result/host.lock.json"
+          cp Arquitectura.AppHost/packages.lock.json "$RUNNER_TEMP/lock-result/apphost.lock.json"
+          cp "$RUNNER_TEMP/locks.sha256" "$RUNNER_TEMP/lock-result/"
+      - name: Emit exact non-secret generated lock bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in host apphost; do
+            echo "LOCKFILE_${name}_BEGIN"
+            gzip -n -c "$RUNNER_TEMP/lock-result/${name}.lock.json" | base64 -w 256
+            echo "LOCKFILE_${name}_END"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: resultus-206-locks
+          path: ${{ runner.temp }}/lock-result
+          if-no-files-found: error
+          retention-days: 7
