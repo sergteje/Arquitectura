@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Caching;
 using BuildingBlocks.Abstractions.Mediator;
 using Microsoft.Extensions.Logging;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace BuildingBlocks.Infrastructure.Behaviors;
 
@@ -29,25 +30,20 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     {
         var response = await next(request, cancellationToken);
 
-        if (request is not ICacheInvalidatingRequest invalidatingRequest || response.IsFailure)
-        {
+        if (request is not ICacheInvalidatingRequest invalidatingRequest)
             return response;
-        }
 
-        foreach (var prefix in invalidatingRequest.CacheKeyPrefixes)
+        // The database write already succeeded. Do not abandon invalidation merely because
+        // the client disconnected after commit; the Redis command has its own timeout.
+        return await ValueTask.FromResult(response).TapAsync(async (_, _) =>
         {
-            // The database write already succeeded. Do not abandon invalidation merely
-            // because the client disconnected after commit; the Redis command has its own timeout.
-            if (await cache.InvalidateGenerationAsync(prefix, CancellationToken.None))
+            foreach (var prefix in invalidatingRequest.CacheKeyPrefixes)
             {
-                logger.LogInformation("Cache invalidated for prefix {CachePrefix}", prefix);
+                if (await cache.InvalidateGenerationAsync(prefix, CancellationToken.None))
+                    logger.LogInformation("Cache invalidated for prefix {CachePrefix}", prefix);
+                else
+                    logger.LogWarning("Cache invalidation failed for prefix {CachePrefix}; existing cache entries retain their TTL", prefix);
             }
-            else
-            {
-                logger.LogWarning("Cache invalidation failed for prefix {CachePrefix}; existing cache entries retain their TTL", prefix);
-            }
-        }
-
-        return response;
+        });
     }
 }

@@ -10,6 +10,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Importing;
 using Modules.LabRequests.Contracts;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Importing;
 
@@ -91,15 +92,17 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
                     _ => LabRequestImportErrors.InvalidSnapshot(),
                 });
 
-            if (row.Payload is null)
-                return Result<T>.Failure(LabRequestImportErrors.InvalidSnapshot());
-            var value = JsonSerializer.Deserialize<T>(row.Payload, JsonOptions);
-            if (value is null || !validateResponse(value)) return Result<T>.Failure(LabRequestImportErrors.InvalidSnapshot());
-            if (row.AuditCorrelation is { } correlation && Guid.TryParseExact(correlation,"N",out _))
-                Activity.Current?.SetTag("lab.audit.correlation",correlation);
-            return Result<T>.Success(value);
+            return Result<string?>.Success(row.Payload)
+                .Ensure(payload => payload is not null, () => LabRequestImportErrors.InvalidSnapshot())
+                .Bind(payload => Result<T>.Success(JsonSerializer.Deserialize<T>(payload!, JsonOptions)!))
+                .Ensure(value => value is not null && validateResponse(value), () => LabRequestImportErrors.InvalidSnapshot())
+                .Tap(value =>
+                {
+                    if (row.AuditCorrelation is { } correlation && Guid.TryParseExact(correlation, "N", out _))
+                        Activity.Current?.SetTag("lab.audit.correlation", correlation);
+                });
         }, ClassifyFailure, token);
-        return result.Match(value => value, error => Result<T>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     private Error ClassifyFailure(Exception exception)

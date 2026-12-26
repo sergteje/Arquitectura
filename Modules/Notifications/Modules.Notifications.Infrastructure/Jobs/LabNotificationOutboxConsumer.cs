@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Modules.Notifications.Persistence;
 using Modules.Notifications.Contracts;
 using ResulTus;
+using ResulTus.Extensions;
 using Modules.Notifications.Errors;
 
 namespace Modules.Notifications.Infrastructure.Jobs;
@@ -36,9 +37,9 @@ public sealed class LabNotificationOutboxConsumer(IOrganizationNotificationRepos
                 effect.OrganizationId.Value, effect.RecipientUserId.Value, ct),
                 _ => OrganizationNotificationErrors.WakeFailed(), wakeCancellation.Token);
             cancellationToken.ThrowIfCancellationRequested();
-            var outcome = wake.Match(value => value, Result.Failure);
-            if (outcome.TryGetError(out var error))
-                logger.LogWarning("A committed inbox notification could not send a wake hint ({ErrorCode}).", error.Code);
+            return wake.Bind(static value => value)
+                .OnFailure(error => logger.LogWarning("A committed inbox notification could not send a wake hint ({ErrorCode}).", error.Code))
+                .Recover(_ => Result.Success()); // Only the optional transport, after the durable SQL effect.
         }
         catch (OperationCanceledException) when (wakeDeadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

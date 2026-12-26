@@ -87,7 +87,7 @@ public sealed class GetDataTableViewQueryHandler(
         {
             if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
                 return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
-            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Get,request.Id,null,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Get,request.Id,null,cancellationToken)).Ensure(views => views.Count == 1, () => DataTableErrors.ViewNotFound()).Map(views => views[0]).ToRequestResult();
         }
 
         if (!providerRegistry.IsRegistered(request.TableKey))
@@ -125,36 +125,27 @@ public sealed class CreateDataTableViewCommandHandler(
         {
             if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
                 return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
-            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Create,null,request.Request,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Create,null,request.Request,cancellationToken)).Ensure(views => views.Count == 1, () => DataTableErrors.ViewNotFound()).Map(views => views[0]).ToRequestResult();
         }
 
-        if (!providerRegistry.IsRegistered(request.TableKey))
-        {
-            return Result<DataTableViewDto>
-                .Failure(DataTableErrors.TableNotFound(request.TableKey))
-                .ToRequestResult();
-        }
-
-        var payload = request.Request;
-        if (payload is null || payload.Configuration is null)
-        {
-            return Result<DataTableViewDto>
-                .Failure(DataTableErrors.InvalidViewConfiguration())
-                .ToRequestResult();
-        }
-
-        var configuration = payload.Configuration;
-        var result = await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
-            .EnsureAsync(
-                (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
-                DataTableErrors.TableNotFound(request.TableKey),
-                cancellationToken)
-            .BindAsync(
-                (definition, _) => ValidateConfiguration(configuration, definition),
-                cancellationToken)
-            .BindAsync(
-                (_, token) => CreateAsync(request.UserId, request.TableKey, payload, configuration, token),
-                cancellationToken);
+        var result = await Result<SaveDataTableViewRequestDto?>.Success(request.Request)
+            .Ensure(_ => providerRegistry.IsRegistered(request.TableKey), () => DataTableErrors.TableNotFound(request.TableKey))
+            .Ensure(payload => payload?.Configuration is not null, () => DataTableErrors.InvalidViewConfiguration())
+            .Match(async payload =>
+            {
+                var configuration = payload!.Configuration!;
+                return await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
+                    .EnsureAsync(
+                        (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
+                        DataTableErrors.TableNotFound(request.TableKey),
+                        cancellationToken)
+                    .BindAsync(
+                        (definition, _) => ValidateConfiguration(configuration, definition),
+                        cancellationToken)
+                    .BindAsync(
+                        (_, token) => CreateAsync(request.UserId, request.TableKey, payload, configuration, token),
+                        cancellationToken);
+            }, error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
 
         return result.ToRequestResult();
     }
@@ -201,44 +192,35 @@ public sealed class UpdateDataTableViewCommandHandler(
         {
             if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
                 return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
-            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Update,request.Id,request.Request,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Update,request.Id,request.Request,cancellationToken)).Ensure(views => views.Count == 1, () => DataTableErrors.ViewNotFound()).Map(views => views[0]).ToRequestResult();
         }
 
-        if (!providerRegistry.IsRegistered(request.TableKey))
-        {
-            return Result<DataTableViewDto>
-                .Failure(DataTableErrors.TableNotFound(request.TableKey))
-                .ToRequestResult();
-        }
-
-        var payload = request.Request;
-        if (payload is null || payload.Configuration is null)
-        {
-            return Result<DataTableViewDto>
-                .Failure(DataTableErrors.InvalidViewConfiguration())
-                .ToRequestResult();
-        }
-
-        var configuration = payload.Configuration;
-        var result = await DataTableViewOwnership.LoadOwnedAsync(
-                repository,
-                request.TableKey,
-                request.UserId,
-                request.Id,
-                cancellationToken)
-            .BindAsync(
-                async (_, token) => await repository.GetDefinitionAsync(request.TableKey, token),
-                cancellationToken)
-            .EnsureAsync(
-                (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
-                DataTableErrors.TableNotFound(request.TableKey),
-                cancellationToken)
-            .BindAsync(
-                (definition, _) => ValidateConfiguration(configuration, definition),
-                cancellationToken)
-            .BindAsync(
-                (_, token) => UpdateAsync(request.UserId, request.Id, payload, configuration, token),
-                cancellationToken);
+        var result = await Result<SaveDataTableViewRequestDto?>.Success(request.Request)
+            .Ensure(_ => providerRegistry.IsRegistered(request.TableKey), () => DataTableErrors.TableNotFound(request.TableKey))
+            .Ensure(payload => payload?.Configuration is not null, () => DataTableErrors.InvalidViewConfiguration())
+            .Match(async payload =>
+            {
+                var configuration = payload!.Configuration!;
+                return await DataTableViewOwnership.LoadOwnedAsync(
+                        repository,
+                        request.TableKey,
+                        request.UserId,
+                        request.Id,
+                        cancellationToken)
+                    .BindAsync(
+                        async (_, token) => await repository.GetDefinitionAsync(request.TableKey, token),
+                        cancellationToken)
+                    .EnsureAsync(
+                        (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
+                        DataTableErrors.TableNotFound(request.TableKey),
+                        cancellationToken)
+                    .BindAsync(
+                        (definition, _) => ValidateConfiguration(configuration, definition),
+                        cancellationToken)
+                    .BindAsync(
+                        (_, token) => UpdateAsync(request.UserId, request.Id, payload, configuration, token),
+                        cancellationToken);
+            }, error => Task.FromResult(Result<DataTableViewDto>.Failure(error)));
 
         return result.ToRequestResult();
     }
@@ -329,7 +311,7 @@ public sealed class SetDefaultDataTableViewCommandHandler(
         {
             if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
                 return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
-            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Default,request.Id,null,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Default,request.Id,null,cancellationToken)).Ensure(views => views.Count == 1, () => DataTableErrors.ViewNotFound()).Map(views => views[0]).ToRequestResult();
         }
 
         if (!providerRegistry.IsRegistered(request.TableKey))

@@ -8,6 +8,7 @@ using Modules.Notifications.Contracts;
 using Modules.Notifications.Errors;
 using Modules.Notifications.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Notifications.Infrastructure.Persistence;
 
@@ -62,7 +63,7 @@ public sealed class OrganizationNotificationRepository(IDbConnectionFactory conn
                 throw new InvalidOperationException("Invalid organization inbox response.");
             return Result<T>.Success(payload);
         }, ClassifyFailure, cancellationToken);
-        return result.Match(value => value, error => Result<T>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     private Error ClassifyFailure(Exception exception)

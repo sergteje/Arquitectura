@@ -11,6 +11,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
@@ -54,9 +55,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
             LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation,
             ExpectedCustomSchemaVersion = body.CustomFields is { } custom ? Convert.FromHexString(custom.SchemaVersion!) : null,
             CustomValuesJson = body.CustomFields is { } values ? JsonSerializer.Serialize(values.Values, JsonOptions) : null }, value => ValidDetail(value, organizationId, requestId), token);
-        if (result.IsSuccess)
-            LabRequestCorrelation.SetEffective(correlation);
-        return result;
+        return result.Tap(_ => LabRequestCorrelation.SetEffective(correlation));
     }
 
     public Task<Result<LabCustomFieldSchemaDto>> GetCustomFieldsAsync(int actorUserId, long organizationId, bool includeInactive,
@@ -113,7 +112,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
                 : Result<T>.Success(value);
         }, ClassifyFailure, cancellationToken);
 
-        return result.Match(value => value, error => Result<T>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     private Error InvalidResponse(int status)

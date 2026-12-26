@@ -4,6 +4,7 @@ using Modules.LabRequests.Features;
 using Modules.LabRequests.Importing;
 using Modules.LabRequests.Contracts;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Importing;
 
@@ -33,19 +34,23 @@ public sealed class LabRequestImportReader(IAuthorizedDocumentReader? documents 
         if (documents is null)
             return Result<LabRequestImportSnapshot>.Failure(LabRequestImportErrors.NotAvailable());
         var opened = await documents.OpenAsync(organizationId, documentId, token);
-        if (!opened.TryGetValue(out var source, out var error))
-            return Result<LabRequestImportSnapshot>.Failure(error);
-        if (source is null)
-            return Result<LabRequestImportSnapshot>.Failure(LabRequestImportErrors.InvalidSnapshot());
+        return await opened.Ensure(source => source is not null, () => LabRequestImportErrors.InvalidSnapshot())
+            .Match(source => ReadSourceAsync(source, token), error => Task.FromResult(Result<LabRequestImportSnapshot>.Failure(error)));
+    }
+
+    private static async Task<Result<LabRequestImportSnapshot>> ReadSourceAsync(AuthorizedDocumentContent source, CancellationToken token)
+    {
         await using var stream = source.Content;
-
-        if (source.ContentType is not (CsvContentType or XlsxContentType))
-            return Result<LabRequestImportSnapshot>.Failure(LabRequestImportErrors.UnsupportedFile());
         // The authorized document boundary verifies SHA over the actual immutable file before opening it.
-        if (source.SizeBytes is <= 0 or > MaximumDocumentBytes ||
-            source.Sha256Hex is not { Length: 64 } || !source.Sha256Hex.All(Uri.IsHexDigit))
-            return Result<LabRequestImportSnapshot>.Failure(LabRequestImportErrors.InvalidSnapshot());
+        return await Result.Success()
+            .Ensure(() => source.ContentType is CsvContentType or XlsxContentType, () => LabRequestImportErrors.UnsupportedFile())
+            .Ensure(() => source.SizeBytes is > 0 and <= MaximumDocumentBytes && source.Sha256Hex is { Length: 64 }
+                && source.Sha256Hex.All(Uri.IsHexDigit), () => LabRequestImportErrors.InvalidSnapshot())
+            .Match(() => ReadRowsAsync(source, stream, token), error => Task.FromResult(Result<LabRequestImportSnapshot>.Failure(error)));
+    }
 
+    private static async Task<Result<LabRequestImportSnapshot>> ReadRowsAsync(AuthorizedDocumentContent source, Stream stream, CancellationToken token)
+    {
         var imported = source.ContentType == CsvContentType
             ? ImportFileReader.ReadCsvAsync(stream, Limits, cancellationToken: token)
             : ImportFileReader.ReadXlsxAsync(stream, Limits, token);
@@ -56,7 +61,7 @@ public sealed class LabRequestImportReader(IAuthorizedDocumentReader? documents 
         await foreach (var item in imported.WithCancellation(token))
         {
             // Any terminal file-level failure invalidates the entire preview, including rows already emitted.
-            if (!item.TryGetValue(out var row, out error) || row is null)
+            if (!item.TryGetValue(out var row, out var error) || row is null)
                 return Result<LabRequestImportSnapshot>.Failure(item.IsFailure ? error : LabRequestImportErrors.InvalidSnapshot());
             if (!sawHeader)
             {

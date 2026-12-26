@@ -45,16 +45,10 @@ public sealed class CreateDataTableExportCommandHandler(
             var scopedResult=await scopedRepository.GetDefinitionAsync(scope.OrganizationId,scope.ActorUserId,null,cancellationToken)
                 .BindAsync(async (definition,ct) =>
                 {
-                    var payload=BuildPayload(exportRequest,definition.Definition,definition.Access);
-                    if(!payload.TryGetValue(out var value,out var error)||value is null)
-                        return Result<DataTableExportResponseDto>.Failure(error);
-                    var created=await scopedRepository.CreateExportAsync(definition.Access,value,ct);
-                    if(created.TryGetValue(out var response)&&response is not null)
-                    {
-                        try { exportJobQueue.Enqueue(response.RequestId,request.UserId); }
-                        catch(Exception exception) when(exception is not OperationCanceledException) { /* durable recovery */ }
-                    }
-                    return created;
+                    return await BuildPayload(exportRequest, definition.Definition, definition.Access)
+                        .Match(async value => (await scopedRepository.CreateExportAsync(definition.Access, value, ct))
+                            .Tap(response => EnqueueCommitted(response, request.UserId)),
+                            error => Task.FromResult(Result<DataTableExportResponseDto>.Failure(error)));
                 },cancellationToken);
             return scopedResult.ToRequestResult();
         }
@@ -102,21 +96,19 @@ public sealed class CreateDataTableExportCommandHandler(
             payload,
             cancellationToken);
 
-        if (!exportResult.TryGetValue(out var response) || response is null)
-        {
-            return exportResult;
-        }
+        return exportResult.Tap(response => EnqueueCommitted(response, userId));
+    }
 
+    private void EnqueueCommitted(DataTableExportResponseDto? response, int userId)
+    {
+        if (response is null) return;
         try
         {
             exportJobQueue.Enqueue(response.RequestId, userId);
-            return exportResult;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            // The committed Pending row is durable dispatch intent. A failed or ambiguous enqueue
-            // will be retried by the recovery service; return its ID rather than orphaning it.
-            return exportResult;
+            // Durable intent is already committed. Recovery dispatches it after a failed/ambiguous enqueue.
         }
     }
 
@@ -124,14 +116,15 @@ public sealed class CreateDataTableExportCommandHandler(
         DataTableExportRequestDto exportRequest,
         DataTableDefinitionDto definition, LabRequestGridAccess? access = null)
     {
-        if (!definition.Capabilities.Export)
-        {
-            return Result<ExportRequestPayload>.Failure(DataTableErrors.ExportNotSupported());
-        }
+        return Result<DataTableExportRequestDto>.Success(exportRequest)
+            .Ensure(_ => definition.Capabilities.Export, () => DataTableErrors.ExportNotSupported())
+            .Ensure(request => DataTableExportFormats.IsSupported(request.Format), () => DataTableErrors.InvalidTableRequest())
+            .Bind(request => BuildValidatedPayload(request, definition, access));
+    }
 
-        if (!DataTableExportFormats.IsSupported(exportRequest.Format))
-            return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
-
+    private static Result<ExportRequestPayload> BuildValidatedPayload(DataTableExportRequestDto exportRequest,
+        DataTableDefinitionDto definition, LabRequestGridAccess? access)
+    {
         var isLegacy = !DataTableExportShapeRules.IsQueryShape(exportRequest);
 
         DataTableQueryRequestDto query;
@@ -240,18 +233,13 @@ public sealed class CreateDataTableExportCommandHandler(
                 SortDirection: null);
         }
 
-        if (query.Search is { Length: > DataTableLimits.MaxSearchLength }
-            || query.Sorting.Count > DataTableLimits.MaxSorting
-            || query.Filters.Count > DataTableLimits.MaxFilters)
-        {
-            return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
-        }
-
-        if ((access is null ? DataTableQueryRules.Validate(query, definition) : LabRequestGridQueryRules.Validate(query,definition,access)) is Error error)
-        {
-            return Result<ExportRequestPayload>.Failure(error);
-        }
-
-        return Result<ExportRequestPayload>.Success(builtPayload with { Format = exportRequest.Format });
+        return Result<ExportRequestPayload>.Success(builtPayload)
+            .Ensure(_ => query.Search is not { Length: > DataTableLimits.MaxSearchLength }
+                && query.Sorting.Count <= DataTableLimits.MaxSorting && query.Filters.Count <= DataTableLimits.MaxFilters,
+                () => DataTableErrors.InvalidTableRequest())
+            .Bind(payload => (access is null ? DataTableQueryRules.Validate(query, definition)
+                : LabRequestGridQueryRules.Validate(query, definition, access)) is Error error
+                ? Result<ExportRequestPayload>.Failure(error)
+                : Result<ExportRequestPayload>.Success(payload with { Format = exportRequest.Format }));
     }
 }

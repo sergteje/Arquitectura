@@ -58,33 +58,24 @@ public sealed class SaveDataTablePreferencesCommandHandler(
             return (await scoped.PreferencesAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridPreferenceOperation.Save,request.Request,cancellationToken)).ToRequestResult();
         }
 
-        if (!providerRegistry.IsRegistered(request.TableKey))
-        {
-            return Result<DataTablePreferencesResponseDto>
-                .Failure(DataTableErrors.TableNotFound(request.TableKey))
-                .ToRequestResult();
-        }
-
-        var payload = request.Request;
-        if (payload is null || payload.Preferences is null)
-        {
-            return Result<DataTablePreferencesResponseDto>
-                .Failure(DataTableErrors.InvalidPreferences())
-                .ToRequestResult();
-        }
-
-        var preferences = payload.Preferences;
-        var result = await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
-            .EnsureAsync(
-                (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
-                DataTableErrors.TableNotFound(request.TableKey),
-                cancellationToken)
-            .BindAsync(
-                (definition, _) => ValidatePreferences(preferences, definition),
-                cancellationToken)
-            .BindAsync(
-                (_, token) => SaveAsync(request, payload, preferences, token),
-                cancellationToken);
+        var result = await Result<SaveDataTablePreferencesRequestDto?>.Success(request.Request)
+            .Ensure(_ => providerRegistry.IsRegistered(request.TableKey), () => DataTableErrors.TableNotFound(request.TableKey))
+            .Ensure(payload => payload?.Preferences is not null, () => DataTableErrors.InvalidPreferences())
+            .Match(async payload =>
+            {
+                var preferences = payload!.Preferences!;
+                return await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
+                    .EnsureAsync(
+                        (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
+                        DataTableErrors.TableNotFound(request.TableKey),
+                        cancellationToken)
+                    .BindAsync(
+                        (definition, _) => ValidatePreferences(preferences, definition),
+                        cancellationToken)
+                    .BindAsync(
+                        (_, token) => SaveAsync(request, payload, preferences, token),
+                        cancellationToken);
+            }, error => Task.FromResult(Result<DataTablePreferencesResponseDto>.Failure(error)));
 
         return result.ToRequestResult();
     }

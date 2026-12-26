@@ -1,6 +1,7 @@
 using BuildingBlocks.Abstractions.Caching;
 using BuildingBlocks.Abstractions.Mediator;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace BuildingBlocks.Abstractions.Caching;
 
@@ -53,13 +54,12 @@ public static class QueryCachingExtensions
             return Result<T>.Success(cached);
         }
 
-        var result = await factory(cancellationToken);
-
-        if (result.TryGetValue(out var value) && value is not null)
+        // A failed factory outcome must remain a failure even if its caller cancels concurrently.
+        // Observe the caller token in the cache operation itself, as before.
+        return await factory(cancellationToken).TapAsync(async (value, _) =>
         {
-            await cache.SetAsync(cacheKey, value, query.CacheDuration, cancellationToken);
-        }
-
-        return result;
+            if (value is not null)
+                await cache.SetAsync(cacheKey, value, query.CacheDuration, cancellationToken);
+        });
     }
 }

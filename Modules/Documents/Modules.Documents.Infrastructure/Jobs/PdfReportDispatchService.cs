@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Modules.Documents.Errors;
 using Modules.Documents.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Documents.Infrastructure.Jobs;
 
@@ -36,11 +37,12 @@ public sealed class PdfReportDispatchService(IServiceScopeFactory scopes, ILogge
         var queue = scope.ServiceProvider.GetRequiredService<IBackgroundJobQueue>();
         var claimed = await repository.ClaimDispatchAsync(token);
 
-        if (claimed.TryGetError(out var error))
-            return Result.Failure(error);
-        if (!claimed.TryGetValue(out var jobs) || jobs is null)
-            return Result.Failure(PdfReportJobErrors.DispatchFailed());
+        return claimed.Ensure(jobs => jobs is not null, () => PdfReportJobErrors.DispatchFailed())
+            .Bind(jobs => Enqueue(jobs, queue, token));
+    }
 
+    private Result Enqueue(List<Guid> jobs, IBackgroundJobQueue queue, CancellationToken token)
+    {
         Error? firstFailure = null;
         foreach (var id in jobs)
         {

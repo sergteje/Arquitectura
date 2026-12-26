@@ -7,6 +7,7 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Features;
 
@@ -20,34 +21,29 @@ public sealed class OrganizationInvitations(ICurrentUser currentUser, IOrganizat
         WithActor(organizationId, (org, actor) => repository.ListInvitationsAsync(org, actor, token));
 
     public Task<Result<OrganizationInvitationIssuedDto>> IssueAsync(IssueOrganizationInvitationCommand command, CancellationToken token) =>
-        WithActor(command.OrganizationId, async (org, actor) =>
-        {
-            var request = command.Request;
-            if (request.TargetUserId <= 0 || request.TargetUserId == actor
-                || request.RoleIds is not { Count: <= 32 } ids
-                || ids.Any(id => !TryParseId(id, out _))
-                || ids.Distinct(StringComparer.Ordinal).Count() != ids.Count)
-                return Result<OrganizationInvitationIssuedDto>.Failure(OrganizationErrors.InvalidInvitation());
-
-            var secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(TokenBytes));
-            var receipt = await repository.IssueInvitationAsync(org, actor, request.TargetUserId, ids, Hash(secret), token);
-            // The unrecoverable secret is disclosed once, only after SQL commits the hashed invitation.
-            return receipt.Match(
-                value => Result<OrganizationInvitationIssuedDto>.Success(
-                    new(value.InvitationId, org.ToString(CultureInfo.InvariantCulture), secret, value.ExpiresAtUtc)),
-                error => Result<OrganizationInvitationIssuedDto>.Failure(error));
-        });
+        WithActor(command.OrganizationId, (org, actor) =>
+            Result<IssueOrganizationInvitationRequest>.Success(command.Request)
+                .Ensure(request => request.TargetUserId > 0 && request.TargetUserId != actor
+                    && request.RoleIds is { Count: <= 32 } ids
+                    && ids.All(id => TryParseId(id, out _))
+                    && ids.Distinct(StringComparer.Ordinal).Count() == ids.Count, () => OrganizationErrors.InvalidInvitation())
+                .Match(async request =>
+                {
+                    var secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(TokenBytes));
+                    var receipt = await repository.IssueInvitationAsync(org, actor, request.TargetUserId, request.RoleIds!, Hash(secret), token);
+                    // The unrecoverable secret is disclosed once, only after SQL commits the hashed invitation.
+                    return receipt.Map(value => new OrganizationInvitationIssuedDto(value.InvitationId,
+                        org.ToString(CultureInfo.InvariantCulture), secret, value.ExpiresAtUtc));
+                }, error => Task.FromResult(Result<OrganizationInvitationIssuedDto>.Failure(error))));
 
     public Task<Result<OrganizationContextDto>> AcceptAsync(AcceptOrganizationInvitationCommand command, CancellationToken token) =>
         WithActor(command.OrganizationId, (org, actor) =>
-        {
-            if (command.Request.Token is not { Length: TokenBytes * 2 } secret
-                || !secret.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
-                return Task.FromResult(Result<OrganizationContextDto>.Failure(OrganizationErrors.InvalidInvitation()));
-
-            // No current membership is required: SQL consumes only a live invitation bound to this signed active actor.
-            return repository.AcceptInvitationAsync(org, actor, Hash(secret), token);
-        });
+            Result<string?>.Success(command.Request.Token)
+                .Ensure(secret => secret is { Length: TokenBytes * 2 }
+                    && secret.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f'), () => OrganizationErrors.InvalidInvitation())
+                // No current membership is required: SQL consumes only a live invitation bound to this signed active actor.
+                .Match(secret => repository.AcceptInvitationAsync(org, actor, Hash(secret!), token),
+                    error => Task.FromResult(Result<OrganizationContextDto>.Failure(error))));
 
     public Task<Result<bool>> RevokeAsync(RevokeOrganizationInvitationCommand command, CancellationToken token) =>
         WithActor(command.OrganizationId, (org, actor) =>
@@ -55,14 +51,11 @@ public sealed class OrganizationInvitations(ICurrentUser currentUser, IOrganizat
                 ? repository.RevokeInvitationAsync(org, actor, id, token)
                 : Task.FromResult(Result<bool>.Failure(OrganizationErrors.InvalidInvitation())));
 
-    private Task<Result<T>> WithActor<T>(long organizationId, Func<long, int, Task<Result<T>>> operation)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId || userId <= 0)
-            return Task.FromResult(Result<T>.Failure(CommonErrors.AuthRequired()));
-        if (organizationId <= 0)
-            return Task.FromResult(Result<T>.Failure(OrganizationErrors.ScopeRequired()));
-        return operation(organizationId, userId);
-    }
+    private Task<Result<T>> WithActor<T>(long organizationId, Func<long, int, Task<Result<T>>> operation) =>
+        (currentUser.IsAuthenticated && currentUser.UserId is { } userId && userId > 0
+            ? Result<int>.Success(userId) : Result<int>.Failure(CommonErrors.AuthRequired()))
+        .Ensure(_ => organizationId > 0, () => OrganizationErrors.ScopeRequired())
+        .Match(actor => operation(organizationId, actor), error => Task.FromResult(Result<T>.Failure(error)));
 
     private static byte[] Hash(string secret) => SHA256.HashData(Encoding.UTF8.GetBytes(TokenPurpose + secret));
 

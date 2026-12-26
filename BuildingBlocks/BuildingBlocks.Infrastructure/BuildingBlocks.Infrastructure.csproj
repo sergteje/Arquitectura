@@ -15,6 +15,7 @@
     <PackageReference Include="MimeKit" />
     <PackageReference Include="QuestPDF" />
     <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Extensions" />
     <PackageReference Include="ResulTus.Contracts.Mediator" />
     <PackageReference Include="ResulTus.Diagnostics" />
     <PackageReference Include="ResulTus.Logging" />

@@ -107,6 +107,25 @@ public sealed class PdfReportRendererTests
     }
 
     [Fact]
+    public void Render_FirstInvalidTextDoesNotInspectRowsOrReturnLaterError()
+    {
+        using var output = new MemoryStream();
+        var report = Report() with { Title = "", Reference = new string('x', 81), Rows = new UnreadableRows() };
+        AssertFailure(PdfReportRenderer.Render(report, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(report with { Title = new string('x', 101), Reference = "" }, output, Token),
+            "PDF_REPORT_LIMIT_EXCEEDED");
+        Assert.Equal(0, output.Length);
+    }
+
+    private sealed class UnreadableRows : IReadOnlyList<PdfReportRow>
+    {
+        public int Count => throw new InvalidOperationException("Rows were read before report metadata passed validation.");
+        public PdfReportRow this[int index] => throw new InvalidOperationException("Unexpected row access.");
+        public IEnumerator<PdfReportRow> GetEnumerator() => throw new InvalidOperationException("Unexpected enumeration.");
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
     public void Render_OverLimit_ReturnsTypedFailureBeforeWriting()
     {
         using var output = new MemoryStream();

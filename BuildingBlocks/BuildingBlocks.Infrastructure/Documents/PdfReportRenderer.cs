@@ -4,6 +4,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace BuildingBlocks.Infrastructure.Documents;
 
@@ -36,33 +37,21 @@ public static class PdfReportRenderer
             Result.Failure);
     }
 
-    private static Result<ReportSnapshot> Snapshot(PdfReport? report, CancellationToken cancellationToken)
+    private static Result<ReportSnapshot> Snapshot(PdfReport? report, CancellationToken cancellationToken) =>
+        Result<PdfReport?>.Success(report)
+            .Ensure(value => value is not null && value.Rows is not null
+                && value.Locale is (PdfReportLocale.EsEs or PdfReportLocale.EnUs)
+                && value.Measure is (PdfReportMeasure.Value or PdfReportMeasure.LineCount), () => PdfReportErrors.InvalidReport())
+            .Bind(value => ValidateText(value!.Title, 100)
+                .Bind(() => ValidateText(value.Reference, 80))
+                .Bind(() => value.Subject is null ? Result.Success() : ValidateText(value.Subject, 200))
+                .Bind(() => Result<int>.Success(value.Rows.Count)
+                    .Ensure(count => count >= 0, () => PdfReportErrors.InvalidReport())
+                    .Ensure(count => count <= MaxRows, () => PdfReportErrors.LimitExceeded())
+                    .Bind(count => SnapshotRows(value, count, cancellationToken))));
+
+    private static Result<ReportSnapshot> SnapshotRows(PdfReport report, int declaredCount, CancellationToken cancellationToken)
     {
-        if (report is null || report.Rows is null ||
-            report.Locale is not (PdfReportLocale.EsEs or PdfReportLocale.EnUs) ||
-            report.Measure is not (PdfReportMeasure.Value or PdfReportMeasure.LineCount))
-            return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
-
-        var title = ValidateText(report.Title, 100);
-        if (title.TryGetError(out var titleError))
-            return Result<ReportSnapshot>.Failure(titleError);
-        var reference = ValidateText(report.Reference, 80);
-        if (reference.TryGetError(out var referenceError))
-            return Result<ReportSnapshot>.Failure(referenceError);
-
-        if (report.Subject is not null)
-        {
-            var subject = ValidateText(report.Subject, 200);
-            if (subject.TryGetError(out var subjectError))
-                return Result<ReportSnapshot>.Failure(subjectError);
-        }
-
-        var declaredCount = report.Rows.Count;
-        if (declaredCount < 0)
-            return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
-        if (declaredCount > MaxRows)
-            return Result<ReportSnapshot>.Failure(PdfReportErrors.LimitExceeded());
-
         // Bound both the advertised count and the actual enumeration. The table and total
         // use the same snapshot; inconsistent counts are normal validation failures.
         var rows = new List<PdfReportRow>(declaredCount);
@@ -96,19 +85,17 @@ public static class PdfReportRenderer
                     return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
                 }
 
-                if (rows.Count == MaxRows)
-                    return Result<ReportSnapshot>.Failure(PdfReportErrors.LimitExceeded());
-                if (row is null)
-                    return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
-                var description = ValidateText(row.Description, MaxDescriptionLength);
-                if (description.TryGetError(out var descriptionError))
-                    return Result<ReportSnapshot>.Failure(descriptionError);
-                if (row.Value < -MaxAbsoluteValue || row.Value > MaxAbsoluteValue ||
-                    decimal.Round(row.Value, 2) != row.Value ||
-                    (report.Measure == PdfReportMeasure.LineCount && row.Value != 1m))
-                    return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidValue());
-                rows.Add(row);
-                total += row.Value;
+                var validated = Result<PdfReportRow?>.Success(row)
+                    .Ensure(_ => rows.Count < MaxRows, () => PdfReportErrors.LimitExceeded())
+                    .Ensure(value => value is not null, () => PdfReportErrors.InvalidReport())
+                    .Bind(value => ValidateText(value!.Description, MaxDescriptionLength).Map<PdfReportRow>(() => value!))
+                    .Ensure(value => value.Value >= -MaxAbsoluteValue && value.Value <= MaxAbsoluteValue
+                        && decimal.Round(value.Value, 2) == value.Value
+                        && (report.Measure != PdfReportMeasure.LineCount || value.Value == 1m), () => PdfReportErrors.InvalidValue());
+                if (!validated.TryGetValue(out var accepted, out var error))
+                    return Result<ReportSnapshot>.Failure(error);
+                rows.Add(accepted!);
+                total += accepted!.Value;
             }
         }
 
@@ -206,15 +193,15 @@ public static class PdfReportRenderer
     private static IContainer BodyCell(IContainer container) =>
         container.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(5);
 
-    private static Result ValidateText(string? value, int limit)
-    {
-        if (value is null)
-            return Result.Failure(PdfReportErrors.InvalidReport());
-        if (value.Length > limit)
-            return Result.Failure(PdfReportErrors.LimitExceeded());
-        if (string.IsNullOrWhiteSpace(value))
-            return Result.Failure(PdfReportErrors.InvalidReport());
+    private static Result ValidateText(string? value, int limit) =>
+        Result<string?>.Success(value)
+            .Ensure(text => text is not null, () => PdfReportErrors.InvalidReport())
+            .Ensure(text => text!.Length <= limit, () => PdfReportErrors.LimitExceeded())
+            .Ensure(text => !string.IsNullOrWhiteSpace(text), () => PdfReportErrors.InvalidReport())
+            .Bind(text => ValidateCharacters(text!));
 
+    private static Result ValidateCharacters(string value)
+    {
         for (var index = 0; index < value.Length; index++)
         {
             var character = value[index];

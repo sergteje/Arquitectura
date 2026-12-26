@@ -70,14 +70,14 @@ public sealed class PdfReportJobRepository(IDbConnectionFactory connectionFactor
         var result = await WithScopeAsync(scope => ExecuteAsync((connection, ct) => connection.QuerySingleAsync<int>(Command(
             "dbo.sp_PdfReport_Complete", new { StorageScope = scope, Id = id, ExecutionId = executionId, DocumentId = documentId,
                 SizeBytes = file.Length, file.Sha256 }, ct)), token));
-        return result.Match(code => code == 0 ? Result.Success() : Result.Failure(PdfReportJobErrors.NotAvailable()), Result.Failure);
+        return result.Ensure(code => code == 0, () => PdfReportJobErrors.NotAvailable()).ToUnitResult();
     }
 
     public async Task<Result> ResolveFailureAsync(Guid id, Guid executionId, bool retry, string errorCode, CancellationToken token)
     {
         var result = await WithScopeAsync(scope => ExecuteAsync((connection, ct) => connection.QuerySingleAsync<bool>(Command(
             "dbo.sp_PdfReport_ResolveFailure", new { StorageScope = scope, Id = id, ExecutionId = executionId, Retry = retry, ErrorCode = errorCode }, ct)), token));
-        return result.Match(done => done ? Result.Success() : Result.Failure(PdfReportJobErrors.Failed()), Result.Failure);
+        return result.Ensure(done => done, () => PdfReportJobErrors.Failed()).ToUnitResult();
     }
 
     private Task<Result<T>> WithScopeAsync<T>(Func<Guid, Task<Result<T>>> operation) =>

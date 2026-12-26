@@ -33,6 +33,23 @@ public class RequestResultHttpResultsTests
     }
 
     [Fact]
+    public void NativeMediatorConversionPreservesTheOutcomeAndError()
+    {
+        var error = Error.NotFound("MISSING", "preserve this error");
+        var failed = Result<string>.Failure(error).ToRequestResult();
+        failed.TryGetError(out var requestError).Should().BeTrue();
+        requestError!.Error.Should().Be(error);
+        requestError.ValidationErrors.Should().BeNull();
+        var nullSuccess = Result<string>.Success(null!).ToRequestResult();
+        nullSuccess.TryGetValue(out var value).Should().BeTrue();
+        value.Should().BeNull();
+        Result.Success().ToUnitRequestResult().TryGetValue(out var unit).Should().BeTrue();
+        unit.Should().Be(Unit.Value);
+        Result.Failure(error).ToUnitRequestResult().TryGetError(out var unitFailure).Should().BeTrue();
+        unitFailure!.Error.Should().Be(error);
+    }
+
+    [Fact]
     public async Task ToHttpResult_OnSuccess_Returns200WithValue()
     {
         var result = Result<int, RequestError>.Success(42).ToHttpResult();

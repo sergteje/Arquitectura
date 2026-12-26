@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Modules.Notifications.Contracts;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Notifications.Api;
 
@@ -10,19 +11,17 @@ public sealed class HubNotificationWakePublisher(IOrganizationNotificationSubscr
 {
     public async Task<Result> WakeAsync(long organizationId, int recipientUserId, CancellationToken token)
     {
-        var access = await accessService.CheckScopeAsync(organizationId, recipientUserId, token);
-        if (!access.TryGetValue(out var allowed))
-        {
-            if (access.TryGetError(out var error) &&
-                (error.Code == "ORGANIZATION_NOT_FOUND" ||
-                 error.Code == "ORGANIZATION_FORBIDDEN"))
-                return Result.Success(); // recipient revoked; the wake is intentionally suppressed
-            return access.Match(_ => Result.Success(), Result.Failure);
-        }
+        var access = (await accessService.CheckScopeAsync(organizationId, recipientUserId, token))
+            .Recover(error => error.Code is "ORGANIZATION_NOT_FOUND" or "ORGANIZATION_FORBIDDEN"
+                ? Result<bool>.Success(false) // Revocation suppresses the optional wake only.
+                : Result<bool>.Failure(error));
 
-        if (allowed)
-            await hub.Clients.Group(OrganizationNotificationsHub.GroupFor(organizationId, recipientUserId))
-                .SendCoreAsync(OrganizationNotificationsHub.WakeMethod, [], token);
-        return Result.Success();
+        return await access.Match(async allowed =>
+        {
+            if (allowed)
+                await hub.Clients.Group(OrganizationNotificationsHub.GroupFor(organizationId, recipientUserId))
+                    .SendCoreAsync(OrganizationNotificationsHub.WakeMethod, [], token);
+            return Result.Success();
+        }, error => Task.FromResult(Result.Failure(error)));
     }
 }

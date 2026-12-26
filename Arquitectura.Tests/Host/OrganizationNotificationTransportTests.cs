@@ -107,11 +107,15 @@ public sealed class OrganizationNotificationTransportTests
         var repository = new Mock<IOrganizationNotificationSubscriptionAccess>(MockBehavior.Strict);
         repository.SetupSequence(x => x.CheckScopeAsync(Org, 42, ct))
             .ReturnsAsync(Result<bool>.Failure(BuildingBlocks.Abstractions.Errors.CommonErrors.DatabaseUnavailable()))
-            .ReturnsAsync(Result<bool>.Success(false));
+            .ReturnsAsync(Result<bool>.Success(false))
+            .ReturnsAsync(Result<bool>.Failure(OrganizationNotificationErrors.OrganizationNotAvailable()))
+            .ReturnsAsync(Result<bool>.Failure(OrganizationNotificationErrors.NotFound()));
         var hub = new Mock<IHubContext<OrganizationNotificationsHub>>(MockBehavior.Strict);
         var publisher = new HubNotificationWakePublisher(repository.Object, hub.Object);
         (await publisher.WakeAsync(Org, 42, ct)).ShouldFail().Code.Should().Be("DATABASE_UNAVAILABLE");
         (await publisher.WakeAsync(Org, 42, ct)).IsSuccess.Should().BeTrue();
+        (await publisher.WakeAsync(Org, 42, ct)).IsSuccess.Should().BeTrue(); // revoked organization
+        (await publisher.WakeAsync(Org, 42, ct)).ShouldFail().Code.Should().Be("NOTIFICATION_NOT_FOUND");
         hub.VerifyNoOtherCalls();
     }
 

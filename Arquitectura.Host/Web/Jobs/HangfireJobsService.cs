@@ -4,6 +4,7 @@ using BuildingBlocks.AspNetCore;
 using Hangfire;
 using Hangfire.States;
 using ResulTus;
+using ResulTus.Extensions;
 using ResulTus.Validation;
 
 namespace Arquitectura.Host.Web.Jobs;
@@ -65,37 +66,18 @@ public sealed class HangfireJobsService(
     }
 
     /// <inheritdoc />
-    public Result<JobActionResponse, RequestError> RetryJob(string jobId)
-    {
-        if (!JobIdRules.IsNumeric(jobId))
+    public Result<JobActionResponse, RequestError> RetryJob(string jobId) =>
+        GetJob(jobId).Bind(details =>
         {
-            return Failure<JobActionResponse>(JobsErrors.JobNotFound(jobId));
-        }
-
-        var details = store.GetJob(jobId);
-        if (details is null)
-        {
-            return Failure<JobActionResponse>(JobsErrors.JobNotFound(jobId));
-        }
-
-        var queue = string.IsNullOrWhiteSpace(details.Queue) ? "default" : details.Queue;
-        var state = new EnqueuedState(queue) { Reason = "Retry requested via the jobs API" };
-        return TryChangeState(jobId, details, state,
-            new JobActionResponse(jobId, EnqueuedState.StateName));
-    }
+            var queue = string.IsNullOrWhiteSpace(details.Queue) ? "default" : details.Queue;
+            var state = new EnqueuedState(queue) { Reason = "Retry requested via the jobs API" };
+            return TryChangeState(jobId, details, state, new JobActionResponse(jobId, EnqueuedState.StateName));
+        });
 
     /// <inheritdoc />
-    public Result<Unit, RequestError> DeleteJob(string jobId)
-    {
-        var details = JobIdRules.IsNumeric(jobId) ? store.GetJob(jobId) : null;
-        if (details is null)
-        {
-            return Failure<Unit>(JobsErrors.JobNotFound(jobId));
-        }
-
-        return TryChangeState(jobId, details,
-            new DeletedState { Reason = "Deleted via the jobs API" }, Unit.Value);
-    }
+    public Result<Unit, RequestError> DeleteJob(string jobId) =>
+        GetJob(jobId).Bind(details => TryChangeState(jobId, details,
+            new DeletedState { Reason = "Deleted via the jobs API" }, Unit.Value));
 
     private Result<T, RequestError> TryChangeState<T>(
         string jobId, JobDetailsSummaryDto details, IState target, T success)

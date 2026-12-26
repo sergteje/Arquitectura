@@ -10,6 +10,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Scoped;
 using Modules.DataTable.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Infrastructure.Persistence.Scoped;
 
@@ -117,12 +118,12 @@ public sealed class LabRequestGridRepository(IDbConnectionFactory connectionFact
             }
             return Result<ViewResponse>.Success(new(outcome.Id, views));
         }, token);
-        if (!result.TryGetValue(out var response, out var error)) return Failure<List<DataTableViewDto>>(error);
-        if (response is null) return Failure<List<DataTableViewDto>>(LabRequestGridErrors.InvalidProjection());
-        if (operation is GridViewOperation.Create or GridViewOperation.Update or GridViewOperation.Default)
-            return response.Id is { } viewId ? await ViewsAsync(access, GridViewOperation.Get, viewId, null, token)
-                : Failure<List<DataTableViewDto>>(LabRequestGridErrors.InvalidProjection());
-        return Result<List<DataTableViewDto>>.Success(response.Views);
+        var readBack = operation is GridViewOperation.Create or GridViewOperation.Update or GridViewOperation.Default;
+        return await result.Ensure(response => response is not null, () => LabRequestGridErrors.InvalidProjection())
+            .Ensure(response => !readBack || response.Id is not null, () => LabRequestGridErrors.InvalidProjection())
+            .Match(response => readBack ? ViewsAsync(access, GridViewOperation.Get, response.Id!.Value, null, token)
+                : Task.FromResult(Result<List<DataTableViewDto>>.Success(response.Views)),
+                error => Task.FromResult(Failure<List<DataTableViewDto>>(error)));
     }
 
     public Task<Result<DataTableExportResponseDto>> CreateExportAsync(LabRequestGridAccess access,ExportRequestPayload payload,CancellationToken token) =>
@@ -184,7 +185,7 @@ public sealed class LabRequestGridRepository(IDbConnectionFactory connectionFact
             logger.LogError("Scoped grid storage operation failed: {Code}",error.Code);
             return error;
         },token);
-        return result.Match(value => value, Failure<T>);
+        return result.Bind(static value => value);
     }
 
     private static CommandDefinition Command(string name,object args,CancellationToken token) =>

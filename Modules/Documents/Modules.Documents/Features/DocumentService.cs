@@ -14,10 +14,10 @@ public sealed class DocumentService(ICurrentUser currentUser, IOrganizationPermi
 {
     public async Task<Result<DocumentDto>> UploadAsync(long organizationId, string? fileName, string? contentType, long? declaredLength, Stream input, CancellationToken token)
     {
-        if (declaredLength is <= 0 or > DocumentFilePolicy.MaxBytes)
-            return Result<DocumentDto>.Failure(DocumentFileErrors.Invalid());
-
-        return await DocumentFilePolicy.ValidateMetadata(fileName, contentType).Match(async validType =>
+        return await Result.Success()
+            .Ensure(() => declaredLength is not (<= 0 or > DocumentFilePolicy.MaxBytes), () => DocumentFileErrors.Invalid())
+            .Bind(() => DocumentFilePolicy.ValidateMetadata(fileName, contentType))
+            .Match(async validType =>
         {
             var actor = await AuthorizeAsync(organizationId, OrganizationPermissionCodes.WriteDocuments, token);
             return await actor.Match(ownerId => StoreAsync(organizationId, ownerId, fileName!, validType, input, token),
@@ -33,12 +33,10 @@ public sealed class DocumentService(ICurrentUser currentUser, IOrganizationPermi
         var uploadToken = deadline.Token;
         var id = Guid.NewGuid();
         var reserved = await repository.ReserveAsync(organizationId, ownerId, id, fileName, contentType, uploadToken);
-        return await reserved.Match(async reservation =>
+        return await reserved.Ensure(reservation => reservation == DocumentReservation.Reserved,
+            reservation => reservation == DocumentReservation.QuotaExceeded ? DocumentErrors.Quota() : DocumentFileErrors.NotAvailable())
+            .Match(async _ =>
         {
-            if (reservation != DocumentReservation.Reserved)
-                return Result<DocumentDto>.Failure(reservation == DocumentReservation.QuotaExceeded
-                    ? DocumentErrors.Quota() : DocumentFileErrors.NotAvailable());
-
             var stored = await files.PublishAsync(id, contentType, input, uploadToken);
 
             // Recheck the fresh permission/ownership at completion. Never delete an already
@@ -69,9 +67,7 @@ public sealed class DocumentService(ICurrentUser currentUser, IOrganizationPermi
             .Match(async ownerId =>
             {
                 var marked = await repository.MarkDeletedAsync(organizationId, ownerId, id, token);
-                return marked.Bind(deleted => deleted
-                    ? Result<bool>.Success(true)
-                    : Result<bool>.Failure(DocumentFileErrors.NotAvailable()));
+                return marked.Ensure(deleted => deleted, () => DocumentFileErrors.NotAvailable());
             }, error => Task.FromResult(Result<bool>.Failure(error)));
     }
 

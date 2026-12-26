@@ -15,12 +15,10 @@ public sealed class PdfReportJobService(ICurrentUser currentUser, IOrganizationP
     {
         token.ThrowIfCancellationRequested();
         var locale = body?.Locale ?? "es-ES";
-        if (requestId <= 0 || locale is not ("es-ES" or "en-US"))
-            return Result<PdfReportJobDto>.Failure(PdfReportJobErrors.Invalid());
-
-        return await (await AuthorizeAsync(organizationId, OrganizationPermissionCodes.WriteDocuments, token))
-            .Match(owner => repository.CreateAsync(organizationId, owner, requestId, Guid.NewGuid(), locale, token),
-                error => Task.FromResult(Result<PdfReportJobDto>.Failure(error)));
+        return await ValueTask.FromResult(Result.Success()
+                .Ensure(() => requestId > 0 && locale is ("es-ES" or "en-US"), () => PdfReportJobErrors.Invalid()))
+            .BindAsync(async _ => await AuthorizeAsync(organizationId, OrganizationPermissionCodes.WriteDocuments, token))
+            .BindAsync(async (owner, _) => await repository.CreateAsync(organizationId, owner, requestId, Guid.NewGuid(), locale, token));
     }
 
     public async Task<Result<PdfReportJobDto>> StatusAsync(long organizationId, Guid id, CancellationToken token) =>
@@ -40,9 +38,8 @@ public sealed class PdfReportJobService(ICurrentUser currentUser, IOrganizationP
             return Result<int>.Failure(CommonErrors.AuthRequired());
 
         // Reports require broad request access: an own-only grant is insufficient.
-        var requestPermission = await permissions.RequireAsync(organizationId, OrganizationPermissionCodes.ReadRequests, token);
-        return await requestPermission.Match(async _ =>
-            (await permissions.RequireAsync(organizationId, documentPermission, token)).Map(_ => userId),
-            error => Task.FromResult(Result<int>.Failure(error)));
+        var granted = await permissions.RequireAsync(organizationId, OrganizationPermissionCodes.ReadRequests, token)
+            .BindAsync(async (_, _) => await permissions.RequireAsync(organizationId, documentPermission, token));
+        return granted.Map(_ => userId);
     }
 }
