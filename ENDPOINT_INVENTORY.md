@@ -12,6 +12,12 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/change-password` | bearer with active signed session | `ChangePasswordRequest` | 204; refresh sessions revoked |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
+| GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
+| GET | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles or members | — | 200 scoped roles |
+| GET | `/api/organizations/{organizationId:long}/members` | bearer, explicit manage members | — | 200 scoped members |
+| POST | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles | `SetOrganizationRoleRequest` | 201 role ID |
+| PUT | `/api/organizations/{organizationId:long}/roles/{roleId}` | bearer, explicit manage roles | `SetOrganizationRoleRequest` | 200 role ID |
+| PUT | `/api/organizations/{organizationId:long}/members/{userId:int}` | bearer, explicit manage members | `SetOrganizationMemberRequest` | 204 |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |

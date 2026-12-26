@@ -51,6 +51,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, ILogger<Secu
 
     private static bool IsSensitivePath(PathString path) =>
         path.StartsWithSegments("/api/auth")
+        || path.StartsWithSegments("/api/organizations")
         || path.StartsWithSegments("/api/admin")
         || path.StartsWithSegments("/api/user/profile");
 }

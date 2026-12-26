@@ -31,6 +31,32 @@ public static class OrganizationsEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status429TooManyRequests);
 
+        var scoped = group.MapGroup("/{organizationId:long}");
+
+        scoped.MapGet("/permissions", async (long organizationId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new ListOrganizationPermissionsQuery(organizationId), token)).ToHttpResult())
+            .Produces<List<OrganizationPermissionDto>>();
+        scoped.MapGet("/roles", async (long organizationId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new ListOrganizationRolesQuery(organizationId), token)).ToHttpResult())
+            .Produces<List<OrganizationRoleDto>>();
+        scoped.MapGet("/members", async (long organizationId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new ListOrganizationMembersQuery(organizationId), token)).ToHttpResult())
+            .Produces<List<OrganizationMemberDto>>();
+
+        scoped.MapPost("/roles", async (long organizationId, SetOrganizationRoleRequest request, ISender sender, CancellationToken token) =>
+                (await sender.Send(new SetOrganizationRoleCommand(organizationId, null, request), token)).ToCreatedHttpResult(
+                    role => $"/api/organizations/{organizationId}/roles/{role.RoleId}"))
+            .RequireRateLimiting("write")
+            .Produces<OrganizationRoleRefDto>(StatusCodes.Status201Created);
+        scoped.MapPut("/roles/{roleId}", async (long organizationId, string roleId, SetOrganizationRoleRequest request, ISender sender, CancellationToken token) =>
+                (await sender.Send(new SetOrganizationRoleCommand(organizationId, roleId, request), token)).ToHttpResult())
+            .RequireRateLimiting("write")
+            .Produces<OrganizationRoleRefDto>();
+        scoped.MapPut("/members/{userId:int}", async (long organizationId, int userId, SetOrganizationMemberRequest request, ISender sender, CancellationToken token) =>
+                (await sender.Send(new SetOrganizationMemberCommand(organizationId, userId, request), token)).ToNoContentHttpResult())
+            .RequireRateLimiting("write")
+            .Produces(StatusCodes.Status204NoContent);
+
         return app;
     }
 }
