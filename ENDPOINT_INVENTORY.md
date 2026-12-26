@@ -10,6 +10,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
 | POST | `/api/auth/change-password` | bearer with active signed session | `ChangePasswordRequest` | 204; refresh sessions revoked |
+| POST | `/api/auth/request-password-reset` | anonymous | `RequestPasswordReset` | 202 generic acknowledgement |
+| POST | `/api/auth/reset-password` | anonymous, single-use reset token | `ResetPasswordRequest` | 204; refresh sessions revoked |
+| POST | `/api/auth/request-email-verification` | bearer; issuance requires live signed session | — | 202 generic acknowledgement |
+| POST | `/api/auth/verify-email` | anonymous, single-use verification token | `VerifyEmailRequest` | 204; email verification state updated |
 | GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read | `?page&pageSize` | 200 scoped page |
 | GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read | — | 200 detail; 404 unavailable |
 | POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write | `SaveLabRequestBody` without version | 201 detail |
