@@ -11,6 +11,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
@@ -113,7 +114,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
                 : Result<T>.Success(value);
         }, ClassifyFailure, cancellationToken);
 
-        return result.Match(value => value, error => Result<T>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     private Error InvalidResponse(int status)

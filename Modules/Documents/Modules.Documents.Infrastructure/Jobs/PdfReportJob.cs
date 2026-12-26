@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Modules.Documents.Errors;
 using Modules.Documents.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Documents.Infrastructure.Jobs;
 
@@ -29,10 +30,15 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
         var executionId = Guid.NewGuid();
         var documentId = Guid.NewGuid();
         var claim = await repository.ClaimAsync(id, executionId, documentId, cancellationToken);
-        if (claim.TryGetError(out var claimError))
-            return Result.Failure(claimError);
-        if (!claim.TryGetValue(out var executions) || executions is null || executions.Count > 1)
-            return Result.Failure(PdfReportJobErrors.Failed());
+        return await claim.Ensure(executions => executions is not null && executions.Count <= 1,
+                () => PdfReportJobErrors.Failed())
+            .Match(executions => ExecuteClaimedAsync(id, executionId, documentId, executions, cancellationToken),
+                error => Task.FromResult(Result.Failure(error)));
+    }
+
+    private async Task<Result> ExecuteClaimedAsync(Guid id, Guid executionId, Guid documentId,
+        List<PdfReportExecution> executions, CancellationToken cancellationToken)
+    {
         if (executions.Count == 0)
             return Result.Success(); // duplicate or terminal: no rendering, no publication
 
@@ -50,22 +56,15 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
         try
         {
             var stored = await RenderAndStoreAsync(execution, deadline.Token);
-            if (stored.TryGetError(out var renderError))
-            {
-                await PersistFailureAsync(id, executionId, retry: false, renderError);
-                return Result.Failure(renderError);
-            }
-            if (!stored.TryGetValue(out var file) || file is null)
-            {
-                var invalid = PdfReportJobErrors.Failed();
-                await PersistFailureAsync(id, executionId, retry: false, invalid);
-                return Result.Failure(invalid);
-            }
-
-            // Ready document and Completed job commit together with a fresh actor/permission,
-            // source version and execution lease check. An ambiguous DB response must not be
-            // overwritten with Failed: the durable lease and pending document recovery handle it.
-            return await repository.CompleteAsync(id, executionId, execution.DocumentId, file, deadline.Token);
+            // Ready document and Completed job commit together with a fresh actor, source version and lease check.
+            // A failed/ambiguous completion is not overwritten; durable recovery owns that case.
+            return await stored.Ensure(file => file is not null, () => PdfReportJobErrors.Failed())
+                .Match(file => repository.CompleteAsync(id, executionId, execution.DocumentId, file, deadline.Token),
+                    async error =>
+                    {
+                        await PersistFailureAsync(id, executionId, retry: false, error);
+                        return Result.Failure(error);
+                    });
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -84,16 +83,19 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
     private async Task<Result<StoredDocumentFile>> RenderAndStoreAsync(PdfReportExecution execution, CancellationToken token)
     {
         var source = await reader.ReadAsync(execution.OwnerUserId, execution.OrganizationId, execution.RequestId, token);
-        if (source.TryGetError(out var sourceError))
-            return Result<StoredDocumentFile>.Failure(sourceError);
-        if (!source.TryGetValue(out var snapshot) || snapshot is null || execution.SourceVersion is not { Length: 8 })
-            return Result<StoredDocumentFile>.Failure(PdfReportJobErrors.Failed());
-        if (!string.Equals(snapshot.Version, Convert.ToHexString(execution.SourceVersion), StringComparison.OrdinalIgnoreCase))
-            return Result<StoredDocumentFile>.Failure(PdfReportJobErrors.SourceChanged());
+        return await source
+            .Ensure(snapshot => snapshot is not null && execution.SourceVersion is { Length: 8 }, () => PdfReportJobErrors.Failed())
+            .Ensure(snapshot => string.Equals(snapshot.Version, Convert.ToHexString(execution.SourceVersion), StringComparison.OrdinalIgnoreCase),
+                () => PdfReportJobErrors.SourceChanged())
+            .Ensure(snapshot => execution.Locale is ("es-ES" or "en-US") && snapshot.Lines is { Count: >= 1 and <= 50 },
+                () => PdfReportJobErrors.Invalid())
+            .Match(snapshot => RenderValidatedAsync(execution, snapshot, token),
+                error => Task.FromResult(Result<StoredDocumentFile>.Failure(error)));
+    }
 
-        if (execution.Locale is not ("es-ES" or "en-US") || snapshot.Lines is not { Count: >= 1 and <= 50 })
-            return Result<StoredDocumentFile>.Failure(PdfReportJobErrors.Invalid());
-
+    private async Task<Result<StoredDocumentFile>> RenderValidatedAsync(PdfReportExecution execution,
+        LabRequestReportSnapshot snapshot, CancellationToken token)
+    {
         var spanish = execution.Locale == "es-ES";
         var report = new PdfReport(spanish ? "Informe de solicitud" : "Request report",
             $"{execution.RequestId.ToString(CultureInfo.InvariantCulture)} / {snapshot.Version}", snapshot.CreatedDate,
@@ -127,15 +129,14 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
                 File.Delete(temporary);
                 emptyIntermediate = null;
             }
-            var rendered = PdfReportRenderer.Render(report, output, token);
-            if (rendered.TryGetError(out var reportError))
-                return Result<StoredDocumentFile>.Failure(reportError);
-            if (output.Length is <= 0 or > DocumentFilePolicy.MaxBytes)
-                return Result<StoredDocumentFile>.Failure(DocumentFileErrors.Invalid());
-
-            token.ThrowIfCancellationRequested();
-            output.Position = 0;
-            return await files.PublishAsync(execution.DocumentId, DocumentFilePolicy.Pdf, output, token);
+            return await PdfReportRenderer.Render(report, output, token)
+                .Ensure(() => output.Length is > 0 and <= DocumentFilePolicy.MaxBytes, () => DocumentFileErrors.Invalid())
+                .Match(() =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    output.Position = 0;
+                    return files.PublishAsync(execution.DocumentId, DocumentFilePolicy.Pdf, output, token);
+                }, error => Task.FromResult(Result<StoredDocumentFile>.Failure(error)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {

@@ -12,6 +12,7 @@ using Modules.DataTable.Infrastructure.Persistence.Providers;
 using Modules.DataTable.Providers;
 using Modules.DataTable.Scoped;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Infrastructure.Persistence.Scoped;
 
@@ -73,7 +74,7 @@ public sealed class LabRequestGridDataProvider(IDbConnectionFactory connectionFa
             return Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                 PaginatedResponse<Dictionary<string, object>>.Create(rows, request.Page, request.PageSize, (int)total));
         }, Classify, token);
-        return result.Match(value => value, Failed);
+        return result.Bind(static value => value);
     }
 
     // Defensive projection: unexpected data is a server fault, not quietly leaked or dropped.

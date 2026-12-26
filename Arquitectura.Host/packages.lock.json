@@ -381,6 +381,7 @@
           "ResulTus": "[1.8.0, )",
           "ResulTus.Contracts.Mediator": "[1.1.1, )",
           "ResulTus.Diagnostics": "[1.11.1, )",
+          "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Logging": "[1.10.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
           "ResulTus.Resilience": "[1.1.5, )",

@@ -8,6 +8,7 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -108,7 +109,7 @@ public sealed class OrganizationRbacRepository(
             return Result<T>.Success(payload);
         }, sensitive ? ClassifySensitiveFailure : ClassifyFailure, cancellationToken);
 
-        return result.Match(value => value, error => Result<T>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     // System.Text.Json checks required constructor members and nullable annotations above,

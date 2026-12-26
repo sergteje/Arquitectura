@@ -10,6 +10,7 @@ using Modules.Organizations.Errors;
 using Modules.Organizations.Infrastructure.DependencyInjection;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -42,7 +43,7 @@ public sealed class OrganizationJobPanelRepository(IDbConnectionFactory connecti
                 _ => Result<OrganizationJobPage>.Failure(CommonErrors.DatabaseError())
             };
         }, ClassifyFailure, token);
-        return result.Match(value => value, Result<OrganizationJobPage>.Failure);
+        return result.Bind(static value => value);
     }
 
     public Task<Result> CancelPdfAsync(long organizationId, int ownerId, Guid id, CancellationToken token) =>

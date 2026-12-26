@@ -79,14 +79,13 @@ public sealed class GetDataTableExportDownloadQueryHandler(
             if(scopedRepository is null || scope.OrganizationId<=0 || scope.ActorUserId!=request.UserId)
                 return Result<DataTableExportDownload>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
             var scoped=await scopedRepository.GetExportAsync(scope.OrganizationId,scope.ActorUserId,request.RequestId,cancellationToken)
-                .BindAsync(async (record,ct) =>
-                {
-                    if(record.Status!="Completed")return Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotReady());
-                    var expected=GetDataTableExportStatusQueryHandler.ExpectedFileName(record);
-                    if(record.ExpiresAt is null || record.ExpiresAt<=DateTime.UtcNow || expected is null || expected!=record.FileName)
-                        return Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound());
-                    return await fileStorage.OpenScopedReadAsync(expected,ct);
-                },cancellationToken);
+                .BindAsync(async (record,ct) => await Result<ExportRequestRecord>.Success(record)
+                    .Ensure(value => value.Status == "Completed", () => DataTableErrors.ExportNotReady())
+                    .Map(value => (Record: value, Expected: GetDataTableExportStatusQueryHandler.ExpectedFileName(value)))
+                    .Ensure(value => value.Record.ExpiresAt is not null && value.Record.ExpiresAt > DateTime.UtcNow
+                        && value.Expected is not null && value.Expected == value.Record.FileName, () => DataTableErrors.ExportNotFound())
+                    .Match(value => fileStorage.OpenScopedReadAsync(value.Expected!, ct),
+                        error => Task.FromResult(Result<DataTableExportDownload>.Failure(error))), cancellationToken);
             return scoped.ToRequestResult();
         }
 

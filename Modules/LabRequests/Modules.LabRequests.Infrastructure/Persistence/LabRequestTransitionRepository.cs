@@ -11,6 +11,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
@@ -43,7 +44,7 @@ public sealed class LabRequestTransitionRepository(IDbConnectionFactory connecti
                 ? Result<LabRequestTransitionSnapshot>.Failure(InvalidResponse(row.Status))
                 : Result<LabRequestTransitionSnapshot>.Success(snapshot);
         }, ClassifyFailure, token);
-        return result.Match(value => value, Result<LabRequestTransitionSnapshot>.Failure);
+        return result.Bind(static value => value);
     }
 
     public async Task<Result<LabRequestTransitionDto>> TransitionAsync(int actorUserId, long organizationId, long requestId,
@@ -77,7 +78,7 @@ public sealed class LabRequestTransitionRepository(IDbConnectionFactory connecti
             LabRequestCorrelation.SetEffective(parameters.Get<string?>("EffectiveCorrelationId"));
             return Result<LabRequestTransitionDto>.Success(receipt);
         }, ClassifyFailure, token);
-        return result.Match(value => value, Result<LabRequestTransitionDto>.Failure);
+        return result.Bind(static value => value);
     }
 
     private Error MapStatus(int status) => status switch

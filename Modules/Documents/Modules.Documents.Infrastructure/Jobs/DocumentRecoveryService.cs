@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Modules.Documents.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Documents.Infrastructure.Jobs;
 
@@ -28,16 +29,14 @@ public sealed class DocumentRecoveryService(IServiceScopeFactory scopes, ILogger
         var repository = scope.ServiceProvider.GetRequiredService<IDocumentRepository>();
         var files = scope.ServiceProvider.GetRequiredService<IPrivateDocumentFileStore>();
         var result = await repository.ClaimCleanupAsync(token);
-        return await result.Match(batch => RecoverBatchAsync(batch, repository, files, token),
-            error => Task.FromResult(Result.Failure(error)));
+        return await result.Ensure(batch => batch is not null, () => DocumentFileErrors.StorageFailed())
+            .Match(batch => RecoverBatchAsync(batch, repository, files, token),
+                error => Task.FromResult(Result.Failure(error)));
     }
 
-    private static async Task<Result> RecoverBatchAsync(List<Guid>? batch, IDocumentRepository repository,
+    private static async Task<Result> RecoverBatchAsync(List<Guid> batch, IDocumentRepository repository,
         IPrivateDocumentFileStore files, CancellationToken token)
     {
-        if (batch is null)
-            return Result.Failure(DocumentFileErrors.StorageFailed());
-
         Error? firstFailure = null;
         foreach (var id in batch)
         {
@@ -49,21 +48,23 @@ public sealed class DocumentRecoveryService(IServiceScopeFactory scopes, ILogger
                 continue;
             }
 
-            var forgotten = await repository.ForgetAsync(id, token);
+            var forgotten = (await repository.ForgetAsync(id, token))
+                .Ensure(done => done, () => DocumentFileErrors.StorageFailed());
             if (forgotten.TryGetError(out var forgetError))
                 firstFailure ??= forgetError;
-            else if (!forgotten.TryGetValue(out var done) || !done)
-                firstFailure ??= DocumentFileErrors.StorageFailed();
         }
 
         // Publication always follows a durable reservation. A generated ID with no row
         // and a file at least one hour old cannot belong to a live two-minute upload.
         var candidates = files.FindAgedFiles(DateTimeOffset.UtcNow.AddHours(-1), 100);
-        if (candidates.TryGetError(out var candidatesError))
-            return Result.Failure(candidatesError);
-        if (!candidates.TryGetValue(out var aged) || aged is null)
-            return Result.Failure(DocumentFileErrors.StorageFailed());
+        return await candidates.Ensure(aged => aged is not null, () => DocumentFileErrors.StorageFailed())
+            .Match(aged => RecoverOrphansAsync(aged, repository, files, firstFailure, token),
+                error => Task.FromResult(Result.Failure(error)));
+    }
 
+    private static async Task<Result> RecoverOrphansAsync(List<Guid> aged, IDocumentRepository repository,
+        IPrivateDocumentFileStore files, Error? firstFailure, CancellationToken token)
+    {
         foreach (var id in aged)
         {
             token.ThrowIfCancellationRequested();

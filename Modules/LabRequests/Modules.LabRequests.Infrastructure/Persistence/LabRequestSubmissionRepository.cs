@@ -11,6 +11,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
@@ -72,7 +73,7 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
             return Result<LabRequestSubmissionDto>.Success(value);
         }, ClassifyFailure, token);
 
-        return result.Match(value => value, error => Result<LabRequestSubmissionDto>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     private Error InvalidResponse(int status)

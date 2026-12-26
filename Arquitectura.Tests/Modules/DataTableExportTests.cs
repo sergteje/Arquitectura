@@ -287,14 +287,16 @@ public class DataTableExportTests
         queue.Verify(x => x.Enqueue(requestId, 7), Times.Once);
     }
 
-    [Fact]
-    public async Task ExportRequest_WhenExportDisabled_ReturnsExportNotSupported()
+    [Theory]
+    [InlineData("csv")]
+    [InlineData("unsupported")]
+    public async Task ExportRequest_WhenExportDisabled_ReturnsExportNotSupported(string format)
     {
         var (repository, registry, queue) = ExportMocks(export: false);
         var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
 
         var result = await handler.Handle(
-            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts" }),
+            new CreateDataTableExportCommand(7, new DataTableExportRequestDto { TableKey = "WeatherForecasts", Format = format }),
             Token);
 
         var error = result.ShouldFail();

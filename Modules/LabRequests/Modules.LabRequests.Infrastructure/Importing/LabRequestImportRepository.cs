@@ -10,6 +10,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Importing;
 using Modules.LabRequests.Contracts;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Importing;
 
@@ -99,7 +100,7 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
                 Activity.Current?.SetTag("lab.audit.correlation",correlation);
             return Result<T>.Success(value);
         }, ClassifyFailure, token);
-        return result.Match(value => value, error => Result<T>.Failure(error));
+        return result.Bind(static value => value);
     }
 
     private Error ClassifyFailure(Exception exception)

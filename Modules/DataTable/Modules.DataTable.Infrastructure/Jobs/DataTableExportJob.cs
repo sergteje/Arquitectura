@@ -9,6 +9,7 @@ using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using ResulTus.Extensions;
 using Modules.DataTable.Scoped;
 using SpreadCheetah;
 using SpreadCheetah.Styling;
@@ -179,16 +180,16 @@ public sealed class DataTableExportJob(
             definitionResult=Result<DataTableDefinitionDto>.Success(scope.Definition);
         }
         else definitionResult=await repository.GetDefinitionAsync(record.TableKey,cancellationToken);
-        if (!definitionResult.TryGetValue(out var definition) || definition is null || definition.Columns.Count == 0)
-        {
-            return Result<ExportFile>.Failure(DataTableErrors.ExportDefinitionNotFound());
-        }
+        return await definitionResult.MapError(_ => DataTableErrors.ExportDefinitionNotFound())
+            .Ensure(definition => definition is not null && definition.Columns.Count > 0, () => DataTableErrors.ExportDefinitionNotFound())
+            .Ensure(definition => definition.Capabilities.Export, () => DataTableErrors.ExportNotSupported())
+            .Match(definition => RunDefinitionAsync(record, definition, access, cancellationToken),
+                error => Task.FromResult(Result<ExportFile>.Failure(error)));
+    }
 
-        if (!definition.Capabilities.Export)
-        {
-            return Result<ExportFile>.Failure(DataTableErrors.ExportNotSupported());
-        }
-
+    private async Task<Result<ExportFile>> RunDefinitionAsync(ExportRequestRecord record, DataTableDefinitionDto definition,
+        LabRequestGridAccess? access, CancellationToken cancellationToken)
+    {
         var provider = access is null ? providerRegistry.Resolve(record.TableKey) : null;
         if (access is null && provider is null)
         {
@@ -287,27 +288,22 @@ public sealed class DataTableExportJob(
             var renderResult = record.Format == DataTableExportFormats.Xlsx
                 ? await WriteXlsxAsync(fileWriter.Content, columns, WriteRowsAsync, cancellationToken)
                 : await WriteCsvAsync(fileWriter.Content, columns, WriteRowsAsync, cancellationToken);
-            if (!renderResult.IsSuccess)
+            return await renderResult.Match(async () =>
             {
-                renderResult.TryGetError(out var renderError);
-                return Result<ExportFile>.Failure(renderError);
-            }
-
-            // Revalidate the immutable demand immediately before publication; SQL completion checks again.
-            if(access is not null)
-            {
-                var authorized=await scopedRepository!.GetDefinitionAsync(access.OrganizationId,access.ActorUserId,access.Required,cancellationToken);
-                if(authorized.TryGetError(out var revoked)) return Result<ExportFile>.Failure(revoked);
-            }
-
-            var completeResult = await fileWriter.CompleteAsync(cancellationToken);
-            if (!completeResult.TryGetValue(out var filePath) || string.IsNullOrWhiteSpace(filePath))
-            {
-                completeResult.TryGetError(out var completeError);
-                return Result<ExportFile>.Failure(completeError);
-            }
-
-            return Result<ExportFile>.Success(new ExportFile(filePath, fileName));
+                // Revalidate the immutable demand immediately before publication; SQL completion checks again.
+                var authorization = access is null ? Result.Success() : (await scopedRepository!.GetDefinitionAsync(
+                    access.OrganizationId, access.ActorUserId, access.Required, cancellationToken)).ToUnitResult();
+                return await authorization.Match(async () =>
+                {
+                    var completeResult = await fileWriter.CompleteAsync(cancellationToken);
+                    if (!completeResult.TryGetValue(out var filePath) || string.IsNullOrWhiteSpace(filePath))
+                    {
+                        completeResult.TryGetError(out var completeError);
+                        return Result<ExportFile>.Failure(completeError);
+                    }
+                    return Result<ExportFile>.Success(new ExportFile(filePath, fileName));
+                }, error => Task.FromResult(Result<ExportFile>.Failure(error)));
+            }, error => Task.FromResult(Result<ExportFile>.Failure(error)));
         }
     }
 
