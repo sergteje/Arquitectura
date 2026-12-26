@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Modules.LabRequests.Infrastructure.DependencyInjection;
 using Modules.LabRequests.Infrastructure.Jobs;
 using Modules.LabRequests.Persistence;
@@ -253,6 +254,52 @@ public sealed class LabRequestOutboxWorkerTests
         logger.Entries.Should().BeEmpty();
         repository.Verify(x=>x.CompleteAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>()),Times.Never);
         repository.Verify(x=>x.FailAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>()),Times.Never);
+    }
+
+    [Fact]
+    public async Task HostedShutdownBetweenCompletedPassesDoesNotScheduleAnotherPoll()
+    {
+        var token=TestContext.Current.CancellationToken;
+        using var stop=CancellationTokenSource.CreateLinkedTokenSource(token);
+        var repository=new Mock<ILabRequestOutboxRepository>(MockBehavior.Strict);
+        var consumer=new Mock<ILabRequestOutboxConsumer>(MockBehavior.Strict);
+        consumer.SetupGet(x=>x.Name).Returns("receiver");
+        repository.Setup(x=>x.ClaimAsync(20,120,It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<List<LabRequestOutboxEvent>>.Failure(CommonErrors.DatabaseError()));
+        using var provider=Services(repository,consumer);
+        var time=new ManualTimerProvider();
+        var logged=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,new StopAfterWarningLogger(stop,logged));
+        await worker.StartAsync(stop.Token);
+        try
+        {
+            var timer=await time.Timer.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+            timer.Tick();
+            await logged.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+            await worker.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5),token);
+            worker.ExecuteTask.IsCompletedSuccessfully.Should().BeTrue();
+            repository.Verify(x=>x.ClaimAsync(20,120,It.IsAny<CancellationToken>()),Times.Once);
+        }
+        finally
+        {
+            await worker.StopAsync(token);
+        }
+    }
+
+    private sealed class StopAfterWarningLogger(CancellationTokenSource stop,TaskCompletionSource logged)
+        : ILogger<LabRequestOutboxWorker>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState:notnull => null;
+        public bool IsEnabled(LogLevel logLevel)=>true;
+        public void Log<TState>(LogLevel logLevel,EventId eventId,TState state,Exception? exception,
+            Func<TState,Exception?,string> formatter)
+        {
+            if(logLevel==LogLevel.Warning)
+            {
+                stop.Cancel();
+                logged.TrySetResult();
+            }
+        }
     }
 
     private static ServiceProvider Services(Mock<ILabRequestOutboxRepository> repository,params Mock<ILabRequestOutboxConsumer>[] consumers)

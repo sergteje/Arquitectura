@@ -17,7 +17,7 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15), timeProvider);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken))
             {
                 var attempted = await Result.TryAsync(ct => DispatchAsync(ct), _ => LabRequestOutboxErrors.ConsumerFailed(), stoppingToken);
                 var result = attempted.Match(value => value, Result.Failure);
