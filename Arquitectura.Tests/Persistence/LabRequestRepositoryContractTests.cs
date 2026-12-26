@@ -33,6 +33,7 @@ public sealed class LabRequestRepositoryContractTests
     [InlineData(null)]
     [InlineData("null")]
     [InlineData("not json")]
+    [InlineData("{}")]
     public async Task MalformedSuccessCannotBecomeAFalseResult(string? payload)
     {
         var token=TestContext.Current.CancellationToken;
@@ -41,6 +42,17 @@ public sealed class LabRequestRepositoryContractTests
         var repository=new LabRequestRepository(fixture.ConnectionFactory,logger);
         (await repository.GetAsync(42,Org,Request,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
         logger.Entries.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData("""{"totalCount":0,"page":1,"pageSize":20}""")]
+    [InlineData("""{"items":null,"totalCount":0,"page":1,"pageSize":20}""")]
+    public async Task MissingOrNullListItemsIsProtocolFailureRatherThanFalseEmptySuccess(string payload)
+    {
+        var token=TestContext.Current.CancellationToken;
+        using var fixture=new LabRequestSqlFixture(0,payload);
+        var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
+        (await repository.ListAsync(42,Org,1,20,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
     }
 
     [Fact]

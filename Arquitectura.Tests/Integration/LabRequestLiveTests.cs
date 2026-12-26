@@ -63,6 +63,11 @@ public sealed class LabRequestLiveTests
             first.Lines.Select(x=>x.Text).Should().Equal("First","Second");
             (await List(a,orgA,token)).Items.Select(x=>x.RequestId).Should().Equal(first.RequestId);
             (await List(b,orgB,token)).Items.Select(x=>x.RequestId).Should().Equal(second.RequestId);
+            var beyond = await List(a,orgA,token,page:2,pageSize:1);
+            beyond.Items.Should().BeEmpty();
+            beyond.TotalCount.Should().Be(1);
+            beyond.Page.Should().Be(2);
+            beyond.PageSize.Should().Be(1);
             (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(first);
             await Status(a.GetAsync(Route(orgA,idB),token),HttpStatusCode.NotFound,token,"LAB_REQUEST_NOT_FOUND");
             await Status(a.GetAsync(Route(orgB,idB),token),HttpStatusCode.NotFound,token,"ORGANIZATION_NOT_FOUND");
@@ -244,9 +249,9 @@ public sealed class LabRequestLiveTests
         return(await resp.Content.ReadFromJsonAsync<LabRequestDto>(token))!;
     }
 
-    private static async Task<LabRequestPage> List(HttpClient client,long org,CancellationToken token)
+    private static async Task<LabRequestPage> List(HttpClient client,long org,CancellationToken token,int page=1,int pageSize=20)
     {
-        using var resp=await client.GetAsync(Route(org),token);
+        using var resp=await client.GetAsync(Route(org)+$"?page={page}&pageSize={pageSize}",token);
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
         return(await resp.Content.ReadFromJsonAsync<LabRequestPage>(token))!;
     }

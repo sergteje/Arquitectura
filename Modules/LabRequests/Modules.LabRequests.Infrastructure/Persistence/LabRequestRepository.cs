@@ -15,7 +15,11 @@ namespace Modules.LabRequests.Infrastructure.Persistence;
 public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory, ILogger<LabRequestRepository> logger)
     : ILabRequestRepository
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true
+    };
 
     public Task<Result<LabRequestPage>> ListAsync(int actorUserId, long organizationId, int page, int pageSize, CancellationToken token) =>
         ExecuteAsync<LabRequestPage>("dbo.sp_LabRequest_Read", new { ActorUserId = actorUserId, OrganizationId = organizationId,

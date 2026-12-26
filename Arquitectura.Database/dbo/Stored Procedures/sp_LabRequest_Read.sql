@@ -30,9 +30,9 @@ BEGIN
                     r.State AS state, CONVERT(VARCHAR(16),r.Version,2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
-                    JSON_QUERY((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
+                    JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
-                        ORDER BY l.LineNumber FOR JSON PATH)) AS lines
+                        ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines
                 FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND r.RequestId=@RequestId
                 FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
         END
@@ -40,14 +40,14 @@ BEGIN
         BEGIN
             DECLARE @TotalCount BIGINT=(SELECT COUNT_BIG(*) FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId);
             SET @Payload=(SELECT @TotalCount AS totalCount, @Page AS page, @PageSize AS pageSize,
-                JSON_QUERY((SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
+                JSON_QUERY(COALESCE((SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                     CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, r.State AS state,
                     CONVERT(VARCHAR(16),r.Version,2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc
                     FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId
                     ORDER BY r.RequestId DESC OFFSET (CONVERT(BIGINT,@Page)-1)*@PageSize ROWS FETCH NEXT @PageSize ROWS ONLY
-                    FOR JSON PATH)) AS items
+                    FOR JSON PATH),N'[]')) AS items
                 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
         END;
 

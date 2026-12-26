@@ -73,9 +73,9 @@ BEGIN
                     r.State AS state, CONVERT(VARCHAR(16),r.Version,2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
-                    JSON_QUERY((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
+                    JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
-                        ORDER BY l.LineNumber FOR JSON PATH)) AS lines
+                        ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines
                 FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND r.RequestId=@RequestId
                 FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
             END;
