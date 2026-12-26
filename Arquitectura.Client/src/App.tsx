@@ -1,10 +1,19 @@
 import { useUiLocale, t } from '@/lib/uiText'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
-import { LabRequestsWorkspace } from '@/components/requests/LabRequestsWorkspace'
-import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
+import { LabRequestsWorkspace, type LabRequestsWorkspaceHandle } from '@/components/requests/LabRequestsWorkspace'
+import { OrganizationAuditPanel } from '@/components/requests/OrganizationAuditPanel'
+import { canReadRequestAudit } from '@/services/labRequestAuditApi'
+import { ConfiguredImportRequestsPanel, OrganizationSettingsPanel } from '@/components/organizations/OrganizationSettingsPanel'
 import { OrganizationJobsPanel } from '@/components/jobs/OrganizationJobsPanel'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
+import { useOrganizationScope } from '@/components/organizations/organizationScope'
+import { canReadJobs } from '@/services/organizationJobsApi'
+import { canReadInbox } from '@/services/organizationNotificationsApi'
+import { canImportRequests } from '@/services/requestImportsApi'
+import { canManageCustomFields } from '@/services/labRequestsApi'
+import { WorkspaceShell, type WorkspaceSection } from '@/components/workspace/WorkspaceShell'
+import { RequestSearch } from '@/components/workspace/RequestSearch'
 import { OrganizationInbox } from '@/components/notifications/OrganizationInbox'
 import { signalRInboxWakeTransport } from '@/components/notifications/signalRInboxWakeTransport'
 import { WeatherList } from './pages/WeatherList'
@@ -37,6 +46,25 @@ function LoginPage() {
     return <Navigate to="/" replace />
   }
   return <Login />
+}
+
+function ScopedModules({onStatusChange, requestLeave, clearLeave}: {
+  onStatusChange:(status:FormStatus)=>void;requestLeave:(action:()=>void)=>void;clearLeave:()=>void
+}) {
+  const scope=useOrganizationScope()
+  const requests=useRef<LabRequestsWorkspaceHandle>(null)
+  const grants=scope.permissions
+  const canReadRequests=grants.includes('requests.read')||grants.includes('requests.read.own')
+  const sections:WorkspaceSection[]=[]
+  if(canReadInbox(grants))sections.push({id:'inbox',label:'inbox.activity',content:<OrganizationInbox transport={signalRInboxWakeTransport}/>})
+  if(canReadRequests||canManageCustomFields(grants))sections.push({id:'requests',label:'labRequests.title',content:<LabRequestsWorkspace ref={requests} onStatusChange={onStatusChange} requestLeave={requestLeave} clearLeave={clearLeave}/>})
+  if(canReadRequestAudit(grants))sections.push({id:'audit',label:'audit.title',content:<OrganizationAuditPanel/>})
+  if(canImportRequests(grants))sections.push({id:'imports',label:'import.title',content:<ConfiguredImportRequestsPanel/>})
+  if(grants.includes('organizations.roles.manage'))sections.push({id:'settings',label:'settings.title',content:<OrganizationSettingsPanel/>})
+  if(canReadJobs(grants))sections.push({id:'jobs',label:'jobs.title',content:<OrganizationJobsPanel/>})
+  if(!sections.length)return null
+  return <WorkspaceShell compact sections={sections} storageKey={`arquitectura-workspace-favorites:${scope.userId}:${scope.organizationId}`}
+    requestLeave={requestLeave} toolbar={canReadRequests?navigate=><RequestSearch onOpen={id=>navigate('requests',()=>requests.current?.openRequest(id))}/>:undefined}/>
 }
 
 function AppContent() {
@@ -84,12 +112,11 @@ function AppContent() {
     <Background>
       <Header user={user ? { firstName: user.firstName, lastName: user.lastName, emailConfirmed: user.emailConfirmed } : null} onLogout={handleLogout} />
       
-      <main className="container mx-auto py-8 px-4 max-w-6xl relative">
-        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-500">
-          <OrganizationWorkspace><OrganizationInbox transport={signalRInboxWakeTransport} /><LabRequestsWorkspace onStatusChange={setRequestStatus} requestLeave={guard.requestLeave} clearLeave={guard.cancelLeave} /><ImportRequestsPanel /><OrganizationJobsPanel /></OrganizationWorkspace>
-          <p className="text-sm text-muted-foreground">{t('organization.weatherGlobal')}</p>
-          <WeatherList onCreate={handleCreate} onEdit={handleEdit} />
-        </div>
+      <main className="container mx-auto py-8 px-4 max-w-screen-2xl relative">
+        <WorkspaceShell key={epoch} storageKey={`arquitectura-workspace-favorites:${user?.id}:global`} requestLeave={guard.requestLeave} sections={[
+          {id:'organization',label:'organization.title',content:<OrganizationWorkspace requestLeave={guard.requestLeave}><ScopedModules onStatusChange={setRequestStatus} requestLeave={guard.requestLeave} clearLeave={guard.cancelLeave}/></OrganizationWorkspace>},
+          {id:'weather',label:'weather.title',content:<div className="space-y-3"><p className="text-sm text-muted-foreground">{t('organization.weatherGlobal')}</p><WeatherList onCreate={handleCreate} onEdit={handleEdit}/></div>},
+        ]}/>
       </main>
 
       <Dialog open={modalOpen} onOpenChange={(open) => !open && handleCancel()}>

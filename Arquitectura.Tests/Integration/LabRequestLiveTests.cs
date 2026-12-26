@@ -98,6 +98,22 @@ public sealed class LabRequestLiveTests
             current.Version.Should().NotBe(first.Version);
             (await Read(b,orgB,idB,token)).Should().BeEquivalentTo(second);
 
+            var auditRoute=Route(orgA)+"/audit";
+            await Status(a.GetAsync(auditRoute,token),HttpStatusCode.Forbidden,token);
+            await db.ExecuteAsync(new CommandDefinition(
+                "INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.audit.read')",
+                new{orgA,roleA},cancellationToken:token));
+            var audit=await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+"?pageSize=1",token);
+            audit!.TotalCount.Should().Be(2);
+            audit.Items.Single().Action.Should().Be("updated");
+            audit.Items.Single().PreviousLineCount.Should().Be(2);
+            audit.Items.Single().LineCount.Should().Be(1);
+            audit.Items.Single().ActorUserId.Should().Be(userA);
+            (await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+"?action=created",token))!.Items.Single().PreviousState.Should().BeNull();
+            (await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+$"?requestId={idB}",token))!.Items.Should().BeEmpty();
+            await Status(a.GetAsync(Route(orgB)+"/audit",token),HttpStatusCode.NotFound,token);
+            await Status(a.GetAsync(auditRoute+"?action=unknown",token),HttpStatusCode.BadRequest,token);
+
             // Two concurrent HTTP writers use exactly the same prior version.
             var changes=await Task.WhenAll(
                 a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Race one",null,["One"],current.Version),token),
@@ -146,6 +162,24 @@ public sealed class LabRequestLiveTests
                 await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER IF EXISTS dbo.[{trigger}]",cancellationToken:token));
             }
             (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner);
+
+            // Link mutation uses two persisted version fences and never crosses a company.
+            var target=await Save(a,orgA,new("Trace target","Private target note",["Target line"]),token);
+            var targetId=long.Parse(target.RequestId,CultureInfo.InvariantCulture);
+            var traceRoute=Route(orgA,idA)+"/trace";
+            var linkRoute=Route(orgA,idA)+"/links/"+targetId;
+            await Status(a.PostAsJsonAsync(linkRoute,new LinkLabRequestBody("related",first.Version,target.Version),token),HttpStatusCode.Conflict,token);
+            await Status(a.PostAsJsonAsync(Route(orgA,idA)+"/links/"+idB,new LinkLabRequestBody("related",winner.Version,second.Version),token),HttpStatusCode.NotFound,token);
+            for(var i=0;i<2;i++)
+                await Status(a.PostAsJsonAsync(linkRoute,new LinkLabRequestBody("predecessor",winner.Version,target.Version),token),HttpStatusCode.OK,token);
+            var trace=(await a.GetFromJsonAsync<LabRequestTraceDto>(traceRoute,token))!;
+            trace.Links.Should().ContainSingle().Which.RequestId.Should().Be(target.RequestId);
+            trace.Links.Single().OtherLinkedVersion.Should().Be(target.Version);
+            var inverse=(await a.GetFromJsonAsync<LabRequestTraceDto>(Route(orgA,targetId)+"/trace",token))!;
+            inverse.Links.Should().ContainSingle().Which.RequestId.Should().Be(first.RequestId);
+            inverse.Links.Single().IsEarlier.Should().BeFalse();
+            await Status(b.GetAsync(traceRoute,token),HttpStatusCode.NotFound,token);
+            (await a.GetStringAsync(traceRoute,token)).Should().NotContain("Private target note");
 
             // Hold the RBAC serialization lock, enqueue a write, revoke permission, then release.
             // A stale preflight authorization cannot admit the write after the lock is released.
@@ -207,6 +241,7 @@ public sealed class LabRequestLiveTests
                     DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
                     DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
                     DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequestLinks WHERE OrganizationId=@org;
                     DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
                     DELETE dbo.LabRequests WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationRbacAudit WHERE OrganizationId=@org;

@@ -67,6 +67,8 @@ BEGIN
 
         -- The current permission and immutable separation checks also apply before an exact
         -- replay. Only a new mutation requires the source state and original CAS version.
+        IF @Status=0 AND dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId)=2 SET @Status=2;
+        IF @Status=0 AND @SavedHash IS NULL SET @Status=dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId);
         IF @Status=0 AND @SavedHash IS NULL
         BEGIN
             DECLARE @Now DATETIME2(7)=SYSUTCDATETIME();

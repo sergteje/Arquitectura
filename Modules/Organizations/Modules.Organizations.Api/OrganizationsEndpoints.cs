@@ -74,6 +74,11 @@ public static partial class OrganizationsEndpoints
             .RequireRateLimiting("write")
             .Produces(StatusCodes.Status204NoContent);
 
+        scoped.MapGet("/work-context", async (long organizationId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new ReadWorkContextQuery(organizationId), token)).ToHttpResult()).Produces<WorkContextDto>();
+        scoped.MapPost("/work-context", async (long organizationId, WorkContextMutation request, ISender sender, CancellationToken token) =>
+                (await sender.Send(new MutateWorkContextCommand(organizationId, request), token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<WorkContextDto>();
         scoped.MapGet("/settings", async (long organizationId, string? branchId, ISender sender, CancellationToken token) =>
                 (await sender.Send(new GetOrganizationSettingsQuery(organizationId, branchId), token)).ToHttpResult())
             .Produces<OrganizationSettingsDto>();
