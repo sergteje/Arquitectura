@@ -16,6 +16,8 @@ using Modules.Auth.Infrastructure.DependencyInjection;
 using Modules.Auth.Persistence;
 using Modules.Auth.Services;
 using Modules.DataTable.Infrastructure.DependencyInjection;
+using Modules.Documents.Infrastructure.DependencyInjection;
+using Modules.LabRequests.Infrastructure.DependencyInjection;
 using Modules.Organizations.Infrastructure.DependencyInjection;
 using Modules.Weather.Infrastructure.DependencyInjection;
 using Moq;
@@ -57,6 +59,8 @@ public sealed class IdentityCompositionTests
             .AddBuildingBlocksInfrastructure(config)
             .AddFailureAlertEmails(config)
             .AddAuthModule(config)
+            .AddLabRequestsModule()
+            .AddDocumentsModule(config)
             .AddOrganizationsModule()
             .AddWeatherModule(config)
             .AddDataTableModule(config);
