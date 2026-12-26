@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using BuildingBlocks.Abstractions.Persistence;
 using FluentAssertions;
 using Modules.LabRequests.Infrastructure.Persistence;
@@ -45,10 +46,15 @@ public sealed class LabRequestSubmissionTransactionContractTests
     {
         var token=TestContext.Current.CancellationToken;
         using var fixture=new LabRequestSqlFixture(0,Receipt);
+        fixture.ReturnPersistedInputCorrelation();
         var (unit,factory,transaction)=Unit(fixture,token,commit:true);
         var repository=new LabRequestSubmissionRepository(factory.Object,new RecordingLogger<LabRequestSubmissionRepository>());
         var version=Convert.FromHexString("AABBCCDDEEFF0011");
+        using var activity=new Activity("fixture").SetIdFormat(ActivityIdFormat.W3C)
+            .SetParentId("00-1234567890abcdef1234567890abcdef-1234567890abcdef-01").Start();
         var response=(await repository.SubmitAsync(42,Org,Request,"Key",version,token)).ShouldSucceed();
+        fixture.Value("CorrelationId").Should().BeOfType<string>().Which.Should().MatchRegex("^[a-f0-9]{32}$")
+            .And.NotBe(activity.TraceId.ToHexString()).And.Be(activity.GetTagItem("lab.audit.correlation") as string);
         response.RequestId.Should().Be(Request.ToString());
         fixture.AssertCommand("dbo.sp_LabRequest_Submit",Org,42);
         fixture.Value("IdempotencyKey").Should().Be("Key");
@@ -58,6 +64,23 @@ public sealed class LabRequestSubmissionTransactionContractTests
         unit.Verify(x=>x.CommitAsync(token),Times.Once);
         unit.Verify(x=>x.DisposeAsync(),Times.Once);
         unit.Verify(x=>x.RollbackAsync(It.IsAny<CancellationToken>()),Times.Never);
+    }
+
+    [Theory]
+    [InlineData("1234567890abcdefabcdef1234567890")]
+    [InlineData(null)]
+    public async Task ReplayTagsOnlyEffectivePersistedCorrelationOrNoneForLegacyReceipt(string? committedCorrelation)
+    {
+        var token=TestContext.Current.CancellationToken;
+        using var fixture=new LabRequestSqlFixture(0,Receipt);
+        fixture.ReturnEffectiveCorrelation(committedCorrelation);
+        var (unit,factory,_)=Unit(fixture,token,commit:true);
+        using var activity=new Activity("fixture-replay").Start();
+        var repository=new LabRequestSubmissionRepository(factory.Object,new RecordingLogger<LabRequestSubmissionRepository>());
+        (await repository.SubmitAsync(42,Org,Request,"Key",new byte[8],token)).ShouldSucceed().RequestId.Should().Be(Request.ToString());
+        fixture.Value("CorrelationId").Should().BeOfType<string>().Which.Should().NotBe(committedCorrelation);
+        activity.GetTagItem("lab.audit.correlation").Should().Be(committedCorrelation);
+        unit.Verify(x=>x.CommitAsync(token),Times.Once);
     }
 
     [Theory]

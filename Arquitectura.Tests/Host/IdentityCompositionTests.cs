@@ -59,7 +59,7 @@ public sealed class IdentityCompositionTests
             .AddBuildingBlocksInfrastructure(config)
             .AddFailureAlertEmails(config)
             .AddAuthModule(config)
-            .AddLabRequestsModule()
+            .AddLabRequestsModule(config)
             .AddDocumentsModule(config)
             .AddOrganizationsModule()
             .AddWeatherModule(config)

@@ -25,6 +25,7 @@ using static BuildingBlocks.Abstractions.Identity.OrganizationPermissionCodes;
 
 namespace Arquitectura.Tests.Integration;
 
+[Collection("LabRequestOutboxIsolation")]
 public sealed class LabRequestScopedGridLiveTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION")=="1";
@@ -40,6 +41,7 @@ public sealed class LabRequestScopedGridLiveTests
         using var factory=root.WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Production");
+            builder.UseSetting("LabRequests:Outbox:Enabled","false");
             builder.UseSetting("ApiKey:Key",Guid.NewGuid().ToString("N"));
             builder.UseSetting("RateLimiting:read:PermitLimit","1000");
             builder.UseSetting("RateLimiting:write:PermitLimit","1000");
@@ -230,6 +232,10 @@ public sealed class LabRequestScopedGridLiveTests
                     DELETE dbo.UserTableViews WHERE OrganizationId=@org;
                     DELETE dbo.UserTablePreferencesHistory WHERE OrganizationId=@org;
                     DELETE dbo.UserTablePreferences WHERE OrganizationId=@org;
+                    DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
+                    DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
+                    DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId=@org;
                     DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
                     DELETE dbo.LabRequests WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@org;

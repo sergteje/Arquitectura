@@ -33,9 +33,12 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
             await using var unit = unitOfWorkFactory.Create();
             await unit.BeginTransactionAsync(cancellationToken);
             // Pass the exact transaction acquired by IUnitOfWork, never open a second connection.
+            var parameters = new DynamicParameters(new { ActorUserId = actorUserId, OrganizationId = organizationId,
+                RequestId = requestId, IdempotencyKey = idempotencyKey, ExpectedVersion = expectedVersion,
+                CorrelationId = LabRequestCorrelation.Generate() });
+            parameters.Add("EffectiveCorrelationId", dbType: DbType.AnsiString, direction: ParameterDirection.Output, size: 32);
             var response = await unit.Connection.QuerySingleAsync<SqlResponse>(new CommandDefinition(
-                "dbo.sp_LabRequest_Submit", new { ActorUserId = actorUserId, OrganizationId = organizationId,
-                    RequestId = requestId, IdempotencyKey = idempotencyKey, ExpectedVersion = expectedVersion },
+                "dbo.sp_LabRequest_Submit", parameters,
                 transaction: unit.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
             if (response.Status != 0)
             {
@@ -63,6 +66,9 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
                 return Result<LabRequestSubmissionDto>.Failure(InvalidResponse(response.Status));
             }
             await unit.CommitAsync(cancellationToken);
+            // A replay uses the original committed audit correlation. Legacy pre-audit receipts
+            // may have none; do not attach a new candidate that never existed in SQL.
+            LabRequestCorrelation.SetEffective(parameters.Get<string?>("EffectiveCorrelationId"));
             return Result<LabRequestSubmissionDto>.Success(value);
         }, ClassifyFailure, token);
 
