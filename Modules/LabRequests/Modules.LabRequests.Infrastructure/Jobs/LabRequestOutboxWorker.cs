@@ -20,8 +20,7 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
         {
             while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken))
             {
-                var attempted = await Result.TryAsync(ct => DispatchAsync(ct), _ => LabRequestOutboxErrors.ConsumerFailed(), stoppingToken);
-                var result = attempted.Bind(static value => value);
+                var result = await Result.TryResultAsync(ct => DispatchAsync(ct), _ => LabRequestOutboxErrors.ConsumerFailed(), stoppingToken);
                 if (result.TryGetError(out var error))
                     logger.LogWarning("Outbox dispatch returned {ErrorCode}; the next bounded pass will recover eligible events.", error.Code);
             }
@@ -78,10 +77,10 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
     {
         foreach (var consumer in consumers)
         {
-            var attempted = await Result.TryAsync(ct => consumer.ConsumeAsync(source, ct),
+            var attempted = await Result.TryResultAsync(ct => consumer.ConsumeAsync(source, ct),
                 _ => LabRequestOutboxErrors.ConsumerFailed(), token);
             // Log only a stable event identity, never receiver error payloads or sensitive context.
-            var result = attempted.Bind(static value => value)
+            var result = attempted
                 .OnFailure(_ => logger.LogWarning("Outbox receiver did not complete event {EventId}.", source.EventId))
                 .MapError(_ => LabRequestOutboxErrors.ConsumerFailed());
             if (result.IsFailure)

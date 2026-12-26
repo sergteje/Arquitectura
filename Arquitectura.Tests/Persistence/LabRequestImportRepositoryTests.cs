@@ -1,9 +1,12 @@
 using System.Text.Json;
 using System.Diagnostics;
+using BuildingBlocks.Abstractions.Persistence;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Modules.LabRequests.Importing;
 using Modules.LabRequests.Contracts;
+using Modules.LabRequests.Errors;
 using Modules.LabRequests.Infrastructure.Importing;
 using ResulTus.Testing;
 using Xunit;
@@ -161,6 +164,28 @@ public sealed class LabRequestImportRepositoryTests
             (await repository.CommitAsync(Actor,Org,Id,Token)).ShouldSucceed();
             activity.GetTagItem("lab.audit.correlation").Should().BeNull();
         }
+    }
+
+    [Fact]
+    public async Task FlatCapturePreservesWholeDomainErrorAndNeverClassifiesCancellation()
+    {
+        var logger = new RecordingLogger<LabRequestImportRepository>();
+        using (var fixture = new LabRequestSqlFixture(2, null))
+        {
+            var repository = new LabRequestImportRepository(fixture.ConnectionFactory, logger);
+            (await repository.CommitAsync(Actor, Org, Id, Token))
+                .ShouldFail().Should().Be(LabRequestErrors.Forbidden());
+        }
+
+        var cancelled = new LabRequestImportRepository(new CancellingConnectionFactory(), logger);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.CommitAsync(Actor, Org, Id, Token));
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        caller.Cancel();
+        var untouched = new Mock<IDbConnectionFactory>(MockBehavior.Strict);
+        var preCancelled = new LabRequestImportRepository(untouched.Object, logger);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => preCancelled.CommitAsync(Actor, Org, Id, caller.Token));
+        untouched.VerifyNoOtherCalls();
+        logger.Entries.Should().BeEmpty();
     }
 
     [Fact]

@@ -102,7 +102,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
 
     private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, Func<T, bool> validateResponse, CancellationToken cancellationToken)
     {
-        var result = await Result.TryAsync(async token =>
+        return await Result.TryResultAsync(async token =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(token);
@@ -131,8 +131,6 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
                 ? Result<T>.Failure(InvalidResponse(row.Status))
                 : Result<T>.Success(value);
         }, ClassifyFailure, cancellationToken);
-
-        return result.Bind(static value => value);
     }
 
     private Error InvalidResponse(int status)

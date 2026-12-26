@@ -392,6 +392,26 @@ public class DataTablePreferencesTests
     }
 
     [Fact]
+    public async Task RequireValueDoesNotReplaceEarlierTableFailureAndRejectsNullOnRegisteredTable()
+    {
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("Unknown")).Returns(false);
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        var preferences = new SaveDataTablePreferencesCommandHandler(repository.Object, registry.Object);
+        var create = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
+        var update = new UpdateDataTableViewCommandHandler(repository.Object, registry.Object);
+
+        (await preferences.Handle(new("Unknown", 7, null!), Token)).ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        (await create.Handle(new("Unknown", 7, null!), Token)).ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        (await update.Handle(new("Unknown", 7, 5, null!), Token)).ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        (await preferences.Handle(new("WeatherForecasts", 7, null!), Token)).ShouldFail().Error.Code.Should().Be("INVALID_PREFERENCES");
+        (await create.Handle(new("WeatherForecasts", 7, null!), Token)).ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
+        (await update.Handle(new("WeatherForecasts", 7, 5, null!), Token)).ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task SavePreferences_Conflict_ReturnsConflictErrorMappedTo409()
     {
         var (repository, registry) = Mocks(Definition());

@@ -15,17 +15,17 @@ public sealed class WorkContext(ICurrentUser currentUser, IWorkContextRepository
     public Task<Result<WorkContextDto>> ReadAsync(long organizationId, CancellationToken token) =>
         ExecuteAsync(organizationId, new("read"), token);
 
+    // Preserve synchronous validation precedence; the original token belongs to the persistence operation.
     public Task<Result<WorkContextDto>> MutateAsync(long organizationId, WorkContextMutation mutation, CancellationToken token) =>
         Result.Success().Ensure(() => mutation.Action != "read", () => OrganizationErrors.InvalidWorkContext())
-            .Match(() => ExecuteAsync(organizationId, mutation, token), error => Task.FromResult(Result<WorkContextDto>.Failure(error)));
+            .BindAsync(async _ => await ExecuteAsync(organizationId, mutation, token)).AsTask();
 
     private Task<Result<WorkContextDto>> ExecuteAsync(long organizationId, WorkContextMutation mutation, CancellationToken token) =>
         (currentUser.IsAuthenticated && currentUser.UserId is { } actorId && actorId > 0
             ? Result<int>.Success(actorId) : Result<int>.Failure(CommonErrors.AuthRequired()))
         .Ensure(_ => organizationId > 0, () => OrganizationErrors.ScopeRequired())
-        .Match(actor => Parse(mutation).Match(operation => repository.ExecuteAsync(organizationId, actor, operation, token),
-            error => Task.FromResult(Result<WorkContextDto>.Failure(error))),
-            error => Task.FromResult(Result<WorkContextDto>.Failure(error)));
+        .BindAsync((actor, ignoredToken) => Parse(mutation)
+            .BindAsync(async (operation, _) => await repository.ExecuteAsync(organizationId, actor, operation, token))).AsTask();
 
     public static Result<WorkContextOperation> Parse(WorkContextMutation input)
     {

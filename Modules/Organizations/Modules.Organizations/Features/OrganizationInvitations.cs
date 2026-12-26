@@ -39,10 +39,11 @@ public sealed class OrganizationInvitations(ICurrentUser currentUser, IOrganizat
     public Task<Result<OrganizationContextDto>> AcceptAsync(AcceptOrganizationInvitationCommand command, CancellationToken token) =>
         WithActor(command.OrganizationId, (org, actor) =>
             Result<string?>.Success(command.Request.Token)
-                .Ensure(secret => secret is { Length: TokenBytes * 2 }
+                .RequireValue(() => OrganizationErrors.InvalidInvitation())
+                .Ensure(secret => secret.Length == TokenBytes * 2
                     && secret.All(static c => c is >= '0' and <= '9' or >= 'a' and <= 'f'), () => OrganizationErrors.InvalidInvitation())
                 // No current membership is required: SQL consumes only a live invitation bound to this signed active actor.
-                .Match(secret => repository.AcceptInvitationAsync(org, actor, Hash(secret!), token),
+                .Match(secret => repository.AcceptInvitationAsync(org, actor, Hash(secret), token),
                     error => Task.FromResult(Result<OrganizationContextDto>.Failure(error))));
 
     public Task<Result<bool>> RevokeAsync(RevokeOrganizationInvitationCommand command, CancellationToken token) =>

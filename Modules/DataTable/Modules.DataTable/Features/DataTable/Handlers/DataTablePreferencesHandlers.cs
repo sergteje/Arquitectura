@@ -60,10 +60,11 @@ public sealed class SaveDataTablePreferencesCommandHandler(
 
         var result = await Result<SaveDataTablePreferencesRequestDto?>.Success(request.Request)
             .Ensure(_ => providerRegistry.IsRegistered(request.TableKey), () => DataTableErrors.TableNotFound(request.TableKey))
-            .Ensure(payload => payload?.Preferences is not null, () => DataTableErrors.InvalidPreferences())
+            .RequireValue(() => DataTableErrors.InvalidPreferences())
+            .Ensure(payload => payload.Preferences is not null, () => DataTableErrors.InvalidPreferences())
             .Match(async payload =>
             {
-                var preferences = payload!.Preferences!;
+                var preferences = payload.Preferences!;
                 return await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
                     .EnsureAsync(
                         (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
