@@ -1,0 +1,20 @@
+using ResulTus;
+
+namespace Modules.LabRequests.Errors;
+
+[ResultErrors]
+public static partial class LabRequestErrors
+{
+    [ErrorFactory("ORGANIZATION_SCOPE_REQUIRED", ErrorType.Validation, "A positive organization identifier is required.")]
+    public static partial Error ScopeRequired();
+    [ErrorFactory("ORGANIZATION_NOT_FOUND", ErrorType.NotFound, "The organization is not available.")]
+    public static partial Error OrganizationNotAvailable();
+    [ErrorFactory("ORGANIZATION_FORBIDDEN", ErrorType.Forbidden, "The requested organization permission is required.")]
+    public static partial Error Forbidden();
+    [ErrorFactory("LAB_REQUEST_NOT_FOUND", ErrorType.NotFound, "The laboratory request is not available.")]
+    public static partial Error NotFound();
+    [ErrorFactory("LAB_REQUEST_INVALID", ErrorType.Validation, "The laboratory request content or identifier is invalid.")]
+    public static partial Error Invalid();
+    [ErrorFactory("LAB_REQUEST_CONFLICT", ErrorType.Conflict, "The laboratory request changed or is no longer editable. Reload it before retrying.")]
+    public static partial Error Conflict();
+}
