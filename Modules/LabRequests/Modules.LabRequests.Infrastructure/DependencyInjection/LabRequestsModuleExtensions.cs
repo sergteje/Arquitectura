@@ -1,3 +1,4 @@
+using BuildingBlocks.Abstractions.Requests;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.LabRequests.Contracts;
@@ -16,6 +17,7 @@ public static class LabRequestsModuleExtensions
             .AddContractRequestValidation<CreateLabRequestCommand, LabRequestDto>(new CreateLabRequestValidator())
             .AddContractRequestValidation<UpdateLabRequestCommand, LabRequestDto>(new UpdateLabRequestValidator());
         services.AddScoped<ILabRequestRepository, LabRequestRepository>();
+        services.AddScoped<IAuthorizedLabRequestReportReader, LabRequestReportReader>();
         services.AddScoped<LabRequestService>();
         return services;
     }

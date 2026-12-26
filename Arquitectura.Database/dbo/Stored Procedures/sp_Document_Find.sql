@@ -18,7 +18,9 @@ BEGIN
         BEGIN
             INSERT @Result
                 SELECT Id,FileName,ContentType,SizeBytes,Sha256,ExpiresAt FROM dbo.PrivateDocuments
-                WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId AND State=1 AND ExpiresAt>SYSUTCDATETIME();
+                WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId AND State=1 AND ExpiresAt>SYSUTCDATETIME()
+                    AND (SourceRequestId IS NULL OR EXISTS (SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId)
+                        WHERE PermissionCode='requests.read'));
         END;
         COMMIT TRANSACTION;
         SELECT Id,FileName,ContentType,SizeBytes,Sha256,ExpiresAt FROM @Result;

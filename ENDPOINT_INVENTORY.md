@@ -43,6 +43,9 @@ status must not change without updating this document and the frontend.
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
 | GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` file |
 | POST | `/api/documents/{organizationId:long}?fileName=...` | bearer, scoped documents.write | raw PDF/CSV/XLSX stream (10 MiB) | 201 `DocumentDto` |
+| POST | `/api/documents/{organizationId:long}/reports/{requestId:long}` | bearer, scoped requests.read + documents.write, owner | `CreatePdfReportBody` | 202 `PdfReportJobDto` |
+| GET | `/api/documents/{organizationId:long}/reports/{id:guid}` | bearer, scoped requests.read + documents.read, owner | — | 200 `PdfReportJobDto` |
+| DELETE | `/api/documents/{organizationId:long}/reports/{id:guid}` | bearer, scoped requests.read + documents.write, owner | — | 204 cancellation |
 | GET | `/api/documents/{organizationId:long}/{id:guid}` | bearer, scoped documents.read, owner | — | 200 `DocumentDto` |
 | GET | `/api/documents/{organizationId:long}/{id:guid}/content` | bearer, scoped documents.read, owner | — | 200 verified attachment stream |
 | DELETE | `/api/documents/{organizationId:long}/{id:guid}` | bearer, scoped documents.delete, owner | — | 204 logical deletion |

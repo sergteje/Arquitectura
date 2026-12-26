@@ -7,12 +7,13 @@ using Modules.Documents.Features;
 using Modules.Documents.Infrastructure.Jobs;
 using Modules.Documents.Infrastructure.Persistence;
 using Modules.Documents.Persistence;
+using QuestPDF.Infrastructure;
 
 namespace Modules.Documents.Infrastructure.DependencyInjection;
 
 public static class DocumentsModuleExtensions
 {
-    public static IServiceCollection AddDocumentsModule(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddDocumentsModule(this IServiceCollection services, IConfiguration configuration, bool reportsEnabled = false)
     {
         services.AddOptions<PrivateDocumentStorageOptions>().Configure(options => options.RootDirectory = configuration["Documents:Storage:RootDirectory"]);
         services.AddSingleton<IPrivateDocumentFileStore, PrivateDocumentFileStore>();
@@ -21,6 +22,16 @@ public static class DocumentsModuleExtensions
         services.AddScoped<IAuthorizedDocumentReader>(provider => provider.GetRequiredService<IDocumentService>());
         if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection")))
             services.AddHostedService<DocumentRecoveryService>();
+        if (reportsEnabled)
+        {
+            // Explicit lab-only startup selection; the renderer never changes the license.
+            QuestPDF.Settings.License = LicenseType.Community;
+            services.AddScoped<IPdfReportJobRepository, PdfReportJobRepository>();
+            services.AddScoped<IPdfReportJobService, PdfReportJobService>();
+            services.AddScoped<PdfReportJob>();
+            if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection")))
+                services.AddHostedService<PdfReportDispatchService>();
+        }
         return services;
     }
 }
