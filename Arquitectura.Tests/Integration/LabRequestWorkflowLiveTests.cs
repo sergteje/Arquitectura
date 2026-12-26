@@ -188,7 +188,15 @@ public sealed class LabRequestWorkflowLiveTests
             (await History(owner,org,id,3,2,token)).Items.Should().BeEmpty();
             var rawHistory=await owner.GetStringAsync($"{Route(org,id)}/history",token);
             rawHistory.Should().NotContain(privateDecimal).And.NotContain("private-fixture-notes").And.NotContain("actorUserId").And.NotContain("correlationId");
-            await Status(owner.GetAsync($"{Route(org,id)}/history?pageSize=51",token),HttpStatusCode.BadRequest,"VALIDATION_ERROR",token);
+            using(var invalidPage=await owner.GetAsync($"{Route(org,id)}/history?pageSize=51",token))
+            {
+                invalidPage.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+                // The public validation boundary emits RFC ValidationProblemDetails,
+                // not the internal mediator error code. Verify the precise rejected field.
+                var problem=await invalidPage.Content.ReadFromJsonAsync<JsonElement>(token);
+                problem.GetProperty("errors").GetProperty("PageSize").GetArrayLength().Should().BeGreaterThan(0);
+                problem.TryGetProperty("totalCount",out _).Should().BeFalse();
+            }
             await Status(outsider.GetAsync($"{Route(org,id)}/history",token),HttpStatusCode.NotFound,"ORGANIZATION_NOT_FOUND",token);
             var auditCount=await db.QuerySingleAsync<int>(new CommandDefinition("""
                 SELECT COUNT(*) FROM dbo.LabRequestAudit a JOIN dbo.LabRequestOutbox o ON o.EventId=a.EventId

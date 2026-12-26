@@ -172,7 +172,10 @@ public sealed class LabRequestLiveTests
                 await tx.CommitAsync(token);
                 await Status(pending,HttpStatusCode.Forbidden,token,"ORGANIZATION_FORBIDDEN");
             }
-            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner);
+            // The aggregate did not change; the action flag must reflect the newly revoked
+            // write permission rather than the old mutation response.
+            winner.CanSubmit.Should().BeTrue();
+            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner with { CanSubmit = false });
             await Status(a.PostAsJsonAsync(Route(orgA),new SaveLabRequestBody("Denied",null,["Denied"]),token),
                 HttpStatusCode.Forbidden,token,"ORGANIZATION_FORBIDDEN");
 
