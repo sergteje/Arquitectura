@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,9 +19,9 @@ import { toast } from 'sonner'
 import { useTheme } from '@/lib/theme'
 
 const forecastSchema = z.object({
-  date: z.string().min(1, 'Date is required'),
-  temperatureC: z.number().min(-100).max(100),
-  summary: z.string().max(500).default(''),
+  date: z.string().min(1, t('weather.dateRequired')),
+  temperatureC: z.number().min(-100, t('weather.temperatureRange')).max(100, t('weather.temperatureRange')),
+  summary: z.string().max(500, t('weather.summaryLimit')).default(''),
 })
 
 type ForecastFormData = z.infer<typeof forecastSchema>
@@ -61,12 +62,12 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
         { id: forecast.id, data: requestData },
         {
           onSuccess: () => {
-            toast.success('Forecast updated successfully')
+            toast.success(t('weather.updated'))
             form.reset()
             onSuccess()
           },
           onError: (error: Error) => {
-            toast.error('Failed to update forecast', {
+            toast.error(t('weather.updateFailed'), {
               description: error.message,
             })
           },
@@ -75,12 +76,12 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
     } else {
       createMutation.mutate(requestData, {
         onSuccess: () => {
-          toast.success('Forecast created successfully')
+          toast.success(t('weather.created'))
           form.reset()
           onSuccess()
         },
         onError: (error: Error) => {
-          toast.error('Failed to create forecast', {
+          toast.error(t('weather.createFailed'), {
             description: error.message,
           })
         },
@@ -97,8 +98,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
           render={({ field }) => (
             <FormItem>
               <FormLabel className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                <Calendar className="h-4 w-4 mr-2 inline" />
-                Date
+                <Calendar className="h-4 w-4 mr-2 inline" />{t('weather.date')}
               </FormLabel>
               <FormControl>
                 <Input 
@@ -122,8 +122,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
           render={({ field }) => (
             <FormItem>
               <FormLabel className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                <Thermometer className="h-4 w-4 mr-2 inline" />
-                Temperature (°C)
+                <Thermometer className="h-4 w-4 mr-2 inline" />{t('weather.temperature')}
               </FormLabel>
               <FormControl>
                 <Input
@@ -148,13 +147,12 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
           render={({ field }) => (
             <FormItem>
               <FormLabel className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                <Cloud className="h-4 w-4 mr-2 inline" />
-                Summary
+                <Cloud className="h-4 w-4 mr-2 inline" />{t('weather.summary')}
               </FormLabel>
               <FormControl>
                 <Input
                   type="text"
-                  placeholder="e.g., Sunny, Cloudy, Rainy..."
+                  placeholder={t('weather.summaryPlaceholder')}
                   {...field}
                   className={`${
                     isDark 
@@ -175,7 +173,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white border-0"
           >
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isEditing ? 'Update Forecast' : 'Create Forecast'}
+            {isEditing ? t('weather.update') : t('weather.create')}
           </Button>
           <Button 
             type="button" 
@@ -183,8 +181,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
             onClick={onCancel} 
             disabled={isPending}
             className={isDark ? 'border-slate-600 hover:bg-slate-800 text-white' : ''}
-          >
-            Cancel
+          >{t('common.cancel')}
           </Button>
         </div>
       </form>

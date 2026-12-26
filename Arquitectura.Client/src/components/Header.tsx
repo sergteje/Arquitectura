@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useState } from 'react'
 import { Cloud, LogOut, Menu, X } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
@@ -45,7 +46,7 @@ export function Header({ user, onLogout }: HeaderProps) {
               variant="ghost" 
               size="icon"
               onClick={onLogout}
-              title="Logout"
+              title={t('app.logout')}
               className={`h-9 w-9 ${isDark ? 'hover:bg-white/10' : 'hover:bg-slate-300'}`}
             >
               <LogOut className="h-4 w-4" />
@@ -86,8 +87,7 @@ export function Header({ user, onLogout }: HeaderProps) {
                   setMenuOpen(false)
                 }}
               >
-                <LogOut className="h-4 w-4 mr-2" />
-                Logout
+                <LogOut className="h-4 w-4 mr-2" />{t('app.logout')}
               </Button>
             </div>
           </div>

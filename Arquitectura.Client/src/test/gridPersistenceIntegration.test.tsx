@@ -275,7 +275,7 @@ describe('grid persistence integration', () => {
     )
 
     const user = userEvent.setup()
-    await user.selectOptions(screen.getByLabelText('Density'), 'spacious')
+    await user.selectOptions(screen.getByLabelText('Densidad'), 'spacious')
     await waitFor(() => expect(savePreferences).toHaveBeenCalled())
     const [, request] = savePreferences.mock.calls[0]
     expect(request.expectedRevision).toBe(2)
@@ -335,7 +335,7 @@ describe('grid persistence integration', () => {
     )
 
     await waitFor(() => expect(screen.getByTestId('density')).toHaveTextContent('comfortable'))
-    await userEvent.setup().selectOptions(screen.getByLabelText('Density'), 'compact')
+    await userEvent.setup().selectOptions(screen.getByLabelText('Densidad'), 'compact')
 
     await waitFor(() => expect(screen.getByTestId('sync')).toHaveTextContent('error'))
     expect(screen.getByTestId('density')).toHaveTextContent('compact')

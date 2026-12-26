@@ -29,12 +29,12 @@ function worksheet(zip: Buffer): string {
 
 async function registerForExport(page: Page, token: string) {
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Register' }).click()
-  await page.getByLabel('First Name').fill('Excel')
-  await page.getByLabel('Last Name').fill('Export Test')
-  await page.getByLabel('Email').fill(`xlsx-${token}@example.com`)
-  await page.getByLabel('Password').fill(`Test-${token}-A1!`)
-  await page.getByRole('button', { name: 'Create Account' }).click()
+  await page.getByRole('button', { name: 'Registrarse' }).click()
+  await page.getByLabel('Nombre').fill('Excel')
+  await page.getByLabel('Apellidos').fill('Export Test')
+  await page.getByLabel('Correo electrónico').fill(`xlsx-${token}@example.com`)
+  await page.getByLabel('Contraseña').fill(`Test-${token}-A1!`)
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await page.waitForURL('/', { timeout: 15000 })
 }
 
@@ -44,28 +44,28 @@ test('exports filtered WeatherForecasts via the real Excel and CSV background jo
   await registerForExport(page, token)
 
   const summary = `=42 XLSX ${token}`
-  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('button', { name: 'Crear', exact: true }).click()
   // A forecast must be today or later; tomorrow avoids a UTC midnight race in CI.
   const date = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  await page.getByLabel('Date', { exact: true }).fill(date)
-  await page.getByLabel('Temperature (°C)').fill('27')
-  await page.getByLabel('Summary').fill(summary)
+  await page.getByRole('dialog').getByLabel('Fecha', { exact: true }).fill(date)
+  await page.getByRole('dialog').getByLabel('Temperatura (°C)', { exact: true }).fill('27')
+  await page.getByRole('dialog').getByLabel('Resumen', { exact: true }).fill(summary)
   const created = page.waitForResponse(response => response.request().method() === 'POST' && /\/api\/weatherforecast\/?$/.test(response.url()))
-  await page.getByRole('button', { name: 'Create Forecast' }).click()
+  await page.getByRole('button', { name: 'Crear pronóstico' }).click()
   expect((await created).ok()).toBe(true)
-  await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
+  await expect(page.getByText('Pronóstico creado correctamente').last()).toBeVisible({ timeout: 15000 })
   const filteredResponse = page.waitForResponse(response => {
     if (!/\/api\/datatable\/WeatherForecasts\/data$/.test(response.url()) || !response.ok()) return false
     return response.request().postDataJSON().search === summary
   })
-  await page.getByLabel('Search', { exact: true }).fill(summary)
+  await page.getByLabel('Buscar', { exact: true }).fill(summary)
   await filteredResponse
   await expect(page.getByRole('row').filter({ hasText: summary })).toHaveCount(1)
   await expect(page.getByRole('row').filter({ hasText: summary })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Export all filtered (Excel)', exact: true }).click()
-  const xlsxButton = page.getByRole('button', { name: 'Download Excel', exact: true })
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Exportar todo lo filtrado (Excel)', exact: true }).click()
+  const xlsxButton = page.getByRole('button', { name: 'Descargar Excel', exact: true })
   await expect(xlsxButton).toBeVisible({ timeout: 30000 })
   const [xlsxDownload, xlsxResponse] = await Promise.all([
     page.waitForEvent('download'),
@@ -81,9 +81,9 @@ test('exports filtered WeatherForecasts via the real Excel and CSV background jo
   expect(sheet).not.toMatch(/<f(?:\s|>)/)
   expect(sheet).toContain('<v>27</v>')
 
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Export all filtered', exact: true }).click()
-  const csvButton = page.getByRole('button', { name: 'Download CSV', exact: true })
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Exportar todo lo filtrado', exact: true }).click()
+  const csvButton = page.getByRole('button', { name: 'Descargar CSV', exact: true })
   await expect(csvButton).toBeVisible({ timeout: 30000 })
   const [csvDownload, csvResponse] = await Promise.all([
     page.waitForEvent('download'),
@@ -104,13 +104,13 @@ test('exports only explicitly selected identities across two real server pages i
   await registerForExport(page, token)
   const firstRequest = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/weatherforecast'))
   const firstResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/weatherforecast'))
-  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  await page.getByRole('button', { name: 'Crear', exact: true }).click()
   const date = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  await page.getByLabel('Date', { exact: true }).fill(date)
-  await page.getByLabel('Temperature (°C)').fill('10')
-  await page.getByLabel('Summary').fill(`Selection ${token} 0`)
-  await page.getByRole('button', { name: 'Create Forecast' }).click()
-  await expect(page.getByText('Forecast created successfully').last()).toBeVisible({ timeout: 15000 })
+  await page.getByRole('dialog').getByLabel('Fecha', { exact: true }).fill(date)
+  await page.getByRole('dialog').getByLabel('Temperatura (°C)', { exact: true }).fill('10')
+  await page.getByRole('dialog').getByLabel('Resumen', { exact: true }).fill(`Selection ${token} 0`)
+  await page.getByRole('button', { name: 'Crear pronóstico' }).click()
+  await expect(page.getByText('Pronóstico creado correctamente').last()).toBeVisible({ timeout: 15000 })
   const originalRequest = await firstRequest
   const headers = { authorization: (await originalRequest.allHeaders()).authorization }
   expect(headers.authorization).toBeTruthy()
@@ -126,44 +126,44 @@ test('exports only explicitly selected identities across two real server pages i
     created.push(await response.json())
   }
 
-  await page.getByLabel('Rows per page').selectOption('10')
-  await page.getByLabel('Search', { exact: true }).fill(token)
-  await expect(page.getByText('11 rows', { exact: true })).toBeVisible()
+  await page.getByLabel('Filas por página').selectOption('10')
+  await page.getByLabel('Buscar', { exact: true }).fill(token)
+  await expect(page.getByText('11 filas', { exact: true })).toBeVisible()
   // Keep the user's existing ID filter, which intersects the additional selected-ID filter.
-  await page.getByRole('button', { name: 'Add filter', exact: true }).click()
-  await page.getByLabel('Filter column').selectOption('Id')
-  await page.getByLabel('Filter operator').selectOption('in')
-  await page.getByLabel('Filter value').fill(created.map(row => row.id).join(','))
+  await page.getByRole('button', { name: 'Añadir filtro', exact: true }).click()
+  await page.getByLabel('Columna del filtro').selectOption('Id')
+  await page.getByLabel('Operador del filtro').selectOption('in')
+  await page.getByLabel('Valor del filtro').fill(created.map(row => row.id).join(','))
   const filterApplied = page.waitForResponse(response => {
     if (!/\/api\/datatable\/WeatherForecasts\/data$/.test(response.url()) || !response.ok()) return false
     return response.request().postDataJSON().filters.some((filter: { id: string }) => filter.id === 'Id')
   })
-  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
   await filterApplied
 
   const first = created[0]
   const last = created[10]
-  const firstSelector = page.getByLabel(`Select row ${first.id}`, { exact: true })
+  const firstSelector = page.getByLabel(`Seleccionar fila ${first.id}`, { exact: true })
   await expect(firstSelector).toBeEnabled()
   await firstSelector.check()
-  await page.getByRole('button', { name: 'Next page', exact: true }).click()
-  await expect(page.getByText('Page 2 of 2', { exact: true })).toBeVisible()
-  const lastSelector = page.getByLabel(`Select row ${last.id}`, { exact: true })
+  await page.getByRole('button', { name: 'Página siguiente', exact: true }).click()
+  await expect(page.getByText('Página 2 de 2', { exact: true })).toBeVisible()
+  const lastSelector = page.getByLabel(`Seleccionar fila ${last.id}`, { exact: true })
   await expect(lastSelector).toBeEnabled()
   await lastSelector.check()
-  await expect(page.getByText('2 selected', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 seleccionadas', { exact: true })).toBeVisible()
 
   for (const [format, label] of [['csv', 'CSV'], ['xlsx', 'Excel']] as const) {
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
     const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/datatable/WeatherForecasts/export'))
-    await page.getByRole('menuitem', { name: `Export selected rows (${label})`, exact: true }).click()
+    await page.getByRole('menuitem', { name: `Exportar filas seleccionadas (${label})`, exact: true }).click()
     const payload = (await submitted).postDataJSON()
     expect(payload).toMatchObject({ format, allFiltered: true, page: 1, search: token })
     expect(payload.filters).toEqual([
       { id: 'Id', operator: 'in', value: created.map(row => row.id) },
       { id: 'Id', operator: 'in', value: [first.id, last.id] },
     ])
-    const downloadButton = page.getByRole('button', { name: `Download ${label}`, exact: true })
+    const downloadButton = page.getByRole('button', { name: `Descargar ${label}`, exact: true })
     await expect(downloadButton).toBeVisible({ timeout: 30000 })
     const [download] = await Promise.all([page.waitForEvent('download'), downloadButton.click()])
     expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${format}$`))
@@ -191,8 +191,8 @@ test('exports only explicitly selected identities across two real server pages i
     }
   }
 
-  await page.getByLabel('Search', { exact: true }).fill('criteria changed')
-  await expect(page.getByText('2 selected', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: 'Export selected rows (CSV)' })).toHaveCount(0)
+  await page.getByLabel('Buscar', { exact: true }).fill('criteria changed')
+  await expect(page.getByText('2 seleccionadas', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Exportar filas seleccionadas (CSV)' })).toHaveCount(0)
 })

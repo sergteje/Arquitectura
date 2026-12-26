@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -22,14 +23,14 @@ export function DataGridSelectionBar({ className }: DataGridSelectionBarProps) {
       role="status"
       aria-live="polite"
     >
-      <span className="font-semibold">{grid.selectedRowCount} selected</span>
+      <span className="font-semibold">{t('grid.selected', { count: grid.selectedRowCount })}</span>
       <span className="text-xs text-muted-foreground">
-        {grid.allMatchingSelected ? 'All matching rows (live filter)' : 'Explicit row selection'}
+        {grid.allMatchingSelected ? t('grid.allMatching') : t('grid.explicitSelection')}
       </span>
       {!grid.allMatchingSelected && grid.data && grid.data.totalCount > grid.selectedRowCount
         && grid.tableKey && !grid.isFetching && (
           <Button type="button" variant="outline" size="sm" onClick={grid.selectAllMatching}>
-            Select all {grid.data.totalCount} matching
+            {t('grid.selectAllMatching', { count: grid.data.totalCount })}
           </Button>
         )}
       <Button
@@ -39,8 +40,7 @@ export function DataGridSelectionBar({ className }: DataGridSelectionBarProps) {
         className="h-7 px-2"
         onClick={grid.clearSelection}
       >
-        <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-        Clear selection
+        <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{t('grid.clearSelection')}
       </Button>
     </div>
   )

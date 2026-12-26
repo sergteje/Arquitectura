@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,7 @@ export interface DataGridColumnMenuProps {
 const pinSelectClass =
   'h-7 rounded-sm border border-input bg-transparent px-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
 
-export function DataGridColumnMenu({ label = 'Columns', className }: DataGridColumnMenuProps) {
+export function DataGridColumnMenu({ label = t('grid.columns'), className }: DataGridColumnMenuProps) {
   const grid = useDataGridContext()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -93,14 +94,14 @@ export function DataGridColumnMenu({ label = 'Columns', className }: DataGridCol
                     checked={visible}
                     disabled={disabled}
                     onCheckedChange={(checked) => grid.setColumnVisibility(column.key, checked)}
-                    aria-label={`Toggle ${column.title}`}
+                    aria-label={t('grid.toggleColumn', { column: column.title })}
                   />
                   <span>{column.title}</span>
                 </label>
 
                 {canPin && (
                   <select
-                    aria-label={`Pin ${column.title}`}
+                    aria-label={t('grid.pinColumn', { column: column.title })}
                     value={pinned}
                     disabled={!column.pinnable}
                     className={pinSelectClass}
@@ -113,9 +114,9 @@ export function DataGridColumnMenu({ label = 'Columns', className }: DataGridCol
                       )
                     }
                   >
-                    <option value="">None</option>
-                    <option value="left">Left</option>
-                    <option value="right">Right</option>
+                    <option value="">{t('common.none')}</option>
+                    <option value="left">{t('grid.pinLeft')}</option>
+                    <option value="right">{t('grid.pinRight')}</option>
                   </select>
                 )}
 
@@ -123,7 +124,7 @@ export function DataGridColumnMenu({ label = 'Columns', className }: DataGridCol
                   <>
                     <button
                       type="button"
-                      aria-label={`Move ${column.title} left`}
+                      aria-label={t('grid.moveLeft', { column: column.title })}
                       disabled={!column.reorderable || orderIndex <= 0}
                       className="rounded-sm p-1 hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
                       onClick={() => grid.moveColumn(column.key, orderIndex - 1)}
@@ -132,7 +133,7 @@ export function DataGridColumnMenu({ label = 'Columns', className }: DataGridCol
                     </button>
                     <button
                       type="button"
-                      aria-label={`Move ${column.title} right`}
+                      aria-label={t('grid.moveRight', { column: column.title })}
                       disabled={
                         !column.reorderable || orderIndex === -1 || orderIndex >= orderLength - 1
                       }

@@ -15,17 +15,17 @@ test('refreshes in memory and revokes only the logged-out browser session', asyn
   })
 
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Register' }).click()
-  await page.getByLabel('First Name').fill('Browser')
-  await page.getByLabel('Last Name').fill('Fixture')
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Registrarse' }).click()
+  await page.getByLabel('Nombre').fill('Browser')
+  await page.getByLabel('Apellidos').fill('Fixture')
+  await page.getByLabel('Correo electrónico').fill(email)
+  await page.getByLabel('Contraseña').fill(password)
   const refreshed = page.waitForResponse(response => response.url().endsWith('/api/auth/refresh') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Create Account' }).click()
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
   const refreshResponse = await refreshed
   expect(refreshResponse.ok()).toBe(true)
   const browserSession = await refreshResponse.json()
-  await expect(page.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
 
   const stored = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)])
   for (const value of stored) {
@@ -38,7 +38,7 @@ test('refreshes in memory and revokes only the logged-out browser session', asyn
   const otherSession = await other.json()
 
   const loggedOut = page.waitForResponse(response => response.url().endsWith('/api/auth/logout') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Logout', exact: true }).click()
+  await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click()
   expect((await loggedOut).status()).toBe(204)
   await expect(page).toHaveURL(/\/login$/)
 
@@ -47,5 +47,5 @@ test('refreshes in memory and revokes only the logged-out browser session', asyn
   const independent = await request.post(`${api}/api/auth/refresh`, { data: { refreshToken: otherSession.refreshToken } })
   expect(independent.ok()).toBe(true)
   await page.reload()
-  await expect(page.getByLabel('Email')).toBeVisible()
+  await expect(page.getByLabel('Correo electrónico')).toBeVisible()
 })

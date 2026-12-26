@@ -1,3 +1,4 @@
+import { t, uiLocale } from '@/lib/uiText'
 import type { GridColumnDefinition } from '../types/grid'
 import { getColumnMetadataOptions, getStatusVariants } from './values'
 
@@ -43,7 +44,7 @@ export function formatTextValue(value: unknown): string {
   return String(value)
 }
 
-export function formatNumberValue(value: unknown, locale?: string): string {
+export function formatNumberValue(value: unknown, locale: string = uiLocale): string {
   const number = toFiniteNumber(value)
   if (number === null) {
     return formatTextValue(value)
@@ -52,7 +53,7 @@ export function formatNumberValue(value: unknown, locale?: string): string {
   return new Intl.NumberFormat(locale).format(number)
 }
 
-export function formatCurrencyValue(value: unknown, currency = 'USD', locale?: string): string {
+export function formatCurrencyValue(value: unknown, currency = 'USD', locale: string = uiLocale): string {
   const number = toFiniteNumber(value)
   if (number === null) {
     return formatTextValue(value)
@@ -65,7 +66,7 @@ export function formatCurrencyValue(value: unknown, currency = 'USD', locale?: s
   }
 }
 
-export function formatDateValue(value: unknown, locale?: string): string {
+export function formatDateValue(value: unknown, locale: string = uiLocale): string {
   const date = toDate(value)
   if (!date) {
     return formatTextValue(value)
@@ -74,7 +75,7 @@ export function formatDateValue(value: unknown, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(date)
 }
 
-export function formatDateTimeValue(value: unknown, locale?: string): string {
+export function formatDateTimeValue(value: unknown, locale: string = uiLocale): string {
   const date = toDate(value)
   if (!date) {
     return formatTextValue(value)
@@ -85,13 +86,13 @@ export function formatDateTimeValue(value: unknown, locale?: string): string {
 
 export function formatBooleanValue(value: unknown): string {
   if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No'
+    return value ? t('common.yes') : t('common.no')
   }
 
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase()
-    if (normalized === 'true') return 'Yes'
-    if (normalized === 'false') return 'No'
+    if (normalized === 'true') return t('common.yes')
+    if (normalized === 'false') return t('common.no')
   }
 
   return formatTextValue(value)

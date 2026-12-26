@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
@@ -71,7 +72,7 @@ export function DataGridTable({
   className,
   onRowActivate,
   rowActions,
-  actionsLabel = 'Actions',
+  actionsLabel = t('grid.actions'),
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -150,13 +151,13 @@ export function DataGridTable({
           __detailRowKey: `${leaf.key}:${itemIndex}`,
         }))
         const notice = tableKey.trim() === ''
-          ? 'Group details require a table key.'
+          ? t('grid.detailsRequireTable')
           : result.isError
-            ? 'Failed to load group rows. Collapse and expand to retry.'
+            ? t('grid.detailsFailed')
             : result.data?.items.length === 0
-              ? 'No rows in this group.'
+              ? t('grid.detailsEmpty')
               : result.data && result.data.totalCount > result.data.items.length
-                ? `Showing first ${result.data.items.length} of ${result.data.totalCount} rows.`
+                ? t('grid.showFirstRows', { shown: result.data.items.length, total: result.data.totalCount })
                 : null
         if (notice) {
           mapped.push({

@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { Loader2 } from 'lucide-react'
 import {
   AlertDialog,
@@ -27,10 +28,10 @@ export function ConfirmDialog({
   isOpen, 
   isDark, 
   isPending,
-  title = 'Are you sure?',
-  description = 'This action cannot be undone.',
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  title = t('common.confirmTitle'),
+  description = t('common.irreversible'),
+  confirmLabel = t('common.confirm'),
+  cancelLabel = t('common.cancel'),
   variant = 'danger',
   onOpenChange, 
   onConfirm

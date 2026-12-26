@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -49,7 +50,7 @@ export function DataGridToolbar({
     <div
       className={cn('flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2', className)}
       role="toolbar"
-      aria-label="Grid toolbar"
+      aria-label={t('grid.toolbar')}
     >
       <div className="flex flex-wrap items-center gap-2">
         {showSearch && <DataGridSearch placeholder={searchPlaceholder} />}

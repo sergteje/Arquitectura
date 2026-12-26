@@ -38,7 +38,7 @@ describe('selected-row export query', () => {
   it.each(['', '01', '1e2', '1.2', ' 5', 'Infinity', '__unexportable_row_0', '9007199254740993'])(
     'rejects malformed or inexact identity %s', rowId => {
       expect(buildSelectedExport({ ...base, rowIds: [rowId] })).toMatchObject({
-        request: null, reason: expect.stringContaining('valid unique identity'),
+        request: null, reason: expect.stringContaining('identificador único válido'),
       })
     },
   )
@@ -56,7 +56,7 @@ describe('selected-row export query', () => {
     const rowIds = Array.from({ length: 100 }, (_, index) => String(index + 1))
     expect(buildSelectedExport({ ...base, rowIds }).request?.filters.at(-1)?.value).toHaveLength(100)
     expect(buildSelectedExport({ ...base, rowIds: [...rowIds, '101'] })).toMatchObject({
-      request: null, reason: expect.stringContaining('100 explicit rows'),
+      request: null, reason: expect.stringContaining('100 filas concretas'),
     })
   })
 
@@ -64,14 +64,14 @@ describe('selected-row export query', () => {
     const filters = Array.from({ length: 19 }, () => ({ id: 'Id', operator: 'equals', value: 1 }))
     expect(buildSelectedExport({ ...base, query: { ...query, filterGroup: undefined, filters } }).request?.filters).toHaveLength(20)
     expect(buildSelectedExport({ ...base, query: { ...query, filters } })).toMatchObject({
-      request: null, reason: expect.stringContaining('filter rule limits'),
+      request: null, reason: expect.stringContaining('límite de reglas'),
     })
     let deep: GridFilterGroup = { operator: 'and', filters: [{ id: 'Id', operator: 'equals', value: 1 }], groups: [] }
     for (let i = 0; i < 4; i++) deep = { operator: 'and', filters: [], groups: [deep] }
     expect(buildSelectedExport({ ...base, query: { ...query, filterGroup: deep } }).request).toBeNull()
     expect(buildSelectedExport({ ...base, query: {
       ...query, filters: [{ id: 'Summary', operator: 'contains', value: 'x'.repeat(32_768) }],
-    } })).toMatchObject({ request: null, reason: expect.stringContaining('value budget') })
+    } })).toMatchObject({ request: null, reason: expect.stringContaining('límite de valores') })
   })
 })
 

@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -31,41 +32,39 @@ export function DataGridPagination({
 
   return (
     <nav
-      aria-label="Pagination"
+      aria-label={t('grid.pagination')}
       className={cn('flex flex-wrap items-center justify-between gap-2 text-sm', className)}
     >
-      <span className="text-muted-foreground">{data.totalCount} rows</span>
+      <span className="text-muted-foreground">{t('grid.rows', { count: data.totalCount })}</span>
       <div className="flex items-center gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
-          aria-label="Previous page"
+          aria-label={t('grid.previousPage')}
           disabled={!data.hasPreviousPage || grid.query.page <= 1}
           onClick={() => grid.setPage(grid.query.page - 1)}
         >
-          <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
-          Previous
+          <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />{t('grid.previous')}
         </Button>
         <span aria-live="polite">
-          Page {grid.query.page} of {totalPages}
+          {t('grid.page', { page: grid.query.page, total: totalPages })}
         </span>
         <Button
           type="button"
           variant="outline"
           size="sm"
-          aria-label="Next page"
+          aria-label={t('grid.nextPage')}
           disabled={!data.hasNextPage}
           onClick={() => grid.setPage(grid.query.page + 1)}
-        >
-          Next
+        >{t('grid.next')}
           <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
       <label className="inline-flex items-center gap-2">
-        <span className="text-muted-foreground">Rows per page</span>
+        <span className="text-muted-foreground">{t('grid.rowsPerPage')}</span>
         <select
-          aria-label="Rows per page"
+          aria-label={t('grid.rowsPerPage')}
           className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           value={data.pageSize}
           onChange={(event) => grid.setPageSize(Number(event.target.value))}

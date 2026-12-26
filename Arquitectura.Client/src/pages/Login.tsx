@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -56,7 +57,7 @@ export default function Login() {
       const data = await response.json()
       if (!isCurrentSession(epoch)) return
       if (!response.ok) {
-        toast.error(problemMessage(data, 'Login failed'))
+        toast.error(problemMessage(data, t('app.loginFailed')))
         return
       }
       const result = data as LoginResponse
@@ -69,10 +70,10 @@ export default function Login() {
         expiresAt: result.expiresAt,
       })
       
-      toast.success(`Welcome back, ${result.user.firstName}!`)
+      toast.success(t('app.welcomeBackUser', { name: result.user.firstName }))
       navigate('/')
     } catch {
-      if (isCurrentSession(epoch)) toast.error('An error occurred during login')
+      if (isCurrentSession(epoch)) toast.error(t('app.loginError'))
     } finally {
       setLoading(false)
     }
@@ -91,7 +92,7 @@ export default function Login() {
       const data = await response.json()
       if (!isCurrentSession(epoch)) return
       if (!response.ok) {
-        toast.error(problemMessage(data, 'Registration failed'))
+        toast.error(problemMessage(data, t('app.registerFailed')))
         return
       }
       const result = data as LoginResponse
@@ -104,10 +105,10 @@ export default function Login() {
         expiresAt: result.expiresAt,
       })
       
-      toast.success(`Welcome, ${result.user.firstName}!`)
+      toast.success(t('app.welcomeUser', { name: result.user.firstName }))
       navigate('/')
     } catch {
-      if (isCurrentSession(epoch)) toast.error('An error occurred during registration')
+      if (isCurrentSession(epoch)) toast.error(t('app.registerError'))
     } finally {
       setLoading(false)
     }
@@ -159,8 +160,7 @@ export default function Login() {
                 isDark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
               } transition-all`}
             >
-              <LogIn className="w-4 h-4 mr-2" />
-              Sign In
+              <LogIn className="w-4 h-4 mr-2" />{t('app.login')}
             </Button>
             <Button
               variant={mode === 'register' ? 'default' : 'ghost'}
@@ -170,15 +170,14 @@ export default function Login() {
                 isDark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
               } transition-all`}
             >
-              <UserPlus className="w-4 h-4 mr-2" />
-              Register
+              <UserPlus className="w-4 h-4 mr-2" />{t('app.register')}
             </Button>
           </div>
           <CardTitle className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-slate-950'}`}>
-            {mode === 'login' ? 'Welcome Back' : 'Create Account'}
+            {mode === 'login' ? t('app.welcomeBack') : t('app.createAccount')}
           </CardTitle>
           <CardDescription className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-            {mode === 'login' ? 'Enter your credentials' : 'Join us and start building'}
+            {mode === 'login' ? t('app.enterCredentials') : t('app.join')}
           </CardDescription>
         </CardHeader>
 
@@ -186,11 +185,11 @@ export default function Login() {
           {mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email" className={isDark ? 'text-slate-200' : 'text-slate-700'}>Email</Label>
-                <Input id="email" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
+                <Label htmlFor="email" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.email')}</Label>
+                <Input id="email" type="email" autoComplete="email" placeholder={t('app.exampleEmail')} value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="password" className={isDark ? 'text-slate-200' : 'text-slate-700'}>Password</Label>
+                <Label htmlFor="password" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.password')}</Label>
                 <Input 
                   id="password" 
                   type="password" 
@@ -202,7 +201,7 @@ export default function Login() {
                 />
               </div>
               <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white border-0" disabled={loading}>
-                {loading ? 'Signing in...' : 'Sign In'}
+                {loading ? t('app.signingIn') : t('app.login')}
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </form>
@@ -210,20 +209,20 @@ export default function Login() {
             <form onSubmit={handleRegister} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="firstName" className={isDark ? 'text-slate-200' : 'text-slate-700'}>First Name</Label>
-                  <Input id="firstName" type="text" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputClass} required />
+                  <Label htmlFor="firstName" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.firstName')}</Label>
+                  <Input id="firstName" type="text" placeholder={t('app.exampleFirstName')} value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputClass} required />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="lastName" className={isDark ? 'text-slate-200' : 'text-slate-700'}>Last Name</Label>
-                  <Input id="lastName" type="text" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass} required />
+                  <Label htmlFor="lastName" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.lastName')}</Label>
+                  <Input id="lastName" type="text" placeholder={t('app.exampleLastName')} value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass} required />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="registerEmail" className={isDark ? 'text-slate-200' : 'text-slate-700'}>Email</Label>
-                <Input id="registerEmail" type="email" placeholder="name@example.com" value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} className={inputClass} required />
+                <Label htmlFor="registerEmail" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.email')}</Label>
+                <Input id="registerEmail" type="email" placeholder={t('app.exampleEmail')} value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} className={inputClass} required />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="registerPassword" className={isDark ? 'text-slate-200' : 'text-slate-700'}>Password</Label>
+                <Label htmlFor="registerPassword" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.password')}</Label>
                 <Input 
                   id="registerPassword" 
                   type="password" 
@@ -235,7 +234,7 @@ export default function Login() {
                 />
               </div>
               <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white border-0" disabled={loading}>
-                {loading ? 'Creating account...' : 'Create Account'}
+                {loading ? t('app.creatingAccount') : t('app.createAccount')}
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </form>

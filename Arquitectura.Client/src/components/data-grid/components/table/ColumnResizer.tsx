@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useRef } from 'react'
 import { useDataGridContext } from '../../core/DataGridContext'
 import type { GridColumnDefinition } from '../../types/grid'
@@ -24,7 +25,7 @@ export function ColumnResizer({ column }: ColumnResizerProps) {
     <span
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize ${column.title}`}
+      aria-label={t('grid.resize', { column: column.title })}
       aria-valuenow={Math.round(currentWidth)}
       aria-valuemin={column.minWidth ?? undefined}
       aria-valuemax={column.maxWidth ?? undefined}

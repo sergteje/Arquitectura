@@ -1,3 +1,4 @@
+import { formatBooleanValue, formatDateValue, formatNumberValue } from '../../utils/format'
 import type { GridColumnDefinition, GridFilterEntry, GridFilterGroup } from '../../types/grid'
 
 // Keep these in sync with DataTableLimits on the server.
@@ -149,21 +150,15 @@ export function formatFilterValue(column: GridColumnDefinition | undefined, oper
     return ''
   }
 
-  if (Array.isArray(value)) {
-    return value.map((item) => String(item)).join(', ')
-  }
-
-  if (typeof value === 'boolean') {
-    return value ? 'true' : 'false'
-  }
-
-  if (column) {
-    const options = (column.metadata as { options?: { value: string; label: string }[] } | null)?.options
-    const option = options?.find((item) => item.value === String(value))
-    if (option) {
-      return option.label
+  const format = (item: unknown) => {
+    if (typeof item === 'boolean') return formatBooleanValue(item)
+    if (column) {
+      const options = (column.metadata as { options?: { value: string; label: string }[] } | null)?.options
+      const option = options?.find(({ value }) => value === String(item))
+      if (option) return option.label
+      if (column.dataType.toLowerCase() === 'date') return formatDateValue(item)
     }
+    return typeof item === 'number' ? formatNumberValue(item) : String(item)
   }
-
-  return String(value)
+  return Array.isArray(value) ? value.map(format).join('; ') : format(value)
 }

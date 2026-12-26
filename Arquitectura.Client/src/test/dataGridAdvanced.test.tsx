@@ -166,22 +166,22 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
-    await user.click(screen.getByRole('button', { name: 'Move Summary left' }))
+    await user.click(screen.getByRole('button', { name: 'Columnas' }))
+    await user.click(screen.getByRole('button', { name: 'Mover Summary a la izquierda' }))
     expect(screen.getByTestId('probe')).toHaveTextContent(
       '"order":["Summary","Id","Date"]',
     )
 
-    await user.click(screen.getByRole('button', { name: 'Move Summary right' }))
+    await user.click(screen.getByRole('button', { name: 'Mover Summary a la derecha' }))
     expect(screen.getByTestId('probe')).toHaveTextContent(
       '"order":["Id","Summary","Date"]',
     )
 
-    await user.selectOptions(screen.getByLabelText('Pin Summary'), 'left')
+    await user.selectOptions(screen.getByLabelText('Fijar Summary'), 'left')
     expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":["Summary"],"right":[]}')
-    await user.selectOptions(screen.getByLabelText('Pin Summary'), 'right')
+    await user.selectOptions(screen.getByLabelText('Fijar Summary'), 'right')
     expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":[],"right":["Summary"]}')
-    await user.selectOptions(screen.getByLabelText('Pin Summary'), '')
+    await user.selectOptions(screen.getByLabelText('Fijar Summary'), '')
     expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":[],"right":[]}')
   })
 
@@ -193,7 +193,7 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    const resizer = screen.getByRole('separator', { name: 'Resize Summary' })
+    const resizer = screen.getByRole('separator', { name: 'Redimensionar Summary' })
     expect(resizer).toHaveAttribute('aria-valuenow', '160')
 
     fireEvent.keyDown(resizer, { key: 'ArrowRight' })
@@ -219,12 +219,12 @@ describe('DataGrid advanced controls', () => {
       />,
     )
 
-    expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
-    await user.click(screen.getByLabelText('Select all rows on page'))
-    expect(screen.getByRole('region', { name: 'Bulk actions' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Acciones masivas' })).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText('Seleccionar todas las filas de la página'))
+    expect(screen.getByRole('region', { name: 'Acciones masivas' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete 2 selected' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Clear selection/ }))
-    expect(screen.queryByRole('region', { name: 'Bulk actions' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Borrar selección/ }))
+    expect(screen.queryByRole('region', { name: 'Acciones masivas' })).not.toBeInTheDocument()
   })
 
   it.each([false, true])('creates and applies views from the views menu (nested: %s)', async (nested) => {
@@ -280,20 +280,20 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Views' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Views' })
+    await user.click(screen.getByRole('button', { name: 'Vistas' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Vistas' })
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Apply view Warm' })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: 'Aplicar vista Warm' })).toBeInTheDocument(),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Apply view Warm' }))
+    await user.click(screen.getByRole('button', { name: 'Aplicar vista Warm' }))
     expect(screen.getByTestId('probe')).toHaveTextContent('"search":"sun"')
     expect(screen.getByTestId('probe')).toHaveTextContent('"density":"compact"')
     expect(screen.getByTestId('probe')).toHaveTextContent('"Summary":false')
 
-    await user.type(screen.getByLabelText('New view name'), 'Saved view')
-    expect(screen.getByLabelText('Share view')).toBeEnabled()
-    await user.click(screen.getByRole('button', { name: 'Save view' }))
+    await user.type(screen.getByLabelText('Nombre de la nueva vista'), 'Saved view')
+    expect(screen.getByLabelText('Compartir vista')).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Guardar vista' }))
     await waitFor(() => expect(adapter.createView).toHaveBeenCalled())
     const [, createRequest] = (adapter.createView as ReturnType<typeof vi.fn>).mock.calls[0]
     expect(createRequest).toMatchObject({
@@ -311,11 +311,11 @@ describe('DataGrid advanced controls', () => {
       expect(createRequest.configuration).not.toHaveProperty('filterGroup')
     }
 
-    await user.click(screen.getByRole('button', { name: 'Rename view Warm' }))
-    const renameInput = screen.getByLabelText('Rename view Warm')
+    await user.click(screen.getByRole('button', { name: 'Renombrar vista Warm' }))
+    const renameInput = screen.getByLabelText('Renombrar vista Warm')
     await user.clear(renameInput)
     await user.type(renameInput, 'Warm 2')
-    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }))
     await waitFor(() => expect(adapter.updateView).toHaveBeenCalled())
     expect(adapter.updateView).toHaveBeenCalledWith(
       'WeatherForecasts',
@@ -323,10 +323,10 @@ describe('DataGrid advanced controls', () => {
       expect.objectContaining({ name: 'Warm 2', isShared: false }),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Set Warm as default' }))
+    await user.click(screen.getByRole('button', { name: 'Establecer Warm como predeterminada' }))
     await waitFor(() => expect(adapter.setDefaultView).toHaveBeenCalledWith('WeatherForecasts', 1))
 
-    await user.click(screen.getByRole('button', { name: 'Delete view Warm' }))
+    await user.click(screen.getByRole('button', { name: 'Eliminar vista Warm' }))
     await waitFor(() => expect(adapter.deleteView).toHaveBeenCalledWith('WeatherForecasts', 1))
     expect(dialog).toBeInTheDocument()
   })
@@ -351,10 +351,10 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    const toggleRoot = screen.getByRole('button', { name: 'Expand row 1' })
+    const toggleRoot = screen.getByRole('button', { name: 'Expandir fila 1' })
     expect(toggleRoot).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Child')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Expand row 2' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Expandir fila 2' })).not.toBeInTheDocument()
 
     toggleRoot.focus()
     await user.keyboard('{Enter}')
@@ -362,14 +362,14 @@ describe('DataGrid advanced controls', () => {
     expect(toggleRoot).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Child')).toBeInTheDocument()
     expect(screen.queryByText('Grandchild')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(2)
-    expect(screen.getByText('Page 1 of 1')).toBeInTheDocument()
-    expect(screen.getByText('2 rows')).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { name: /^Seleccionar fila / })).toHaveLength(2)
+    expect(screen.getByText('Página 1 de 1')).toBeInTheDocument()
+    expect(screen.getByText('2 filas')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Expand row 4' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir fila 4' }))
     expect(screen.getByText('Grandchild')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Expand row 5' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Collapse row 1' }))
+    expect(screen.queryByRole('button', { name: 'Expandir fila 5' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Contraer fila 1' }))
     expect(toggleRoot).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Child')).not.toBeInTheDocument()
     expect(screen.queryByText('Grandchild')).not.toBeInTheDocument()
@@ -386,7 +386,7 @@ describe('DataGrid advanced controls', () => {
 
     expect(screen.getByText('Warm')).toBeInTheDocument()
     expect(screen.queryByText('Child')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Expand row/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Expandir fila/ })).not.toBeInTheDocument()
   })
 
   it('renders grouped summary rows as read-only when grouping is active', async () => {
@@ -417,13 +417,13 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    expect(screen.getByLabelText('Group by')).toHaveValue('Summary')
+    expect(screen.getByLabelText('Agrupar por')).toHaveValue('Summary')
     const groupRows = document.querySelectorAll('tr[data-group-row="true"]')
     expect(groupRows).toHaveLength(2)
     expect(groupRows[0]).toHaveTextContent('Cool')
     expect(groupRows[0]).toHaveTextContent('(2)')
     expect(groupRows[1]).toHaveTextContent('(1)')
-    expect(screen.queryByLabelText('Select all rows on page')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Seleccionar todas las filas de la página')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit row' })).not.toBeInTheDocument()
   })
 
@@ -457,16 +457,16 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    expect(screen.getByLabelText('Group by')).toHaveValue('Summary')
-    expect(screen.getByLabelText('Group by level 2')).toHaveValue('Date')
+    expect(screen.getByLabelText('Agrupar por')).toHaveValue('Summary')
+    expect(screen.getByLabelText('Agrupar por nivel 2')).toHaveValue('Date')
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(5)
     expect(screen.getAllByText('Cool')).toHaveLength(3)
 
-    await user.click(screen.getByRole('button', { name: 'Collapse group Cool' }))
+    await user.click(screen.getByRole('button', { name: 'Contraer grupo Cool' }))
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3)
     expect(screen.getAllByText('Cool')).toHaveLength(1)
 
-    await user.click(screen.getByRole('button', { name: 'Expand group Cool' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo Cool' }))
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(5)
     expect(screen.getAllByText('Cool')).toHaveLength(3)
   })
@@ -511,7 +511,7 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Expand group Cool' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo Cool' }))
 
     await waitFor(() =>
       expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(2),
@@ -522,7 +522,7 @@ describe('DataGrid advanced controls', () => {
     expect(request.filters).toEqual([])
     expect(request.groupPath).toEqual([{ id: 'Summary', value: 'Cool' }])
 
-    await user.click(screen.getByRole('button', { name: 'Collapse group Cool' }))
+    await user.click(screen.getByRole('button', { name: 'Contraer grupo Cool' }))
     expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(0)
   })
 
@@ -563,7 +563,7 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Expand group 2026-12-20' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo 2026-12-20' }))
 
     await waitFor(() =>
       expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(1),
@@ -606,7 +606,7 @@ describe('DataGrid advanced controls', () => {
         </DataGrid>
       </QueryClientProvider>,
     )
-    await user.click(screen.getByRole('button', { name: 'Expand group Warm' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo Warm' }))
     await waitFor(() => expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(205))
     expect(getData.mock.calls.map(([, request]) => request.page)).toEqual([1, 2, 3])
     expect(queryClient.getQueryData(gridQueryKeys.data('WeatherForecasts', ordinary))).toEqual(firstPage)
@@ -640,21 +640,21 @@ describe('DataGrid advanced controls', () => {
         <DataGridPagination />
       </DataGrid>,
     )
-    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(100))
-    await user.click(screen.getByLabelText('Select row 1'))
-    expect(screen.getByLabelText('Select row 1')).toBeChecked()
-    await user.selectOptions(screen.getByLabelText('Group by'), 'Summary')
-    await user.click(await screen.findByRole('button', { name: 'Expand group Warm' }))
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Seleccionar fila / })).toHaveLength(100))
+    await user.click(screen.getByLabelText('Seleccionar fila 1'))
+    expect(screen.getByLabelText('Seleccionar fila 1')).toBeChecked()
+    await user.selectOptions(screen.getByLabelText('Agrupar por'), 'Summary')
+    await user.click(await screen.findByRole('button', { name: 'Expandir grupo Warm' }))
     await waitFor(() => expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(205))
-    expect(screen.queryByRole('checkbox', { name: /^Select row / })).not.toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Group by'), '')
-    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(100))
-    expect(screen.getByText('Page 1 of 3')).toBeVisible()
-    expect(screen.queryByText('undefined rows')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Next page' }))
-    await waitFor(() => expect(screen.getByLabelText('Select row 101')).toBeVisible())
-    expect(screen.queryByLabelText('Select row 1')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox', { name: /^Select row / })).toHaveLength(100)
+    expect(screen.queryByRole('checkbox', { name: /^Seleccionar fila / })).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Agrupar por'), '')
+    await waitFor(() => expect(screen.getAllByRole('checkbox', { name: /^Seleccionar fila / })).toHaveLength(100))
+    expect(screen.getByText('Página 1 de 3')).toBeVisible()
+    expect(screen.queryByText('undefined filas')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Página siguiente' }))
+    await waitFor(() => expect(screen.getByLabelText('Seleccionar fila 101')).toBeVisible())
+    expect(screen.queryByLabelText('Seleccionar fila 1')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox', { name: /^Seleccionar fila / })).toHaveLength(100)
     expect(getData.mock.calls.filter(([, request]) => request.groupPath).map(([, request]) => request.page)).toEqual([1, 2, 3])
   })
 
@@ -683,9 +683,9 @@ describe('DataGrid advanced controls', () => {
         <DataGridTable />
       </DataGrid>,
     )
-    await screen.findByRole('button', { name: 'Expand group 42' })
+    await screen.findByRole('button', { name: 'Expandir grupo 42' })
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3)
-    await user.selectOptions(screen.getByLabelText('Group by level 2'), 'Date')
+    await user.selectOptions(screen.getByLabelText('Agrupar por nivel 2'), 'Date')
 
     // While the new response is pending, the old Id groups must not be assigned
     // Date keys. Otherwise both children become group:["Warm",null], corrupting
@@ -693,8 +693,8 @@ describe('DataGrid advanced controls', () => {
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(0)
     finish({ ...data, items: dates, totalCount: dates.length })
     await waitFor(() => expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3))
-    expect(screen.getByRole('button', { name: 'Expand group 2026-12-20' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Expand group 2026-12-21' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Expandir grupo 2026-12-20' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Expandir grupo 2026-12-21' })).toBeVisible()
   })
 
   it('keeps stable group identities even when a group Id equals another group index', async () => {
@@ -711,10 +711,10 @@ describe('DataGrid advanced controls', () => {
         <DataGridTable />
       </DataGrid>,
     )
-    expect(screen.getByRole('button', { name: 'Collapse group B' })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Collapse group A' }))
-    expect(screen.getByRole('button', { name: 'Collapse group B' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Expand group 4' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Contraer grupo B' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Contraer grupo A' }))
+    expect(screen.getByRole('button', { name: 'Contraer grupo B' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Expandir grupo 4' })).toBeVisible()
     expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3)
   })
 
@@ -736,10 +736,10 @@ describe('DataGrid advanced controls', () => {
         <DataGridTable />
       </DataGrid>,
     )
-    await user.click(screen.getByRole('button', { name: 'Expand group (null)' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to load group rows'))
-    await user.click(screen.getByRole('button', { name: 'Expand group (empty)' }))
-    expect(await screen.findByText('No rows in this group.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo (nulo)' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar las filas del grupo'))
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo (vacío)' }))
+    expect(await screen.findByText('No hay filas en este grupo.')).toBeVisible()
     expect(getData.mock.calls[0][1].groupPath).toEqual([{ id: 'Summary', value: null }])
     expect(getData.mock.calls[1][1].groupPath).toEqual([{ id: 'Summary', value: '' }])
     expect(getData.mock.calls[0][1].filters).toEqual(filters)
@@ -765,7 +765,7 @@ describe('DataGrid advanced controls', () => {
     )
     expect(screen.queryByRole('columnheader', { name: /Created by/ })).not.toBeInTheDocument()
     expect(screen.getByText('Created by:')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Expand group system' }))
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo system' }))
     await waitFor(() => expect(document.querySelectorAll('tr[data-detail-row="true"]')).toHaveLength(1))
     expect(getData.mock.calls[0][1].groupPath).toEqual([{ id: 'CreatedBy', value: 'system' }])
   })
@@ -778,8 +778,8 @@ describe('DataGrid advanced controls', () => {
         <DataGridTable />
       </DataGrid>,
     )
-    await user.click(screen.getByRole('button', { name: 'Expand group Warm' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Group details require a table key.')
+    await user.click(screen.getByRole('button', { name: 'Expandir grupo Warm' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Los detalles del grupo requieren una tabla.')
   })
 
   it('renders the exact Celsius values in WeatherForecast detail cells with the real weather renderer', async () => {
@@ -808,7 +808,7 @@ describe('DataGrid advanced controls', () => {
         <DataGridTable />
       </DataGrid>,
     )
-    await user.click(screen.getByRole('button', { name: `Expand group ${groupSummary}` }))
+    await user.click(screen.getByRole('button', { name: `Expandir grupo ${groupSummary}` }))
     await waitFor(() => {
       const cells = [...document.querySelectorAll<HTMLElement>(
         'tr[data-detail-row="true"] td[data-column-key="TemperatureC"]',
@@ -881,18 +881,18 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Views' }))
+    await user.click(screen.getByRole('button', { name: 'Vistas' }))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Apply view Team' })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: 'Aplicar vista Team' })).toBeInTheDocument(),
     )
 
-    expect(screen.getByText('Shared · read-only')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Rename view Team' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Delete view Team' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Set Team as default' })).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Share view Team')).not.toBeInTheDocument()
+    expect(screen.getByText('Compartida · solo lectura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Renombrar vista Team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Eliminar vista Team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Establecer Team como predeterminada' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Compartir vista Team')).not.toBeInTheDocument()
 
-    const shareToggle = screen.getByLabelText('Share view Warm')
+    const shareToggle = screen.getByLabelText('Compartir vista Warm')
     expect(shareToggle).not.toBeChecked()
     await user.click(shareToggle)
     await waitFor(() =>
@@ -903,11 +903,11 @@ describe('DataGrid advanced controls', () => {
       ),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Rename view OwnedShared' }))
-    const renameInput = screen.getByLabelText('Rename view OwnedShared')
+    await user.click(screen.getByRole('button', { name: 'Renombrar vista OwnedShared' }))
+    const renameInput = screen.getByLabelText('Renombrar vista OwnedShared')
     await user.clear(renameInput)
     await user.type(renameInput, 'OwnedShared 2')
-    await user.click(screen.getByRole('button', { name: 'Save name' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar nombre' }))
     await waitFor(() =>
       expect(adapter.updateView).toHaveBeenCalledWith(
         'WeatherForecasts',
@@ -916,9 +916,9 @@ describe('DataGrid advanced controls', () => {
       ),
     )
 
-    await user.type(screen.getByLabelText('New view name'), 'Shared view')
-    await user.click(screen.getByLabelText('Share view'))
-    await user.click(screen.getByRole('button', { name: 'Save view' }))
+    await user.type(screen.getByLabelText('Nombre de la nueva vista'), 'Shared view')
+    await user.click(screen.getByLabelText('Compartir vista'))
+    await user.click(screen.getByRole('button', { name: 'Guardar vista' }))
     await waitFor(() => expect(adapter.createView).toHaveBeenCalled())
     const [, createRequest] = (adapter.createView as ReturnType<typeof vi.fn>).mock.calls[0]
     expect(createRequest).toMatchObject({ name: 'Shared view', isShared: true })
@@ -963,8 +963,8 @@ describe('DataGrid advanced controls', () => {
       </DataGrid>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Export' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Export current page' }))
+    await user.click(screen.getByRole('button', { name: 'Exportar' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Exportar página actual' }))
 
     await waitFor(() => expect(adapter.createExport).toHaveBeenCalled())
     const [, firstRequest] = (adapter.createExport as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -978,7 +978,7 @@ describe('DataGrid advanced controls', () => {
     })
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Export ready: WeatherForecasts.csv',
+        'Exportación lista: WeatherForecasts.csv',
       ),
     )
 
@@ -986,15 +986,15 @@ describe('DataGrid advanced controls', () => {
     const revokeObjectUrl = vi.fn()
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl })
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
-    await user.click(screen.getByRole('button', { name: 'Download CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Descargar CSV' }))
     await waitFor(() =>
       expect(adapter.downloadExport).toHaveBeenCalledWith('req-1'),
     )
     expect(createObjectUrl).toHaveBeenCalled()
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:preview')
 
-    await user.click(screen.getByRole('button', { name: 'Export' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Export all filtered' }))
+    await user.click(screen.getByRole('button', { name: 'Exportar' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Exportar todo lo filtrado' }))
     await waitFor(() => expect(adapter.createExport).toHaveBeenCalledTimes(2))
     const [, secondRequest] = (adapter.createExport as ReturnType<typeof vi.fn>).mock.calls[1]
     expect(secondRequest).toMatchObject({ allFiltered: true })
@@ -1022,7 +1022,7 @@ describe('DataGrid advanced controls', () => {
     const { unmount } = renderWithClient(
       <DataGrid definition={definition} data={largeData} virtualizeThreshold={10} />,
     )
-    const virtualizedRows = screen.getAllByLabelText(/^Select row /)
+    const virtualizedRows = screen.getAllByLabelText(/^Seleccionar fila /)
     expect(virtualizedRows.length).toBeGreaterThan(0)
     expect(virtualizedRows.length).toBeLessThan(50)
     unmount()
@@ -1030,6 +1030,6 @@ describe('DataGrid advanced controls', () => {
     renderWithClient(
       <DataGrid definition={definition} data={largeData} virtualizeThreshold={100} />,
     )
-    expect(screen.getAllByLabelText(/^Select row /)).toHaveLength(50)
+    expect(screen.getAllByLabelText(/^Seleccionar fila /)).toHaveLength(50)
   })
 })

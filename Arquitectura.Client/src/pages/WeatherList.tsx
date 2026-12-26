@@ -1,3 +1,5 @@
+import { t } from '@/lib/uiText'
+import { formatNumberValue } from '@/components/data-grid/utils/format'
 import { useState } from 'react'
 import { Edit2, Trash2, Thermometer, Cloud, Wind, Sun } from 'lucide-react'
 import { toast } from 'sonner'
@@ -51,20 +53,20 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
 
   const stats = items.length > 0
     ? [
-        { title: 'Total', value: grid.data?.totalCount ?? items.length, icon: Cloud },
+        { title: 'Total', value: formatNumberValue(grid.data?.totalCount ?? items.length), icon: Cloud },
         {
-          title: 'Avg',
-          value: `${Math.round(temperatures.reduce((acc, value) => acc + value, 0) / Math.max(temperatures.length, 1))}°C`,
+          title: t('weather.average'),
+          value: `${formatNumberValue(Math.round(temperatures.reduce((acc, value) => acc + value, 0) / Math.max(temperatures.length, 1)))}°C`,
           icon: Thermometer,
         },
         {
-          title: 'Warmest',
-          value: `${temperatures.length > 0 ? Math.max(...temperatures) : 0}°C`,
+          title: t('weather.warmest'),
+          value: `${formatNumberValue(temperatures.length > 0 ? Math.max(...temperatures) : 0)}°C`,
           icon: Sun,
         },
         {
-          title: 'Coolest',
-          value: `${temperatures.length > 0 ? Math.min(...temperatures) : 0}°C`,
+          title: t('weather.coolest'),
+          value: `${formatNumberValue(temperatures.length > 0 ? Math.min(...temperatures) : 0)}°C`,
           icon: Wind,
         },
       ]
@@ -73,9 +75,9 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Weather Forecasts"
-        description="Manage your weather data"
-        actionLabel="Create"
+        title={t('weather.title')}
+        description={t('weather.description')}
+        actionLabel={t('common.create')}
         onAction={onCreate}
         isDark={isDark}
       />
@@ -90,15 +92,14 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
             ? items.find((row, index) => grid.getRowId(row, index) === selection.rowIds[0])
             : undefined
           return selected ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => onEdit(toWeatherForecast(selected))}>
-              Open selected forecast
+            <Button type="button" variant="outline" size="sm" onClick={() => onEdit(toWeatherForecast(selected))}>{t('weather.openSelected')}
             </Button>
           ) : null
         }} />
         <DataGridFilters />
         <DataGridTable
           onRowActivate={(row) => onEdit(toWeatherForecast(row))}
-          actionsLabel="Actions"
+          actionsLabel={t('grid.actions')}
           rowActions={(row) => {
             const forecast = toWeatherForecast(row)
             return (
@@ -107,8 +108,8 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Edit"
-                  title="Edit"
+                  aria-label={t('common.edit')}
+                  title={t('common.edit')}
                   className="h-8 w-8 text-blue-600 hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-white/10"
                   onClick={() => onEdit(forecast)}
                 >
@@ -119,8 +120,8 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
                   variant="ghost"
                   size="icon"
                   name="delete"
-                  aria-label="Delete"
-                  title="Delete"
+                  aria-label={t('common.delete')}
+                  title={t('common.delete')}
                   className="h-8 w-8 text-slate-500 hover:bg-red-50 hover:text-red-500 dark:text-slate-400 dark:hover:bg-red-500/10"
                   onClick={() => onDelete(forecast.id)}
                 >
@@ -129,11 +130,10 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
               </div>
             )
           }}
-          emptyTitle="No forecasts found"
-          emptyDescription="Get started by creating your first forecast."
+          emptyTitle={t('weather.emptyTitle')}
+          emptyDescription={t('weather.emptyDescription')}
           emptyAction={(
-            <Button type="button" variant="outline" size="sm" onClick={onCreate}>
-              Create first forecast
+            <Button type="button" variant="outline" size="sm" onClick={onCreate}>{t('weather.createFirst')}
             </Button>
           )}
         />
@@ -153,11 +153,11 @@ export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
     if (deleteId !== null) {
       deleteMutation.mutate(deleteId, {
         onSuccess: () => {
-          toast.success('Forecast deleted')
+          toast.success(t('weather.deleted'))
           setDeleteId(null)
         },
         onError: () => {
-          toast.error('Failed to delete')
+          toast.error(t('weather.deleteFailed'))
           setDeleteId(null)
         },
       })
@@ -179,9 +179,9 @@ export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
         isOpen={deleteId !== null}
         isDark={isDark}
         isPending={deleteMutation.isPending}
-        title="Delete forecast?"
-        description="This action cannot be undone."
-        confirmLabel="Delete"
+        title={t('weather.deleteTitle')}
+        description={t('common.irreversible')}
+        confirmLabel={t('common.delete')}
         onOpenChange={(open) => !open && setDeleteId(null)}
         onConfirm={confirmDelete}
       />

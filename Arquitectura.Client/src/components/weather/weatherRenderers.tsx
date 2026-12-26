@@ -1,5 +1,6 @@
+import { t } from '@/lib/uiText'
 import type { GridRendererProps } from '@/components/data-grid'
-import { formatDateValue, formatTextValue } from '@/components/data-grid/utils'
+import { formatDateValue, formatTextValue, formatNumberValue, resolveEnumLabel } from '@/components/data-grid/utils'
 
 function temperatureIcon(temperature: number): string {
   if (temperature >= 30) return '🔥'
@@ -36,17 +37,17 @@ export function WeatherTemperatureRenderer({ value }: GridRendererProps) {
   return (
     <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
       <span aria-hidden="true">{temperatureIcon(celsius)}</span>
-      <span className={`text-base font-bold ${colorClass}`}>{celsius}°C</span>
-      <span className="text-xs text-muted-foreground">/{fahrenheit}°F</span>
+      <span className={`text-base font-bold ${colorClass}`}>{formatNumberValue(celsius)}°C</span>
+      <span className="text-xs text-muted-foreground">/{formatNumberValue(fahrenheit)}°F</span>
     </span>
   )
 }
 
-export function WeatherSummaryRenderer({ value }: GridRendererProps) {
+export function WeatherSummaryRenderer({ value, column }: GridRendererProps) {
   const summary = formatTextValue(value)
   if (summary === '') {
-    return <span className="italic text-muted-foreground">No summary</span>
+    return <span className="italic text-muted-foreground">{t('weather.noSummary')}</span>
   }
 
-  return <span>{summary}</span>
+  return <span>{resolveEnumLabel(column, value)}</span>
 }

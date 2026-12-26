@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,8 +12,8 @@ export interface DataGridSearchProps {
 }
 
 export function DataGridSearch({
-  placeholder = 'Search...',
-  label = 'Search',
+  placeholder = t('grid.searchPlaceholder'),
+  label = t('grid.search'),
   className,
 }: DataGridSearchProps) {
   const grid = useDataGridContext()
@@ -39,7 +40,7 @@ export function DataGridSearch({
           type="button"
           variant="ghost"
           size="sm"
-          aria-label="Clear search"
+          aria-label={t('grid.clearSearch')}
           className="absolute right-1 h-7 w-7 p-0"
           onClick={() => grid.setSearch('')}
         >

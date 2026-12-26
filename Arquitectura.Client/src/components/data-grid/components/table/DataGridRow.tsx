@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -21,7 +22,7 @@ export function DataGridRow({
   rowId,
   showSelection = false,
   rowActions,
-  actionsLabel = 'Actions',
+  actionsLabel = t('grid.actions'),
   className,
   virtualIndex,
   measureElement,
@@ -63,7 +64,7 @@ export function DataGridRow({
               checked={selected}
               disabled={grid.allMatchingSelected || grid.isFetching}
               onCheckedChange={(checked) => grid.setRowSelected(rowId, checked)}
-              ariaLabel={`Select row ${rowId}`}
+              ariaLabel={t('grid.selectRow', { id: rowId })}
             />
           )}
         </TableCell>

@@ -46,6 +46,14 @@ public sealed class LiveServiceContractTests
                 reader.GetString(reader.GetOrdinal("AllowedOperatorsJson")).Should().Contain("\"in\"");
                 reader.GetString(reader.GetOrdinal("MetadataJson")).Should().Contain("\"selectedExportKey\":true");
             }
+            if (key == "Summary")
+            {
+                using var metadata = JsonDocument.Parse(reader.GetString(reader.GetOrdinal("MetadataJson")));
+                var options = metadata.RootElement.GetProperty("options").EnumerateArray().ToArray();
+                options.Should().HaveCount(10);
+                options.Single(option => option.GetProperty("value").GetString() == "Warm")
+                    .GetProperty("label").GetString().Should().Be("Templado");
+            }
         }
         columns.Should().Contain(["Id", "Date", "TemperatureC", "Summary"]);
     }
@@ -110,6 +118,72 @@ public sealed class LiveServiceContractTests
         {
             metadata.RootElement.GetProperty("existing").GetString().Should().Be("preserve");
             metadata.RootElement.GetProperty("selectedExportKey").GetBoolean().Should().BeTrue();
+        }
+
+        await using (var migration = Command(batch))
+            await migration.ExecuteNonQueryAsync(token);
+        (await State()).Should().Be(upgraded);
+        await transaction.RollbackAsync(token);
+    }
+
+    [Fact(Skip = "Requires the isolated live integration services.", SkipUnless = nameof(LiveServicesEnabled))]
+    [Trait("Category", "LiveIntegration")]
+    public async Task SpanishOptionLabelsMigration_ChangesOnlyDefaultLabelsAndIsIdempotent()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token);
+
+        SqlCommand Command(string sql)
+        {
+            var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            return command;
+        }
+
+        async Task<(int Version, string Metadata)> State()
+        {
+            await using var command = Command("""
+                SELECT td.DefinitionVersion, tc.MetadataJson
+                FROM dbo.TableColumns tc INNER JOIN dbo.TableDefinitions td ON td.Id = tc.TableId
+                WHERE td.TableKey = 'WeatherForecasts' AND tc.ColumnKey = 'Summary'
+                """);
+            await using var reader = await command.ExecuteReaderAsync(token);
+            Assert.True(await reader.ReadAsync(token));
+            return (reader.GetInt32(0), reader.GetString(1));
+        }
+
+        await using (var reset = Command("""
+            UPDATE tc SET MetadataJson = N'{"existing":"preserve","options":[{"value":"Warm","label":"Warm","extra":7},{"value":"Cool","label":"Mi etiqueta"},{"value":"Hot","label":"Hot"},{"value":"Custom","label":"Custom"}]}'
+            FROM dbo.TableColumns tc INNER JOIN dbo.TableDefinitions td ON td.Id = tc.TableId
+            WHERE td.TableKey = 'WeatherForecasts' AND tc.ColumnKey = 'Summary'
+            """))
+            Assert.Equal(1, await reset.ExecuteNonQueryAsync(token));
+
+        var before = await State();
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "Arquitectura.Database")))
+            root = root.Parent;
+        Assert.NotNull(root);
+        var scriptPath = Path.Combine(root!.FullName, "Arquitectura.Database", "Migrations", "20261226_WeatherForecast_SpanishOptionLabels.sql");
+        var script = await File.ReadAllTextAsync(scriptPath, token);
+        var batch = string.Join("\n", script.Split('\n').Where(line => line.Trim() != "GO"));
+        await using (var migration = Command(batch))
+            await migration.ExecuteNonQueryAsync(token);
+
+        var upgraded = await State();
+        upgraded.Version.Should().Be(before.Version + 1);
+        using (var metadata = JsonDocument.Parse(upgraded.Metadata))
+        {
+            metadata.RootElement.GetProperty("existing").GetString().Should().Be("preserve");
+            var options = metadata.RootElement.GetProperty("options").EnumerateArray().ToArray();
+            options.Select(option => option.GetProperty("value").GetString()).Should().Equal("Warm", "Cool", "Hot", "Custom");
+            options.Select(option => option.GetProperty("label").GetString()).Should().Equal("Templado", "Mi etiqueta", "Caluroso", "Custom");
+            options[0].GetProperty("extra").GetInt32().Should().Be(7);
         }
 
         await using (var migration = Command(batch))

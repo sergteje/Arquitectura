@@ -50,15 +50,15 @@ it('builds and commits a nested group using keyboard controls only', async () =>
     </QueryClientProvider>,
   )
 
-  screen.getByRole('button', { name: 'Add filter group' }).focus()
+  screen.getByRole('button', { name: 'Añadir grupo de filtros' }).focus()
   await user.keyboard('{Enter}')
-  const apply = screen.getByRole('button', { name: 'Apply filter group' })
+  const apply = screen.getByRole('button', { name: 'Aplicar grupo de filtros' })
   expect(apply).toBeDisabled()
 
-  await user.selectOptions(screen.getByLabelText('Group operator'), 'or')
-  screen.getByRole('button', { name: 'Add rule' }).focus()
+  await user.selectOptions(screen.getByLabelText('Operador del grupo'), 'or')
+  screen.getByRole('button', { name: 'Añadir regla' }).focus()
   await user.keyboard('{Enter}')
-  const value = screen.getByLabelText('Filter value')
+  const value = screen.getByLabelText('Valor del filtro')
   value.focus()
   await user.keyboard('Warm')
   apply.focus()
@@ -73,7 +73,7 @@ it('builds and commits a nested group using keyboard controls only', async () =>
   })
   expect(request.page).toBe(1)
 
-  screen.getByRole('button', { name: 'Clear filters' }).focus()
+  screen.getByRole('button', { name: 'Borrar filtros' }).focus()
   await user.keyboard('{Enter}')
   const cleared = JSON.parse(screen.getByTestId('fresh-request').textContent!)
   expect(cleared.filters).toEqual([])
@@ -100,14 +100,14 @@ it('keeps the flat editor reachable by keyboard when a group exists', async () =
     </QueryClientProvider>,
   )
 
-  screen.getByRole('button', { name: 'Add filter' }).focus()
+  screen.getByRole('button', { name: 'Añadir filtro' }).focus()
   await user.keyboard('{Enter}')
-  screen.getByLabelText('Filter column').focus()
-  screen.getByLabelText('Filter operator').focus()
-  const value = screen.getByLabelText('Filter value')
+  screen.getByLabelText('Columna del filtro').focus()
+  screen.getByLabelText('Operador del filtro').focus()
+  const value = screen.getByLabelText('Valor del filtro')
   value.focus()
   await user.keyboard('day')
-  screen.getByRole('button', { name: 'Apply' }).focus()
+  screen.getByRole('button', { name: 'Aplicar' }).focus()
   await user.keyboard('{Enter}')
 
   const request = JSON.parse(screen.getByTestId('fresh-request').textContent!)

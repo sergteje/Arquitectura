@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import type { GridExportRequest, GridFilterEntry, GridFilterGroup, GridQueryRequest } from '../../types/grid'
 import { maxFilterArrayLength, maxFilterDepth, maxFilterGroups, maxFilterRules, maxFilterValueBudget } from '../filters/filterValues'
 
@@ -22,26 +23,26 @@ type SelectedExport =
 export function buildSelectedExport({
   query, rowIds, allMatching, identityKey, remote, ready,
 }: SelectionContext): SelectedExport {
-  if (!ready) return { request: null, reason: 'Wait for the current filters to finish loading.' }
+  if (!ready) return { request: null, reason: t('grid.waitFilters') }
   if (query.groupBy?.length || query.groupPath?.length) {
-    return { request: null, reason: 'Ungroup the rows before exporting a selection.' }
+    return { request: null, reason: t('grid.ungroupSelection') }
   }
-  if (!remote) return { request: null, reason: 'Selected export requires a remote grid provider.' }
+  if (!remote) return { request: null, reason: t('grid.remoteRequired') }
 
   const { groupBy: _groupBy, groupPath: _groupPath, ...flat } = query
   const request: GridExportRequest = { ...flat, page: 1, allFiltered: true }
   if (!allMatching) {
     if (!identityKey) {
-      return { request: null, reason: 'This grid does not declare a supported selection identity.' }
+      return { request: null, reason: t('grid.identityUnsupported') }
     }
     if (rowIds.length === 0 || rowIds.length > maxFilterArrayLength) {
-      return { request: null, reason: `Select between 1 and ${maxFilterArrayLength} explicit rows, or select all matching rows.` }
+      return { request: null, reason: t('grid.selectionLimit', { max: maxFilterArrayLength }) }
     }
 
     const ids = rowIds.map(Number)
     if (ids.some((id, index) => !Number.isSafeInteger(id) || String(id) !== rowIds[index])
       || new Set(ids).size !== ids.length) {
-      return { request: null, reason: 'Some selected rows do not have a valid unique identity.' }
+      return { request: null, reason: t('grid.invalidSelection') }
     }
 
     // Append even if that identity already has a filter; the server ANDs the two.
@@ -56,22 +57,22 @@ export function buildSelectedExport({
     return group.groups.every(child => collect(child, depth + 1))
   }
   if ((request.filterGroup && !collect(request.filterGroup, 1)) || rules.length > maxFilterRules) {
-    return { request: null, reason: 'The current filters leave no room within the filter rule limits.' }
+    return { request: null, reason: t('grid.ruleLimit') }
   }
   let valueLength = 0
   try {
     for (const rule of rules) {
       if (rule.value !== null && rule.value !== undefined) {
         const encoded = JSON.stringify(rule.value)
-        if (encoded === undefined) return { request: null, reason: 'The current filters contain an invalid value.' }
+        if (encoded === undefined) return { request: null, reason: t('grid.invalidFilterValue') }
         valueLength += encoded.length
       }
       if (valueLength > maxFilterValueBudget) {
-        return { request: null, reason: 'The current filters exceed the export value budget.' }
+        return { request: null, reason: t('grid.valueBudget') }
       }
     }
   } catch {
-    return { request: null, reason: 'The current filters contain an invalid value.' }
+    return { request: null, reason: t('grid.invalidFilterValue') }
   }
   return { request }
 }

@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { TableCell, TableFooter, TableRow } from '@/components/ui/table'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -32,7 +33,7 @@ export function DataGridFooter({
         <TableCell colSpan={Math.max(columnCount, 1)}>
           {children}
           {grid.data ? (
-            <span className="sr-only">{grid.data.totalCount} total rows</span>
+            <span className="sr-only">{t('grid.totalRows', { count: grid.data.totalCount })}</span>
           ) : null}
         </TableCell>
       </TableRow>
