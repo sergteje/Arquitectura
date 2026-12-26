@@ -315,6 +315,43 @@ public sealed class OrganizationRbacLiveTests
         }
     }
 
+    [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "AuthLive")]
+    public async Task SettingsScopeUniquenessIncludesNullCompanyScope()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var cs = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(cs);
+        await using var db = new SqlConnection(cs);
+        await db.OpenAsync(token);
+        await using var transaction = await db.BeginTransactionAsync(token);
+        var organizations = (await db.QueryAsync<long>(new CommandDefinition(
+            "INSERT dbo.Organizations(Name,IsActive) OUTPUT INSERTED.Id VALUES(@first,1),(@second,1)",
+            new { first = $"Scope-{Guid.NewGuid():N}", second = $"Scope-{Guid.NewGuid():N}" },
+            transaction, cancellationToken: token))).ToArray();
+        var org = organizations[0];
+        var secondOrg = organizations[1];
+        var branch = await db.QuerySingleAsync<long>(new CommandDefinition(
+            "INSERT dbo.OrganizationBranches(OrganizationId,Name) OUTPUT INSERTED.BranchId VALUES(@org,'Scope branch')",
+            new { org }, transaction, cancellationToken: token));
+        await db.ExecuteAsync(new CommandDefinition(
+            "INSERT dbo.OrganizationSettings(OrganizationId,BranchId) VALUES(@org,NULL),(@secondOrg,NULL),(@org,@branch)",
+            new { org, secondOrg, branch }, transaction, cancellationToken: token));
+
+        var duplicateCompany = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(new CommandDefinition(
+            "INSERT dbo.OrganizationSettings(OrganizationId,BranchId) VALUES(@org,NULL)",
+            new { org }, transaction, cancellationToken: token)));
+        duplicateCompany.Number.Should().Be(2601);
+        var duplicateBranch = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(new CommandDefinition(
+            "INSERT dbo.OrganizationSettings(OrganizationId,BranchId) VALUES(@org,@branch)",
+            new { org, branch }, transaction, cancellationToken: token)));
+        duplicateBranch.Number.Should().Be(2601);
+        (await db.QuerySingleAsync<int>(new CommandDefinition(
+            "SELECT COUNT(*) FROM dbo.OrganizationSettings WHERE OrganizationId IN (@org,@secondOrg)",
+            new { org, secondOrg }, transaction, cancellationToken: token))).Should().Be(3);
+        await transaction.RollbackAsync(token);
+    }
+
     private static string Path(long org, string resource) => $"/api/organizations/{org}/{resource}";
 
     private static async Task<string[]> Permissions(HttpClient client, long org, CancellationToken token)

@@ -124,7 +124,7 @@ jobs:
           INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
           VALUES(@WorkflowOrg,N'Upgrade request',N'Upgrade note','submitted',@Creator,@Submitter,SYSUTCDATETIME(),SYSUTCDATETIME());
           DECLARE @WorkflowRequest BIGINT=CONVERT(BIGINT,SCOPE_IDENTITY());
-          INSERT dbo.LabRequestLines VALUES(@WorkflowOrg,@WorkflowRequest,1,N'Upgrade line');
+          INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@WorkflowOrg,@WorkflowRequest,1,N'Upgrade line');
           GO
           SQL
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True

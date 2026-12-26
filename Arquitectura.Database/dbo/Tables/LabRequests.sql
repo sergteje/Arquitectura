@@ -10,12 +10,14 @@ CREATE TABLE [dbo].[LabRequests] (
     [CreatedAtUtc] DATETIME2 (7) NOT NULL,
     [UpdatedAtUtc] DATETIME2 (7) NOT NULL,
     [Version] ROWVERSION NOT NULL,
+    [CurrencyCode] VARCHAR(3) COLLATE Latin1_General_100_BIN2 NULL,
     CONSTRAINT [PK_LabRequests] PRIMARY KEY CLUSTERED ([OrganizationId], [RequestId]),
     CONSTRAINT [FK_LabRequests_Organizations] FOREIGN KEY ([OrganizationId]) REFERENCES [dbo].[Organizations] ([Id]),
     CONSTRAINT [FK_LabRequests_CreatedBy] FOREIGN KEY ([CreatedByUserId]) REFERENCES [dbo].[Users] ([Id]),
     CONSTRAINT [FK_LabRequests_UpdatedBy] FOREIGN KEY ([UpdatedByUserId]) REFERENCES [dbo].[Users] ([Id]),
     CONSTRAINT [FK_LabRequests_SubmittedBy] FOREIGN KEY ([SubmittedByUserId]) REFERENCES [dbo].[Users] ([Id]),
     CONSTRAINT [CK_LabRequests_Subject] CHECK (LEN(LTRIM(RTRIM([Subject]))) > 0),
+    CONSTRAINT [CK_LabRequests_Currency] CHECK ([CurrencyCode] IS NULL OR [CurrencyCode] IN ('EUR','USD','GBP','JPY','KWD')),
     CONSTRAINT [CK_LabRequests_State] CHECK ([State] IN ('draft','submitted','approved','rejected','executed')),
     CONSTRAINT [CK_LabRequests_Submitter] CHECK (([State]='draft' AND [SubmittedByUserId] IS NULL) OR [State]='submitted' OR ([State] IN ('approved','rejected','executed') AND [SubmittedByUserId] IS NOT NULL))
 );

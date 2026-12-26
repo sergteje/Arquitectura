@@ -114,6 +114,70 @@ public sealed class LabRequestLiveTests
             await Status(a.GetAsync(Route(orgB)+"/audit",token),HttpStatusCode.NotFound,token);
             await Status(a.GetAsync(auditRoute+"?action=unknown",token),HttpStatusCode.BadRequest,token);
 
+            // Exact optional pricing, old text-only clients and imports stay compatible.
+            var priced=await Save(a,orgA,new SaveLabRequestBody("Priced request",null,["First","Second"],
+                Pricing:new SaveLabRequestPricing("EUR",[new("1250","799"),new("500","1")])),token);
+            var pricedId=long.Parse(priced.RequestId,CultureInfo.InvariantCulture);
+            priced.Pricing.Should().NotBeNull();
+            priced.Pricing!.TotalMinor.Should().Be("1000");
+            priced.Pricing.Lines.Select(x=>x.LineTotalMinor).Should().Equal("999","1");
+            (await Read(a,orgA,pricedId,token)).Should().BeEquivalentTo(priced);
+            var sqlTotals=await db.QueryAsync<long>(new CommandDefinition(
+                "SELECT LineTotalMinor FROM dbo.LabRequestLines WHERE OrganizationId=@orgA AND RequestId=@pricedId ORDER BY LineNumber",
+                new{orgA,pricedId},cancellationToken:token));
+            sqlTotals.Should().Equal(999L,1L);
+            await Status(a.PutAsJsonAsync(Route(orgA,pricedId),new SaveLabRequestBody("Old client",null,["Legacy"],priced.Version),token),
+                HttpStatusCode.Conflict,token,"LAB_REQUEST_CONFLICT");
+            await Status(a.PutAsJsonAsync(Route(orgA,pricedId),new SaveLabRequestBody("Overflow",null,["Big"],priced.Version,
+                Pricing:new SaveLabRequestPricing("EUR",[new("9223372036854775807","9223372036854775807")])),token),
+                HttpStatusCode.BadRequest,token,"SCALED_NUMBER_OVERFLOW");
+            var invalidPrice=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
+                    Subject="Invalid price",Notes=(string?)null,LinesJson="""["Wrong"]""",
+                    PricingJson="""{"currency":"EUR","totalMinor":"1","lines":[{"quantityMilli":"1000","unitPriceMinor":"100","lineTotalMinor":"1"}]}"""},
+                commandType:CommandType.StoredProcedure,cancellationToken:token));
+            invalidPrice.Status.Should().Be(4);
+            var malformedPrice=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
+                    Subject="Malformed pricing",Notes=(string?)null,LinesJson="""["Wrong"]""",PricingJson="{bad"},
+                commandType:CommandType.StoredProcedure,cancellationToken:token));
+            malformedPrice.Status.Should().Be(4);
+            var extremePrice=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
+                    Subject="Invalid extreme price",Notes=(string?)null,LinesJson="""["Wrong"]""",
+                    PricingJson="""{"currency":"EUR","totalMinor":"9223372036854775807","lines":[{"quantityMilli":"9223372036854775807","unitPriceMinor":"9223372036854775807","lineTotalMinor":"9223372036854775807"}]}"""},
+                commandType:CommandType.StoredProcedure,cancellationToken:token));
+            extremePrice.Status.Should().Be(4);
+            var overflowingTotal=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
+                    Subject="Invalid total",Notes=(string?)null,LinesJson="""["Wrong","Wrong"]""",
+                    PricingJson="""{"currency":"EUR","totalMinor":"18446744073709551614","lines":[{"quantityMilli":"1000","unitPriceMinor":"9223372036854775807","lineTotalMinor":"9223372036854775807"},{"quantityMilli":"1000","unitPriceMinor":"9223372036854775807","lineTotalMinor":"9223372036854775807"}]}"""},
+                commandType:CommandType.StoredProcedure,cancellationToken:token));
+            overflowingTotal.Status.Should().Be(4);
+            (await Read(a,orgA,pricedId,token)).Should().BeEquivalentTo(priced);
+            // Simulate inconsistent legacy fixture data without bypassing a CHECK constraint.
+            // New workflow mutations must refuse it; restore before the remaining checks.
+            await db.ExecuteAsync(new CommandDefinition(
+                "UPDATE dbo.LabRequestLines SET QuantityMilli=NULL,UnitPriceMinor=NULL,LineTotalMinor=NULL WHERE OrganizationId=@orgA AND RequestId=@pricedId AND LineNumber=1",
+                new{orgA,pricedId},cancellationToken:token));
+            using(var submit=new HttpRequestMessage(HttpMethod.Post,Route(orgA,pricedId)+"/submit")
+                {Content=JsonContent.Create(new SubmitLabRequestBody(priced.Version))})
+            {
+                submit.Headers.Add("Idempotency-Key","price-fixture-"+Guid.NewGuid().ToString("N"));
+                await Status(a.SendAsync(submit,token),HttpStatusCode.Conflict,token,"LAB_REQUEST_CONFLICT");
+            }
+            await db.ExecuteAsync(new CommandDefinition(
+                "UPDATE dbo.LabRequestLines SET QuantityMilli=1250,UnitPriceMinor=799,LineTotalMinor=999 WHERE OrganizationId=@orgA AND RequestId=@pricedId AND LineNumber=1",
+                new{orgA,pricedId},cancellationToken:token));
+            (await Read(a,orgA,pricedId,token)).Should().BeEquivalentTo(priced);
+            await db.ExecuteAsync(new CommandDefinition(
+                "DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@orgA AND RoleId=@roleA AND PermissionCode='requests.notes.read'",
+                new{orgA,roleA},cancellationToken:token));
+            (await Read(a,orgA,pricedId,token)).Pricing.Should().BeNull();
+            await db.ExecuteAsync(new CommandDefinition(
+                "INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.notes.read')",
+                new{orgA,roleA},cancellationToken:token));
+
             // Two concurrent HTTP writers use exactly the same prior version.
             var changes=await Task.WhenAll(
                 a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Race one",null,["One"],current.Version),token),

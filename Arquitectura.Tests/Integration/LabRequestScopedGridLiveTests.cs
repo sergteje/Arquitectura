@@ -78,13 +78,13 @@ public sealed class LabRequestScopedGridLiveTests
                 VALUES(@first,@firstId,N'Alpha neutral',N'alpha-private-secret','draft',@actorA,@actorA,SYSUTCDATETIME(),SYSUTCDATETIME()),
                       (@first,@secondId,N'Beta neutral',N'beta-private-secret','draft',@actorB,@actorB,SYSUTCDATETIME(),SYSUTCDATETIME());
                 SET IDENTITY_INSERT dbo.LabRequests OFF;
-                INSERT dbo.LabRequestLines VALUES(@first,@firstId,1,N'line'),(@first,@secondId,1,N'line');
+                INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@first,@firstId,1,N'line'),(@first,@secondId,1,N'line');
                 """,new{first,firstId,secondId,actorA,actorB},cancellationToken:token));
             var otherId=await db.QuerySingleAsync<long>(new CommandDefinition("""
                 INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
                 OUTPUT inserted.RequestId VALUES(@second,N'Other company',N'other-private-secret','draft',@actorB,@actorB,SYSUTCDATETIME(),SYSUTCDATETIME());
                 """,new{second,actorB},cancellationToken:token));
-            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.LabRequestLines VALUES(@second,@otherId,1,N'line')",new{second,otherId},cancellationToken:token));
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@second,@otherId,1,N'line')",new{second,otherId},cancellationToken:token));
 
             await Status(outsider.GetAsync(Grid(first,"definition"),token),HttpStatusCode.NotFound);
             await Status(a.GetAsync(Grid(second,"definition"),token),HttpStatusCode.NotFound);

@@ -9,6 +9,5 @@ CREATE TABLE dbo.OrganizationSettings (
     CONSTRAINT CK_OrganizationSettings_PageSize CHECK (DefaultPageSize BETWEEN 10 AND 100)
 );
 GO
-CREATE UNIQUE INDEX UX_OrganizationSettings_Company ON dbo.OrganizationSettings(OrganizationId) WHERE BranchId IS NULL;
-GO
-CREATE UNIQUE INDEX UX_OrganizationSettings_Branch ON dbo.OrganizationSettings(OrganizationId,BranchId) WHERE BranchId IS NOT NULL;
+-- SQL Server indexes NULL as a value: one company row and one row per branch, per organization.
+CREATE UNIQUE INDEX UX_OrganizationSettings_Scope ON dbo.OrganizationSettings(OrganizationId,BranchId);
