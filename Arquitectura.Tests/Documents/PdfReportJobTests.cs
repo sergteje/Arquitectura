@@ -37,6 +37,9 @@ public sealed class PdfReportJobTests
             {
                 Assert.Equal(_documentId, id);
                 Assert.True(stream.CanSeek);
+                var intermediate = Assert.IsType<FileStream>(stream);
+                if (!OperatingSystem.IsWindows())
+                    Assert.False(File.Exists(intermediate.Name)); // actual PDF bytes have no named temporary file
                 Assert.Equal(0, stream.Position);
                 using var buffer = new MemoryStream();
                 await stream.CopyToAsync(buffer, token);

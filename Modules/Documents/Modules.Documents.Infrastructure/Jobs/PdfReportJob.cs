@@ -100,23 +100,33 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
             snapshot.Lines.Select(text => new PdfReportRow(NormalizeText(text), 1m)).ToArray(),
             NormalizeText(snapshot.Subject), spanish ? PdfReportLocale.EsEs : PdfReportLocale.EnUs, PdfReportMeasure.LineCount);
 
-        // A private temporary stream is required because the PDF producer is synchronous and
-        // the document store verifies/streams an input. DeleteOnClose removes this intermediate
-        // even on cancellation; the bounded report shape never buffers the PDF in managed memory.
+        // A private temporary stream is required because the producer is synchronous and the
+        // document store verifies/streams an input. Native Windows DeleteOnClose is kernel-owned;
+        // Unix managed DeleteOnClose alone leaves a file after SIGKILL. Unlink on Unix before
+        // writing the first byte: the open handle stays seekable, and the kernel reclaims its data.
+        // The bounded report shape never buffers the PDF in managed memory.
+        string? emptyIntermediate = null;
         try
         {
+            var windows = OperatingSystem.IsWindows();
             var tempOptions = new FileStreamOptions
             {
                 Mode = FileMode.CreateNew,
                 Access = FileAccess.ReadWrite,
                 Share = FileShare.None,
-                Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose,
+                Options = FileOptions.Asynchronous | (windows ? FileOptions.DeleteOnClose : FileOptions.None),
                 BufferSize = 64 * 1024
             };
-            if (!OperatingSystem.IsWindows())
+            if (!windows)
                 tempOptions.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             var temporary = Path.Combine(Path.GetTempPath(), "arquitectura-report-" + Guid.NewGuid().ToString("N") + ".part");
             await using var output = new FileStream(temporary, tempOptions);
+            if (!windows)
+            {
+                emptyIntermediate = temporary; // only an empty, exclusively created file can reach cleanup
+                File.Delete(temporary);
+                emptyIntermediate = null;
+            }
             var rendered = PdfReportRenderer.Render(report, output, token);
             if (rendered.TryGetError(out var reportError))
                 return Result<StoredDocumentFile>.Failure(reportError);
@@ -131,6 +141,17 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
         {
             logger.LogWarning("Private PDF intermediate stream failed ({FailureType}).", exception.GetType().Name);
             return Result<StoredDocumentFile>.Failure(DocumentFileErrors.StorageFailed());
+        }
+        finally
+        {
+            if (emptyIntermediate is not null)
+            {
+                try { File.Delete(emptyIntermediate); }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+                {
+                    logger.LogWarning("Empty private PDF intermediate cleanup failed ({FailureType}).", exception.GetType().Name);
+                }
+            }
         }
     }
 
