@@ -174,3 +174,30 @@ public sealed class LogoutCommandHandler(IUserRepository userRepository)
         return result.MapError(_ => AuthErrors.LogoutFailed()).ToUnitResult().ToUnitRequestResult();
     }
 }
+
+/// <summary>Changes the authenticated user's password and invalidates their refresh credentials.</summary>
+public sealed class ChangePasswordCommandHandler(IUserRepository userRepository)
+    : IRequestHandler<ChangePasswordCommand, Unit>
+{
+    /// <inheritdoc />
+    public async ValueTask<Result<Unit, RequestError>> Handle(
+        ChangePasswordCommand request, CancellationToken cancellationToken)
+    {
+        var result = await userRepository.GetActiveSessionPasswordHashAsync(request.UserId, request.SessionId, cancellationToken)
+            .EnsureAsync((hash, _) => ValueTask.FromResult(
+                PasswordHasher.Verify(request.Request.CurrentPassword, hash)),
+                AuthErrors.CurrentPasswordIncorrect(), cancellationToken)
+            .EnsureAsync((_, _) => ValueTask.FromResult(
+                !string.Equals(request.Request.CurrentPassword, request.Request.NewPassword, StringComparison.Ordinal)),
+                AuthErrors.PasswordUnchanged(), cancellationToken)
+            .BindAsync(async (hash, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return (await userRepository.ChangePasswordAsync(request.UserId, request.SessionId, hash,
+                        PasswordHasher.Hash(request.Request.NewPassword), token))
+                    .Ensure(static changed => changed, AuthErrors.SessionStale());
+            }, cancellationToken);
+
+        return result.ToUnitResult().ToUnitRequestResult();
+    }
+}

@@ -27,6 +27,13 @@ public interface IUserRepository
     /// <summary>Revokes only the authenticated session's refresh credential.</summary>
     Task<Result<bool>> RevokeRefreshTokenAsync(int userId, Guid sessionId, CancellationToken cancellationToken = default);
 
+    /// <summary>Loads the password verifier only for an active account and active signed session.</summary>
+    Task<Result<string>> GetActiveSessionPasswordHashAsync(int userId, Guid sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Changes the verified password and revokes every refresh session atomically.</summary>
+    Task<Result<bool>> ChangePasswordAsync(int userId, Guid sessionId, string expectedPasswordHash,
+        string newPasswordHash, CancellationToken cancellationToken = default);
+
     /// <summary>Creates a user and its first authentication session atomically.</summary>
     /// <param name="user">The user to create.</param>
     /// <param name="sessionId">The first session's stable identifier.</param>

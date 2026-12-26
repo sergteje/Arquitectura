@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
 import { LogIn, UserPlus, ArrowRight } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Background } from '@/components/Background'
@@ -242,6 +243,7 @@ export default function Login() {
         </CardContent>
       </Card>
       </main>
+      <Toaster />
     </Background>
   )
 }

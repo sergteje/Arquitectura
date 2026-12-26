@@ -1,9 +1,10 @@
 import { t } from '@/lib/uiText'
 import { useState } from 'react'
-import { Cloud, LogOut, Menu, X } from 'lucide-react'
+import { Cloud, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
+import { ChangePasswordDialog } from './auth/ChangePasswordDialog'
 import { APP_NAME, APP_TAGLINE } from '@/lib/constants'
 
 interface HeaderProps {
@@ -14,6 +15,7 @@ interface HeaderProps {
 export function Header({ user, onLogout }: HeaderProps) {
   const { resolvedTheme } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const isDark = resolvedTheme === 'dark'
 
   return (
@@ -41,6 +43,12 @@ export function Header({ user, onLogout }: HeaderProps) {
               <span className="text-sm font-medium">
                 {user.firstName} {user.lastName}
               </span>
+            )}
+            {user && (
+              <Button variant="ghost" size="icon" title={t('auth.changePassword')} aria-label={t('auth.changePassword')}
+                onClick={() => setPasswordOpen(true)}>
+                <KeyRound className="h-4 w-4" />
+              </Button>
             )}
             <Button 
               variant="ghost" 
@@ -77,6 +85,14 @@ export function Header({ user, onLogout }: HeaderProps) {
                   {user.firstName} {user.lastName}
                 </div>
               )}
+              {user && (
+                <Button variant="ghost" className="w-full justify-start" onClick={() => {
+                  setMenuOpen(false)
+                  setPasswordOpen(true)
+                }}>
+                  <KeyRound className="h-4 w-4 mr-2" />{t('auth.changePassword')}
+                </Button>
+              )}
               <Button 
                 variant="ghost"
                 className={`w-full justify-start ${
@@ -93,6 +109,7 @@ export function Header({ user, onLogout }: HeaderProps) {
           </div>
         )}
       </header>
+      {user && <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />}
     </>
   )
 }

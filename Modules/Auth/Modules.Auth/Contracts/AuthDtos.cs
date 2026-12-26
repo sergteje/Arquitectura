@@ -16,6 +16,9 @@ public record RegisterRequest(string Email, string Password, string FirstName, s
 /// <param name="RefreshToken">The refresh token previously issued.</param>
 public record RefreshTokenRequest(string RefreshToken);
 
+/// <summary>Credentials for an authenticated password change.</summary>
+public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
 /// <summary>Authenticated session returned after login or registration.</summary>
 /// <param name="AccessToken">The signed JWT access token.</param>
 /// <param name="RefreshToken">The opaque refresh token.</param>

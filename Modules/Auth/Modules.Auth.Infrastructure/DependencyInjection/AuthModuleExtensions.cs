@@ -1,3 +1,4 @@
+using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +31,8 @@ public static class AuthModuleExtensions
             .AddContractRequestValidation<LoginCommand, AuthResponse>(new LoginCommandValidator())
             .AddContractRequestValidation<RegisterCommand, AuthResponse>(new RegisterCommandValidator())
             .AddContractRequestValidation<RefreshTokenCommand, RefreshTokenResponse>(
-                new RefreshTokenCommandValidator());
+                new RefreshTokenCommandValidator())
+            .AddContractRequestValidation<ChangePasswordCommand, Unit>(new ChangePasswordCommandValidator());
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
