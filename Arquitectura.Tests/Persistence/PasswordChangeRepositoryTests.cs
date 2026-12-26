@@ -32,9 +32,9 @@ public sealed class PasswordChangeRepositoryTests
         foreach (var entry in logger.Entries)
         {
             entry.Level.Should().Be(LogLevel.Error);
-            Assert.IsType<InvalidOperationException>(entry.Exception);
-            Assert.False(entry.Exception!.Message.Contains(expectedHash, StringComparison.Ordinal)
-                || entry.Exception.Message.Contains(replacementHash, StringComparison.Ordinal),
+            var exception = Assert.IsType<InvalidOperationException>(entry.Exception);
+            Assert.False(exception.Message.Contains(expectedHash, StringComparison.Ordinal)
+                || exception.Message.Contains(replacementHash, StringComparison.Ordinal),
                 "A synthetic password verifier reached the diagnostic exception.");
         }
     }
