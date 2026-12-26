@@ -52,38 +52,49 @@ public sealed class OrganizationRbacEndpointTests
         using var client = factory.CreateClient();
         var prefix = $"/api/organizations/{org}";
         using (var anonymous = await client.GetAsync($"{prefix}/permissions", token))
+        {
             anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            anonymous.Headers.CacheControl!.NoStore.Should().BeTrue();
+        }
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", CreateToken(key));
         client.DefaultRequestHeaders.Add("X-User-Id", "99");
         client.DefaultRequestHeaders.Add("X-Organization-Id", "99");
         using (var result = await client.GetAsync($"{prefix}/permissions?actorUserId=99", token))
         {
             result.StatusCode.Should().Be(HttpStatusCode.OK);
+            result.Headers.CacheControl!.NoStore.Should().BeTrue();
             (await result.Content.ReadFromJsonAsync<List<OrganizationPermissionDto>>(token))!.Single().Code.Should().Be(ReadRequests);
         }
         using (var result = await client.GetAsync($"{prefix}/roles", token))
         {
             result.StatusCode.Should().Be(HttpStatusCode.OK);
+            result.Headers.CacheControl!.NoStore.Should().BeTrue();
             (await result.Content.ReadFromJsonAsync<List<OrganizationRoleDto>>(token))!.Single().RoleId.Should().Be(role.ToString());
         }
         using (var result = await client.GetAsync($"{prefix}/members", token))
         {
             result.StatusCode.Should().Be(HttpStatusCode.OK);
+            result.Headers.CacheControl!.NoStore.Should().BeTrue();
             (await result.Content.ReadFromJsonAsync<List<OrganizationMemberDto>>(token))!.Single().Roles.Single().RoleId.Should().Be(role.ToString());
         }
         using (var result = await client.PostAsJsonAsync($"{prefix}/roles", new SetOrganizationRoleRequest("Role", [ReadRequests]), token))
         {
             result.StatusCode.Should().Be(HttpStatusCode.Created);
+            result.Headers.CacheControl!.NoStore.Should().BeTrue();
             result.Headers.Location!.ToString().Should().EndWith($"/roles/{role}");
             (await result.Content.ReadFromJsonAsync<OrganizationRoleRefDto>(token))!.RoleId.Should().Be(role.ToString());
         }
         using (var result = await client.PutAsJsonAsync($"{prefix}/roles/{role}", new SetOrganizationRoleRequest("Role", []), token))
         {
             result.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            result.Headers.CacheControl!.NoStore.Should().BeTrue();
             (await result.Content.ReadAsStringAsync(token)).Should().Contain("ORGANIZATION_FORBIDDEN");
         }
         using (var result = await client.PutAsJsonAsync($"{prefix}/members/43", new SetOrganizationMemberRequest(true, [role.ToString()]), token))
+        {
             result.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            result.Headers.CacheControl!.NoStore.Should().BeTrue();
+        }
         repository.VerifyAll();
     }
 

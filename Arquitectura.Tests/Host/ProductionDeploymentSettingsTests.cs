@@ -22,6 +22,19 @@ public sealed class ProductionDeploymentSettingsTests
         FluentActions.Invoking(() => ProductionDeploymentSettings.Validate(configuration)).Should().NotThrow();
     }
 
+    [Fact]
+    public void MalformedDatabaseConfigurationDoesNotEchoInput()
+    {
+        var values = SecureSettings();
+        var marker = Guid.NewGuid().ToString("N");
+        values["ConnectionStrings:DefaultConnection"] = "invalid-keyword=" + marker;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+        var act = () => ProductionDeploymentSettings.Validate(configuration);
+        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        exception.Message.Should().Be("Production database or Redis configuration is invalid.");
+        exception.Message.Should().NotContain(marker);
+    }
+
     [Theory]
     [InlineData("Jwt:Key", "short")]
     [InlineData("ApiKey:Key", "short")]

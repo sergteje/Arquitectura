@@ -34,7 +34,7 @@ permission catalog is enforced in SQL and `OrganizationPermissionCodes`:
 needed; these names alone do not enable any future module or endpoint.
 
 Every query checks active user + organization + membership against SQL, and effective
-permissions are the union of assigned role grants. There is no wildcard, implicit administrator,
+permissions are the union of assigned role grants. Organization responses are marked HTTP `Cache-Control: no-store`, including authorization denials; browser or proxy caching must not preserve a stale role/member snapshot. There is no wildcard, implicit administrator,
 role from JWT claims, cache, or authorization from an organization header. An active membership
 with no grants returns an empty permissions array. Other modules use
 `IOrganizationPermissionAccess.RequireAsync(orgId, code, token)` for a fresh server-side
@@ -101,11 +101,18 @@ Use a trusted developer's local SQL connection, substituting those two positive 
 DECLARE @UserA INT = NULL; -- replace NULL with the first registered fixture ID
 DECLARE @UserB INT = NULL; -- replace NULL with the second registered fixture ID
 IF @UserA IS NULL OR @UserB IS NULL OR @UserA=@UserB
-    THROW 51000, 'Use distinct existing fictitious user IDs', 1;
+BEGIN
+    SELECT N'Use distinct existing fictitious user IDs' AS FixtureError;
+    RETURN;
+END;
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 IF (SELECT COUNT(*) FROM dbo.Users WHERE Id IN (@UserA,@UserB) AND IsActive=1)<>2
-    THROW 51000, 'Both fixture accounts must be active', 1;
+BEGIN
+    ROLLBACK TRANSACTION;
+    SELECT N'Both fixture accounts must be active' AS FixtureError;
+    RETURN;
+END;
 
 DECLARE @OrgA BIGINT, @OrgB BIGINT, @RoleA BIGINT, @RoleB BIGINT;
 INSERT dbo.Organizations(Name,IsActive) VALUES(N'North lab',1);
@@ -122,7 +129,11 @@ VALUES(@OrgA,@RoleA,'organizations.members.manage'),(@OrgA,@RoleA,'organizations
       (@OrgB,@RoleB,'organizations.members.manage'),(@OrgB,@RoleB,'organizations.roles.manage');
 INSERT dbo.OrganizationMembershipRoles VALUES(@OrgA,@UserA,@RoleA),(@OrgB,@UserB,@RoleB);
 IF dbo.fn_OrganizationHasAdministrator(@OrgA)=0 OR dbo.fn_OrganizationHasAdministrator(@OrgB)=0
-    THROW 51000, 'Fixture missing administrator', 1;
+BEGIN
+    ROLLBACK TRANSACTION;
+    SELECT N'Fixture missing administrator' AS FixtureError;
+    RETURN;
+END;
 COMMIT TRANSACTION;
 SELECT CONVERT(VARCHAR(20),@OrgA) AS northId, CONVERT(VARCHAR(20),@OrgB) AS southId;
 ```
