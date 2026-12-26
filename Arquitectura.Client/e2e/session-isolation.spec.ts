@@ -4,28 +4,28 @@ import { randomUUID } from 'node:crypto'
 test('isolates private views and preferences after automatic logout in the same SPA', async ({ page }) => {
   const privateView = `Private view ${randomUUID()}`
   const register = async () => {
-    await page.getByRole('button', { name: 'Register' }).click()
-    await page.getByLabel('First Name').fill('Browser')
-    await page.getByLabel('Last Name').fill('Fixture')
-    await page.getByLabel('Email').fill(`session-${randomUUID()}@example.invalid`)
-    await page.getByLabel('Password').fill('Browser-fixture!42')
-    await page.getByRole('button', { name: 'Create Account' }).click()
-    await expect(page.getByRole('heading', { name: 'Weather Forecasts' })).toBeVisible()
+    await page.getByRole('button', { name: 'Registrarse' }).click()
+    await page.getByLabel('Nombre').fill('Browser')
+    await page.getByLabel('Apellidos').fill('Fixture')
+    await page.getByLabel('Correo electrónico').fill(`session-${randomUUID()}@example.invalid`)
+    await page.getByLabel('Contraseña').fill('Browser-fixture!42')
+    await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
   }
 
   await page.goto('/login')
   await page.evaluate(() => { document.documentElement.dataset.sessionProbe = 'same-document' })
   await register()
-  await page.getByLabel('Density').selectOption('compact')
-  await page.getByRole('button', { name: 'Views' }).click()
-  await page.getByLabel('New view name').fill(privateView)
-  await page.getByRole('button', { name: 'Save view' }).click()
-  await expect(page.getByRole('button', { name: `Apply view ${privateView}` })).toBeVisible()
+  await page.getByLabel('Densidad').selectOption('compact')
+  await page.getByRole('button', { name: 'Vistas' }).click()
+  await page.getByLabel('Nombre de la nueva vista').fill(privateView)
+  await page.getByRole('button', { name: 'Guardar vista' }).click()
+  await expect(page.getByRole('button', { name: `Aplicar vista ${privateView}` })).toBeVisible()
 
   // Force the refresh threshold and simulate a rejected renewal without a navigation.
   await page.route('**/api/auth/refresh', route => route.fulfill({ status: 401 }))
   await page.clock.setFixedTime(new Date(Date.now() + 24 * 60 * 60 * 1000))
-  await page.getByLabel('Search').fill('Force renewal')
+  await page.getByLabel('Buscar').fill('Force renewal')
   await expect(page).toHaveURL(/\/login$/)
   await page.clock.setFixedTime(new Date())
   await page.unroute('**/api/auth/refresh')
@@ -41,12 +41,12 @@ test('isolates private views and preferences after automatic logout in the same 
   try {
     await register()
     expect(await page.evaluate(() => document.documentElement.dataset.sessionProbe)).toBe('same-document')
-    await expect(page.getByLabel('Density')).toHaveValue('comfortable')
-    await page.getByRole('button', { name: 'Views' }).click()
-    await expect(page.getByRole('button', { name: `Apply view ${privateView}` })).toHaveCount(0)
+    await expect(page.getByLabel('Densidad')).toHaveValue('comfortable')
+    await page.getByRole('button', { name: 'Vistas' }).click()
+    await expect(page.getByRole('button', { name: `Aplicar vista ${privateView}` })).toHaveCount(0)
   } finally {
     gate.resolve()
   }
   expect((await viewsResponse).ok()).toBe(true)
-  await expect(page.getByRole('button', { name: `Apply view ${privateView}` })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `Aplicar vista ${privateView}` })).toHaveCount(0)
 })

@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,7 @@ export function DataGridLoadingState({
   return (
     <div
       role="status"
-      aria-label="Loading grid"
+      aria-label={t('grid.loading')}
       className={cn('space-y-3 rounded-md border border-border bg-card p-4', className)}
     >
       <div className="flex gap-4">
@@ -46,8 +47,8 @@ export interface DataGridEmptyStateProps {
 }
 
 export function DataGridEmptyState({
-  title = 'No rows found',
-  description = 'Try adjusting your filters or search.',
+  title = t('grid.empty'),
+  description = t('grid.adjustFilters'),
   action,
   className,
 }: DataGridEmptyStateProps) {
@@ -76,12 +77,12 @@ export interface DataGridErrorStateProps {
 
 export function DataGridErrorState({
   error,
-  title = 'Unable to load grid',
+  title = t('grid.loadError'),
   onRetry,
   className,
 }: DataGridErrorStateProps) {
   const grid = useDataGridContext()
-  const message = error?.message ?? grid.error?.message ?? 'Something went wrong.'
+  const message = error?.message ?? grid.error?.message ?? t('common.error')
   const retry = onRetry ?? grid.refetch
 
   return (
@@ -96,8 +97,7 @@ export function DataGridErrorState({
       <p className="text-base font-medium text-red-700 dark:text-red-300">{title}</p>
       <p className="text-sm text-muted-foreground">{message}</p>
       <Button type="button" variant="outline" size="sm" onClick={retry}>
-        <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
-        Retry
+        <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />{t('common.retry')}
       </Button>
     </div>
   )

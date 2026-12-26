@@ -1,3 +1,4 @@
+import { t, operatorLabel } from '@/lib/uiText'
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,7 @@ function FilterGroupEditor({
       <legend className="px-1 text-sm font-medium">{label}</legend>
       <div className="flex flex-wrap items-center gap-2">
         <select
-          aria-label="Group operator"
+          aria-label={t('grid.groupOperator')}
           className={filterSelectClass}
           value={group.operator}
           onChange={(event) => onChange({
@@ -36,12 +37,11 @@ function FilterGroupEditor({
             operator: event.target.value === 'or' ? 'or' : 'and',
           })}
         >
-          <option value="and">Match all (AND)</option>
-          <option value="or">Match any (OR)</option>
+          <option value="and">{t('grid.matchAll')}</option>
+          <option value="or">{t('grid.matchAny')}</option>
         </select>
         {onRemove && (
-          <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
-            Remove subgroup
+          <Button type="button" variant="ghost" size="sm" onClick={onRemove}>{t('grid.removeSubgroup')}
           </Button>
         )}
       </div>
@@ -58,10 +58,9 @@ function FilterGroupEditor({
             type="button"
             variant="ghost"
             size="sm"
-            aria-label={`Remove rule ${index + 1}`}
+            aria-label={t('grid.removeRule', { n: index + 1 })}
             onClick={() => onChange({ ...group, filters: group.filters.filter((_, i) => i !== index) })}
-          >
-            Remove
+          >{t('common.remove')}
           </Button>
         </div>
       ))}
@@ -71,7 +70,7 @@ function FilterGroupEditor({
           group={child}
           columns={columns}
           depth={depth + 1}
-          label={`Subgroup ${index + 1}`}
+          label={t('grid.subgroup', { n: index + 1 })}
           canAddRule={canAddRule}
           canAddGroup={canAddGroup}
           onChange={(next) => onChange({
@@ -87,8 +86,7 @@ function FilterGroupEditor({
           variant="outline"
           disabled={!canAddRule || !columns.length}
           onClick={() => onChange({ ...group, filters: [...group.filters, newFilterRule(columns[0])] })}
-        >
-          Add rule
+        >{t('grid.addRule')}
         </Button>
         <Button
           type="button"
@@ -96,8 +94,7 @@ function FilterGroupEditor({
           variant="outline"
           disabled={!canAddGroup || depth >= maxFilterDepth}
           onClick={() => onChange({ ...group, groups: [...group.groups, emptyGroup()] })}
-        >
-          Add subgroup
+        >{t('grid.addSubgroup')}
         </Button>
       </div>
     </fieldset>
@@ -127,21 +124,21 @@ function GroupChips({ group, columns, path = [], onEdit, onRemove }: {
   onEdit?: (address: RuleAddress, rule: GridFilterEntry) => void
   onRemove: (address: RuleAddress) => void
 }) {
-  const connector = group.operator.toUpperCase()
+  const connector = t(group.operator === 'and' ? 'grid.and' : 'grid.or')
   return <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-primary/25 bg-primary/5 p-1 text-xs">
     <span className="font-semibold">(</span>
     {group.filters.map((rule, index) => {
       const column = columns.find((entry) => entry.key === rule.id)
-      const description = `${column?.title ?? rule.id}: ${rule.operator} ${formatFilterValue(column, rule.operator, rule.value)}`.trim()
+      const description = `${column?.title ?? rule.id}: ${operatorLabel(rule.operator)} ${formatFilterValue(column, rule.operator, rule.value)}`.trim()
       const address = { path, index }
       const location = [...path.map((entry) => entry + 1), index + 1].join('.')
       return <span key={index} className="inline-flex items-center gap-1">
         {index > 0 && <span className="font-medium text-muted-foreground">{connector}</span>}
         {onEdit ? <button type="button" className="rounded-full bg-background px-2 py-1 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Edit group rule ${location}: ${description}`}
+          aria-label={t('grid.editGroupRule', { location, description })}
           onClick={() => onEdit(address, rule)}>{description}</button> : <span>{description}</span>}
         <button type="button" className="rounded-full p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`Remove group rule ${location}: ${description}`} onClick={() => onRemove(address)}><X className="size-3" aria-hidden="true" /></button>
+          aria-label={t('grid.removeGroupRule', { location, description })} onClick={() => onRemove(address)}><X className="size-3" aria-hidden="true" /></button>
       </span>
     })}
     {group.groups.map((child, index) => <span key={index} className="inline-flex flex-wrap items-center gap-1">
@@ -176,7 +173,7 @@ export function DataGridFilterGroups({
         {showActive && group && (
           <>
             <span className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs">
-              {group.operator.toUpperCase()} filter group · {filterGroupSize(group).rules} rules
+              {t('grid.groupSummary', { operator: t(group.operator === 'and' ? 'grid.and' : 'grid.or'), count: filterGroupSize(group).rules })}
             </span>
             <GroupChips group={group} columns={columns}
               onEdit={showEditor ? (address, rule) => setEditing({ address, rule, original: group }) : undefined}
@@ -185,12 +182,11 @@ export function DataGridFilterGroups({
         )}
         {showEditor && (group || (columns.length > 0 && flatCount < maxFilterRules)) && (
           <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(null); setDraft(group ?? emptyGroup()) }}>
-            {group ? 'Edit filter group' : 'Add filter group'}
+            {group ? t('grid.editGroup') : t('grid.addGroup')}
           </Button>
         )}
         {showActive && group && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => { setEditing(null); onChange(null) }}>
-            Remove filter group
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setEditing(null); onChange(null) }}>{t('grid.removeGroup')}
           </Button>
         )}
         {showEditor && editing && group === editing.original && (
@@ -201,8 +197,8 @@ export function DataGridFilterGroups({
             }}>
             <DataGridFilterFields columns={columns} rule={editing.rule}
               onChange={(rule) => setEditing({ ...editing, rule })} />
-            <Button type="submit" size="sm" disabled={!preparedRule}>Apply rule</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button type="submit" size="sm" disabled={!preparedRule}>{t('grid.applyRule')}</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
           </form>
         )}
       </>
@@ -224,20 +220,20 @@ export function DataGridFilterGroups({
       }}
     >
       <p className="text-sm text-muted-foreground">
-        Each group needs at least one rule or subgroup. Limit: {maxFilterRules} rules and {maxFilterDepth} levels.
+        {t('grid.groupRulesLimit', { rules: maxFilterRules, depth: maxFilterDepth })}
       </p>
       <FilterGroupEditor
         group={draft}
         columns={columns}
         depth={1}
-        label="Filter group"
+        label={t('grid.filterGroup')}
         canAddRule={ruleCount < maxFilterRules}
         canAddGroup={size.groups < maxFilterGroups && ruleCount < maxFilterRules}
         onChange={setDraft}
       />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={!prepared}>Apply filter group</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
+        <Button type="submit" size="sm" disabled={!prepared}>{t('grid.applyGroup')}</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>{t('common.cancel')}</Button>
       </div>
     </form>
   )

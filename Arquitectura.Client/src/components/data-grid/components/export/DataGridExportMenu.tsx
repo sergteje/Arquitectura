@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useId, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ export interface DataGridExportMenuProps {
 export function DataGridExportMenu({
   adapter: providedAdapter,
   className,
-  label = 'Export',
+  label = t('grid.export'),
 }: DataGridExportMenuProps) {
   const grid = useDataGridContext()
   const adapter = useGridAdapter({ adapter: providedAdapter ?? grid.adapter })
@@ -86,7 +87,7 @@ export function DataGridExportMenu({
         URL.revokeObjectURL(url)
       })
       .catch((error: unknown) => {
-        setCreateError(error instanceof Error ? error.message : 'Download failed')
+        setCreateError(error instanceof Error ? error.message : t('grid.downloadFailed'))
       })
       .finally(() => setDownloading(false))
   }
@@ -96,15 +97,15 @@ export function DataGridExportMenu({
   const statusMessage = createError
     ? createError
     : statusQuery.isError
-      ? `Unable to retrieve export status: ${statusQuery.error.message}`
+      ? t('grid.exportStatusError', { detail: statusQuery.error.message })
       : status
       ? status.status === 'Completed'
-        ? `Export ready${status.fileName ? `: ${status.fileName}` : ''}`
+        ? t('grid.exportReady', { suffix: status.fileName ? `: ${status.fileName}` : '' })
         : status.status === 'Failed'
-          ? `Export failed${status.error ? `: ${status.error}` : ''}`
-          : 'Export in progress...'
+          ? t('grid.exportFailed')
+          : t('grid.exportProgress')
       : requestId
-        ? 'Export queued...'
+        ? t('grid.exportQueued')
         : null
 
   return (
@@ -125,7 +126,7 @@ export function DataGridExportMenu({
       {open && (
         <div
           role="menu"
-          aria-label="Export options"
+          aria-label={t('grid.exportOptions')}
           className={cn(
             'absolute top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md',
             hasSelection ? 'left-0' : 'right-0',
@@ -141,7 +142,7 @@ export function DataGridExportMenu({
                 aria-describedby={selectedExport.reason ? selectionReasonId : undefined}
                 onClick={() => startExport(selectedExport.request, 'csv')}
               >
-                {grid.allMatchingSelected ? 'Export selected matches (CSV)' : 'Export selected rows (CSV)'}
+                {grid.allMatchingSelected ? t('grid.exportMatchesCsv') : t('grid.exportSelectedCsv')}
               </button>
               <button
                 type="button"
@@ -151,7 +152,7 @@ export function DataGridExportMenu({
                 aria-describedby={selectedExport.reason ? selectionReasonId : undefined}
                 onClick={() => startExport(selectedExport.request, 'xlsx')}
               >
-                {grid.allMatchingSelected ? 'Export selected matches (Excel)' : 'Export selected rows (Excel)'}
+                {grid.allMatchingSelected ? t('grid.exportMatchesExcel') : t('grid.exportSelectedExcel')}
               </button>
               {selectedExport.reason && (
                 <p id={selectionReasonId} className="px-2 py-1 text-xs text-muted-foreground">{selectedExport.reason}</p>
@@ -166,7 +167,7 @@ export function DataGridExportMenu({
             disabled={grouped || createExport.isPending}
             onClick={() => startRegularExport(false, 'csv')}
           >
-            {grouped ? 'Export current page (ungroup first)' : 'Export current page'}
+            {grouped ? t('grid.exportPageUngroup') : t('grid.exportPage')}
           </button>
           <button
             type="button"
@@ -175,7 +176,7 @@ export function DataGridExportMenu({
             disabled={createExport.isPending}
             onClick={() => startRegularExport(true, 'csv')}
           >
-            {grouped ? 'Export all filtered rows (ungrouped)' : 'Export all filtered'}
+            {grouped ? t('grid.exportFilteredUngroup') : t('grid.exportFiltered')}
           </button>
           <div className="my-1 border-t border-border" role="separator" />
           <button
@@ -185,7 +186,7 @@ export function DataGridExportMenu({
             disabled={grouped || createExport.isPending}
             onClick={() => startRegularExport(false, 'xlsx')}
           >
-            {grouped ? 'Export current page (Excel, ungroup first)' : 'Export current page (Excel)'}
+            {grouped ? t('grid.exportPageExcelUngroup') : t('grid.exportPageExcel')}
           </button>
           <button
             type="button"
@@ -194,7 +195,7 @@ export function DataGridExportMenu({
             disabled={createExport.isPending}
             onClick={() => startRegularExport(true, 'xlsx')}
           >
-            {grouped ? 'Export all filtered rows (Excel, ungrouped)' : 'Export all filtered (Excel)'}
+            {grouped ? t('grid.exportFilteredExcelUngroup') : t('grid.exportFilteredExcel')}
           </button>
         </div>
       )}
@@ -204,6 +205,12 @@ export function DataGridExportMenu({
           {statusMessage}
         </span>
       )}
+      {status?.status === 'Failed' && status.error && (
+        <details className="text-xs text-muted-foreground">
+          <summary>{t('common.technicalDetail')}</summary>
+          <span>{status.error}</span>
+        </details>
+      )}
       {statusQuery.isError && requestId && (
         <Button
           type="button"
@@ -211,8 +218,7 @@ export function DataGridExportMenu({
           size="sm"
           onClick={() => void statusQuery.refetch()}
           disabled={statusQuery.isFetching}
-        >
-          Retry export status
+        >{t('grid.retryExportStatus')}
         </Button>
       )}
       {!statusQuery.isError && status?.status === 'Completed' && status.downloadUrl && requestId && (
@@ -223,7 +229,7 @@ export function DataGridExportMenu({
           onClick={downloadFile}
           disabled={downloading}
         >
-          {isExcel ? 'Download Excel' : 'Download CSV'}
+          {isExcel ? t('grid.downloadExcel') : t('grid.downloadCsv')}
         </Button>
       )}
     </div>

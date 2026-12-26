@@ -92,7 +92,7 @@ describe('renderer registry', () => {
     expect(screen.getByText(/2026/)).toBeInTheDocument()
 
     rerender(<BooleanRenderer {...props(true)} />)
-    expect(screen.getByText('Yes')).toBeInTheDocument()
+    expect(screen.getByText('Sí')).toBeInTheDocument()
     rerender(<BooleanRenderer {...props(false)} />)
     expect(screen.getByText('No')).toBeInTheDocument()
 

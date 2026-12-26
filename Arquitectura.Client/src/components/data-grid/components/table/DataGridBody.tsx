@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { setRowsSelection } from '../../engine/selectionEngine'
@@ -162,7 +163,7 @@ export function DataGridBody({
   const bodyProps = {
     ref: bodyRef,
     tabIndex: 0,
-    'aria-label': 'Grid rows. Use arrow keys to navigate, Space to select, Shift to extend selection.',
+    'aria-label': t('grid.keyboardHint'),
     onKeyDown,
     onClick,
     className,

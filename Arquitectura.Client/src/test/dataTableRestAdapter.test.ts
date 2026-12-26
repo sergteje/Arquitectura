@@ -241,7 +241,7 @@ describe('DataTableRestAdapter', () => {
     const apiError = error as GridApiError
     expect(apiError.status).toBe(409)
     expect(apiError.code).toBe('PREFERENCES_CONFLICT')
-    expect(apiError.message).toBe('Preferences were modified concurrently.')
+    expect(apiError.message).toBe('Las preferencias se modificaron simultáneamente.')
     expect(apiError.errors).toEqual({ currentRevision: ['2'] })
   })
 
@@ -253,7 +253,7 @@ describe('DataTableRestAdapter', () => {
       .catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(GridApiError)
-    expect((error as GridApiError).message).toBe('Failed to fetch grid definition')
+    expect((error as GridApiError).message).toBe('No se pudo obtener la definición de la tabla')
     expect((error as GridApiError).status).toBe(500)
   })
 })

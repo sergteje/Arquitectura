@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { WeatherList } from './pages/WeatherList'
@@ -77,10 +78,10 @@ function AppContent() {
         <DialogContent className={resolvedTheme === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}>
           <DialogHeader>
             <DialogTitle className={resolvedTheme === 'dark' ? 'text-white' : 'text-slate-950'}>
-              {isEditMode ? 'Edit Forecast' : 'New Forecast'}
+              {isEditMode ? t('weather.editForecast') : t('weather.newForecast')}
             </DialogTitle>
             <DialogDescription className={resolvedTheme === 'dark' ? 'text-slate-400' : 'text-slate-700'}>
-              {isEditMode ? 'Update the weather forecast details below' : 'Fill in the details for your new weather forecast'}
+              {isEditMode ? t('weather.editDescription') : t('weather.createDescription')}
             </DialogDescription>
           </DialogHeader>
           <WeatherForm forecast={selectedForecast} onCancel={handleCancel} onSuccess={handleSuccess} />

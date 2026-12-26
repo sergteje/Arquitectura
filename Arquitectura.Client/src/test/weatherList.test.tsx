@@ -186,7 +186,7 @@ describe('WeatherList migration', () => {
     )
 
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Weather Forecasts' })).toBeInTheDocument(),
+      expect(screen.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeInTheDocument(),
     )
     await waitFor(() => expect(screen.getByText('Sunny day')).toBeInTheDocument())
     const table = screen.getByRole('table')
@@ -195,7 +195,7 @@ describe('WeatherList migration', () => {
     expect(within(table).getByText(/77°F/)).toBeInTheDocument()
     expect(screen.getByText('Total')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Editar' }))
     expect(onEdit).toHaveBeenCalledWith({
       id: 7,
       date: '2026-12-20',
@@ -204,12 +204,12 @@ describe('WeatherList migration', () => {
       summary: 'Sunny day',
     })
 
-    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await user.click(screen.getByRole('button', { name: 'Crear' }))
     expect(onCreate).toHaveBeenCalledTimes(1)
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
     const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(7, expect.any(Number)))
   })
 })

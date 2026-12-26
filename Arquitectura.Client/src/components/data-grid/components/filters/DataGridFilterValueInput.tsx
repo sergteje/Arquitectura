@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { getColumnMetadataOptions } from '../../utils/values'
 import type { GridColumnDefinition } from '../../types/grid'
 import { isValuelessOperator } from './filterValues'
@@ -28,8 +29,8 @@ function selectOptions(column: GridColumnDefinition): { value: string; label: st
   const dataType = column.dataType.toLowerCase()
   if (dataType === 'boolean') {
     return [
-      { value: 'true', label: 'True' },
-      { value: 'false', label: 'False' },
+      { value: 'true', label: t('common.true') },
+      { value: 'false', label: t('common.false') },
     ]
   }
 
@@ -60,7 +61,7 @@ export function DataGridFilterValueInput({
       <div className="flex items-center gap-1">
         <input
           type={type}
-          aria-label={`From ${column.title}`}
+          aria-label={t('grid.from', { column: column.title })}
           className={`${inputClass} w-28`}
           value={String(values[0] ?? '')}
           onChange={(event) => onChange([event.target.value, String(values[1] ?? '')])}
@@ -68,7 +69,7 @@ export function DataGridFilterValueInput({
         <span className="text-muted-foreground">–</span>
         <input
           type={type}
-          aria-label={`To ${column.title}`}
+          aria-label={t('grid.to', { column: column.title })}
           className={`${inputClass} w-28`}
           value={String(values[1] ?? '')}
           onChange={(event) => onChange([String(values[0] ?? ''), event.target.value])}
@@ -81,8 +82,8 @@ export function DataGridFilterValueInput({
     return (
       <input
         type="text"
-        aria-label="Filter value"
-        placeholder="Comma-separated values"
+        aria-label={t('grid.filterValue')}
+        placeholder={t('grid.commaSeparated')}
         className={`${inputClass} w-48`}
         value={typeof value === 'string' ? value : ''}
         onChange={(event) => onChange(event.target.value)}
@@ -93,12 +94,12 @@ export function DataGridFilterValueInput({
   if (options.length > 0) {
     return (
       <select
-        aria-label="Filter value"
+        aria-label={t('grid.filterValue')}
         className={selectClass}
         value={typeof value === 'string' ? value : ''}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">Select...</option>
+        <option value="">{t('common.select')}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -111,7 +112,7 @@ export function DataGridFilterValueInput({
   return (
     <input
       type={type}
-      aria-label="Filter value"
+      aria-label={t('grid.filterValue')}
       className={`${inputClass} w-40`}
       value={typeof value === 'string' ? value : ''}
       onChange={(event) => onChange(event.target.value)}

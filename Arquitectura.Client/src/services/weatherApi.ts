@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { API_BASE } from '@/lib/constants'
 import { assertCurrentSession, getValidAccessToken, useAuthStore } from '@/stores/authStore'
@@ -7,7 +8,7 @@ import { problemMessage } from '@/lib/problem'
 async function ensureOk(res: Response, fallback: string): Promise<void> {
   if (res.ok) return
   const problem = await res.json().catch(() => null)
-  throw new Error(problemMessage(problem, fallback))
+  throw Object.assign(new Error(problemMessage(problem, fallback)), { problem })
 }
 
 // Types
@@ -38,7 +39,7 @@ export const weatherApi = {
       },
       body: JSON.stringify(data),
     })
-    await ensureOk(res, 'Failed to create forecast')
+    await ensureOk(res, t('weather.createFailed'))
     const result = await res.json() as WeatherForecast
     assertCurrentSession(epoch)
     return result
@@ -55,7 +56,7 @@ export const weatherApi = {
       },
       body: JSON.stringify(data),
     })
-    await ensureOk(res, 'Failed to update forecast')
+    await ensureOk(res, t('weather.updateFailed'))
     const result = await res.json() as WeatherForecast
     assertCurrentSession(epoch)
     return result
@@ -68,7 +69,7 @@ export const weatherApi = {
       method: 'DELETE',
       headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
     })
-    await ensureOk(res, 'Failed to delete forecast')
+    await ensureOk(res, t('api.deleteForecast'))
     assertCurrentSession(epoch)
   },
 }

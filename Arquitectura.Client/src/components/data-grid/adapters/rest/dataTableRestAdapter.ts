@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
 import { assertCurrentSession, getValidAccessToken, useAuthStore } from '@/stores/authStore'
@@ -158,7 +159,7 @@ export class DataTableRestAdapter {
   listDefinitions(options?: GridRequestOptions): Promise<GridDefinitionSummary[]> {
     return this.request<GridDefinitionSummary[]>(
       '/api/datatable',
-      'Failed to fetch grid definitions',
+      t('api.gridDefinitions'),
       { method: 'GET', signal: options?.signal },
     )
   }
@@ -166,7 +167,7 @@ export class DataTableRestAdapter {
   getDefinition(tableKey: string, options?: GridRequestOptions): Promise<GridDefinition> {
     return this.request<GridDefinition>(
       this.tablePath(tableKey, '/definition'),
-      'Failed to fetch grid definition',
+      t('api.gridDefinition'),
       { method: 'GET', signal: options?.signal },
     )
   }
@@ -178,7 +179,7 @@ export class DataTableRestAdapter {
   ): Promise<GridDataResponse<TData>> {
     return this.request<GridDataResponse<TData>>(
       this.tablePath(tableKey, '/data'),
-      'Failed to fetch grid data',
+      t('api.gridData'),
       {
         method: 'POST',
         body: JSON.stringify(request),
@@ -190,7 +191,7 @@ export class DataTableRestAdapter {
   getPreferences(tableKey: string, options?: GridRequestOptions): Promise<GridPreferencesEnvelope> {
     return this.request<GridPreferencesEnvelope>(
       this.tablePath(tableKey, '/preferences'),
-      'Failed to fetch grid preferences',
+      t('api.gridPreferences'),
       { method: 'GET', signal: options?.signal },
     )
   }
@@ -202,7 +203,7 @@ export class DataTableRestAdapter {
   ): Promise<GridPreferencesEnvelope> {
     return this.request<GridPreferencesEnvelope>(
       this.tablePath(tableKey, '/preferences'),
-      'Failed to save grid preferences',
+      t('api.savePreferences'),
       {
         method: 'PUT',
         body: JSON.stringify(request),
@@ -214,7 +215,7 @@ export class DataTableRestAdapter {
   resetPreferences(tableKey: string, options?: GridRequestOptions): Promise<void> {
     return this.request<void>(
       this.tablePath(tableKey, '/preferences'),
-      'Failed to reset grid preferences',
+      t('api.resetPreferences'),
       { method: 'DELETE', signal: options?.signal },
     )
   }
@@ -222,7 +223,7 @@ export class DataTableRestAdapter {
   listViews(tableKey: string, options?: GridRequestOptions): Promise<GridView[]> {
     return this.request<GridView[]>(
       this.tablePath(tableKey, '/views'),
-      'Failed to fetch grid views',
+      t('api.gridViews'),
       { method: 'GET', signal: options?.signal },
     )
   }
@@ -230,7 +231,7 @@ export class DataTableRestAdapter {
   getView(tableKey: string, id: number, options?: GridRequestOptions): Promise<GridView> {
     return this.request<GridView>(
       this.tablePath(tableKey, `/views/${id}`),
-      'Failed to fetch grid view',
+      t('api.gridView'),
       { method: 'GET', signal: options?.signal },
     )
   }
@@ -242,7 +243,7 @@ export class DataTableRestAdapter {
   ): Promise<GridView> {
     return this.request<GridView>(
       this.tablePath(tableKey, '/views'),
-      'Failed to create grid view',
+      t('api.createGridView'),
       {
         method: 'POST',
         body: JSON.stringify(request),
@@ -259,7 +260,7 @@ export class DataTableRestAdapter {
   ): Promise<GridView> {
     return this.request<GridView>(
       this.tablePath(tableKey, `/views/${id}`),
-      'Failed to update grid view',
+      t('api.updateGridView'),
       {
         method: 'PUT',
         body: JSON.stringify(request),
@@ -271,7 +272,7 @@ export class DataTableRestAdapter {
   deleteView(tableKey: string, id: number, options?: GridRequestOptions): Promise<void> {
     return this.request<void>(
       this.tablePath(tableKey, `/views/${id}`),
-      'Failed to delete grid view',
+      t('api.deleteGridView'),
       { method: 'DELETE', signal: options?.signal },
     )
   }
@@ -279,7 +280,7 @@ export class DataTableRestAdapter {
   setDefaultView(tableKey: string, id: number, options?: GridRequestOptions): Promise<GridView> {
     return this.request<GridView>(
       this.tablePath(tableKey, `/views/${id}/default`),
-      'Failed to set default grid view',
+      t('api.defaultGridView'),
       { method: 'PUT', signal: options?.signal },
     )
   }
@@ -291,7 +292,7 @@ export class DataTableRestAdapter {
   ): Promise<GridExportResponse> {
     return this.request<GridExportResponse>(
       this.tablePath(tableKey, '/export'),
-      'Failed to create export',
+      t('api.createExport'),
       {
         method: 'POST',
         body: JSON.stringify(request),
@@ -303,7 +304,7 @@ export class DataTableRestAdapter {
   getExportStatus(requestId: string, options?: GridRequestOptions): Promise<GridExportStatus> {
     return this.request<GridExportStatus>(
       `/api/datatable/exports/${encodeURIComponent(requestId)}`,
-      'Failed to fetch export status',
+      t('api.exportStatus'),
       { method: 'GET', signal: options?.signal },
     )
   }
@@ -311,7 +312,7 @@ export class DataTableRestAdapter {
   downloadExport(requestId: string, options?: GridRequestOptions): Promise<Blob> {
     return this.requestBlob(
       `/api/datatable/exports/${encodeURIComponent(requestId)}/download`,
-      'Failed to download export',
+      t('api.downloadExport'),
       { method: 'GET', signal: options?.signal },
     )
   }

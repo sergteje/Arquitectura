@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
 import type { GridDensity } from '../../types/grid'
@@ -8,12 +9,12 @@ export interface DataGridDensityMenuProps {
 }
 
 const densityOptions: { value: GridDensity; label: string }[] = [
-  { value: 'compact', label: 'Compact' },
-  { value: 'comfortable', label: 'Comfortable' },
-  { value: 'spacious', label: 'Spacious' },
+  { value: 'compact', label: t('grid.compact') },
+  { value: 'comfortable', label: t('grid.comfortable') },
+  { value: 'spacious', label: t('grid.spacious') },
 ]
 
-export function DataGridDensityMenu({ label = 'Density', className }: DataGridDensityMenuProps) {
+export function DataGridDensityMenu({ label = t('grid.density'), className }: DataGridDensityMenuProps) {
   const grid = useDataGridContext()
 
   return (

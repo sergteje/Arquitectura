@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -16,7 +17,7 @@ export interface DataGridHeaderProps {
 export function DataGridHeader({
   showSelection = false,
   showActions = false,
-  actionsLabel = 'Actions',
+  actionsLabel = t('grid.actions'),
   className,
 }: DataGridHeaderProps) {
   const grid = useDataGridContext()
@@ -39,7 +40,7 @@ export function DataGridHeader({
               checked={allPageSelected}
               indeterminate={somePageSelected}
               onCheckedChange={(checked) => grid.selectPageRows(checked)}
-              ariaLabel="Select all rows on page"
+              ariaLabel={t('grid.selectPage')}
               disabled={pageRowIds.length === 0 || grid.allMatchingSelected || grid.isFetching}
             />
           </TableHead>
@@ -78,7 +79,7 @@ export function DataGridHeader({
                   type="button"
                   onClick={() => grid.toggleSort(column.id)}
                   className="inline-flex items-center gap-1 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
-                  aria-label={`Sort by ${title}`}
+                  aria-label={t('grid.sortBy', { column: title })}
                 >
                   <span>{title}</span>
                   {sortEntry ? (

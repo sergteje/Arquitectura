@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -10,7 +11,7 @@ export interface DataGridGroupMenuProps {
 const selectClass =
   'h-9 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
-export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGroupMenuProps) {
+export function DataGridGroupMenu({ label = t('grid.groupBy'), className }: DataGridGroupMenuProps) {
   const grid = useDataGridContext()
   const columns = grid.definition?.columns ?? []
 
@@ -51,7 +52,7 @@ export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGro
           value={groupBy[0] ?? ''}
           onChange={(event) => grid.setGroupBy(event.target.value === '' ? [] : [event.target.value])}
         >
-          <option value="">None</option>
+          <option value="">{t('common.none')}</option>
           {columns.map((column) => (
             <option key={column.key} value={column.key}>
               {column.title}
@@ -64,7 +65,7 @@ export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGro
         return (
           <span key={index} className="inline-flex items-center gap-1">
             <select
-              aria-label={`Group by level ${index + 1}`}
+              aria-label={t('grid.groupLevel', { n: index + 1 })}
               className={selectClass}
               value={key}
               onChange={(event) => updateLevel(index, event.target.value)}
@@ -82,20 +83,18 @@ export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGro
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label={`Move group level ${index + 1} up`}
+                aria-label={t('grid.moveGroupUp', { n: index + 1 })}
                 onClick={() => moveUp(index)}
-              >
-                Up
+              >{t('grid.up')}
               </Button>
             )}
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              aria-label={`Remove group level ${index + 1}`}
+              aria-label={t('grid.removeGroupLevel', { n: index + 1 })}
               onClick={() => updateLevel(index, '')}
-            >
-              Remove
+            >{t('common.remove')}
             </Button>
           </span>
         )
@@ -107,10 +106,9 @@ export function DataGridGroupMenu({ label = 'Group by', className }: DataGridGro
             type="button"
             variant="outline"
             size="sm"
-            aria-label="Add grouping level"
+            aria-label={t('grid.addGroupingLevel')}
             onClick={addLevel}
-          >
-            Add level
+          >{t('grid.addLevel')}
           </Button>
         )}
     </div>

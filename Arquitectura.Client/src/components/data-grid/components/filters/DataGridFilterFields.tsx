@@ -1,3 +1,4 @@
+import { t, operatorLabel } from '@/lib/uiText'
 import type { GridColumnDefinition, GridFilterEntry } from '../../types/grid'
 import { DataGridFilterValueInput } from './DataGridFilterValueInput'
 import { newFilterRule } from './filterValues'
@@ -23,7 +24,7 @@ export function DataGridFilterFields({ columns, rule, onChange }: FilterFieldsPr
   return (
     <>
       <select
-        aria-label="Filter column"
+        aria-label={t('grid.filterColumn')}
         className={filterSelectClass}
         value={column?.key ?? ''}
         onChange={(event) => {
@@ -31,19 +32,19 @@ export function DataGridFilterFields({ columns, rule, onChange }: FilterFieldsPr
           if (next) onChange(newFilterRule(next))
         }}
       >
-        {!column && <option value="">Select column</option>}
+        {!column && <option value="">{t('grid.selectColumn')}</option>}
         {columns.map(({ key, title }) => <option key={key} value={key}>{title}</option>)}
       </select>
       {column && (
         <>
           <select
-            aria-label="Filter operator"
+            aria-label={t('grid.filterOperator')}
             className={filterSelectClass}
             value={rule.operator}
             onChange={(event) => onChange({ id: rule.id, operator: event.target.value })}
           >
             {column.allowedOperators.map((operator) => (
-              <option key={operator} value={operator}>{operator}</option>
+              <option key={operator} value={operator}>{operatorLabel(operator)}</option>
             ))}
           </select>
           <DataGridFilterValueInput

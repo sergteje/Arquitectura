@@ -1,3 +1,4 @@
+import { t, operatorLabel } from '@/lib/uiText'
 import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -67,7 +68,7 @@ export function DataGridFilters({
     <div
       className={cn('flex flex-wrap items-center gap-2', className)}
       role="region"
-      aria-label="Filters"
+      aria-label={t('grid.filters')}
     >
       {showActive &&
         grid.query.filters.map((filter) => {
@@ -80,12 +81,12 @@ export function DataGridFilters({
               className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-xs"
             >
               {showEditor ? <button type="button" className="font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={`Edit filter ${label}`} onClick={() => { setEditingId(filter.id); setDraft({ ...filter }) }}>
-                {label}: {filter.operator}{formattedValue !== '' ? ` ${formattedValue}` : ''}
-              </button> : <span>{label}: {filter.operator}{formattedValue !== '' ? ` ${formattedValue}` : ''}</span>}
+                aria-label={t('grid.editFilter', { column: label })} onClick={() => { setEditingId(filter.id); setDraft({ ...filter }) }}>
+                {label}: {operatorLabel(filter.operator)}{formattedValue !== '' ? ` ${formattedValue}` : ''}
+              </button> : <span>{label}: {operatorLabel(filter.operator)}{formattedValue !== '' ? ` ${formattedValue}` : ''}</span>}
               <button
                 type="button"
-                aria-label={`Remove filter ${label}`}
+                aria-label={t('grid.removeFilter', { column: label })}
                 className="rounded-full p-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => grid.removeFilter(filter.id)}
               >
@@ -96,8 +97,7 @@ export function DataGridFilters({
         })}
 
       {showActive && (grid.query.filters.length > 0 || group) && (
-        <Button type="button" variant="ghost" size="sm" onClick={grid.clearFilters}>
-          Clear filters
+        <Button type="button" variant="ghost" size="sm" onClick={grid.clearFilters}>{t('grid.clearFilters')}
         </Button>
       )}
 
@@ -118,8 +118,7 @@ export function DataGridFilters({
           onClick={openEditor}
           disabled={filterableColumns.length === 0}
         >
-          <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-          Add filter
+          <Plus className="mr-1 h-4 w-4" aria-hidden="true" />{t('grid.addFilter')}
         </Button>
       )}
 
@@ -133,13 +132,11 @@ export function DataGridFilters({
         >
           <DataGridFilterFields columns={filterableColumns} rule={draft} onChange={setDraft} />
           {exceedsGroupLimit && (
-            <span className="text-sm text-muted-foreground">At most {maxFilterRules} rules are allowed.</span>
+            <span className="text-sm text-muted-foreground">{t('grid.maxRules', { max: maxFilterRules })}</span>
           )}
-          <Button type="submit" size="sm" disabled={!draftValueResult.valid || exceedsGroupLimit}>
-            Apply
+          <Button type="submit" size="sm" disabled={!draftValueResult.valid || exceedsGroupLimit}>{t('common.apply')}
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => { setDraft(null); setEditingId(null) }}>
-            Cancel
+          <Button type="button" variant="ghost" size="sm" onClick={() => { setDraft(null); setEditingId(null) }}>{t('common.cancel')}
           </Button>
         </form>
       )}

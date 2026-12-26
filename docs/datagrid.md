@@ -294,3 +294,16 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
   `20261226_ExportRequests_Format`, `20261226_WeatherForecast_SelectedExportIdentity`) before publishing the updated SQL project. Existing export rows
   default to CSV; deploy the additive format schema/procedures before the updated worker and finish
   queued XLSX requests before a rollback to a CSV-only worker.
+
+## User-interface language
+
+The application defaults to Spanish (`es-ES`). Shared UI and accessibility strings are defined in
+`Arquitectura.Client/src/lib/uiText.ts`; known RFC 9457 errors are localized by stable codes in
+`lib/problem.ts`. Use `t` for new interface text, and keep the labels of filter operators separate
+from the operator IDs in query payloads. Date/number renderers use `Intl` with `es-ES` by default;
+explicit locale arguments and currency codes still work. Do not translate row values, column IDs,
+view names, query tokens or export data. Definition titles and option labels are backend metadata.
+For existing development databases, apply `20261226_WeatherForecast_SpanishOptionLabels.sql` to
+translate the shipped option labels while preserving their values and custom metadata. Arbitrary
+user/provider text and technical diagnostic details remain in their original language. A future
+multilingual implementation should resolve the UI catalogue and server metadata together.

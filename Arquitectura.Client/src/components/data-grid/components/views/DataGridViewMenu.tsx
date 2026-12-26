@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -25,7 +26,7 @@ export interface DataGridViewMenuProps {
 export function DataGridViewMenu({
   adapter,
   className,
-  label = 'Views',
+  label = t('grid.views'),
 }: DataGridViewMenuProps) {
   const grid = useDataGridContext()
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
@@ -162,10 +163,10 @@ export function DataGridViewMenu({
       {open && (
         <div
           role="dialog"
-          aria-label="Views"
+          aria-label={t('grid.views')}
           className="absolute right-0 z-50 mt-1 w-80 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
         >
-          {viewsQuery.isLoading && <p className="text-sm text-muted-foreground">Loading views...</p>}
+          {viewsQuery.isLoading && <p className="text-sm text-muted-foreground">{t('grid.loadingViews')}</p>}
 
           {views.length > 0 && (
             <ul className="mb-3 space-y-1">
@@ -180,21 +181,19 @@ export function DataGridViewMenu({
                       }}
                     >
                       <Input
-                        aria-label={`Rename view ${view.name}`}
+                        aria-label={t('grid.renameView', { name: view.name })}
                         value={editName}
                         onChange={(event) => setEditName(event.target.value)}
                         className="h-8 w-40"
                       />
-                      <Button type="submit" size="sm" disabled={editName.trim() === ''}>
-                        Save name
+                      <Button type="submit" size="sm" disabled={editName.trim() === ''}>{t('grid.saveName')}
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         onClick={() => setEditingId(null)}
-                      >
-                        Cancel
+                      >{t('common.cancel')}
                       </Button>
                     </form>
                   ) : (
@@ -204,18 +203,17 @@ export function DataGridViewMenu({
                         variant="ghost"
                         size="sm"
                         className="h-8"
-                        aria-label={`Apply view ${view.name}`}
+                        aria-label={t('grid.applyView', { name: view.name })}
                         onClick={() => grid.applyView(view)}
                       >
                         {view.name}
                       </Button>
                       {!view.isOwner && (
-                        <span className="text-xs text-muted-foreground">Shared · read-only</span>
+                        <span className="text-xs text-muted-foreground">{t('grid.sharedReadOnly')}</span>
                       )}
                       {view.isOwner && view.isDefault && (
                         <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
-                          <Star className="h-3 w-3" aria-hidden="true" />
-                          Default
+                          <Star className="h-3 w-3" aria-hidden="true" />{t('grid.defaultView')}
                         </span>
                       )}
                       {view.isOwner && (
@@ -224,19 +222,17 @@ export function DataGridViewMenu({
                             <Checkbox
                               checked={view.isShared}
                               onCheckedChange={(checked) => handleShareChange(view, checked)}
-                              aria-label={`Share view ${view.name}`}
-                            />
-                            Shared
+                              aria-label={t('grid.shareNamedView', { name: view.name })}
+                            />{t('grid.shared')}
                           </label>
                           <Button
                             type="button"
                             variant="ghost"
                             size="sm"
                             className="h-8"
-                            aria-label={`Rename view ${view.name}`}
+                            aria-label={t('grid.renameView', { name: view.name })}
                             onClick={() => beginRename(view)}
-                          >
-                            Rename
+                          >{t('grid.rename')}
                           </Button>
                           {!view.isDefault && (
                             <Button
@@ -244,10 +240,9 @@ export function DataGridViewMenu({
                               variant="ghost"
                               size="sm"
                               className="h-8"
-                              aria-label={`Set ${view.name} as default`}
+                              aria-label={t('grid.setDefaultView', { name: view.name })}
                               onClick={() => setDefaultView.mutate(view.id)}
-                            >
-                              Default
+                            >{t('grid.defaultView')}
                             </Button>
                           )}
                           <Button
@@ -255,10 +250,9 @@ export function DataGridViewMenu({
                             variant="ghost"
                             size="sm"
                             className="h-8 text-red-600 dark:text-red-400"
-                            aria-label={`Delete view ${view.name}`}
+                            aria-label={t('grid.deleteView', { name: view.name })}
                             onClick={() => deleteView.mutate(view.id)}
-                          >
-                            Delete
+                          >{t('common.delete')}
                           </Button>
                         </>
                       )}
@@ -270,7 +264,7 @@ export function DataGridViewMenu({
           )}
 
           {views.length === 0 && !viewsQuery.isLoading && (
-            <p className="mb-3 text-sm text-muted-foreground">No saved views yet.</p>
+            <p className="mb-3 text-sm text-muted-foreground">{t('grid.noViews')}</p>
           )}
 
           <form
@@ -282,8 +276,8 @@ export function DataGridViewMenu({
           >
             <div className="flex items-center gap-1">
               <Input
-                aria-label="New view name"
-                placeholder="View name"
+                aria-label={t('grid.newViewName')}
+                placeholder={t('grid.viewName')}
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
                 className="h-8"
@@ -292,17 +286,15 @@ export function DataGridViewMenu({
                 type="submit"
                 size="sm"
                 disabled={newName.trim() === '' || createView.isPending}
-              >
-                Save view
+              >{t('grid.saveView')}
               </Button>
             </div>
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <Checkbox
                 checked={newIsShared}
                 onCheckedChange={(checked) => setNewIsShared(checked)}
-                aria-label="Share view"
-              />
-              Share view
+                aria-label={t('grid.shareView')}
+              />{t('grid.shareView')}
             </label>
           </form>
 

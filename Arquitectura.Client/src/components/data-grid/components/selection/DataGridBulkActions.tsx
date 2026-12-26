@@ -1,3 +1,4 @@
+import { t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import type { GridQueryRequest } from '../../types/grid'
@@ -28,7 +29,7 @@ export function DataGridBulkActions({ children, className }: DataGridBulkActions
   return (
     <div
       role="region"
-      aria-label="Bulk actions"
+      aria-label={t('grid.bulkActions')}
       className={cn('inline-flex items-center gap-2', className)}
     >
       {content}
