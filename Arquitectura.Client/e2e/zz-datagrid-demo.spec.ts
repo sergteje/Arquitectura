@@ -429,7 +429,8 @@ test('DataGrid real demonstration, paced', async ({ page, request }, info) => {
   await page.getByLabel('Filter value').fill('4')
   await pause(page)
   await page.getByRole('button', { name: 'Apply rule', exact: true }).click()
-  await rows(page, 8)
+  // 4 warm samples >30, 4 cool samples <4, and the 3°C rainy sample.
+  await rows(page, 9)
   await pause(page, 2000)
   await page.getByRole('button', { name: 'Edit filter group' }).click()
   await pause(page, 800)
