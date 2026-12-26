@@ -55,6 +55,7 @@ export function LabRequestEditor(props:EditorProps) {
     if(!scope.isCurrent())return
     setReceipt(value)
     void client.invalidateQueries(scopeGridFilters(scope,gridQueryKeys.all('LabRequests')))
+    void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','audit']))
     void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','history',value.requestId]))
     reloadDetail()
   }
@@ -98,6 +99,7 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
         setFailure({key:'labRequests.saveFailed',problem:result.error});return
       }
       void client.invalidateQueries(scopeGridFilters(scope,gridQueryKeys.all('LabRequests')))
+      void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','audit']))
       onStatusChange({dirty:false,saving:false});onSuccess()
     }catch{if(scope.isCurrent()&&!controller.signal.aborted){setUncertain(true);setFailure({key:'labRequests.saveUnconfirmed'})}}
     finally{if(operation.current===controller){operation.current=null;if(scope.isCurrent()&&!controller.signal.aborted)setSaving(false)}}
