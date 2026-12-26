@@ -70,6 +70,7 @@ test('work context creates branch and fiscal calendar and assigns a draft',async
       DELETE dbo.OrganizationFiscalYears WHERE OrganizationId=${org};
       DELETE dbo.OrganizationWorkCenters WHERE OrganizationId=${org};
       DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=${org};
+      DELETE dbo.OrganizationBranches WHERE OrganizationId=${org};
       DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=${org};
       DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=${org};
       DELETE dbo.OrganizationRoles WHERE OrganizationId=${org};
