@@ -405,6 +405,8 @@
     <Build Include="dbo\Stored Procedures\sp_User_RevokeRefreshToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_ChangePassword.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_GetActiveSessionPasswordHash.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_ListSessions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RevokeSessions.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_IssueAccountToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_ResetPassword.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_VerifyEmail.sql" />

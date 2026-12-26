@@ -68,6 +68,18 @@ public static partial class AuthErrors
     [ErrorFactory("AUTH_SESSION_STALE", ErrorType.Unauthorized, "Sign in again")]
     public static partial Error SessionStale();
 
+    /// <summary>The own-session target is missing, expired, or belongs to another account.</summary>
+    [ErrorFactory("AUTH_SESSION_UNAVAILABLE", ErrorType.NotFound, "Session is unavailable")]
+    public static partial Error SessionUnavailable();
+
+    /// <summary>The session revocation scope or target is invalid.</summary>
+    [ErrorFactory("AUTH_SESSION_REQUEST_INVALID", ErrorType.Validation, "Invalid session revocation request")]
+    public static partial Error SessionRequestInvalid();
+
+    /// <summary>The persistence contract returned an unexpected revocation outcome.</summary>
+    [ErrorFactory("AUTH_SESSION_REVOCATION_UNEXPECTED", ErrorType.Unexpected, "Session revocation failed")]
+    public static partial Error SessionRevocationUnexpected();
+
     /// <summary>An account-action token was invalid, expired or already consumed.</summary>
     [ErrorFactory("AUTH_ACCOUNT_TOKEN_INVALID", ErrorType.Validation, "The account link is invalid or expired")]
     public static partial Error AccountTokenInvalid();

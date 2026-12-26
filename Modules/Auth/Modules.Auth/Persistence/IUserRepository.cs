@@ -1,4 +1,5 @@
 using Modules.Auth.Domain;
+using Modules.Auth.Contracts;
 using Modules.Auth.Services;
 using ResulTus;
 
@@ -35,6 +36,14 @@ public interface IUserRepository
     Task<Result<bool>> ChangePasswordAsync(int userId, Guid sessionId, string expectedPasswordHash,
         string newPasswordHash, CancellationToken cancellationToken = default);
 
+    /// <summary>Lists only active own sessions after checking the signed session.</summary>
+    Task<Result<IReadOnlyList<OwnSessionDto>>> GetOwnSessionsAsync(int userId, Guid currentSessionId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Atomically rechecks the signed session and revokes the requested own scope.</summary>
+    Task<Result<SessionRevocationOutcome>> RevokeOwnSessionsAsync(int userId, Guid currentSessionId,
+        SessionRevocationMode mode, Guid? targetSessionId, CancellationToken cancellationToken = default);
+
     /// <summary>Issues a purpose-bound verifier if the account and issuance conditions permit; returns the trusted recipient or null.</summary>
     Task<Result<string?>> IssueAccountTokenAsync(AccountTokenPurpose purpose, string tokenHash, string? email,
         int? userId, Guid? sessionId, CancellationToken cancellationToken = default);
@@ -68,3 +77,12 @@ public interface IUserRepository
 
 /// <summary>Identity of the session atomically rotated in persistence.</summary>
 public sealed record SessionIdentity(Guid SessionId, int UserId, string Email);
+
+/// <summary>Stable persistence outcomes for an own-session revocation.</summary>
+public enum SessionRevocationOutcome
+{
+    Stale = 0,
+    Success = 1,
+    TargetUnavailable = 2,
+    InvalidRequest = 3
+}

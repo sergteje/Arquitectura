@@ -5,6 +5,7 @@ using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
 using Microsoft.Extensions.Logging;
 using Modules.Auth.Domain;
+using Modules.Auth.Contracts;
 using Modules.Auth.Persistence;
 using Modules.Auth.Services;
 using ResulTus;
@@ -109,6 +110,34 @@ public sealed class UserRepository(
                     ExpectedPasswordHash = expectedPasswordHash,
                     PasswordHash = newPasswordHash
                 }, commandType: CommandType.StoredProcedure, cancellationToken: token)) == 1,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<OwnSessionDto>>> GetOwnSessionsAsync(int userId, Guid currentSessionId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            (connection, token) => connection.QueryAsync<OwnSessionDto>(
+                new CommandDefinition("sp_User_ListSessions", new { UserId = userId, CurrentSessionId = currentSessionId },
+                    commandType: CommandType.StoredProcedure, cancellationToken: token)),
+            cancellationToken);
+
+        // SQL DATETIME2 does not carry a timezone; the contract does.
+        return result.Map(sessions => (IReadOnlyList<OwnSessionDto>)sessions
+            .Select(session => session with { ExpiresAt = DateTime.SpecifyKind(session.ExpiresAt, DateTimeKind.Utc) }).ToArray());
+    }
+
+    /// <inheritdoc />
+    public Task<Result<SessionRevocationOutcome>> RevokeOwnSessionsAsync(int userId, Guid currentSessionId,
+        SessionRevocationMode mode, Guid? targetSessionId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async (connection, token) => (SessionRevocationOutcome)await connection.ExecuteScalarAsync<int>(
+                new CommandDefinition("sp_User_RevokeSessions", new
+                {
+                    UserId = userId,
+                    CurrentSessionId = currentSessionId,
+                    Mode = (byte)mode,
+                    TargetSessionId = targetSessionId
+                }, commandType: CommandType.StoredProcedure, cancellationToken: token)),
             cancellationToken);
 
     /// <inheritdoc />
