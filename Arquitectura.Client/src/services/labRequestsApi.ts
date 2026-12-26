@@ -1,3 +1,4 @@
+import { currencyScale, parseScaledInteger, calculatePricing } from '@/components/requests/linePricing'
 import { runInOrganization, type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure, organizationRequest, organizationSuccess, parsePositiveBigintText, type OrganizationResult } from './organizationsApi'
 
@@ -10,11 +11,14 @@ export interface CustomFieldValue { fieldId: string; value: CustomValue }
 export interface CustomFieldsPayload { schemaVersion: string; values: CustomFieldValue[] }
 export type LabRequestState = 'draft' | 'submitted' | 'approved' | 'rejected' | 'executed'
 export interface LabRequestActionFlags { canSubmit?: boolean; canApprove?: boolean; canReject?: boolean; canExecute?: boolean }
+export interface LabLinePrice { quantityMilli:string; unitPriceMinor:string }
+export interface LabPricingInput { currency:string; lines:LabLinePrice[] }
+export interface LabPricing { currency:string; totalMinor:string; lines:(LabLinePrice & {lineTotalMinor:string})[] }
 export interface LabRequest extends LabRequestActionFlags {
   organizationId: string; requestId: string; subject: string; notes: string | null; state: LabRequestState; version: string;
-  createdAtUtc: string; updatedAtUtc: string; documentNumber?: string; lines: {lineNumber: number; text: string}[]; customFields?: CustomFieldsPayload
+  createdAtUtc: string; updatedAtUtc: string; documentNumber?: string; lines: {lineNumber: number; text: string}[]; customFields?: CustomFieldsPayload; pricing?:LabPricing
 }
-export interface SaveLabRequest { subject: string; notes: string | null; lines: string[]; version?: string; customFields?: CustomFieldsPayload }
+export interface SaveLabRequest { subject: string; notes: string | null; lines: string[]; version?: string; customFields?: CustomFieldsPayload; pricing?:LabPricingInput }
 export type SaveCustomField = Omit<CustomFieldDefinition, 'fieldId'> & { schemaVersion: string; isActive: boolean }
 
 const types = new Set<CustomFieldType>(['text','decimal','boolean','date','enum'])
@@ -78,6 +82,8 @@ export function parseLabRequest(value: unknown, scope: OrganizationScope, expect
   }
   const customFields = row.customFields == null ? undefined : notesAllowed ? parseValues(row.customFields) : null
   if (customFields === null) return null
+  const pricing = row.pricing == null ? undefined : notesAllowed ? parsePricing(row.pricing,lines.length) : null
+  if (pricing === null) return null
   const flags: LabRequestActionFlags = {}
   for (const key of ['canSubmit','canApprove','canReject','canExecute'] as const) {
     if (row[key] === undefined) continue
@@ -85,7 +91,22 @@ export function parseLabRequest(value: unknown, scope: OrganizationScope, expect
     flags[key] = row[key]
   }
   return {organizationId:scope.organizationId,requestId:id,subject:row.subject,notes:row.notes,state:row.state,version:row.version,
-    createdAtUtc:row.createdAtUtc,updatedAtUtc:row.updatedAtUtc,lines,...(isDocumentNumber(row.documentNumber) ? {documentNumber:row.documentNumber} : {}),...(customFields ? {customFields} : {}),...flags}
+    createdAtUtc:row.createdAtUtc,updatedAtUtc:row.updatedAtUtc,lines,...(isDocumentNumber(row.documentNumber) ? {documentNumber:row.documentNumber} : {}),...(customFields ? {customFields} : {}),...(pricing ? {pricing} : {}),...flags}
+}
+
+function parsePricing(value:unknown,lineCount:number):LabPricing|null {
+  const row=rec(value)
+  if(!row||typeof row.currency!=='string'||currencyScale(row.currency)===undefined||!Array.isArray(row.lines)
+    ||row.lines.length!==lineCount||parseScaledInteger(row.totalMinor)===null)return null
+  const lines:LabPricing['lines']=[]
+  for(const raw of row.lines){
+    const line=rec(raw)
+    if(!line||typeof line.quantityMilli!=='string'||typeof line.unitPriceMinor!=='string'||typeof line.lineTotalMinor!=='string')return null
+    lines.push({quantityMilli:line.quantityMilli,unitPriceMinor:line.unitPriceMinor,lineTotalMinor:line.lineTotalMinor})
+  }
+  const exact=calculatePricing(row.currency,lines)
+  if(!exact||exact.total!==row.totalMinor||lines.some((line,index)=>line.lineTotalMinor!==exact.lines[index]))return null
+  return {currency:row.currency,totalMinor:exact.total,lines}
 }
 
 export function canWriteRequests(grants:readonly string[]) { return ['requests.read','requests.write','requests.notes.read'].every(code => grants.includes(code)) }
@@ -107,7 +128,9 @@ export const labRequestsApi = {
     if (!canWriteRequests(scope.permissions) || (id!==null && (!parsePositiveBigintText(id) || !isVersion(body.version)))) return Promise.resolve(organizationFailure('invalidRequest'))
     return runInOrganization(scope,async s => decode(await organizationRequest(path(scope)+(id===null?'':`/${id}`),scope.sessionEpoch,s,{method:id===null?'POST':'PUT',body}),value=>{
       const saved=parseLabRequest(value,scope,id??undefined)
-      if (!saved || (body.customFields && body.customFields.values.length>0 && saved.customFields?.schemaVersion!==body.customFields.schemaVersion)) return null
+      if (!saved || (body.pricing && (!saved.pricing || saved.pricing.currency!==body.pricing.currency ||
+        saved.pricing.lines.length!==body.pricing.lines.length || saved.pricing.lines.some((line,index)=>
+          line.quantityMilli!==body.pricing!.lines[index].quantityMilli||line.unitPriceMinor!==body.pricing!.lines[index].unitPriceMinor))) || (body.customFields && body.customFields.values.length>0 && saved.customFields?.schemaVersion!==body.customFields.schemaVersion)) return null
       return saved
     }),signal)
   },

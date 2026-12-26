@@ -1,0 +1,50 @@
+import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
+import {afterEach,describe,expect,it,vi} from 'vitest'
+import {OrganizationScopeContext,type OrganizationScope} from '@/components/organizations/organizationScope'
+import {LabRequestTracePanel} from '@/components/requests/LabRequestTracePanel'
+import {labRequestsApi,type LabRequest} from '@/services/labRequestsApi'
+import {labRequestTraceApi,type RequestTrace} from '@/services/labRequestTraceApi'
+import {organizationFailure,organizationSuccess,parseOrganizationId} from '@/services/organizationsApi'
+import {setUiLocale} from '@/lib/uiText'
+
+const orgId=parseOrganizationId('9007199254740993')!
+const version='0000000000000001'
+const fixture:LabRequest={organizationId:orgId,requestId:'9007199254740994',subject:'Trace fixture',notes:null,state:'draft',version,
+  createdAtUtc:'2026-12-26T00:00:00Z',updatedAtUtc:'2026-12-26T00:00:00Z',lines:[{lineNumber:1,text:'Fixture'}]}
+const target={...fixture,requestId:'9007199254740995',subject:'Target fixture'}
+const trace:RequestTrace={version,canLink:true,canAttach:true,links:[],attachments:[],versions:[]}
+function view(){
+  const controller=new AbortController()
+  const scope:OrganizationScope={organizationId:orgId,userId:7,sessionEpoch:1,revision:1,permissions:['requests.read','requests.write','requests.notes.read','documents.read','documents.write'],signal:controller.signal,isCurrent:()=>!controller.signal.aborted,assertCurrent:()=>controller.signal.throwIfAborted(),invalidateAccess:vi.fn()}
+  return render(<OrganizationScopeContext.Provider value={scope}><LabRequestTracePanel record={fixture}/></OrganizationScopeContext.Provider>)
+}
+afterEach(()=>{cleanup();vi.restoreAllMocks();setUiLocale('es-ES')})
+describe('trace operational scope',()=>{
+  it('keeps reading a closed context but does not offer source mutations',async()=>{
+    vi.spyOn(labRequestsApi,'get').mockResolvedValue(organizationSuccess(fixture))
+    vi.spyOn(labRequestTraceApi,'read').mockResolvedValue(organizationSuccess({...trace,canLink:false,canAttach:false}))
+    view()
+    fireEvent.click(screen.getByRole('button',{name:'Trazabilidad y adjuntos'}))
+    expect(await screen.findByRole('heading',{name:/Trace fixture/})).toBeVisible()
+    expect(screen.queryByLabelText('ID de la otra solicitud')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button',{name:'Adjuntar archivo'})).not.toBeInTheDocument()
+  })
+  it('explains a typed target conflict without inventing authorization from the browser',async()=>{
+    vi.spyOn(labRequestsApi,'get').mockResolvedValueOnce(organizationSuccess(fixture)).mockResolvedValueOnce(organizationSuccess(target))
+    vi.spyOn(labRequestTraceApi,'read').mockResolvedValue(organizationSuccess(trace))
+    const link=vi.spyOn(labRequestTraceApi,'link').mockResolvedValue(organizationFailure('http',409,'LAB_REQUEST_CONFLICT'))
+    view()
+    fireEvent.click(screen.getByRole('button',{name:'Trazabilidad y adjuntos'}))
+    const input=await screen.findByLabelText('ID de la otra solicitud')
+    await waitFor(()=>expect(input).toBeEnabled())
+    fireEvent.change(input,{target:{value:target.requestId}})
+    fireEvent.click(screen.getByRole('button',{name:'Consultar solicitud'}))
+    const confirm=await screen.findByRole('button',{name:'Confirmar vínculo'})
+    await waitFor(()=>expect(confirm).toBeEnabled())
+    fireEvent.click(confirm)
+    expect(await screen.findByRole('alert')).toHaveTextContent('La solicitud ha cambiado o ya no se puede editar.')
+    expect(link).toHaveBeenCalledTimes(1)
+    expect(link.mock.calls[0].slice(1,6)).toEqual([fixture.requestId,target.requestId,'related',version,version])
+    expect(screen.getByText(/Target fixture/)).toBeVisible()
+  })
+})

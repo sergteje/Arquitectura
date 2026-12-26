@@ -66,6 +66,7 @@ BEGIN
             -- actor without Notes. First execution must preserve the invariant;
             -- an already authorized idempotent replay retains its receipt.
             ELSE IF dbo.fn_LabRequest_RequiredCustomValuesComplete(@OrganizationId,@RequestId)=0
+                OR dbo.fn_LabRequest_PricingComplete(@OrganizationId,@RequestId)=0
                 SET @Status=6;
             ELSE
             BEGIN

@@ -211,6 +211,6 @@ public sealed class OrganizationJobPanelLiveTests
             INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
             OUTPUT inserted.RequestId VALUES(@org,N'Neutral fixture',NULL,'draft',@actor,@actor,SYSUTCDATETIME(),SYSUTCDATETIME());
             """,new{org,actor},cancellationToken:token));
-        await db.ExecuteAsync(new CommandDefinition("INSERT dbo.LabRequestLines VALUES(@org,@request,1,N'Fixture line')",new{org,request},cancellationToken:token));return request;
+        await db.ExecuteAsync(new CommandDefinition("INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@org,@request,1,N'Fixture line')",new{org,request},cancellationToken:token));return request;
     }
 }
