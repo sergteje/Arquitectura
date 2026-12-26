@@ -80,7 +80,7 @@ BEGIN
                 IF @Status=0 AND @ExpiresAt<=@Now SET @Status=3;
                 IF @Status=0
                     INSERT dbo.LabRequestImportPreviews(PreviewId,OrganizationId,OwnerUserId,SourceSha256,
-                        SnapshotJson,RowCount,HasErrors,CreatedAt,ExpiresAt)
+                        SnapshotJson,DataRowCount,HasErrors,CreatedAt,ExpiresAt)
                         VALUES(@PreviewId,@OrganizationId,@ActorUserId,@DocumentSha,@SnapshotJson,@RowCount,@HasErrors,@Now,@ExpiresAt);
             END;
         END;

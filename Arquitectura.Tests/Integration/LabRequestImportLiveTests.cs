@@ -78,7 +78,7 @@ public sealed class LabRequestImportLiveTests
             (await db.QuerySingleAsync<int>(new CommandDefinition("""
                 SELECT COUNT(*) FROM dbo.LabRequestImportPreviews p JOIN dbo.PrivateDocuments d ON d.Id=p.PreviewId
                 WHERE p.PreviewId=@doc AND p.OrganizationId=@orgA AND p.OwnerUserId=@actorA
-                    AND p.SourceSha256=d.Sha256 AND p.RowCount=2 AND p.HasErrors=0 AND p.CommittedAt IS NULL
+                    AND p.SourceSha256=d.Sha256 AND p.DataRowCount=2 AND p.HasErrors=0 AND p.CommittedAt IS NULL
                 """, new { doc, orgA, actorA }, cancellationToken: token))).Should().Be(1);
 
             // Repreview returns the persisted immutable snapshot rather than creating another commit identity.

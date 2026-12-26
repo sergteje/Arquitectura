@@ -36,7 +36,7 @@ BEGIN
         END;
         IF @Status=0
         BEGIN
-            SELECT @SnapshotJson=SnapshotJson,@RowCount=RowCount,@HasErrors=HasErrors,
+            SELECT @SnapshotJson=SnapshotJson,@RowCount=DataRowCount,@HasErrors=HasErrors,
                 @CommittedAt=CommittedAt,@CommittedCount=CommittedCount,@PreviewExpiresAt=ExpiresAt
             FROM dbo.LabRequestImportPreviews WITH (UPDLOCK,HOLDLOCK)
             WHERE PreviewId=@PreviewId AND OrganizationId=@OrganizationId AND OwnerUserId=@ActorUserId
