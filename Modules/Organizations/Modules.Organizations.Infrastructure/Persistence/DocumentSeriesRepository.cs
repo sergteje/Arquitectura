@@ -10,7 +10,6 @@ using Modules.Organizations.Errors;
 using Modules.Organizations.Features;
 using Modules.Organizations.Persistence;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -32,7 +31,7 @@ public sealed class DocumentSeriesRepository(IDbConnectionFactory connectionFact
 
     private async Task<Result<DocumentSeriesDto>> ExecuteAsync(long year, object parameters, CancellationToken token)
     {
-        var result = await Result.TryAsync(async cancellationToken =>
+        return await Result.TryResultAsync(async cancellationToken =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(cancellationToken);
@@ -61,7 +60,6 @@ public sealed class DocumentSeriesRepository(IDbConnectionFactory connectionFact
             logger.LogError(exception, "Document series operation failed.");
             return SqlErrorClassification.Classify(exception);
         }, token);
-        return result.Bind(static value => value);
     }
     private sealed record SqlResponse(int Status, string? Payload);
 }

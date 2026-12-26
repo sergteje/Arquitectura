@@ -8,7 +8,6 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -19,7 +18,7 @@ public sealed class WorkContextRepository(IDbConnectionFactory connectionFactory
 
     public async Task<Result<WorkContextDto>> ExecuteAsync(long organizationId, int actorUserId, WorkContextOperation operation, CancellationToken token)
     {
-        var result = await Result.TryAsync(async ct =>
+        return await Result.TryResultAsync(async ct =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(ct);
@@ -46,7 +45,6 @@ public sealed class WorkContextRepository(IDbConnectionFactory connectionFactory
             logger.LogError(error, "Work context persistence failed.");
             return SqlErrorClassification.Classify(error);
         }, token);
-        return result.Bind(static value => value);
     }
     private sealed record Row(int Status, string? Payload);
 }

@@ -11,7 +11,6 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
@@ -29,7 +28,7 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
     public async Task<Result<LabRequestSubmissionDto>> SubmitAsync(int actorUserId, long organizationId, long requestId,
         string idempotencyKey, byte[] expectedVersion, CancellationToken token)
     {
-        var result = await Result.TryAsync(async cancellationToken =>
+        return await Result.TryResultAsync(async cancellationToken =>
         {
             await using var unit = unitOfWorkFactory.Create();
             await unit.BeginTransactionAsync(cancellationToken);
@@ -74,8 +73,6 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
             LabRequestCorrelation.SetEffective(parameters.Get<string?>("EffectiveCorrelationId"));
             return Result<LabRequestSubmissionDto>.Success(value);
         }, ClassifyFailure, token);
-
-        return result.Bind(static value => value);
     }
 
     private Error InvalidResponse(int status)

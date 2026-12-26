@@ -12,7 +12,6 @@ using Modules.DataTable.Infrastructure.Persistence.Providers;
 using Modules.DataTable.Providers;
 using Modules.DataTable.Scoped;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.DataTable.Infrastructure.Persistence.Scoped;
 
@@ -28,7 +27,7 @@ public sealed class LabRequestGridDataProvider(IDbConnectionFactory connectionFa
         if (LabRequestGridQueryRules.Validate(request, definition, access) is Error validation)
             return Failed(validation);
 
-        var result = await Result.TryAsync(async cancellationToken =>
+        return await Result.TryResultAsync(async cancellationToken =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(cancellationToken);
@@ -74,7 +73,6 @@ public sealed class LabRequestGridDataProvider(IDbConnectionFactory connectionFa
             return Result<PaginatedResponse<Dictionary<string, object>>>.Success(
                 PaginatedResponse<Dictionary<string, object>>.Create(rows, request.Page, request.PageSize, (int)total));
         }, Classify, token);
-        return result.Bind(static value => value);
     }
 
     // Defensive projection: unexpected data is a server fault, not quietly leaked or dropped.
