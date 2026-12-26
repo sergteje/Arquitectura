@@ -138,6 +138,24 @@ public sealed class DocumentStorageLiveTests
             Assert.True((await recovery.RecoverAsync(token)).IsSuccess);
             Assert.False(File.Exists(filePath));
 
+            // Even a ready, intact file is undisclosable after its server-side expiry.
+            using (var expiringUpload = await Upload(clientA, orgA, "expired.csv", DocumentFilePolicy.Csv, "x,y", token))
+            {
+                Assert.Equal(HttpStatusCode.Created, expiringUpload.StatusCode);
+                var expired = await expiringUpload.Content.ReadFromJsonAsync<DocumentDto>(token);
+                Assert.NotNull(expired);
+                var expiredPath = Path.Combine(storage, expired.Id.ToString("N") + ".blob");
+                Assert.True(File.Exists(expiredPath));
+                await Sql(connection, "UPDATE dbo.PrivateDocuments SET CreatedAt=DATEADD(HOUR,-25,SYSUTCDATETIME()),ExpiresAt=DATEADD(HOUR,-1,SYSUTCDATETIME()) WHERE Id=@id",
+                    token, ("@id", expired.Id));
+                using (var expiredStatus = await clientA.GetAsync($"/api/documents/{orgA}/{expired.Id}", token))
+                    Assert.Equal(HttpStatusCode.NotFound, expiredStatus.StatusCode);
+                using (var expiredContent = await clientA.GetAsync($"/api/documents/{orgA}/{expired.Id}/content", token))
+                    Assert.Equal(HttpStatusCode.NotFound, expiredContent.StatusCode);
+                Assert.True((await recovery.RecoverAsync(token)).IsSuccess);
+                Assert.False(File.Exists(expiredPath));
+            }
+
             // Publication happens after a reservation. Revocation between the early authorization
             // and final SQL completion cannot make a file ready.
             var pending = Guid.NewGuid();

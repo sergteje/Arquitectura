@@ -370,6 +370,8 @@
     <Build Include="dbo\Stored Procedures\sp_User_StartSession.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_RotateRefreshToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_RevokeRefreshToken.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_ChangePassword.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_GetActiveSessionPasswordHash.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_Create.sql">
       <AnsiNulls>On</AnsiNulls>
     </Build>

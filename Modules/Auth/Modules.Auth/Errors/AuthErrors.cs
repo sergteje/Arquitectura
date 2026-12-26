@@ -56,6 +56,18 @@ public static partial class AuthErrors
     [ErrorFactory("AUTH_LOGOUT_FAILED", ErrorType.Failure, "Failed to logout")]
     public static partial Error LogoutFailed();
 
+    /// <summary>The submitted current password is incorrect.</summary>
+    [ErrorFactory("AUTH_CURRENT_PASSWORD_INCORRECT", ErrorType.Validation, "Current password is incorrect")]
+    public static partial Error CurrentPasswordIncorrect();
+
+    /// <summary>The replacement password must differ from the current password.</summary>
+    [ErrorFactory("AUTH_PASSWORD_UNCHANGED", ErrorType.Validation, "Choose a different password")]
+    public static partial Error PasswordUnchanged();
+
+    /// <summary>The authenticated session or verified credential is no longer current.</summary>
+    [ErrorFactory("AUTH_SESSION_STALE", ErrorType.Unauthorized, "Sign in again")]
+    public static partial Error SessionStale();
+
     /// <summary>No user matches the e-mail.</summary>
     /// <param name="email">The e-mail that was searched.</param>
     /// <returns>A not-found error.</returns>
