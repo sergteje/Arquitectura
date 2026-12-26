@@ -35,6 +35,8 @@ status must not change without updating this document and the frontend.
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/jobs` | bearer, jobs.read and underlying current scoped grants, own | page, pageSize (max 100) | 200 `OrganizationJobPage` |
 | DELETE | `/api/organizations/{organizationId:long}/jobs/pdf-report/{id:guid}` | bearer, jobs.read/manage + requests.read + documents.read/write, owner | — | 204 scoped cancellation |
+| GET | `/api/organizations/{organizationId:long}/settings` | bearer + active membership + branch grant if selected | optional `?branchId` canonical positive BIGINT | 200 typed settings effective; override/version only for roles.manage |
+| PUT | `/api/organizations/{organizationId:long}/settings` | bearer + roles.manage + current branch grant if selected | optional branchId, `SetOrganizationSettingsRequest` with rowversion | 200 settings; 409 stale |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
 | GET | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles or members | — | 200 scoped roles |
 | GET | `/api/organizations/{organizationId:long}/members` | bearer, explicit manage members | — | 200 scoped members |

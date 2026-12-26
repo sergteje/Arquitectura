@@ -24,4 +24,6 @@ public static partial class LabRequestImportErrors
     public static partial Error InvalidSnapshot();
     [ErrorFactory("LAB_IMPORT_CUSTOM_FIELDS_REQUIRED", ErrorType.Conflict, "The active schema requires custom fields not supported by this import template.")]
     public static partial Error RequiredCustomFields();
+    [ErrorFactory("LAB_IMPORT_DISABLED", ErrorType.Conflict, "Import is disabled for this organization.")]
+    public static partial Error Disabled();
 }

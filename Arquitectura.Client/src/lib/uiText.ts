@@ -34,6 +34,22 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "settings.title": "Configuración empresarial",
+  "settings.description": "Los valores de delegación prevalecen al consultar ese ámbito. La importación general usa solo la configuración empresarial.",
+  "settings.scope": "Ámbito de configuración",
+  "settings.company": "Empresa (valores base)",
+  "settings.importEnabled": "Importación de solicitudes habilitada",
+  "settings.defaultPageSize": "Tamaño de página predeterminado (10–100)",
+  "settings.inherit": "Heredar valor",
+  "settings.yes": "Sí",
+  "settings.no": "No",
+  "settings.effective": "Valores efectivos: importación {enabled}, tamaño de página {size}.",
+  "settings.save": "Guardar configuración",
+  "settings.refresh": "Actualizar configuración",
+  "settings.loading": "Consultando configuración…",
+  "settings.loadFailed": "No se pudo consultar la configuración.",
+  "settings.saveFailed": "No se pudo guardar la configuración.",
+  "settings.importDisabled": "Importación deshabilitada para esta empresa.",
   "labRequests.approved": "Aprobada",
   "labRequests.rejected": "Rechazada",
   "labRequests.executed": "Ejecutada",

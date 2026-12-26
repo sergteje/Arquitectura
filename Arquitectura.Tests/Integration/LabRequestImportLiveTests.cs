@@ -102,6 +102,15 @@ public sealed class LabRequestImportLiveTests
             await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@orgA,@roleA,'requests.notes.read')",
                 new { orgA,roleA },cancellationToken:token));
 
+            // The company feature flag is checked in the same SQL transaction as confirmation.
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationSettings(OrganizationId,ImportEnabled) VALUES(@orgA,0)",
+                new { orgA }, cancellationToken: token));
+            await Status(a.PostAsync(PreviewRoute(orgA,doc),null,token),HttpStatusCode.Conflict,token,"LAB_IMPORT_DISABLED");
+            await Status(a.PostAsync(CommitRoute(orgA,doc),null,token),HttpStatusCode.Conflict,token,"LAB_IMPORT_DISABLED");
+            (await CountRequests(db,orgA,token)).Should().Be(0);
+            await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationSettings SET ImportEnabled=1 WHERE OrganizationId=@orgA AND BranchId IS NULL",
+                new { orgA }, cancellationToken: token));
+
             // Schema may change after preview. A fixed template cannot supply
             // newly required values, and must not create invalid requests.
             await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@orgA,@roleA,'requests.customFields.manage')",
@@ -156,6 +165,11 @@ public sealed class LabRequestImportLiveTests
                 new StoredRequest("Second", null, "draft", "Block second", actorA, actorA));
             (await Preview(a, orgA, doc, token)).CommittedCount.Should().Be(2);
             (await Commit(a, orgA, doc, token)).Should().Be(commits[0]);
+            await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationSettings SET ImportEnabled=0 WHERE OrganizationId=@orgA AND BranchId IS NULL",
+                new { orgA }, cancellationToken: token));
+            (await Commit(a, orgA, doc, token)).Should().Be(commits[0]);
+            await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationSettings SET ImportEnabled=1 WHERE OrganizationId=@orgA AND BranchId IS NULL",
+                new { orgA }, cancellationToken: token));
             // One audit event and durable outbox intent per actual imported request; replay cannot
             // duplicate either. All events carry one opaque server-created import correlation.
             var audit = (await db.QueryAsync(new CommandDefinition("""
@@ -284,6 +298,8 @@ public sealed class LabRequestImportLiveTests
                     DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationMemberships WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationSettingsAudit WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationSettings WHERE OrganizationId=@org;
                     DELETE dbo.Organizations WHERE Id=@org;
                     """, new { org }, cancellationToken: token));
             }

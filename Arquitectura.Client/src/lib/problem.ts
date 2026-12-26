@@ -40,6 +40,9 @@ const problemLabelsEs = {
   LAB_IMPORT_EMPTY: 'El archivo no contiene solicitudes.',
   LAB_IMPORT_FILE_UNSUPPORTED: 'El formato del archivo no es compatible.',
   LAB_IMPORT_NOT_COMMITTABLE: 'La vista previa no permite confirmar la importación.',
+  LAB_IMPORT_DISABLED: 'La importación está deshabilitada para esta empresa.',
+  ORGANIZATION_SETTINGS_CONFLICT: 'La configuración cambió. Actualiza y vuelve a intentarlo.',
+  ORGANIZATION_SETTINGS_INVALID: 'La configuración no es válida.',
   LAB_IMPORT_CUSTOM_FIELDS_REQUIRED: 'La plantilla no incluye los campos personalizados obligatorios. Introduce las solicitudes desde el editor.',
 
   NOTIFICATION_NOT_FOUND: "La notificación no está disponible.",
@@ -157,6 +160,9 @@ const problemLabelsEn = {
   LAB_IMPORT_EMPTY: 'The file contains no requests.',
   LAB_IMPORT_FILE_UNSUPPORTED: 'The file format is not supported.',
   LAB_IMPORT_NOT_COMMITTABLE: 'The preview cannot be committed.',
+  LAB_IMPORT_DISABLED: 'Import is disabled for this company.',
+  ORGANIZATION_SETTINGS_CONFLICT: 'Settings have changed. Refresh and retry.',
+  ORGANIZATION_SETTINGS_INVALID: 'Settings are invalid.',
   LAB_IMPORT_CUSTOM_FIELDS_REQUIRED: 'The template cannot supply required custom fields. Create the requests in the editor.',
 
   NOTIFICATION_NOT_FOUND: "The notification is unavailable.",

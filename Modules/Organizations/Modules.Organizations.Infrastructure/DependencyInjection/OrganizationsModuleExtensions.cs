@@ -18,6 +18,8 @@ public static partial class OrganizationsModuleExtensions
         services.AddScoped<IOrganizationInvitationRepository>(provider => provider.GetRequiredService<OrganizationRbacRepository>());
         services.AddScoped<OrganizationInvitations>();
         services.AddScoped<OrganizationRbac>();
+        services.AddScoped<IOrganizationSettingsRepository, OrganizationSettingsRepository>();
+        services.AddScoped<OrganizationSettingsService>();
         services.AddScoped<IOrganizationPermissionAccess>(provider => provider.GetRequiredService<OrganizationRbac>());
         return services;
     }
