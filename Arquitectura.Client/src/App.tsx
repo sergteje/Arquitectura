@@ -6,7 +6,7 @@ import { OrganizationDashboardPanel } from '@/components/requests/OrganizationDa
 import { canReadDashboard } from '@/services/labRequestDashboardApi'
 import { OrganizationAuditPanel } from '@/components/requests/OrganizationAuditPanel'
 import { canReadRequestAudit } from '@/services/labRequestAuditApi'
-import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
+import { ConfiguredImportRequestsPanel, OrganizationSettingsPanel } from '@/components/organizations/OrganizationSettingsPanel'
 import { OrganizationJobsPanel } from '@/components/jobs/OrganizationJobsPanel'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
@@ -63,7 +63,8 @@ function ScopedModules({onStatusChange, requestLeave, clearLeave}: {
   if(canReadRequests||canManageCustomFields(grants))sections.push({id:'requests',label:'labRequests.title',content:<LabRequestsWorkspace ref={requests} onStatusChange={onStatusChange} requestLeave={requestLeave} clearLeave={clearLeave}/>})
   if(canReadDashboard(grants))sections.push({id:'dashboard',label:'dashboard.title',content:<OrganizationDashboardPanel onOpenRequest={id=>shell.current?.navigate('requests',()=>requests.current?.openRequest(id))}/>})
   if(canReadRequestAudit(grants))sections.push({id:'audit',label:'audit.title',content:<OrganizationAuditPanel/>})
-  if(canImportRequests(grants))sections.push({id:'imports',label:'import.title',content:<ImportRequestsPanel/>})
+  if(canImportRequests(grants))sections.push({id:'imports',label:'import.title',content:<ConfiguredImportRequestsPanel/>})
+  if(grants.includes('organizations.roles.manage'))sections.push({id:'settings',label:'settings.title',content:<OrganizationSettingsPanel/>})
   if(canReadJobs(grants))sections.push({id:'jobs',label:'jobs.title',content:<OrganizationJobsPanel/>})
   if(!sections.length)return null
   return <WorkspaceShell ref={shell} compact sections={sections} storageKey={`arquitectura-workspace-favorites:${scope.userId}:${scope.organizationId}`}

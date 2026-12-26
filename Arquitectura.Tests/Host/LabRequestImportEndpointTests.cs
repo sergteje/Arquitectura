@@ -48,6 +48,7 @@ public sealed class LabRequestImportEndpointTests
         reader.Setup(x => x.ReadAsync(organization, invalid, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<LabRequestImportSnapshot>.Success(bad));
         var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(42,organization,It.IsAny<CancellationToken>())).ReturnsAsync(Result<bool>.Success(true));
         repository.Setup(x => x.StorePreviewAsync(42, organization, source, good, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<LabRequestImportPreview>.Success(preview));
         repository.Setup(x => x.StorePreviewAsync(42, organization, invalid, bad, It.IsAny<CancellationToken>()))

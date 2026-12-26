@@ -259,10 +259,12 @@ public sealed class LabRequestImportTests
         reader.Setup(x => x.ReadAsync(Organization, Document, Token))
             .ReturnsAsync(Result<LabRequestImportSnapshot>.Failure(ImportErrors.MalformedCsv()));
         var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(ActorId,Organization,Token)).ReturnsAsync(Result<bool>.Success(true));
         var service = new LabRequestImportService(User(true, ActorId), access.Object, reader.Object, repository.Object,new(true));
 
         (await service.PreviewAsync(new(Organization, Document), Token)).ShouldFail().Code.Should().Be("ORGANIZATION_NOT_FOUND");
         (await service.PreviewAsync(new(Organization, Document), Token)).ShouldFail().Code.Should().Be("IMPORT_CSV_MALFORMED");
+        repository.Verify(x=>x.CheckEnabledAsync(ActorId,Organization,Token),Times.Once);
         repository.VerifyNoOtherCalls();
         access.VerifyAll();
         reader.VerifyAll();
@@ -280,6 +282,7 @@ public sealed class LabRequestImportTests
         var receipt = new LabRequestImportReceipt(Document, 1, DateTimeOffset.UtcNow);
         reader.Setup(x => x.ReadAsync(Organization, Document, Token)).ReturnsAsync(Result<LabRequestImportSnapshot>.Success(snapshot));
         var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(ActorId,Organization,Token)).ReturnsAsync(Result<bool>.Success(true));
         repository.Setup(x => x.StorePreviewAsync(ActorId, Organization, Document, snapshot, Token))
             .ReturnsAsync(Result<LabRequestImportPreview>.Success(preview));
         repository.SetupSequence(x => x.CommitAsync(ActorId, Organization, Document, Token))
@@ -310,10 +313,12 @@ public sealed class LabRequestImportTests
         var access = Allowed();
         var reader = new Mock<ILabRequestImportReader>(MockBehavior.Strict);
         var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(ActorId,Organization,Token)).ReturnsAsync(Result<bool>.Success(true));
         reader.Setup(x => x.ReadAsync(Organization, Document, Token))
             .ReturnsAsync(Result<LabRequestImportSnapshot>.Success(null!));
         var service = new LabRequestImportService(User(true, ActorId), access.Object, reader.Object, repository.Object,new(true));
         (await service.PreviewAsync(new(Organization, Document), Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_SNAPSHOT_INVALID");
+        repository.Verify(x=>x.CheckEnabledAsync(ActorId,Organization,Token),Times.Once);
         repository.VerifyNoOtherCalls();
     }
 
@@ -355,12 +360,31 @@ public sealed class LabRequestImportTests
             return Task.FromResult(Result<LabRequestImportSnapshot>.Success(snapshot));
         });
         var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(ActorId,Organization,caller.Token)).ReturnsAsync(Result<bool>.Success(true));
         var service = new LabRequestImportService(User(true, ActorId), access.Object, reader.Object, repository.Object, new(true));
 
         Func<Task> act = () => service.PreviewAsync(new(Organization, Document), caller.Token);
         await act.Should().ThrowAsync<OperationCanceledException>();
         access.VerifyAll();
         reader.VerifyAll();
+        repository.Verify(x=>x.CheckEnabledAsync(ActorId,Organization,caller.Token),Times.Once);
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DisabledImportNeverOpensOrStagesSource(bool typedFailure)
+    {
+        var access=Allowed();
+        var reader=new Mock<ILabRequestImportReader>(MockBehavior.Strict);
+        var repository=new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(ActorId,Organization,Token))
+            .ReturnsAsync(typedFailure ? Result<bool>.Failure(LabRequestImportErrors.Disabled()) : Result<bool>.Success(false));
+        var service=new LabRequestImportService(User(true,ActorId),access.Object,reader.Object,repository.Object,new(true));
+        (await service.PreviewAsync(new(Organization,Document),Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_DISABLED");
+        reader.VerifyNoOtherCalls();
+        repository.VerifyAll();
         repository.VerifyNoOtherCalls();
     }
 

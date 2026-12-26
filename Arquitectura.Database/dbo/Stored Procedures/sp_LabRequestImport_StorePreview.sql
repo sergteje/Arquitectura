@@ -24,6 +24,8 @@ BEGIN
             OR NOT EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@ActorUserId) WHERE PermissionCode='requests.notes.read')
             OR NOT EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@ActorUserId) WHERE PermissionCode='documents.read'))
             SET @Status=2;
+        IF @Status=0 AND EXISTS(SELECT 1 FROM dbo.OrganizationSettings WHERE OrganizationId=@OrganizationId AND BranchId IS NULL AND ImportEnabled=0)
+            SET @Status=21;
 
         -- Always lock source before preview; physical document cleanup can cascade-delete the preview.
         IF @Status=0

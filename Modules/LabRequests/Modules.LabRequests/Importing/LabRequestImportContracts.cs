@@ -18,6 +18,8 @@ public interface ILabRequestImportReader
 
 public interface ILabRequestImportRepository
 {
+    Task<Result<bool>> CheckEnabledAsync(int actorUserId, long organizationId, CancellationToken token);
+
     Task<Result<LabRequestImportPreview>> StorePreviewAsync(int actorUserId, long organizationId, Guid documentId,
         LabRequestImportSnapshot snapshot, CancellationToken token);
 

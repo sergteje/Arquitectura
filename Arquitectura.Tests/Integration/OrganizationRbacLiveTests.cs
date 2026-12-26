@@ -218,6 +218,140 @@ public sealed class OrganizationRbacLiveTests
         }
     }
 
+    [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "AuthLive")]
+    public async Task SettingsInheritAndOverrideWithCurrentMembershipAndVersion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
+            builder.UseSetting("RateLimiting:read:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:write:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:auth:PermitLimit", "1000");
+        });
+        using var admin = factory.CreateClient();
+        using var reader = factory.CreateClient();
+        using var other = factory.CreateClient();
+        var adminId = await Register(admin, token);
+        var readerId = await Register(reader, token);
+        _ = await Register(other, token);
+        var cs = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(cs);
+        await using var db = new SqlConnection(cs);
+        await db.OpenAsync(token);
+        var org = await CreateOrg(db, token);
+        try
+        {
+            var adminRole = await SeedRole(db, org, "Settings manager", [ManageRoles], token);
+            var readerRole = await SeedRole(db, org, "Reader", [ReadRequests], token);
+            await SeedMember(db, org, adminId, adminRole, token);
+            await SeedMember(db, org, readerId, readerRole, token);
+            var branch = await db.QuerySingleAsync<long>(new CommandDefinition(
+                "INSERT dbo.OrganizationBranches(OrganizationId,Name) OUTPUT INSERTED.BranchId VALUES(@org,'Settings branch')",
+                new { org }, cancellationToken: token));
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationBranchMembers VALUES(@org,@branch,@adminId)",
+                new { org, branch, adminId }, cancellationToken: token));
+            var path = Path(org, "settings");
+            var branchPath = path + "?branchId=" + branch;
+            var initial = (await admin.GetFromJsonAsync<OrganizationSettingsDto>(path, token))!;
+            initial.Version.Should().Be("0000000000000000");
+            initial.EffectiveImportEnabled.Should().BeTrue();
+            initial.EffectiveDefaultPageSize.Should().Be(20);
+            await Status(other.GetAsync(path, token), HttpStatusCode.NotFound, "ORGANIZATION_NOT_FOUND");
+            await Status(reader.GetAsync(branchPath, token), HttpStatusCode.NotFound, "ORGANIZATION_SETTINGS_BRANCH_UNAVAILABLE");
+            await Status(admin.GetAsync(path + "?branchId=01", token), HttpStatusCode.BadRequest, "ORGANIZATION_SETTINGS_INVALID");
+            await Status(reader.PutAsJsonAsync(path, new SetOrganizationSettingsRequest(initial.Version, false, 50), token),
+                HttpStatusCode.Forbidden, "ORGANIZATION_FORBIDDEN");
+            var update = new SetOrganizationSettingsRequest(initial.Version, false, 50);
+            var attempts = await Task.WhenAll(admin.PutAsJsonAsync(path, update, token), admin.PutAsJsonAsync(path, update, token));
+            try
+            {
+                attempts.Select(x => x.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.Conflict]);
+            }
+            finally { foreach (var response in attempts) response.Dispose(); }
+            var masked = (await reader.GetFromJsonAsync<OrganizationSettingsDto>(path, token))!;
+            masked.ImportEnabled.Should().BeNull();
+            masked.EffectiveImportEnabled.Should().BeFalse();
+            masked.EffectiveDefaultPageSize.Should().Be(50);
+            using (var grid = await reader.GetAsync(Path(org, "datatable/LabRequests/definition"), token))
+            {
+                grid.StatusCode.Should().Be(HttpStatusCode.OK);
+                using var json = System.Text.Json.JsonDocument.Parse(await grid.Content.ReadAsStringAsync(token));
+                json.RootElement.GetProperty("defaultPageSize").GetInt32().Should().Be(50);
+            }
+            var inherited = (await admin.GetFromJsonAsync<OrganizationSettingsDto>(branchPath, token))!;
+            inherited.EffectiveImportEnabled.Should().BeFalse();
+            inherited.EffectiveDefaultPageSize.Should().Be(50);
+            using var branchWrite = await admin.PutAsJsonAsync(branchPath, new SetOrganizationSettingsRequest(inherited.Version, true, null), token);
+            branchWrite.StatusCode.Should().Be(HttpStatusCode.OK);
+            var overridden = (await branchWrite.Content.ReadFromJsonAsync<OrganizationSettingsDto>(token))!;
+            overridden.EffectiveImportEnabled.Should().BeTrue();
+            overridden.EffectiveDefaultPageSize.Should().Be(50);
+            using var reset = await admin.PutAsJsonAsync(branchPath, new SetOrganizationSettingsRequest(overridden.Version, null, null), token);
+            reset.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await reset.Content.ReadFromJsonAsync<OrganizationSettingsDto>(token))!.EffectiveImportEnabled.Should().BeFalse();
+            await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=@org AND BranchId=@branch AND UserId=@adminId",
+                new { org, branch, adminId }, cancellationToken: token));
+            await Status(admin.GetAsync(branchPath, token), HttpStatusCode.NotFound, "ORGANIZATION_SETTINGS_BRANCH_UNAVAILABLE");
+            (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.OrganizationSettingsAudit WHERE OrganizationId=@org",
+                new { org }, cancellationToken: token))).Should().Be(3);
+        }
+        finally
+        {
+            await db.ExecuteAsync(new CommandDefinition("""
+                DELETE dbo.OrganizationSettingsAudit WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationSettings WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationBranches WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationMemberships WHERE OrganizationId=@org;
+                DELETE dbo.Organizations WHERE Id=@org;
+                """,new { org }, cancellationToken: token));
+        }
+    }
+
+    [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "AuthLive")]
+    public async Task SettingsScopeUniquenessIncludesNullCompanyScope()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var cs = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(cs);
+        await using var db = new SqlConnection(cs);
+        await db.OpenAsync(token);
+        await using var transaction = await db.BeginTransactionAsync(token);
+        var organizations = (await db.QueryAsync<long>(new CommandDefinition(
+            "INSERT dbo.Organizations(Name,IsActive) OUTPUT INSERTED.Id VALUES(@first,1),(@second,1)",
+            new { first = $"Scope-{Guid.NewGuid():N}", second = $"Scope-{Guid.NewGuid():N}" },
+            transaction, cancellationToken: token))).ToArray();
+        var org = organizations[0];
+        var secondOrg = organizations[1];
+        var branch = await db.QuerySingleAsync<long>(new CommandDefinition(
+            "INSERT dbo.OrganizationBranches(OrganizationId,Name) OUTPUT INSERTED.BranchId VALUES(@org,'Scope branch')",
+            new { org }, transaction, cancellationToken: token));
+        await db.ExecuteAsync(new CommandDefinition(
+            "INSERT dbo.OrganizationSettings(OrganizationId,BranchId) VALUES(@org,NULL),(@secondOrg,NULL),(@org,@branch)",
+            new { org, secondOrg, branch }, transaction, cancellationToken: token));
+
+        var duplicateCompany = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(new CommandDefinition(
+            "INSERT dbo.OrganizationSettings(OrganizationId,BranchId) VALUES(@org,NULL)",
+            new { org }, transaction, cancellationToken: token)));
+        duplicateCompany.Number.Should().Be(2601);
+        var duplicateBranch = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(new CommandDefinition(
+            "INSERT dbo.OrganizationSettings(OrganizationId,BranchId) VALUES(@org,@branch)",
+            new { org, branch }, transaction, cancellationToken: token)));
+        duplicateBranch.Number.Should().Be(2601);
+        (await db.QuerySingleAsync<int>(new CommandDefinition(
+            "SELECT COUNT(*) FROM dbo.OrganizationSettings WHERE OrganizationId IN (@org,@secondOrg)",
+            new { org, secondOrg }, transaction, cancellationToken: token))).Should().Be(3);
+        await transaction.RollbackAsync(token);
+    }
+
     private static string Path(long org, string resource) => $"/api/organizations/{org}/{resource}";
 
     private static async Task<string[]> Permissions(HttpClient client, long org, CancellationToken token)

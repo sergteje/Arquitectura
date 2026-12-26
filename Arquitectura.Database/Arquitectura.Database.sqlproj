@@ -445,6 +445,9 @@
     <Build Include="dbo\Tables\OrganizationRolePermissions.sql" />
     <Build Include="dbo\Tables\OrganizationMembershipRoles.sql" />
     <Build Include="dbo\Tables\OrganizationRbacAudit.sql" />
+    <Build Include="dbo\Tables\OrganizationSettings.sql" />
+    <Build Include="dbo\Tables\OrganizationSettingsAudit.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_Settings.sql" />
     <Build Include="dbo\Functions\fn_OrganizationPermissions.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequest_GridData.sql" />
     <Build Include="dbo\Stored Procedures\sp_GetScopedExportWorkerRequest.sql" />
@@ -465,6 +468,7 @@
     <Build Include="dbo\Functions\fn_LabRequest_PricingComplete.sql" />
     <Build Include="dbo\Tables\LabRequestImportPreviews.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_StorePreview.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestImport_CheckEnabled.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_Commit.sql" />
     <Build Include="dbo\Functions\fn_OrganizationHasAdministrator.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_GetRbac.sql" />

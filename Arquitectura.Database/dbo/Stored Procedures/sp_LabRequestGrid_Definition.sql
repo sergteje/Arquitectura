@@ -25,7 +25,7 @@ BEGIN
         BEGIN COMMIT TRANSACTION; SELECT 3 AS Status,CAST(0 AS TINYINT) AS AccessMask; RETURN; END;
 
         SELECT 0 AS Status,@Mask AS AccessMask;
-        SELECT TableKey,DisplayName AS Title,Description,DefinitionVersion,DefaultPageSize,MaxPageSize,DefaultDensity,
+        SELECT TableKey,DisplayName AS Title,Description,DefinitionVersion,COALESCE((SELECT DefaultPageSize FROM dbo.OrganizationSettings WHERE OrganizationId=@OrganizationId AND BranchId IS NULL),DefaultPageSize) AS DefaultPageSize,MaxPageSize,DefaultDensity,
             AllowGlobalSearch,AllowColumnReorder,AllowColumnResize,AllowColumnVisibility,AllowColumnPinning,AllowSelection,AllowExport
         FROM dbo.TableDefinitions WHERE Id=@TableId;
         SELECT ColumnKey,DisplayName AS Title,Description,DataType,Renderer,Format,IsSortable,IsFilterable,
