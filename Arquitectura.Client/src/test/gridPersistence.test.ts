@@ -1,3 +1,4 @@
+import { parseOrganizationId } from '@/services/organizationsApi'
 import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -96,6 +97,23 @@ describe('grid persistence keys and providers', () => {
       definitionKey: 'datagrid:v1:7:WeatherForecasts:definition',
       preferencesKey: 'datagrid:v1:7:WeatherForecasts:preferences',
     })
+  })
+
+  it('separates organization storage from global, other organizations, users and table delimiters', () => {
+    const north = parseOrganizationId('9007199254740993')!
+    const south = parseOrganizationId('9007199254740994')!
+    const partition = { sessionEpoch: 1, grantFingerprint: 'a'.repeat(64) }
+    const keys = [
+      createGridPersistenceKeys(7, 'Forecasts:private', north, partition).preferencesKey,
+      createGridPersistenceKeys(7, 'Forecasts:private', south, partition).preferencesKey,
+      createGridPersistenceKeys(8, 'Forecasts:private', north, partition).preferencesKey,
+      createGridPersistenceKeys(7, 'Forecasts:private').preferencesKey,
+      createGridPersistenceKeys(7, 'Forecasts%3Aprivate', north, partition).preferencesKey,
+      createGridPersistenceKeys(7, 'Forecasts:private', north, { ...partition, sessionEpoch: 2 }).preferencesKey,
+      createGridPersistenceKeys(7, 'Forecasts:private', north, { ...partition, grantFingerprint: 'b'.repeat(64) }).preferencesKey,
+    ]
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys[0]).toContain(north)
   })
 
   it('stores values in localStorage and tolerates invalid JSON', async () => {

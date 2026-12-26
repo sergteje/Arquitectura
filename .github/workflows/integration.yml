@@ -153,6 +153,9 @@ jobs:
           exit 1
       - name: Browser integration
         working-directory: Arquitectura.Client
+        env:
+          RUN_ORG_BROWSER_INTEGRATION: "1"
+          CI_SQL_CONTAINER: ${{ job.services.sql.id }}
         run: |
           npm ci
           npx playwright install --with-deps chromium
