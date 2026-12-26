@@ -1,4 +1,5 @@
 using BuildingBlocks.Abstractions.Documents;
+using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Infrastructure.Documents;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,6 +27,7 @@ public static class DocumentsModuleExtensions
         {
             // Explicit lab-only startup selection; the renderer never changes the license.
             QuestPDF.Settings.License = LicenseType.Community;
+            services.AddScoped<IPdfReportJobScope, PdfReportJobScope>();
             services.AddScoped<IPdfReportJobRepository, PdfReportJobRepository>();
             services.AddScoped<IPdfReportJobService, PdfReportJobService>();
             services.AddScoped<PdfReportJob>();

@@ -7,12 +7,10 @@ using Arquitectura.Host.Web.Jobs;
 using Arquitectura.Host.Web.Middleware;
 using Arquitectura.Host.Web.Notifications;
 using BuildingBlocks.Abstractions.Identity;
-using BuildingBlocks.Abstractions.Notifications;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using BuildingBlocks.Infrastructure.HealthChecks;
 using BuildingBlocks.Infrastructure.Jobs;
 using Hangfire;
-using Hangfire.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -74,6 +72,9 @@ var reportsEnabled = documentsEnabled && builder.Configuration.GetValue("Documen
     && string.Equals(reportLicense, "Community", StringComparison.Ordinal);
 if (documentsEnabled)
     builder.Services.AddDocumentsModule(builder.Configuration, reportsEnabled);
+var organizationJobsEnabled = builder.Configuration.GetValue("Jobs:OrganizationPanel:Enabled", builder.Environment.IsDevelopment());
+if (organizationJobsEnabled)
+    builder.Services.AddOrganizationJobPanel(reportsEnabled);
 
 // The ResulTus.Mediator source generator emits the closed dispatcher, handlers and behaviors here.
 builder.Services.AddResulTusMediator();
@@ -197,7 +198,9 @@ if (hangfireEnabled)
             }));
 
         builder.Services.AddHangfireServer();
-        builder.Services.AddHangfireJobs();
+        builder.Services.AddSingleton<JobLifecycleNotificationFilter>();
+        builder.Services.AddHangfireJobs(services => new JobLifecycleNotificationFilterProvider(
+            services.GetRequiredService<JobLifecycleNotificationFilter>()));
         builder.Services.AddWeatherModuleJobs();
         builder.Services.AddSingleton<IHangfireJobsStore>(services =>
             new HangfireJobsStore(services.GetService<JobStorage>() ?? JobStorage.Current));
@@ -248,15 +251,6 @@ if (trustedProxies.Length > 0)
     app.UseForwardedHeaders();
 }
 
-if (hangfireEnabled
-    && !JobFilterProviders.Providers.OfType<JobLifecycleNotificationFilterProvider>().Any())
-{
-    var jobLifecycleFilter = new JobLifecycleNotificationFilter(
-        app.Services.GetRequiredService<IJobLifecycleEventQueue>(),
-        app.Services.GetRequiredService<ILogger<JobLifecycleNotificationFilter>>());
-    JobFilterProviders.Providers.Add(new JobLifecycleNotificationFilterProvider(jobLifecycleFilter));
-}
-
 app.UseOpenTelemetryPrometheusScrapingEndpoint();
 
 if (hangfireEnabled && app.Environment.IsDevelopment())
@@ -299,6 +293,8 @@ app.UseExceptionHandler();
 app.MapAuthEndpoints();
 app.MapLabRequestsEndpoints(documentsEnabled);
 app.MapOrganizationsEndpoints();
+if (organizationJobsEnabled)
+    app.MapOrganizationJobEndpoints();
 app.MapOrganizationNotificationEndpoints();
 app.MapOrganizationNotificationTransport();
 app.MapWeatherEndpoints();

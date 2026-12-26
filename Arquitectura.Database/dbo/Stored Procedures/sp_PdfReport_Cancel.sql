@@ -1,5 +1,5 @@
 CREATE PROCEDURE dbo.sp_PdfReport_Cancel
-    @StorageScope UNIQUEIDENTIFIER, @OrganizationId BIGINT, @OwnerUserId INT, @Id UNIQUEIDENTIFIER
+    @StorageScope UNIQUEIDENTIFIER, @OrganizationId BIGINT, @OwnerUserId INT, @Id UNIQUEIDENTIFIER, @RequirePanelPermissions BIT=0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -11,6 +11,11 @@ BEGIN
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
         IF @Active=1 AND EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='requests.read')
             AND EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='documents.write')
+            AND (@RequirePanelPermissions=0 OR (
+                EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='jobs.read')
+                AND EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='jobs.manage')
+                AND EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='documents.read')
+            ))
         BEGIN
             SELECT @State=State,@ExpiresAt=ExpiresAt FROM dbo.PdfReportJobs WITH (UPDLOCK,HOLDLOCK)
                 WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId;
