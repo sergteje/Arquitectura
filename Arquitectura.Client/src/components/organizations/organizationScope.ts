@@ -32,9 +32,14 @@ export function organizationQueryKey(scope: OrganizationScope, key: QueryKey, lo
   return ['organization', scope.sessionEpoch, scope.userId, scope.organizationId, scope.revision, scope.permissions, locale, ...key] as const
 }
 
-function isAccessFailure(error: unknown): error is { status?: number; code?: string } {
+type ExpectedBusinessForbidden = 'LAB_REQUEST_SEPARATION_REQUIRED'
+
+function isAccessFailure(error: unknown, expectedForbiddenCode?: ExpectedBusinessForbidden): error is { status?: number; code?: string } {
   if (typeof error !== 'object' || error === null) return false
   const problem = error as { status?: number; code?: string }
+  // A decision may be forbidden by separation of duties while the organization lease
+  // remains valid. Only an explicitly opted-in, exact stable business code is exempt.
+  if (problem.status === 403 && expectedForbiddenCode && problem.code === expectedForbiddenCode) return false
   return problem.status === 401 || problem.status === 403 || problem.code === 'ORGANIZATION_NOT_FOUND'
 }
 
@@ -43,6 +48,7 @@ export async function runInOrganization<T>(
   scope: OrganizationScope,
   load: (signal: AbortSignal) => Promise<T>,
   signal?: AbortSignal,
+  options?: { expectedForbiddenCode: ExpectedBusinessForbidden },
 ): Promise<T> {
   scope.assertCurrent()
   const combined = signal ? AbortSignal.any([signal, scope.signal]) : scope.signal
@@ -54,7 +60,7 @@ export async function runInOrganization<T>(
     // New scoped APIs return Result failures for expected authorization denials.
     // Invalidate the UI lease without converting business failures into exceptions.
     if (result && typeof result === 'object' && 'ok' in result && result.ok === false && 'error' in result) {
-      if (isAccessFailure(result.error)) scope.invalidateAccess(result.error)
+      if (isAccessFailure(result.error, options?.expectedForbiddenCode)) scope.invalidateAccess(result.error)
     }
     return result
   } catch (error) {
@@ -63,7 +69,7 @@ export async function runInOrganization<T>(
     scope.assertCurrent()
     combined.throwIfAborted()
     // Compatibility with pre-existing REST adapters that reject HTTP responses.
-    if (isAccessFailure(error)) scope.invalidateAccess(error)
+    if (isAccessFailure(error, options?.expectedForbiddenCode)) scope.invalidateAccess(error)
     throw error
   }
 }

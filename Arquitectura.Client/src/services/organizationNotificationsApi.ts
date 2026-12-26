@@ -1,11 +1,11 @@
 import { runInOrganization,type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure,organizationRequest,organizationSuccess,parsePositiveBigintText,type OrganizationResult } from './organizationsApi'
 
-export type NotificationKind='lab-request.created'|'lab-request.updated'|'lab-request.submitted'
+export type NotificationKind='lab-request.created'|'lab-request.updated'|'lab-request.submitted'|'lab-request.approved'|'lab-request.rejected'|'lab-request.executed'
 export interface InboxNotification { notificationId:string;requestId:string;kindCode:NotificationKind;occurredAtUtc:string;isRead:boolean }
 export interface InboxPage { items:InboxNotification[];nextBeforeId:string|null;unreadCount:string }
 export const INBOX_PAGE_SIZE=30
-const kinds=new Set<NotificationKind>(['lab-request.created','lab-request.updated','lab-request.submitted'])
+const kinds=new Set<NotificationKind>(['lab-request.created','lab-request.updated','lab-request.submitted','lab-request.approved','lab-request.rejected','lab-request.executed'])
 function row(value:unknown):Record<string,unknown>|null {return typeof value==='object'&&value!==null&&!Array.isArray(value)?value as Record<string,unknown>:null}
 export function canReadInbox(grants:readonly string[]){return grants.includes('notifications.read.own')&&(grants.includes('requests.read')||grants.includes('requests.read.own'))}
 export function parseUnreadCount(value:unknown):string|null {return value==='0'?'0':parsePositiveBigintText(value)}

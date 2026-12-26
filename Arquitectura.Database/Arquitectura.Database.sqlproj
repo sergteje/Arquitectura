@@ -354,6 +354,18 @@
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
     </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_History.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_TransitionContext.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_Transition.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
     <Build Include="dbo\Stored Procedures\sp_LabRequest_Submit.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
@@ -541,6 +553,8 @@
     </ArtifactReference>
   </ItemGroup>
   <ItemGroup>
-    <PostDeploy Include="dbo\PostDeployment\RevokeLegacyRefreshTokens.sql" />
+    <PostDeploy Include="PostDeployment.sql" />
+    <None Include="dbo\PostDeployment\RevokeLegacyRefreshTokens.sql" />
+    <None Include="dbo\PostDeployment\LabRequestWorkflowUpgrade.sql" />
   </ItemGroup>
 </Project>

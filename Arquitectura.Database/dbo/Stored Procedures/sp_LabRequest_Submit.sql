@@ -66,7 +66,7 @@ BEGIN
             ELSE
             BEGIN
                 DECLARE @Now DATETIME2(7)=SYSUTCDATETIME();
-                UPDATE dbo.LabRequests SET State='submitted',UpdatedByUserId=@ActorUserId,UpdatedAtUtc=@Now
+                UPDATE dbo.LabRequests SET State='submitted',SubmittedByUserId=@ActorUserId,UpdatedByUserId=@ActorUserId,UpdatedAtUtc=@Now
                     WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId AND State='draft' AND Version=@ExpectedVersion;
                 IF @@ROWCOUNT<>1 SET @Status=6;
                 ELSE

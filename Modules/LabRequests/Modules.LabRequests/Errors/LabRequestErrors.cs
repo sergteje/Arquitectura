@@ -15,6 +15,8 @@ public static partial class LabRequestErrors
     public static partial Error NotFound();
     [ErrorFactory("LAB_REQUEST_INVALID", ErrorType.Validation, "The laboratory request content or identifier is invalid.")]
     public static partial Error Invalid();
+    [ErrorFactory("LAB_REQUEST_SEPARATION_REQUIRED", ErrorType.Forbidden, "The requester or submitting actor cannot approve or reject their own request.")]
+    public static partial Error SeparationRequired();
     [ErrorFactory("LAB_REQUEST_IDEMPOTENCY_CONFLICT", ErrorType.Conflict, "This idempotency key was already used with different request data.")]
     public static partial Error IdempotencyConflict();
     [ErrorFactory("LAB_REQUEST_CONFLICT", ErrorType.Conflict, "The laboratory request changed or is no longer editable. Reload it before retrying.")]

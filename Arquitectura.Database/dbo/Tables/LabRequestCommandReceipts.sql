@@ -10,7 +10,7 @@ CREATE TABLE dbo.LabRequestCommandReceipts (
     CONSTRAINT PK_LabRequestCommandReceipts PRIMARY KEY CLUSTERED (OrganizationId,ActorUserId,Operation,IdempotencyKey),
     CONSTRAINT FK_LabRequestCommandReceipts_Request FOREIGN KEY (OrganizationId,RequestId) REFERENCES dbo.LabRequests(OrganizationId,RequestId),
     CONSTRAINT FK_LabRequestCommandReceipts_Actor FOREIGN KEY (ActorUserId) REFERENCES dbo.Users(Id),
-    CONSTRAINT CK_LabRequestCommandReceipts_Operation CHECK (Operation='submit' AND DATALENGTH(Operation)=6),
+    CONSTRAINT CK_LabRequestCommandReceipts_Operation CHECK (Operation IN ('submit','approve','reject','execute') AND DATALENGTH(Operation)=LEN(Operation)),
     CONSTRAINT CK_LabRequestCommandReceipts_Key CHECK (DATALENGTH(IdempotencyKey) BETWEEN 1 AND 128 AND DATALENGTH(IdempotencyKey)=LEN(IdempotencyKey)
         AND TRANSLATE(IdempotencyKey,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:-',
             REPLICATE('x',66)) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^x]%'),

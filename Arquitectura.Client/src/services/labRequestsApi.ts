@@ -8,8 +8,10 @@ export interface CustomFieldDefinition { fieldId: string; label: string; type: C
 export interface CustomFieldSchema { schemaVersion: string; fields: CustomFieldDefinition[] }
 export interface CustomFieldValue { fieldId: string; value: CustomValue }
 export interface CustomFieldsPayload { schemaVersion: string; values: CustomFieldValue[] }
-export interface LabRequest {
-  organizationId: string; requestId: string; subject: string; notes: string | null; state: 'draft' | 'submitted'; version: string;
+export type LabRequestState = 'draft' | 'submitted' | 'approved' | 'rejected' | 'executed'
+export interface LabRequestActionFlags { canSubmit?: boolean; canApprove?: boolean; canReject?: boolean; canExecute?: boolean }
+export interface LabRequest extends LabRequestActionFlags {
+  organizationId: string; requestId: string; subject: string; notes: string | null; state: LabRequestState; version: string;
   createdAtUtc: string; updatedAtUtc: string; lines: {lineNumber: number; text: string}[]; customFields?: CustomFieldsPayload
 }
 export interface SaveLabRequest { subject: string; notes: string | null; lines: string[]; version?: string; customFields?: CustomFieldsPayload }
@@ -17,6 +19,7 @@ export type SaveCustomField = Omit<CustomFieldDefinition, 'fieldId'> & { schemaV
 
 const types = new Set<CustomFieldType>(['text','decimal','boolean','date','enum'])
 function rec(value: unknown): Record<string, unknown> | null { return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null }
+export function isLabRequestState(value: unknown): value is LabRequestState { return value === 'draft' || value === 'submitted' || value === 'approved' || value === 'rejected' || value === 'executed' }
 export function isVersion(value: unknown): value is string { return typeof value === 'string' && /^[a-f0-9]{16}$/i.test(value) }
 function isDateTime(value: unknown): value is string { return typeof value === 'string' && Number.isFinite(Date.parse(value)) }
 function nonempty(value: unknown, max: number): value is string { return typeof value === 'string' && value.trim().length > 0 && value.length <= max }
@@ -63,7 +66,7 @@ export function parseLabRequest(value: unknown, scope: OrganizationScope, expect
   const notesAllowed = scope.permissions.includes('requests.notes.read')
   if (!row || !id || (expectedId !== undefined && expectedId !== id) || row.organizationId !== scope.organizationId || !nonempty(row.subject,200)
     || !(row.notes === null || (notesAllowed && typeof row.notes === 'string' && row.notes.length <= 1000))
-    || (row.state !== 'draft' && row.state !== 'submitted') || !isVersion(row.version) || !isDateTime(row.createdAtUtc) || !isDateTime(row.updatedAtUtc)
+    || !isLabRequestState(row.state) || !isVersion(row.version) || !isDateTime(row.createdAtUtc) || !isDateTime(row.updatedAtUtc)
     || !Array.isArray(row.lines) || row.lines.length < 1 || row.lines.length > 50) return null
   const lines: LabRequest['lines'] = []
   for (const raw of row.lines) {
@@ -73,8 +76,14 @@ export function parseLabRequest(value: unknown, scope: OrganizationScope, expect
   }
   const customFields = row.customFields == null ? undefined : notesAllowed ? parseValues(row.customFields) : null
   if (customFields === null) return null
+  const flags: LabRequestActionFlags = {}
+  for (const key of ['canSubmit','canApprove','canReject','canExecute'] as const) {
+    if (row[key] === undefined) continue
+    if (typeof row[key] !== 'boolean') return null
+    flags[key] = row[key]
+  }
   return {organizationId:scope.organizationId,requestId:id,subject:row.subject,notes:row.notes,state:row.state,version:row.version,
-    createdAtUtc:row.createdAtUtc,updatedAtUtc:row.updatedAtUtc,lines,...(customFields ? {customFields} : {})}
+    createdAtUtc:row.createdAtUtc,updatedAtUtc:row.updatedAtUtc,lines,...(customFields ? {customFields} : {}),...flags}
 }
 
 export function canWriteRequests(grants:readonly string[]) { return ['requests.read','requests.write','requests.notes.read'].every(code => grants.includes(code)) }

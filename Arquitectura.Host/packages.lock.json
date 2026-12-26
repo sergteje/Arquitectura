@@ -485,7 +485,8 @@
           "ResulTus": "[1.8.0, )",
           "ResulTus.Contracts": "[1.1.1, )",
           "ResulTus.Mediator": "[1.9.0, )",
-          "ResulTus.SourceGenerators": "[1.9.2, )"
+          "ResulTus.SourceGenerators": "[1.9.2, )",
+          "ResulTus.Workflow": "[0.3.1, )"
         }
       },
       "modules.labrequests.api": {
@@ -829,6 +830,15 @@
         "requested": "[1.8.0, )",
         "resolved": "1.8.0",
         "contentHash": "DGhItyYhCzsjw1BdlU1m0wkcHus+H3SOm6qhgIGEYqB0lucGrs3SKq4YJY85kjkD0EEd6FTtgpqB0Oms8Cp1WA==",
+        "dependencies": {
+          "ResulTus": "1.8.0"
+        }
+      },
+      "ResulTus.Workflow": {
+        "type": "CentralTransitive",
+        "requested": "[0.3.1, )",
+        "resolved": "0.3.1",
+        "contentHash": "L2QOUfcBXWvrhlKK8Z4CO/rijEv8NHP8I1ixdjTOvrI6JOVe2YKsl2EpR55QgOq3WH01g5WTTdmeLP6qfGLaPA==",
         "dependencies": {
           "ResulTus": "1.8.0"
         }

@@ -34,6 +34,15 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
         ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Read", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = requestId, Page = 1, PageSize = 1 }, value => ValidDetail(value, organizationId, requestId), token);
 
+    public Task<Result<LabRequestHistoryPage>> GetHistoryAsync(int actorUserId, long organizationId, long requestId,
+        int page, int pageSize, CancellationToken token) =>
+        ExecuteAsync<LabRequestHistoryPage>("dbo.sp_LabRequest_History", new { ActorUserId = actorUserId,
+            OrganizationId = organizationId, RequestId = requestId, Page = page, PageSize = pageSize },
+            value => value.Items is not null && value.Page == page && value.PageSize == pageSize && value.TotalCount >= value.Items.Count
+                && value.Items.Count <= pageSize && value.Items.All(item => item is not null
+                    && LabRequestTransitionRules.IsHistoryAction(item.Action) && LabRequestTransitionRules.IsState(item.State)
+                    && (item.PreviousState is null || LabRequestTransitionRules.IsState(item.PreviousState))), token);
+
     public async Task<Result<LabRequestDto>> SaveAsync(int actorUserId, long organizationId, long? requestId, byte[]? expectedVersion,
         SaveLabRequestBody body, CancellationToken token)
     {

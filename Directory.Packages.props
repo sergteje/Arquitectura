@@ -29,6 +29,7 @@
     <PackageVersion Include="ResulTus.SourceGenerators" Version="1.9.2" />
     <PackageVersion Include="ResulTus.Testing" Version="1.10.1" />
     <PackageVersion Include="ResulTus.Validation" Version="1.8.0" />
+    <PackageVersion Include="ResulTus.Workflow" Version="0.3.1" />
   </ItemGroup>
 
   <ItemGroup Label="Architecture">

@@ -24,6 +24,11 @@ public static class LabRequestsEndpoints
             (await sender.Send(new GetLabRequestQuery(organizationId, requestId), token)).ToHttpResult())
             .Produces<LabRequestDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
 
+        group.MapGet("/{requestId:long}/history", async (long organizationId, long requestId, [FromQuery] int? page,
+            [FromQuery] int? pageSize, ISender sender, CancellationToken token) =>
+            (await sender.Send(new GetLabRequestHistoryQuery(organizationId, requestId, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
+            .Produces<LabRequestHistoryPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
         group.MapPost("/", async (long organizationId, SaveLabRequestBody body, ISender sender, CancellationToken token) =>
         {
             var result = await sender.Send(new CreateLabRequestCommand(organizationId, body), token);
@@ -79,6 +84,13 @@ public static class LabRequestsEndpoints
                 .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
 
         }
+
+        group.MapPost("/{requestId:long}/transitions/{action}", async (long organizationId, long requestId, string action,
+            [FromHeader(Name = "Idempotency-Key")] string? key, TransitionLabRequestBody body,
+            ISender sender, CancellationToken token) =>
+            (await sender.Send(new TransitionLabRequestCommand(organizationId, requestId, action, key, body), token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<LabRequestTransitionDto>()
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
 
         return app;
     }

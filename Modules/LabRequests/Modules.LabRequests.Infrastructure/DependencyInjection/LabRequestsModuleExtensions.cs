@@ -20,9 +20,11 @@ public static class LabRequestsModuleExtensions
     {
         services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(new ListLabRequestsValidator())
             .AddContractRequestValidation<GetLabRequestQuery, LabRequestDto>(new GetLabRequestValidator())
+            .AddContractRequestValidation<GetLabRequestHistoryQuery, LabRequestHistoryPage>(new GetLabRequestHistoryValidator())
             .AddContractRequestValidation<CreateLabRequestCommand, LabRequestDto>(new CreateLabRequestValidator())
             .AddContractRequestValidation<UpdateLabRequestCommand, LabRequestDto>(new UpdateLabRequestValidator())
             .AddContractRequestValidation<SubmitLabRequestCommand, LabRequestSubmissionDto>(new SubmitLabRequestValidator())
+            .AddContractRequestValidation<TransitionLabRequestCommand, LabRequestTransitionDto>(new TransitionLabRequestValidator())
             .AddContractRequestValidation<GetLabCustomFieldSchemaQuery, LabCustomFieldSchemaDto>(new GetLabCustomFieldSchemaValidator())
             .AddContractRequestValidation<CreateLabCustomFieldCommand, MutationLabCustomFieldDto>(new CreateLabCustomFieldValidator())
             .AddContractRequestValidation<UpdateLabCustomFieldCommand, MutationLabCustomFieldDto>(new UpdateLabCustomFieldValidator());
@@ -35,6 +37,7 @@ public static class LabRequestsModuleExtensions
         services.AddScoped<ILabRequestRepository, LabRequestRepository>();
         services.AddScoped<IAuthorizedLabRequestReportReader, LabRequestReportReader>();
         services.AddScoped<ILabRequestSubmissionRepository, LabRequestSubmissionRepository>();
+        services.AddScoped<ILabRequestTransitionRepository, LabRequestTransitionRepository>();
         services.AddScoped<LabRequestService>();
         services.AddScoped<ILabRequestOutboxRepository, LabRequestOutboxRepository>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);

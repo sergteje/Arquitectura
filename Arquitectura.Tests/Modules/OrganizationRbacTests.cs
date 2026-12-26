@@ -45,6 +45,7 @@ public sealed class OrganizationRbacTests
     [InlineData(ManageRequestCustomFields)]
     [InlineData(WriteRequests)]
     [InlineData(ApproveRequests)]
+    [InlineData(ExecuteRequests)]
     [InlineData(ReadDocuments)]
     [InlineData(WriteDocuments)]
     [InlineData(DeleteDocuments)]
@@ -115,7 +116,7 @@ public sealed class OrganizationRbacTests
         {
             new(null, []), new(" ", []), new(new string('x', 101), []), new("Name", null),
             new("Name", [null]), new("Name", ["REQUESTS.READ"]), new("Name", [ReadRequests, ReadRequests]),
-            new("Name", Enumerable.Repeat<string?>(ReadRequests, 15).ToList())
+            new("Name", Enumerable.Repeat<string?>(ReadRequests, 16).ToList())
         })
             (await rbac.SetRoleAsync(new(1, null, request), token)).ShouldFail().Code.Should().Be("ORGANIZATION_RBAC_INVALID");
         foreach (var request in new SetOrganizationMemberRequest[]
@@ -129,11 +130,11 @@ public sealed class OrganizationRbacTests
     }
 
     [Fact]
-    public async Task CompleteCurrentCatalogOfFourteenPermissionsCanReachAuthoritativeSql()
+    public async Task CompleteCurrentCatalogOfFifteenPermissionsCanReachAuthoritativeSql()
     {
         var token = TestContext.Current.CancellationToken;
         List<string?> codes = [ManageRoles, ManageMembers, ReadRequests, ReadOwnRequests, ReadRequestNotes, ManageRequestCustomFields,
-            WriteRequests, ApproveRequests, ReadDocuments, WriteDocuments, DeleteDocuments, ReadJobs, ManageJobs, ReadOwnNotifications];
+            WriteRequests, ApproveRequests, ExecuteRequests, ReadDocuments, WriteDocuments, DeleteDocuments, ReadJobs, ManageJobs, ReadOwnNotifications];
         var repository = new Mock<IOrganizationRbacRepository>(MockBehavior.Strict);
         repository.Setup(x => x.SetRoleAsync(1, 42, null, "All permissions",
                 It.Is<List<string?>>(actual => actual.SequenceEqual(codes)), token))

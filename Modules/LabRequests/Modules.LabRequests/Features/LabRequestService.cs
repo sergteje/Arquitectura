@@ -21,6 +21,12 @@ public sealed class LabRequestService(ICurrentUser currentUser, ILabRequestRepos
             ? repository.GetAsync(user, query.OrganizationId, query.RequestId, token)
             : Invalid<LabRequestDto>());
 
+    public Task<Result<LabRequestHistoryPage>> GetHistoryAsync(GetLabRequestHistoryQuery query, CancellationToken token) =>
+        WithActor(query.OrganizationId, user => query.RequestId > 0 && query.Page is >= 1 and <= LabRequestRules.MaximumPage
+            && query.PageSize is >= 1 and <= LabRequestRules.MaximumHistoryPageSize
+            ? repository.GetHistoryAsync(user, query.OrganizationId, query.RequestId, query.Page, query.PageSize, token)
+            : Invalid<LabRequestHistoryPage>());
+
     public Task<Result<LabRequestDto>> CreateAsync(CreateLabRequestCommand command, CancellationToken token) =>
         WithActor(command.OrganizationId, user => LabRequestRules.IsContent(command.Body) && command.Body.Version is null
             ? SaveValidatedAsync(user, command.OrganizationId, null, null, command.Body, token)

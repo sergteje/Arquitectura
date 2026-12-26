@@ -10,6 +10,7 @@ public static class LabRequestRules
     public const int MaximumNotesLength = 1000;
     public const int MaximumPage = 1_000_000;
     public const int MaximumPageSize = 100;
+    public const int MaximumHistoryPageSize = 50;
 
     public static bool IsText(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= MaximumTextLength;
     public static bool IsVersion(string? value) => value is { Length: 16 } && value.All(Uri.IsHexDigit);
@@ -30,6 +31,16 @@ public sealed class ListLabRequestsValidator : ContractValidator<ListLabRequests
 public sealed class GetLabRequestValidator : ContractValidator<GetLabRequestQuery>
 {
     public GetLabRequestValidator() => RuleFor(x => x.RequestId).GreaterThan(0);
+}
+
+public sealed class GetLabRequestHistoryValidator : ContractValidator<GetLabRequestHistoryQuery>
+{
+    public GetLabRequestHistoryValidator()
+    {
+        RuleFor(x => x.RequestId).GreaterThan(0);
+        RuleFor(x => x.Page).InclusiveBetween(1, LabRequestRules.MaximumPage);
+        RuleFor(x => x.PageSize).InclusiveBetween(1, LabRequestRules.MaximumHistoryPageSize);
+    }
 }
 
 public sealed class CreateLabRequestValidator : ContractValidator<CreateLabRequestCommand>

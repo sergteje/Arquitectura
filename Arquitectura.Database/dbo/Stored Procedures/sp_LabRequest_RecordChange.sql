@@ -10,7 +10,7 @@ BEGIN
     SET @Recorded=0;
     -- The caller must handle this Result by rolling back; never silently permit mutation without audit/outbox.
     IF @@TRANCOUNT<>1 OR XACT_STATE()<>1 RETURN;
-    IF @ChangeType IS NULL OR @ChangeType NOT IN ('created','updated','submitted') OR @PreviousLineCount IS NULL OR @PreviousLineCount NOT BETWEEN 0 AND 50 RETURN;
+    IF @ChangeType IS NULL OR @ChangeType NOT IN ('created','updated','submitted','approved','rejected','executed') OR @PreviousLineCount IS NULL OR @PreviousLineCount NOT BETWEEN 0 AND 50 RETURN;
     IF @CorrelationId IS NULL SET @CorrelationId=LOWER(REPLACE(CONVERT(VARCHAR(36),NEWID()),'-',''));
     IF DATALENGTH(@CorrelationId)<>32 OR @CorrelationId COLLATE Latin1_General_100_BIN2 LIKE '%[^a-fA-F0-9]%' RETURN;
 

@@ -11,6 +11,11 @@ public sealed record LabRequestDto(string OrganizationId, string RequestId, stri
     List<LabRequestLineDto> Lines)
 {
     public LabCustomFieldValuesDto? CustomFields { get; init; }
+    // Server-derived conveniences only; every mutation rechecks current SQL authority.
+    public bool CanSubmit { get; init; }
+    public bool CanApprove { get; init; }
+    public bool CanReject { get; init; }
+    public bool CanExecute { get; init; }
 }
 public sealed record LabRequestPage(List<LabRequestSummaryDto> Items, long TotalCount, int Page, int PageSize);
 public sealed record SaveLabRequestBody(string? Subject, string? Notes, List<string?>? Lines, string? Version = null,
