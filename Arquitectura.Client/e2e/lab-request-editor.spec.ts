@@ -17,7 +17,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
       INSERT dbo.OrganizationMemberships(OrganizationId,UserId,IsActive) VALUES (${north},${member.id},1),(${south},${member.id},1),(${north},${administrator.id},1),(${south},${administrator.id},1);
       INSERT dbo.OrganizationRoles(OrganizationId,Name) VALUES (${north},N'Editor member'),(${south},N'Editor member'),(${north},N'Editor admin'),(${south},N'Editor admin');
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
-      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.write'),('requests.notes.read'),('requests.customFields.manage')) c(Code) WHERE r.OrganizationId=${north} AND r.Name=N'Editor member';
+      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.write'),('requests.notes.read'),('requests.customFields.manage'),('requests.audit.read')) c(Code) WHERE r.OrganizationId=${north} AND r.Name=N'Editor member';
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) SELECT OrganizationId,RoleId,'requests.read.own' FROM dbo.OrganizationRoles WHERE OrganizationId=${south} AND Name=N'Editor member';
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
       SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('organizations.members.manage'),('organizations.roles.manage')) c(Code) WHERE r.OrganizationId IN (${ids}) AND r.Name=N'Editor admin';
@@ -82,7 +82,14 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await expect(dialog).toHaveCount(0)
     await expect(recordTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(2)
     await grid.getByRole('row').filter({hasText:updated}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveValue('Second line');await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveValue('Literal value');await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();await expect(dialog).toHaveCount(0)
-    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
+    const audit=page.getByRole('region',{name:'Centro de auditoría'});await expect(audit).toBeVisible()
+    await expect(audit.getByRole('row').filter({hasText:'Actualización'})).toHaveCount(1)
+    await audit.getByRole('combobox',{name:'Acción',exact:true}).selectOption('updated');await audit.getByRole('button',{name:'Aplicar filtros'}).click()
+    await expect(audit.getByRole('row').filter({hasText:'Actualización'})).toHaveCount(1)
+    await expect(audit.getByText('Líneas: 1',{exact:true})).toBeVisible()
+    await expect(audit.getByText('Líneas: 2',{exact:true})).toBeVisible()
+    await expect(audit.getByText('Private lab note')).toHaveCount(0)
+    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(audit).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
     await grid.getByRole('row').filter({hasText:own}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Asunto')).toHaveValue(own);await expect(dialog.getByLabel('Asunto')).toBeDisabled();await expect(dialog.getByLabel('Notas')).toHaveCount(0);await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Guardar',exact:true})).toHaveCount(0)
   }finally{
     // Disposable rows only; these scoped tables own no production or user data.

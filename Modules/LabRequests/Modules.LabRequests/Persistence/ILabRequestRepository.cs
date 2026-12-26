@@ -5,6 +5,7 @@ namespace Modules.LabRequests.Persistence;
 
 public interface ILabRequestRepository
 {
+    Task<Result<LabRequestAuditPage>> ListAuditAsync(int actorUserId, ListLabRequestAuditQuery query, CancellationToken token);
     Task<Result<LabRequestPage>> ListAsync(int actorUserId, long organizationId, int page, int pageSize, CancellationToken token);
     Task<Result<LabRequestHistoryPage>> GetHistoryAsync(int actorUserId, long organizationId, long requestId, int page, int pageSize, CancellationToken token);
     Task<Result<LabRequestDto>> GetAsync(int actorUserId, long organizationId, long requestId, CancellationToken token);

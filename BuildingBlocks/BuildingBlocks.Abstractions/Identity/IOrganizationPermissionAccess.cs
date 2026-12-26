@@ -17,6 +17,7 @@ public static class OrganizationPermissionCodes
     public const string ManageMembers = "organizations.members.manage";
     public const string ReadRequests = "requests.read";
     public const string ReadOwnRequests = "requests.read.own";
+    public const string ReadRequestAudit = "requests.audit.read";
     public const string ReadRequestNotes = "requests.notes.read";
     public const string ManageRequestCustomFields = "requests.customFields.manage";
     public const string WriteRequests = "requests.write";
@@ -30,5 +31,5 @@ public static class OrganizationPermissionCodes
     public const string ReadOwnNotifications = "notifications.read.own";
 
     public static bool IsKnown(string? code) => code is ManageRoles or ManageMembers or ReadRequests
-        or ReadOwnRequests or ReadRequestNotes or ManageRequestCustomFields or WriteRequests or ApproveRequests or ExecuteRequests or ReadDocuments or WriteDocuments or DeleteDocuments or ReadJobs or ManageJobs or ReadOwnNotifications;
+        or ReadOwnRequests or ReadRequestAudit or ReadRequestNotes or ManageRequestCustomFields or WriteRequests or ApproveRequests or ExecuteRequests or ReadDocuments or WriteDocuments or DeleteDocuments or ReadJobs or ManageJobs or ReadOwnNotifications;
 }

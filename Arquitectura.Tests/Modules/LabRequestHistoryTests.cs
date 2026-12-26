@@ -30,4 +30,24 @@ public sealed class LabRequestHistoryTests
         current.SetupGet(x=>x.IsAuthenticated).Returns(false);
         (await handler.Handle(new(2,3,1,20),token)).ShouldFail().Error.Code.Should().Be("AUTH_REQUIRED");
     }
+    [Fact]
+    public async Task AuditHandlerRejectsInvalidScopeFiltersAndUnauthenticatedActorInTheService()
+    {
+        var token=TestContext.Current.CancellationToken;
+        var current=new Mock<ICurrentUser>();
+        current.SetupGet(x=>x.IsAuthenticated).Returns(true);
+        current.SetupGet(x=>x.UserId).Returns(42);
+        var repo=new Mock<ILabRequestRepository>(MockBehavior.Strict);
+        var valid=new ListLabRequestAuditQuery(2,null,null,null,1,20);
+        var page=new LabRequestAuditPage([],0,1,20);
+        repo.Setup(x=>x.ListAuditAsync(42,valid,token)).ReturnsAsync(Result<LabRequestAuditPage>.Success(page));
+        var handler=new ListLabRequestAuditHandler(new LabRequestService(current.Object,repo.Object));
+        (await handler.Handle(valid,token)).ShouldSucceed().Should().BeSameAs(page);
+        foreach(var query in new[]{valid with {Page=0},valid with {PageSize=51},valid with {ActorUserId=0},valid with {RequestId=0},valid with {Action="unknown"}})
+            (await handler.Handle(query,token)).ShouldFail().Error.Code.Should().Be("LAB_REQUEST_INVALID");
+        (await handler.Handle(valid with {OrganizationId=0},token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
+        current.SetupGet(x=>x.IsAuthenticated).Returns(false);
+        (await handler.Handle(valid,token)).ShouldFail().Error.Code.Should().Be("AUTH_REQUIRED");
+        repo.VerifyAll();
+    }
 }

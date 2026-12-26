@@ -32,6 +32,10 @@ public sealed class LabRequestWorkflowEndpointTests
         var page=new LabRequestHistoryPage([new("submitted","draft","submitted",DateTimeOffset.UtcNow)],1,1,20);
         var receipt=new LabRequestTransitionDto(org.ToString(),id.ToString(),"approved","1122334455667788",DateTimeOffset.UtcNow);
         var requests=new Mock<ILabRequestRepository>(MockBehavior.Strict);
+        var auditPage=new LabRequestAuditPage([new("9007199254740993",id.ToString(),42,"updated","draft","draft",1,2,DateTimeOffset.UtcNow)],1,1,20);
+        var auditQuery=new ListLabRequestAuditQuery(org,id,42,"updated",1,20);
+        requests.Setup(x=>x.ListAuditAsync(42,auditQuery,It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<LabRequestAuditPage>.Success(auditPage));
         requests.Setup(x=>x.GetHistoryAsync(42,org,id,1,20,It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<LabRequestHistoryPage>.Success(page));
         requests.Setup(x=>x.GetHistoryAsync(42,org,99,1,20,It.IsAny<CancellationToken>()))
@@ -63,6 +67,15 @@ public sealed class LabRequestWorkflowEndpointTests
             absent.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",Token(signingKey));
+        using(var audit=await client.GetAsync($"{route}/audit?requestId={id}&actorUserId=42&action=updated",token))
+        {
+            audit.StatusCode.Should().Be(HttpStatusCode.OK);
+            audit.Headers.CacheControl!.NoStore.Should().BeTrue();
+            (await audit.Content.ReadFromJsonAsync<LabRequestAuditPage>(token)).Should().BeEquivalentTo(auditPage);
+        }
+        foreach(var invalid in new[]{"?page=0","?pageSize=51","?requestId=0","?actorUserId=0","?action=unknown"})
+            using(var rejected=await client.GetAsync($"{route}/audit{invalid}",token))
+                rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using(var history=await client.GetAsync($"{route}/{id}/history",token))
         {
             history.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -106,6 +119,8 @@ public sealed class LabRequestWorkflowEndpointTests
             new(org,id,"approve","Key",new(version)),token)).ShouldSucceed().Should().BeSameAs(receipt);
         (await mediator.Send<TransitionLabRequestCommand,Result<LabRequestTransitionDto,RequestError>>(
             new(org,id,"reject",null,new(version)),token)).ShouldFail().Error.Code.Should().Be("VALIDATION_ERROR");
+        (await mediator.Send<ListLabRequestAuditQuery,Result<LabRequestAuditPage,RequestError>>(auditQuery,token))
+            .ShouldSucceed().Should().BeSameAs(auditPage);
         requests.VerifyAll();
         transitions.VerifyAll();
     }
