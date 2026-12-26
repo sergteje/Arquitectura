@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Moq;
+using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Infrastructure.Persistence;
 using ResulTus.Testing;
 using Xunit;
@@ -79,6 +81,48 @@ public sealed class LabRequestRepositoryContractTests
             """);
         var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
         (await repository.ListAsync(42,Org,1,20,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+
+    [Theory]
+    [InlineData("0","1","LAB_REQUEST_INVALID")]
+    [InlineData("9223372036854775807","9223372036854775807","SCALED_NUMBER_OVERFLOW")]
+    public async Task InvalidPricingDoesNotOpenAConnection(string quantity,string price,string expectedError)
+    {
+        var token=TestContext.Current.CancellationToken;
+        using var fixture=new LabRequestSqlFixture(0,Detail);
+        var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
+        var body=new SaveLabRequestBody("Fixture",null,["First"],"AABBCCDDEEFF0011",
+            Pricing:new SaveLabRequestPricing("EUR",[new(quantity,price)]));
+        (await repository.SaveAsync(42,Org,Request,Convert.FromHexString(body.Version!),body,token))
+            .ShouldFail().Code.Should().Be(expectedError);
+        Mock.Get(fixture.ConnectionFactory).Verify(factory=>factory.CreateConnection(),Times.Never());
+    }
+
+    [Theory]
+    [InlineData("799","999",true)]
+    [InlineData("799","1000",false)]
+    [InlineData("800","1000",false)]
+    public async Task ExactPricingProjectionCannotBeSubstitutedBySql(string returnedPrice,string returnedAmount,bool expectedSuccess)
+    {
+        var token=TestContext.Current.CancellationToken;
+        var pricing=System.Text.Json.JsonSerializer.Serialize(new
+        {
+            currency="EUR",totalMinor=returnedAmount,
+            lines=new[]{new {quantityMilli="1250",unitPriceMinor=returnedPrice,lineTotalMinor=returnedAmount}}
+        });
+        var json=Detail.TrimEnd();
+        var payload=json[..^1]+",\"pricing\":"+pricing+"}";
+        using var fixture=new LabRequestSqlFixture(0,payload);
+        var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
+        var body=new SaveLabRequestBody("Fixture",null,["First"],"AABBCCDDEEFF0011",
+            Pricing:new SaveLabRequestPricing("EUR",[new("1250","799")]));
+        var result=await repository.SaveAsync(42,Org,Request,Convert.FromHexString(body.Version!),body,token);
+        fixture.AssertCommand("dbo.sp_LabRequest_Save",Org,42);
+        fixture.Value("PricingJson").Should().Be("""{"currency":"EUR","totalMinor":"999","lines":[{"quantityMilli":"1250","unitPriceMinor":"799","lineTotalMinor":"999"}]}""");
+        if(expectedSuccess)
+            result.ShouldSucceed().Pricing!.TotalMinor.Should().Be("999");
+        else
+            result.ShouldFail().Code.Should().Be("DATABASE_ERROR");
     }
 
     [Fact]
