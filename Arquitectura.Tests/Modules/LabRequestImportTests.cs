@@ -172,6 +172,26 @@ public sealed class LabRequestImportTests
         stream.CanRead.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task SourceFailureAndUnsupportedTypeWinOverCallerCancellationAndOwnedStreamIsDisposed()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        caller.Cancel();
+        using var stream = Csv("not a supported import");
+        var documents = new Mock<IAuthorizedDocumentReader>(MockBehavior.Strict);
+        var original = LabRequestImportErrors.NotAvailable();
+        documents.SetupSequence(x => x.OpenAsync(Organization, Document, caller.Token))
+            .ReturnsAsync(Result<AuthorizedDocumentContent>.Failure(original))
+            .ReturnsAsync(Source(stream, "application/pdf"));
+        var reader = new LabRequestImportReader(documents.Object);
+
+        (await reader.ReadAsync(Organization, Document, caller.Token)).ShouldFail().Should().Be(original);
+        (await reader.ReadAsync(Organization, Document, caller.Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_FILE_UNSUPPORTED");
+        stream.CanRead.Should().BeFalse();
+        documents.Verify(x => x.OpenAsync(Organization, Document, caller.Token), Times.Exactly(2));
+        documents.VerifyNoOtherCalls();
+    }
+
     [Theory]
     [InlineData(false, 42, 17, "AUTH_REQUIRED")]
     [InlineData(true, null, 17, "AUTH_REQUIRED")]

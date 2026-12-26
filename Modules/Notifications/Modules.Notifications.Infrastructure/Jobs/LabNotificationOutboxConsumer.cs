@@ -33,11 +33,11 @@ public sealed class LabNotificationOutboxConsumer(IOrganizationNotificationRepos
         using var wakeCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, wakeDeadline.Token);
         try
         {
-            var wake = await Result.TryAsync(ct => wakePublisher.WakeAsync(
+            var wake = await Result.TryResultAsync(ct => wakePublisher.WakeAsync(
                 effect.OrganizationId.Value, effect.RecipientUserId.Value, ct),
                 _ => OrganizationNotificationErrors.WakeFailed(), wakeCancellation.Token);
             cancellationToken.ThrowIfCancellationRequested();
-            return wake.Bind(static value => value)
+            return wake
                 .OnFailure(error => logger.LogWarning("A committed inbox notification could not send a wake hint ({ErrorCode}).", error.Code))
                 .Recover(_ => Result.Success()); // Only the optional transport, after the durable SQL effect.
         }

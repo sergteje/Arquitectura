@@ -77,7 +77,7 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
 
     private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters,Func<T,bool> validateResponse,CancellationToken token)
     {
-        var result = await Result.TryAsync(async cancellationToken =>
+        return await Result.TryResultAsync(async cancellationToken =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(cancellationToken);
@@ -98,8 +98,8 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
                 });
 
             return Result<string?>.Success(row.Payload)
-                .Ensure(payload => payload is not null, () => LabRequestImportErrors.InvalidSnapshot())
-                .Bind(payload => Result<T>.Success(JsonSerializer.Deserialize<T>(payload!, JsonOptions)!))
+                .RequireValue(() => LabRequestImportErrors.InvalidSnapshot())
+                .Bind(payload => Result<T>.Success(JsonSerializer.Deserialize<T>(payload, JsonOptions)!))
                 .Ensure(value => value is not null && validateResponse(value), () => LabRequestImportErrors.InvalidSnapshot())
                 .Tap(value =>
                 {
@@ -107,7 +107,6 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
                         Activity.Current?.SetTag("lab.audit.correlation", correlation);
                 });
         }, ClassifyFailure, token);
-        return result.Bind(static value => value);
     }
 
     private Error ClassifyFailure(Exception exception)

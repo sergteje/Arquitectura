@@ -174,7 +174,7 @@ public sealed class LabRequestGridRepository(IDbConnectionFactory connectionFact
 
     private async Task<Result<T>> ExecuteAsync<T>(Func<DbConnection,CancellationToken,Task<Result<T>>> operation,CancellationToken token)
     {
-        var result = await Result.TryAsync(async ct =>
+        return await Result.TryResultAsync(async ct =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(ct);
@@ -185,7 +185,6 @@ public sealed class LabRequestGridRepository(IDbConnectionFactory connectionFact
             logger.LogError("Scoped grid storage operation failed: {Code}",error.Code);
             return error;
         },token);
-        return result.Bind(static value => value);
     }
 
     private static CommandDefinition Command(string name,object args,CancellationToken token) =>

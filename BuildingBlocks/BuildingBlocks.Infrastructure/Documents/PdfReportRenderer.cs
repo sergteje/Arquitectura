@@ -39,10 +39,11 @@ public static class PdfReportRenderer
 
     private static Result<ReportSnapshot> Snapshot(PdfReport? report, CancellationToken cancellationToken) =>
         Result<PdfReport?>.Success(report)
-            .Ensure(value => value is not null && value.Rows is not null
+            .RequireValue(() => PdfReportErrors.InvalidReport())
+            .Ensure(value => value.Rows is not null
                 && value.Locale is (PdfReportLocale.EsEs or PdfReportLocale.EnUs)
                 && value.Measure is (PdfReportMeasure.Value or PdfReportMeasure.LineCount), () => PdfReportErrors.InvalidReport())
-            .Bind(value => ValidateText(value!.Title, 100)
+            .Bind(value => ValidateText(value.Title, 100)
                 .Bind(() => ValidateText(value.Reference, 80))
                 .Bind(() => value.Subject is null ? Result.Success() : ValidateText(value.Subject, 200))
                 .Bind(() => Result<int>.Success(value.Rows.Count)
@@ -87,8 +88,8 @@ public static class PdfReportRenderer
 
                 var validated = Result<PdfReportRow?>.Success(row)
                     .Ensure(_ => rows.Count < MaxRows, () => PdfReportErrors.LimitExceeded())
-                    .Ensure(value => value is not null, () => PdfReportErrors.InvalidReport())
-                    .Bind(value => ValidateText(value!.Description, MaxDescriptionLength).Map<PdfReportRow>(() => value!))
+                    .RequireValue(() => PdfReportErrors.InvalidReport())
+                    .Bind(value => ValidateText(value.Description, MaxDescriptionLength).Map<PdfReportRow>(() => value))
                     .Ensure(value => value.Value >= -MaxAbsoluteValue && value.Value <= MaxAbsoluteValue
                         && decimal.Round(value.Value, 2) == value.Value
                         && (report.Measure != PdfReportMeasure.LineCount || value.Value == 1m), () => PdfReportErrors.InvalidValue());
@@ -195,10 +196,10 @@ public static class PdfReportRenderer
 
     private static Result ValidateText(string? value, int limit) =>
         Result<string?>.Success(value)
-            .Ensure(text => text is not null, () => PdfReportErrors.InvalidReport())
-            .Ensure(text => text!.Length <= limit, () => PdfReportErrors.LimitExceeded())
+            .RequireValue(() => PdfReportErrors.InvalidReport())
+            .Ensure(text => text.Length <= limit, () => PdfReportErrors.LimitExceeded())
             .Ensure(text => !string.IsNullOrWhiteSpace(text), () => PdfReportErrors.InvalidReport())
-            .Bind(text => ValidateCharacters(text!));
+            .Bind(ValidateCharacters);
 
     private static Result ValidateCharacters(string value)
     {
