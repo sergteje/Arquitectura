@@ -19,6 +19,7 @@ public static class DocumentsModuleExtensions
         services.AddOptions<PrivateDocumentStorageOptions>().Configure(options => options.RootDirectory = configuration["Documents:Storage:RootDirectory"]);
         services.AddSingleton<IPrivateDocumentFileStore, PrivateDocumentFileStore>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
+        services.AddScoped<IDocumentTraceScope, DocumentTraceScope>();
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IAuthorizedDocumentReader>(provider => provider.GetRequiredService<IDocumentService>());
         if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection")))

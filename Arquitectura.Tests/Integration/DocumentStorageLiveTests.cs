@@ -16,6 +16,7 @@ using Modules.Documents.Contracts;
 using Modules.Documents.Infrastructure.Jobs;
 using Modules.Documents.Infrastructure.Persistence;
 using Modules.Documents.Persistence;
+using Modules.LabRequests.Contracts;
 using Xunit;
 
 namespace Arquitectura.Tests.Integration;
@@ -100,6 +101,51 @@ public sealed class DocumentStorageLiveTests
                 Assert.Equal(HttpStatusCode.NotFound, wrongOwnerDelete.StatusCode);
             using (var wrongOrg = await clientA.GetAsync($"/api/documents/{orgB}/{doc.Id}/content", token))
                 Assert.Equal(HttpStatusCode.NotFound, wrongOrg.StatusCode);
+
+            // The same organization's second reader may see the request, never the owner's attachment.
+            await Sql(connection,"INSERT dbo.OrganizationRolePermissions VALUES(@org,@role,'requests.read'),(@org,@role,'requests.write'),(@org,@role,'requests.notes.read')",
+                token,("@org",orgA),("@role",roleA));
+            await using var requestCommand=connection.CreateCommand();
+            requestCommand.CommandText="""
+              INSERT dbo.LabRequests(OrganizationId,Subject,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
+              OUTPUT INSERTED.RequestId,CONVERT(VARCHAR(16),CONVERT(BINARY(8),INSERTED.Version),2)
+              VALUES(@org,'Trace fixture','draft',@user,@user,SYSUTCDATETIME(),SYSUTCDATETIME());
+              """;
+            requestCommand.Parameters.AddWithValue("@org",orgA);
+            requestCommand.Parameters.AddWithValue("@user",userA);
+            long requestId;string requestVersion;
+            await using(var reader=await requestCommand.ExecuteReaderAsync(token))
+            {
+                Assert.True(await reader.ReadAsync(token));
+                requestId=reader.GetInt64(0);requestVersion=reader.GetString(1);
+            }
+            var traceRoute=$"/api/organizations/{orgA}/lab-requests/{requestId}";
+            var attachRoute=traceRoute+$"/attachments/{doc.Id}";
+            using(var deniedAttach=await clientB.PostAsJsonAsync(attachRoute,new AttachLabRequestBody(requestVersion),token))
+                Assert.Equal(HttpStatusCode.NotFound,deniedAttach.StatusCode);
+            for(var attempt=0;attempt<2;attempt++)
+            {
+                using var attached=await clientA.PostAsJsonAsync(attachRoute,new AttachLabRequestBody(requestVersion),token);
+                Assert.Equal(HttpStatusCode.OK,attached.StatusCode);
+                var trace=await attached.Content.ReadFromJsonAsync<LabRequestTraceDto>(token);
+                Assert.NotNull(trace);Assert.Equal(doc.Id,Assert.Single(trace.Attachments).Id);
+                Assert.Equal(requestVersion,trace.Attachments[0].SourceVersion);
+            }
+            var otherTrace=await clientB.GetFromJsonAsync<LabRequestTraceDto>(traceRoute+"/trace",token);
+            Assert.NotNull(otherTrace);Assert.Empty(otherTrace.Attachments);
+            using(var ownerOnly=await clientB.GetAsync(path+"/content",token))
+                Assert.Equal(HttpStatusCode.NotFound,ownerOnly.StatusCode);
+            using(var ownerDownload=await clientA.GetAsync(path+"/content",token))
+            {
+                Assert.Equal(HttpStatusCode.OK,ownerDownload.StatusCode);
+                Assert.Equal("a,b\n1,2",await ownerDownload.Content.ReadAsStringAsync(token));
+            }
+            await Sql(connection,"DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org AND RoleId=@role AND PermissionCode='requests.read'",
+                token,("@org",orgA),("@role",roleA));
+            using(var deniedSource=await clientA.GetAsync(path+"/content",token))
+                Assert.Equal(HttpStatusCode.NotFound,deniedSource.StatusCode);
+            await Sql(connection,"INSERT dbo.OrganizationRolePermissions VALUES(@org,@role,'requests.read')",
+                token,("@org",orgA),("@role",roleA));
 
             await Sql(connection, "DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org AND RoleId=@role AND PermissionCode='documents.read'",
                 token, ("@org", orgA), ("@role", roleA));
@@ -201,6 +247,7 @@ public sealed class DocumentStorageLiveTests
             foreach (var org in organizations)
                 await Sql(connection, """
                     DELETE dbo.PrivateDocuments WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequests WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;

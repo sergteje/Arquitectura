@@ -20,6 +20,11 @@ public static class LabRequestsEndpoints
             (await sender.Send(new ListLabRequestsQuery(organizationId, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
             .Produces<LabRequestPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
 
+        group.MapGet("/audit", async (long organizationId, [FromQuery] long? requestId, [FromQuery] int? actorUserId,
+            [FromQuery] string? action, [FromQuery] int? page, [FromQuery] int? pageSize, ISender sender, CancellationToken token) =>
+            (await sender.Send(new ListLabRequestAuditQuery(organizationId, requestId, actorUserId, action, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
+            .Produces<LabRequestAuditPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
         group.MapGet("/{requestId:long}", async (long organizationId, long requestId, ISender sender, CancellationToken token) =>
             (await sender.Send(new GetLabRequestQuery(organizationId, requestId), token)).ToHttpResult())
             .Produces<LabRequestDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
@@ -28,6 +33,16 @@ public static class LabRequestsEndpoints
             [FromQuery] int? pageSize, ISender sender, CancellationToken token) =>
             (await sender.Send(new GetLabRequestHistoryQuery(organizationId, requestId, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
             .Produces<LabRequestHistoryPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        group.MapGet("/{requestId:long}/trace",async (long organizationId,long requestId,ISender sender,CancellationToken token)=>
+            (await sender.Send(new GetLabRequestTraceQuery(organizationId,requestId),token)).ToHttpResult()).Produces<LabRequestTraceDto>();
+        group.MapPost("/{requestId:long}/links/{otherId:long}",async (long organizationId,long requestId,long otherId,LinkLabRequestBody body,ISender sender,CancellationToken token)=>
+            (await sender.Send(new LinkLabRequestCommand(organizationId,requestId,otherId,body),token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<LabRequestTraceDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+        if(importEnabled)
+            group.MapPost("/{requestId:long}/attachments/{documentId:guid}",async (long organizationId,long requestId,Guid documentId,AttachLabRequestBody body,ISender sender,CancellationToken token)=>
+                (await sender.Send(new AttachLabRequestCommand(organizationId,requestId,documentId,body),token)).ToHttpResult())
+                .RequireRateLimiting("write").Produces<LabRequestTraceDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
 
         group.MapPost("/", async (long organizationId, SaveLabRequestBody body, ISender sender, CancellationToken token) =>
         {
