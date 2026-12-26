@@ -14,8 +14,6 @@ interface Props {
   onOpenChange: (open: boolean) => void
 }
 
-export const changePasswordLabel = 'Cambiar contraseña'
-
 export function ChangePasswordDialog({ open, onOpenChange }: Props) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -39,15 +37,15 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
     const currentPassword = String(data.get('currentPassword') ?? '')
     const newPassword = String(data.get('newPassword') ?? '')
     if (newPassword !== data.get('confirmPassword')) {
-      setError('Las contraseñas nuevas no coinciden.')
+      setError(t('auth.passwordMismatch'))
       return
     }
     if (currentPassword === newPassword) {
-      setError('La contraseña nueva debe ser distinta de la actual.')
+      setError(t('auth.passwordUnchanged'))
       return
     }
     if (!currentPassword || newPassword.length < 8) {
-      setError('Introduce la contraseña actual y una nueva de al menos 8 caracteres.')
+      setError(t('auth.passwordMinimum'))
       return
     }
 
@@ -72,23 +70,23 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
       if (response.status === 204) {
         onOpenChange(false)
         useAuthStore.getState().logout()
-        toast.success('Contraseña cambiada. Inicia sesión con la nueva contraseña.')
+        toast.success(t('auth.passwordChanged'))
         return
       }
 
       if (response.status === 401) {
         useAuthStore.getState().logout()
-        toast.error('Tu sesión ya no es válida. Vuelve a iniciar sesión.')
+        toast.error(t('auth.sessionStale'))
         return
       }
       const problem = await response.json().catch(() => null) as ProblemDetails | null
       if (isCurrentSession(epoch)) {
-        setError(problemMessage(problem ?? { status: response.status }, 'No se pudo cambiar la contraseña.'))
+        setError(problemMessage(problem ?? { status: response.status }, t('auth.passwordChangeFailed')))
       }
     } catch {
       if (isCurrentSession(epoch)) {
         form.reset()
-        setError('No se pudo confirmar el cambio. Si se completó, vuelve a iniciar sesión con la nueva contraseña.')
+        setError(t('auth.passwordChangeUnconfirmed'))
       }
     } finally {
       submitting.current = false
@@ -100,28 +98,28 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{changePasswordLabel}</DialogTitle>
-          <DialogDescription>Se cerrarán tus sesiones y tendrás que volver a iniciar sesión. Usa al menos 8 caracteres.</DialogDescription>
+          <DialogTitle>{t('auth.changePassword')}</DialogTitle>
+          <DialogDescription>{t('auth.passwordDescription')}</DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={submit} className="space-y-4" noValidate>
           <fieldset disabled={pending} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="current-password">Contraseña actual</Label>
+              <Label htmlFor="current-password">{t('auth.currentPassword')}</Label>
               <Input id="current-password" name="currentPassword" type="password" autoComplete="current-password" required />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-password">Nueva contraseña</Label>
+              <Label htmlFor="new-password">{t('auth.newPassword')}</Label>
               <Input id="new-password" name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirmar nueva contraseña</Label>
+              <Label htmlFor="confirm-password">{t('auth.confirmPassword')}</Label>
               <Input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} />
             </div>
           </fieldset>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-            <Button type="submit" disabled={pending}>{pending ? 'Guardando…' : changePasswordLabel}</Button>
+            <Button type="submit" disabled={pending}>{pending ? t('auth.passwordSaving') : t('auth.changePassword')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

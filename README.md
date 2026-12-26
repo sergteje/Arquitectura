@@ -111,7 +111,7 @@ Arquitectura/
 └── Arquitectura.Cli.slnf              # CLI solution filter (excludes SQL project + esproj)
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) and [ADR/](ADR/) for the design rationale.
+See [ARCHITECTURE.md](ARCHITECTURE.md), [MODULE_BOUNDARIES.md](MODULE_BOUNDARIES.md) and [ADR/](ADR/) for the design rationale. The [Nexara laboratory roadmap](docs/laboratorio-nexara.md) defines the reusable platform work; the ERP itself is out of scope.
 
 ## Build & Packages
 

@@ -4,7 +4,7 @@ import { Cloud, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
-import { ChangePasswordDialog, changePasswordLabel } from './auth/ChangePasswordDialog'
+import { ChangePasswordDialog } from './auth/ChangePasswordDialog'
 import { APP_NAME, APP_TAGLINE } from '@/lib/constants'
 
 interface HeaderProps {
@@ -45,7 +45,7 @@ export function Header({ user, onLogout }: HeaderProps) {
               </span>
             )}
             {user && (
-              <Button variant="ghost" size="icon" title={changePasswordLabel} aria-label={changePasswordLabel}
+              <Button variant="ghost" size="icon" title={t('auth.changePassword')} aria-label={t('auth.changePassword')}
                 onClick={() => setPasswordOpen(true)}>
                 <KeyRound className="h-4 w-4" />
               </Button>
@@ -90,7 +90,7 @@ export function Header({ user, onLogout }: HeaderProps) {
                   setMenuOpen(false)
                   setPasswordOpen(true)
                 }}>
-                  <KeyRound className="h-4 w-4 mr-2" />{changePasswordLabel}
+                  <KeyRound className="h-4 w-4 mr-2" />{t('auth.changePassword')}
                 </Button>
               )}
               <Button 
