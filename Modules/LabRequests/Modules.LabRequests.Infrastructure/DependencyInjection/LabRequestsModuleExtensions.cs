@@ -14,8 +14,10 @@ public static class LabRequestsModuleExtensions
         services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(new ListLabRequestsValidator())
             .AddContractRequestValidation<GetLabRequestQuery, LabRequestDto>(new GetLabRequestValidator())
             .AddContractRequestValidation<CreateLabRequestCommand, LabRequestDto>(new CreateLabRequestValidator())
-            .AddContractRequestValidation<UpdateLabRequestCommand, LabRequestDto>(new UpdateLabRequestValidator());
+            .AddContractRequestValidation<UpdateLabRequestCommand, LabRequestDto>(new UpdateLabRequestValidator())
+            .AddContractRequestValidation<SubmitLabRequestCommand, LabRequestSubmissionDto>(new SubmitLabRequestValidator());
         services.AddScoped<ILabRequestRepository, LabRequestRepository>();
+        services.AddScoped<ILabRequestSubmissionRepository, LabRequestSubmissionRepository>();
         services.AddScoped<LabRequestService>();
         return services;
     }

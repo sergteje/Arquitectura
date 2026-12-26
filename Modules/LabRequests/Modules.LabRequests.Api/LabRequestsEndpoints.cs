@@ -37,6 +37,13 @@ public static class LabRequestsEndpoints
             .RequireRateLimiting("write").Produces<LabRequestDto>()
             .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
 
+        group.MapPost("/{requestId:long}/submit", async (long organizationId, long requestId,
+            [FromHeader(Name = "Idempotency-Key")] string? key, SubmitLabRequestBody body,
+            ISender sender, CancellationToken token) =>
+            (await sender.Send(new SubmitLabRequestCommand(organizationId, requestId, key, body), token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<LabRequestSubmissionDto>()
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
         return app;
     }
 }
