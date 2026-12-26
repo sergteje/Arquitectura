@@ -90,6 +90,7 @@ public sealed class LabRequestSubmissionTransactionContractTests
     [InlineData(4,"LAB_REQUEST_INVALID")]
     [InlineData(6,"LAB_REQUEST_CONFLICT")]
     [InlineData(7,"LAB_REQUEST_IDEMPOTENCY_CONFLICT")]
+    [InlineData(22,"LAB_REQUEST_SERIES_UNAVAILABLE")]
     [InlineData(9,"DATABASE_ERROR")]
     public async Task ExpectedRejectionsReturnFailureAndRollbackWithoutCommit(int status,string code)
     {

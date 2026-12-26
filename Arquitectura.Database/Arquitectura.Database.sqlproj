@@ -479,6 +479,9 @@
     <Build Include="dbo\Tables\OrganizationBranchMembers.sql" />
     <Build Include="dbo\Tables\OrganizationWorkCenters.sql" />
     <Build Include="dbo\Tables\OrganizationFiscalYears.sql" />
+    <Build Include="dbo\Tables\OrganizationDocumentSeries.sql" />
+    <Build Include="dbo\Tables\LabRequestNumbers.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_DocumentSeries.sql" />
     <Build Include="dbo\Tables\OrganizationFiscalPeriods.sql" />
     <Build Include="dbo\Tables\LabRequestWorkContexts.sql" />
     <Build Include="dbo\Tables\OrganizationWorkContextAudit.sql" />

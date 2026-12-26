@@ -52,6 +52,7 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
                     4 => LabRequestErrors.Invalid(),
                     6 => LabRequestErrors.Conflict(),
                     7 => LabRequestErrors.IdempotencyConflict(),
+                    22 => LabRequestErrors.SeriesUnavailable(),
                     _ => InvalidResponse(response.Status)
                 });
             }
@@ -61,7 +62,8 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
             if (value is null
                 || value.OrganizationId != organizationId.ToString(CultureInfo.InvariantCulture)
                 || value.RequestId != requestId.ToString(CultureInfo.InvariantCulture)
-                || value.State != "submitted" || !LabRequestRules.IsVersion(value.Version))
+                || value.State != "submitted" || !LabRequestRules.IsVersion(value.Version)
+                || !LabRequestRules.IsDocumentNumber(value.DocumentNumber))
             {
                 await unit.RollbackAsync(cancellationToken);
                 return Result<LabRequestSubmissionDto>.Failure(InvalidResponse(response.Status));

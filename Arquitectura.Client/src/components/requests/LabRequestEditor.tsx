@@ -1,4 +1,4 @@
-import { useEffect,useId,useRef,useState } from 'react'
+import { useEffect,useLayoutEffect,useId,useRef,useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,7 +84,7 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
   const operation=useRef<AbortController|null>(null)
   const [workflowState,setWorkflowState]=useState<WorkflowActionState>({pending:false,blocked:false})
   const dirty=writable&&(subject!==initial.subject||notes!==initial.notes||currency!==initial.currency||JSON.stringify(lines)!==JSON.stringify(initial.lines)||JSON.stringify(values)!==JSON.stringify(initial.values))
-  useEffect(()=>{onStatusChange({dirty,saving:saving||workflowState.pending})},[dirty,saving,workflowState.pending,onStatusChange])
+  useLayoutEffect(()=>{onStatusChange({dirty,saving:saving||workflowState.pending})},[dirty,saving,workflowState.pending,onStatusChange])
   useEffect(()=>()=>{operation.current?.abort()},[])
   const validSubject=subject.trim().length>0&&subject.length<=200
   const validLines=lines.length>=1&&lines.length<=50&&lines.every(line=>line.text.trim().length>0&&line.text.length<=200)
@@ -113,6 +113,7 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
   return <form className="space-y-4" noValidate onSubmit={event=>{event.preventDefault();void save()}}>
     {record&&<dl className="grid grid-cols-2 gap-2 text-sm">
       <dt>{t('labRequests.identifier')}</dt><dd className="break-all">{record.requestId}</dd>
+      {record.documentNumber&&<><dt>{t('series.documentNumber')}</dt><dd>{record.documentNumber}</dd></>}
       <dt>{t('labRequests.state')}</dt><dd>{t(`labRequests.${record.state}`)}</dd>
       <dt>{t('labRequests.updated')}</dt><dd>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(record.updatedAtUtc))}</dd>
     </dl>}

@@ -36,6 +36,7 @@ BEGIN
                 SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                     CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, CASE WHEN (@AccessMask & 4)=4 THEN r.Notes ELSE NULL END AS notes,
                     r.State AS state, CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
+                    (SELECT n.DocumentNumber FROM dbo.LabRequestNumbers n WHERE n.OrganizationId=r.OrganizationId AND n.RequestId=r.RequestId) AS documentNumber,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
                     JSON_QUERY(CASE WHEN (@AccessMask & 4)=4 THEN dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId) END) AS customFields,

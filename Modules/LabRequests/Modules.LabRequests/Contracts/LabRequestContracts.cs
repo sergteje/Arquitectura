@@ -15,6 +15,7 @@ public sealed record LabRequestDto(string OrganizationId, string RequestId, stri
     List<LabRequestLineDto> Lines)
 {
     public LabCustomFieldValuesDto? CustomFields { get; init; }
+    public string? DocumentNumber { get; init; }
     public LabRequestPricingDto? Pricing { get; init; }
     // Server-derived conveniences only; every mutation rechecks current SQL authority.
     public bool CanSubmit { get; init; }

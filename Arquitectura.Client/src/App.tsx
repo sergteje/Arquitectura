@@ -9,6 +9,7 @@ import { canReadRequestAudit } from '@/services/labRequestAuditApi'
 import { ConfiguredImportRequestsPanel, OrganizationSettingsPanel } from '@/components/organizations/OrganizationSettingsPanel'
 import { OrganizationJobsPanel } from '@/components/jobs/OrganizationJobsPanel'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
+import { DocumentSeriesPanel } from '@/components/organizations/DocumentSeriesPanel'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
 import { canReadJobs } from '@/services/organizationJobsApi'
 import { canReadInbox } from '@/services/organizationNotificationsApi'
@@ -65,6 +66,7 @@ function ScopedModules({onStatusChange, requestLeave, clearLeave}: {
   if(canReadRequestAudit(grants))sections.push({id:'audit',label:'audit.title',content:<OrganizationAuditPanel/>})
   if(canImportRequests(grants))sections.push({id:'imports',label:'import.title',content:<ConfiguredImportRequestsPanel/>})
   if(grants.includes('organizations.roles.manage'))sections.push({id:'settings',label:'settings.title',content:<OrganizationSettingsPanel/>})
+  if(grants.includes('organizations.roles.manage'))sections.push({id:'document-series',label:'series.title',content:<DocumentSeriesPanel/>})
   if(canReadJobs(grants))sections.push({id:'jobs',label:'jobs.title',content:<OrganizationJobsPanel/>})
   if(!sections.length)return null
   return <WorkspaceShell ref={shell} compact sections={sections} storageKey={`arquitectura-workspace-favorites:${scope.userId}:${scope.organizationId}`}

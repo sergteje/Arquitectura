@@ -1,6 +1,6 @@
 import { runInOrganization,type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure,organizationSuccess,parsePositiveBigintText,requestSessionResult,type OrganizationResult } from './organizationsApi'
-import { isVersion,type LabRequest,type LabRequestState } from './labRequestsApi'
+import { isVersion,isDocumentNumber,type LabRequest,type LabRequestState } from './labRequestsApi'
 
 export type LabWorkflowAction='submit'|'approve'|'reject'|'execute'
 interface TransitionRule {source:LabRequestState;target:LabRequestState;permission:string;flag:'canSubmit'|'canApprove'|'canReject'|'canExecute'}
@@ -27,7 +27,7 @@ function validKey(value:unknown):value is string {return typeof value==='string'
 export interface WorkflowIntent {
   readonly lease:OrganizationScope;readonly requestId:string;readonly action:LabWorkflowAction;readonly version:string;readonly key:string
 }
-export interface WorkflowReceipt {organizationId:string;requestId:string;state:LabRequestState;version:string;occurredAtUtc:string}
+export interface WorkflowReceipt {organizationId:string;requestId:string;state:LabRequestState;version:string;occurredAtUtc:string;documentNumber?:string}
 export function createWorkflowIntent(scope:OrganizationScope,record:LabRequest,action:LabWorkflowAction,
   keyFactory:()=>string=()=>crypto.randomUUID()):OrganizationResult<WorkflowIntent>{
   if(!scope.isCurrent()||record.organizationId!==scope.organizationId||!parsePositiveBigintText(record.requestId)||!isVersion(record.version)||!availableWorkflowActions(record,scope.permissions).includes(action))return organizationFailure('invalidRequest')
@@ -39,7 +39,8 @@ function record(value:unknown):Record<string,unknown>|null{return typeof value==
 export function parseWorkflowReceipt(value:unknown,intent:WorkflowIntent):WorkflowReceipt|null {
   const row=record(value);const target=rules[intent.action]?.target;const occurred=intent.action==='submit'?row?.submittedAtUtc:row?.transitionedAtUtc
   if(!row||!target||row.organizationId!==intent.lease.organizationId||row.requestId!==intent.requestId||row.state!==target||!isVersion(row.version)||row.version.toUpperCase()===intent.version.toUpperCase()||typeof occurred!=='string'||!Number.isFinite(Date.parse(occurred)))return null
-  return {organizationId:intent.lease.organizationId,requestId:intent.requestId,state:target,version:row.version,occurredAtUtc:occurred}
+  if(row.documentNumber!=null&&!isDocumentNumber(row.documentNumber))return null
+  return {organizationId:intent.lease.organizationId,requestId:intent.requestId,state:target,version:row.version,occurredAtUtc:occurred,...(isDocumentNumber(row.documentNumber)?{documentNumber:row.documentNumber}:{})}
 }
 
 /** Replaying an uncertain intent uses its original request/version/key. Never create a key here. */

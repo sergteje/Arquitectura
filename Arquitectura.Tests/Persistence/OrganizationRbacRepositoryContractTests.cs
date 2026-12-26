@@ -267,6 +267,43 @@ public sealed class OrganizationRbacRepositoryContractTests
         fixture.Value("ImportEnabled").Should().Be(false);
     }
 
+    [Theory]
+    [InlineData(1,"ORGANIZATION_NOT_FOUND")]
+    [InlineData(2,"ORGANIZATION_FORBIDDEN")]
+    [InlineData(3,"DOCUMENT_SERIES_YEAR_UNAVAILABLE")]
+    [InlineData(4,"DOCUMENT_SERIES_INVALID")]
+    [InlineData(5,"DOCUMENT_SERIES_CONFLICT")]
+    [InlineData(99,"DATABASE_ERROR")]
+    public async Task SeriesStatusMapsExpectedErrors(int status,string code)
+    {
+        using var fixture = new RbacResponse(status,null);
+        (await fixture.SeriesRepository.ReadAsync(10,42,11,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be(code);
+    }
+    [Theory]
+    [InlineData("null")]
+    [InlineData("bad json")]
+    [InlineData("""{"fiscalYearId":"12","prefix":"LAB","lastIssued":1,"version":"1020304050607080"}""")]
+    [InlineData("""{"fiscalYearId":"11","prefix":"LAB","lastIssued":-1,"version":"1020304050607080"}""")]
+    [InlineData("""{"fiscalYearId":"11","prefix":"lab","lastIssued":1,"version":"1020304050607080"}""")]
+    [InlineData("""{"fiscalYearId":"11","prefix":null,"lastIssued":1,"version":"0000000000000000"}""")]
+    public async Task SeriesMalformedPayloadFails(string payload)
+    {
+        using var fixture = new RbacResponse(0,payload);
+        (await fixture.SeriesRepository.ReadAsync(10,42,11,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+    [Fact]
+    public async Task SeriesDapperContractPreservesCanonicalYearAndPrefix()
+    {
+        var token=TestContext.Current.CancellationToken;
+        using(var absent=new RbacResponse(0,"""{"fiscalYearId":"11","prefix":null,"lastIssued":0,"version":"0000000000000000"}"""))
+            (await absent.SeriesRepository.ReadAsync(10,42,11,token)).ShouldSucceed().Prefix.Should().BeNull();
+        using var fixture=new RbacResponse(0,"""{"fiscalYearId":"11","prefix":"LAB","lastIssued":0,"version":"1122334455667788"}""");
+        (await fixture.SeriesRepository.WriteAsync(10,42,11,"LAB",new byte[8],token)).ShouldSucceed().Prefix.Should().Be("LAB");
+        fixture.AssertCommand("dbo.sp_Organization_DocumentSeries",10,42);
+        fixture.Value("FiscalYearId").Should().Be(11L);
+        fixture.Value("Prefix").Should().Be("LAB");
+    }
+
     private sealed class RbacResponse : IDisposable
     {
         private readonly DataTable _table = new();
@@ -277,6 +314,7 @@ public sealed class OrganizationRbacRepositoryContractTests
         public OrganizationRepository MembershipRepository { get; }
         public WorkContextRepository ContextRepository { get; }
         public OrganizationSettingsRepository SettingsRepository { get; }
+        public DocumentSeriesRepository SeriesRepository { get; }
         public string CommandText => _command.Object.CommandText;
 
         public RbacResponse(int status, string? payload)
@@ -305,6 +343,7 @@ public sealed class OrganizationRbacRepositoryContractTests
             MembershipRepository = new OrganizationRepository(factory.Object, new RecordingLogger<OrganizationRepository>());
             ContextRepository = new WorkContextRepository(factory.Object,new RecordingLogger<WorkContextRepository>());
             SettingsRepository = new OrganizationSettingsRepository(factory.Object,new RecordingLogger<OrganizationSettingsRepository>());
+            SeriesRepository = new DocumentSeriesRepository(factory.Object,new RecordingLogger<DocumentSeriesRepository>());
         }
 
         public object Value(string name) => _parameters.Parameters[name].Value!;

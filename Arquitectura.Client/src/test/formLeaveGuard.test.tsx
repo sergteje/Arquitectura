@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, fireEvent } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider, Link } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FormLeaveConfirmation, useFormLeaveGuard } from '@/components/common'
 
 function setup(dirty = true, saving = false, active = true) {
@@ -37,6 +37,36 @@ describe('form leave guard', () => {
     fireEvent.click(screen.getByText('Descartar cambios'))
     expect(close).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('uses the latest committed status even when a native dialog retains an older leave callback', () => {
+    const close = vi.fn()
+    function Editor() {
+      const [status, setStatus] = useState({ dirty: false, saving: false })
+      const guard = useFormLeaveGuard(status)
+      const initialRequestLeave = useRef(guard.requestLeave)
+      return <>
+        <button onClick={() => setStatus({ dirty: true, saving: false })}>Editar</button>
+        <button onClick={() => setStatus({ dirty: true, saving: true })}>Guardar en curso</button>
+        <button onClick={() => setStatus({ dirty: false, saving: false })}>Restaurar</button>
+        <button onClick={() => initialRequestLeave.current(close)}>Escape</button>
+        <FormLeaveConfirmation guard={guard} isDark={false} />
+      </>
+    }
+    const router = createMemoryRouter([{ path: '/', element: <Editor /> }], { initialEntries: ['/'] })
+    render(<RouterProvider router={router} />)
+    fireEvent.click(screen.getByText('Editar'))
+    fireEvent.click(screen.getByText('Escape'))
+    expect(screen.getByRole('alertdialog')).toBeVisible()
+    fireEvent.click(screen.getByText('Seguir editando'))
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Guardar en curso'))
+    fireEvent.click(screen.getByText('Escape'))
+    expect(close).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('Restaurar'))
+    fireEvent.click(screen.getByText('Escape'))
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('blocks SPA navigation until the user confirms; cancel keeps history', async () => {
