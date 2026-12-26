@@ -10,6 +10,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
 | POST | `/api/auth/change-password` | bearer with active signed session | `ChangePasswordRequest` | 204; refresh sessions revoked |
+| GET | `/api/auth/sessions` | bearer with active signed session | — | 200 active own sessions (opaque ID, UTC refresh expiry, current flag) |
+| POST | `/api/auth/sessions/revoke` | bearer with active signed session | `RevokeSessionRequest` (opaque ID in redacted body) | 204; 404 unavailable/foreign/expired |
+| POST | `/api/auth/sessions/revoke-others` | bearer with active signed session | — | 204; own current refresh retained |
+| POST | `/api/auth/sessions/revoke-all` | bearer with active signed session | — | 204; all existing own refresh sessions revoked |
 | POST | `/api/auth/request-password-reset` | anonymous | `RequestPasswordReset` | 202 generic acknowledgement |
 | POST | `/api/auth/reset-password` | anonymous, single-use reset token | `ResetPasswordRequest` | 204; refresh sessions revoked |
 | POST | `/api/auth/request-email-verification` | bearer; issuance requires live signed session | — | 202 generic acknowledgement |
