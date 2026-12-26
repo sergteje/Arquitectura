@@ -16,6 +16,7 @@ CREATE TABLE dbo.LabRequestAudit (
     OccurredAtUtc DATETIME2(7) NOT NULL,
     CONSTRAINT PK_LabRequestAudit PRIMARY KEY CLUSTERED(AuditId),
     CONSTRAINT UQ_LabRequestAudit_Event UNIQUE(EventId),
+    CONSTRAINT UQ_LabRequestAudit_Organization_Request_Event UNIQUE(OrganizationId,RequestId,EventId),
     CONSTRAINT FK_LabRequestAudit_Request FOREIGN KEY(OrganizationId,RequestId) REFERENCES dbo.LabRequests(OrganizationId,RequestId),
     CONSTRAINT FK_LabRequestAudit_Actor FOREIGN KEY(ActorUserId) REFERENCES dbo.Users(Id),
     CONSTRAINT CK_LabRequestAudit_Entity CHECK (EntityType='lab-request'),

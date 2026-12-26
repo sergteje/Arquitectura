@@ -102,6 +102,8 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
       DECLARE @outboxCleanupLocks BIGINT;
       SELECT @outboxCleanupLocks=COUNT_BIG(*) FROM dbo.LabRequestOutbox o WITH(UPDLOCK,HOLDLOCK)
         JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId IN (${ids});
+      DELETE dbo.OrganizationNotifications WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId IN (${ids});
       DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId IN (${ids});
       DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId IN (${ids});
       DELETE dbo.LabRequestAudit WHERE OrganizationId IN (${ids});

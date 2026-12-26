@@ -19,6 +19,8 @@ using Modules.DataTable.Infrastructure.DependencyInjection;
 using Modules.Documents.Infrastructure.DependencyInjection;
 using Modules.LabRequests.Infrastructure.DependencyInjection;
 using Modules.Organizations.Infrastructure.DependencyInjection;
+using Modules.Notifications.Contracts;
+using Modules.Notifications.Infrastructure.DependencyInjection;
 using Modules.Weather.Infrastructure.DependencyInjection;
 using Moq;
 using ResulTus;
@@ -62,6 +64,8 @@ public sealed class IdentityCompositionTests
             .AddLabRequestsModule(config)
             .AddDocumentsModule(config)
             .AddOrganizationsModule()
+            .AddOrganizationNotifications()
+            .AddSingleton(Mock.Of<INotificationWakePublisher>())
             .AddWeatherModule(config)
             .AddDataTableModule(config);
 

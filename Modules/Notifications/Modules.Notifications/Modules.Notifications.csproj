@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Modules.Notifications</RootNamespace>
+    <Description>Private organization inbox contracts and use cases.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Mediator" />
+    <PackageReference Include="ResulTus.SourceGenerators" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Abstractions\BuildingBlocks.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

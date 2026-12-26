@@ -232,6 +232,8 @@ public sealed class LabRequestScopedGridLiveTests
                     DELETE dbo.UserTableViews WHERE OrganizationId=@org;
                     DELETE dbo.UserTablePreferencesHistory WHERE OrganizationId=@org;
                     DELETE dbo.UserTablePreferences WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationNotifications WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId=@org;
                     DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
                     DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
                     DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;

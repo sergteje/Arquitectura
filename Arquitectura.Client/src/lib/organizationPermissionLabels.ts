@@ -15,6 +15,7 @@ const labels:Readonly<Record<string,UiTextKey>>={
   'documents.delete':'permissions.documentsDelete',
   'jobs.read':'permissions.jobsRead',
   'jobs.manage':'permissions.jobsManage',
+  'notifications.read.own':'permissions.notificationsReadOwn',
 }
 
 /** New server codes stay visible without inventing their meaning or granting them implicitly. */

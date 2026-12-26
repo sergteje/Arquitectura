@@ -267,6 +267,8 @@ public sealed class LabRequestImportLiveTests
             foreach (var org in new[] { orgA, orgB }.Where(id => id > 0))
             {
                 await db.ExecuteAsync(new CommandDefinition("""
+                    DELETE dbo.OrganizationNotifications WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId=@org;
                     DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
                     DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
                     DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;

@@ -8,7 +8,7 @@ BEGIN
     EXEC(N'ALTER TABLE dbo.OrganizationRolePermissions WITH CHECK ADD CONSTRAINT CK_OrganizationRolePermissions_KnownCode CHECK (
         PermissionCode IN (''organizations.roles.manage'',''organizations.members.manage'',''requests.read'',''requests.read.own'',
         ''requests.notes.read'',''requests.customFields.manage'',''requests.write'',''requests.approve'',
-        ''documents.read'',''documents.write'',''documents.delete'',''jobs.read'',''jobs.manage'')
+        ''documents.read'',''documents.write'',''documents.delete'',''jobs.read'',''jobs.manage'',''notifications.read.own'')
         AND DATALENGTH(PermissionCode)=LEN(PermissionCode));');
 END;
 COMMIT TRANSACTION;

@@ -175,7 +175,8 @@ public sealed class LabCustomFieldLiveTests
             var current=await Read(writer,org,id,ct);
             current.Version.Should().Be(created.Version);
             current.CustomFields!.SchemaVersion.Should().Be(renamed.SchemaVersion);
-            current.CustomFields.Values.Should().BeEquivalentTo(created.CustomFields.Values);
+            JsonElement.DeepEquals(JsonSerializer.SerializeToElement(current.CustomFields.Values),
+                JsonSerializer.SerializeToElement(created.CustomFields.Values)).Should().BeTrue();
 
             // Two writers using the same request and schema versions cannot
             // mix header/line/extension data from different successful writes.
@@ -205,7 +206,9 @@ public sealed class LabCustomFieldLiveTests
                     HttpStatusCode.InternalServerError,ct,"DATABASE_ERROR");
             }
             finally{await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER IF EXISTS dbo.[{trigger}]",cancellationToken:ct));}
-            (await Read(writer,org,id,ct)).Should().BeEquivalentTo(winner);
+            var afterRollback=await Read(writer,org,id,ct);
+            JsonElement.DeepEquals(JsonSerializer.SerializeToElement(afterRollback),
+                JsonSerializer.SerializeToElement(winner)).Should().BeTrue();
             var afterAudit=await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.LabRequestAudit WHERE OrganizationId=@org",new{org},cancellationToken:ct));
             afterAudit.Should().Be(beforeAudit);
             var auditPayload=await db.QuerySingleAsync<string>(new CommandDefinition("SELECT (SELECT * FROM dbo.LabRequestAudit WHERE OrganizationId=@org FOR JSON PATH)",new{org},cancellationToken:ct));
@@ -290,6 +293,8 @@ public sealed class LabCustomFieldLiveTests
             await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER IF EXISTS dbo.[{trigger}]",cancellationToken:ct));
             foreach(var scope in new[]{org,otherOrg}.Where(x=>x>0))
                 await db.ExecuteAsync(new CommandDefinition("""
+                    DELETE dbo.OrganizationNotifications WHERE OrganizationId=@scope;
+                    DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId=@scope;
                     DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@scope;
                     DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@scope;
                     DELETE dbo.LabRequestAudit WHERE OrganizationId=@scope;

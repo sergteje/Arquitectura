@@ -280,9 +280,9 @@ public sealed class OrganizationInvitationLiveTests
             inactiveMembership.IsActive.Should().BeFalse();
             inactiveMembership.Roles.Should().NotBeNull().And.BeEmpty();
             // The orthogonal #155 read-own and Notes grants extend the original ten-code
-            // catalog. A fully authorized fixture administrator can explicitly assign all twelve.
-            string[] allCodes = [ManageRoles, ManageMembers, ReadRequests, ReadOwnRequests, ReadRequestNotes,
-                WriteRequests, ApproveRequests, ReadDocuments, WriteDocuments, DeleteDocuments, ReadJobs, ManageJobs];
+            // catalog. A fully authorized fixture administrator can explicitly assign all fourteen.
+            string[] allCodes = [ManageRoles, ManageMembers, ReadRequests, ReadOwnRequests, ReadRequestNotes, ManageRequestCustomFields,
+                WriteRequests, ApproveRequests, ReadDocuments, WriteDocuments, DeleteDocuments, ReadJobs, ManageJobs, ReadOwnNotifications];
             var fixtureFullRole = await SeedRole(db, first, "Trusted full catalog fixture", allCodes, token);
             await db.ExecuteAsync(new CommandDefinition("""
                 INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId) VALUES(@org,@user,@role)
