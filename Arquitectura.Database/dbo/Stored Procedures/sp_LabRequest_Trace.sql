@@ -12,6 +12,7 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Status INT=0,@Payload NVARCHAR(MAX),@Active BIT,@Mask TINYINT=0,
           @Current BINARY(8),@OtherCurrent BINARY(8),@CanWrite BIT=0,@CanReadDocs BIT=0,@CanWriteDocs BIT=0,
+          @ContextStatus INT=0,
           @Earlier BIGINT,@Later BIGINT,@DocRequest BIGINT,@DocId UNIQUEIDENTIFIER,@DocNow DATETIMEOFFSET(7);
         SELECT @Active=IsActive FROM dbo.Organizations WITH(UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS(
@@ -32,11 +33,14 @@ BEGIN
             SELECT @Current=Version FROM dbo.LabRequests WITH(UPDLOCK,HOLDLOCK)
              WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId AND ((@Mask & 2)=2 OR CreatedByUserId=@ActorUserId);
             IF @Current IS NULL SET @Status=3;
+            ELSE SET @ContextStatus=dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId);
         END;
         IF @Status=0 AND @Operation<>'read'
         BEGIN
-            IF @CanWrite=0 SET @Status=2;
+            -- Role permission remains independent of context; preserve organization-level reads.
+            IF @CanWrite=0 OR (@Operation='attach' AND @CanWriteDocs=0) SET @Status=2;
             ELSE IF @ExpectedVersion IS NULL SET @Status=4;
+            ELSE IF @ContextStatus<>0 SET @Status=@ContextStatus;
             ELSE IF @Current<>@ExpectedVersion SET @Status=6;
         END;
         IF @Status=0 AND @Operation='link'
@@ -46,8 +50,9 @@ BEGIN
             BEGIN
                 SELECT @OtherCurrent=Version FROM dbo.LabRequests WITH(UPDLOCK,HOLDLOCK) WHERE OrganizationId=@OrganizationId AND RequestId=@OtherId;
                 IF @OtherCurrent IS NULL SET @Status=3;
-                ELSE IF @OtherCurrent<>@OtherVersion SET @Status=6;
-                ELSE
+                ELSE SET @Status=dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@OtherId);
+                IF @Status=0 AND @OtherCurrent<>@OtherVersion SET @Status=6;
+                IF @Status=0
                 BEGIN
                     SELECT @Earlier=CASE WHEN @RequestId<@OtherId THEN @RequestId ELSE @OtherId END,
                            @Later=CASE WHEN @RequestId<@OtherId THEN @OtherId ELSE @RequestId END;
@@ -64,24 +69,21 @@ BEGIN
         END;
         IF @Status=0 AND @Operation='attach'
         BEGIN
-            IF @CanWriteDocs=0 SET @Status=2;
-            ELSE
+            SELECT @DocId=Id,@DocRequest=SourceRequestId FROM dbo.PrivateDocuments WITH(UPDLOCK,HOLDLOCK)
+              WHERE Id=@DocumentId AND OrganizationId=@OrganizationId AND OwnerUserId=@ActorUserId AND StorageScope=@StorageScope ;
+            SET @DocNow=SYSUTCDATETIME();
+            IF @DocId IS NULL OR NOT EXISTS(SELECT 1 FROM dbo.PrivateDocuments WHERE Id=@DocId AND State=1 AND ExpiresAt>@DocNow) SET @Status=3;
+            ELSE IF @DocRequest IS NOT NULL AND @DocRequest<>@RequestId SET @Status=6;
+            ELSE IF @DocRequest IS NULL
             BEGIN
-                SELECT @DocId=Id,@DocRequest=SourceRequestId FROM dbo.PrivateDocuments WITH(UPDLOCK,HOLDLOCK)
-                  WHERE Id=@DocumentId AND OrganizationId=@OrganizationId AND OwnerUserId=@ActorUserId AND StorageScope=@StorageScope ;
-                SET @DocNow=SYSUTCDATETIME();
-                IF @DocId IS NULL OR NOT EXISTS(SELECT 1 FROM dbo.PrivateDocuments WHERE Id=@DocId AND State=1 AND ExpiresAt>@DocNow) SET @Status=3;
-                ELSE IF @DocRequest IS NOT NULL AND @DocRequest<>@RequestId SET @Status=6;
-                ELSE IF @DocRequest IS NULL
-                BEGIN
-                    IF (SELECT COUNT(*) FROM dbo.PrivateDocuments WHERE OrganizationId=@OrganizationId AND OwnerUserId=@ActorUserId AND SourceRequestId=@RequestId AND State=1 AND ExpiresAt>SYSUTCDATETIME())>=50 SET @Status=6;
-                    ELSE UPDATE dbo.PrivateDocuments SET SourceRequestId=@RequestId,SourceVersion=@Current WHERE Id=@DocId;
-                END;
+                IF (SELECT COUNT(*) FROM dbo.PrivateDocuments WHERE OrganizationId=@OrganizationId AND OwnerUserId=@ActorUserId AND SourceRequestId=@RequestId AND State=1 AND ExpiresAt>SYSUTCDATETIME())>=50 SET @Status=6;
+                ELSE UPDATE dbo.PrivateDocuments SET SourceRequestId=@RequestId,SourceVersion=@Current WHERE Id=@DocId;
             END;
         END;
         IF @Status=0
         BEGIN
-            SET @Payload=(SELECT CONVERT(VARCHAR(16),@Current,2) AS version,@CanWrite AS canLink,@CanWriteDocs AS canAttach,
+            SET @Payload=(SELECT CONVERT(VARCHAR(16),@Current,2) AS version,CONVERT(BIT,CASE WHEN @ContextStatus=0 THEN @CanWrite ELSE 0 END) AS canLink,
+                CONVERT(BIT,CASE WHEN @ContextStatus=0 THEN @CanWriteDocs ELSE 0 END) AS canAttach,
                 JSON_QUERY(COALESCE((SELECT CONVERT(VARCHAR(20),r.RequestId) AS requestId,r.Subject AS subject,r.State AS state,l.Kind AS kind,
                     CONVERT(BIT,CASE WHEN l.EarlierRequestId=@RequestId THEN 1 ELSE 0 END) AS isEarlier,
                     CONVERT(VARCHAR(16),CASE WHEN l.EarlierRequestId=@RequestId THEN l.EarlierVersion ELSE l.LaterVersion END,2) AS linkedVersion,

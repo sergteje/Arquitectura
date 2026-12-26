@@ -168,6 +168,40 @@ public sealed class LabRequestTraceContextLiveTests
             (await ReadTrace(closed)).CanLink.Should().BeTrue();
             (await Observe("reopen link",Link(legacy,closed,"predecessor"))).Status.Should().Be(200);
             (await Observe("reopen attach",Attach(closed,deniedClosed))).Status.Should().Be(200);
+            // Revocation and closure are serialized with a pending write, not just preflighted.
+            await using(var transaction=(SqlTransaction)await db.BeginTransactionAsync(token))
+            {
+                await db.QuerySingleAsync<long>(new CommandDefinition("SELECT Id FROM dbo.Organizations WITH(UPDLOCK,HOLDLOCK) WHERE Id=@org",new{org},transaction,cancellationToken:token));
+                var pending=Link(legacy,closed,"replacement");
+                await using var observer=new SqlConnection(cs);
+                await observer.OpenAsync(token);
+                var blocked=false;
+                for(var attempt=0;attempt<100&&!pending.IsCompleted;attempt++)
+                {
+                    blocked=await observer.QuerySingleAsync<bool>(new CommandDefinition(
+                        "SELECT CAST(CASE WHEN EXISTS(SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id=@session) THEN 1 ELSE 0 END AS BIT)",
+                        new{session=db.ServerProcessId},cancellationToken:token));
+                    if(blocked)break;
+                    await Task.Delay(TimeSpan.FromMilliseconds(50),token);
+                }
+                await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationFiscalPeriods SET IsClosed=1 WHERE OrganizationId=@org AND Name='To close'",
+                    new{org},transaction,cancellationToken:token));
+                await transaction.CommitAsync(token);
+                var raced=await Observe("concurrent close",pending);
+                blocked.Should().BeTrue("the trace mutation must wait for the same organization lock");
+                raced.Status.Should().Be(409);raced.Code.Should().Be("LAB_REQUEST_CONFLICT");
+            }
+            // Granting again restores lawful mutation without widening the legacy read model.
+            await db.ExecuteAsync(new CommandDefinition("""
+                SET XACT_ABORT ON; BEGIN TRANSACTION;
+                DECLARE @Lock BIGINT; SELECT @Lock=Id FROM dbo.Organizations WITH(UPDLOCK,HOLDLOCK) WHERE Id=@org;
+                INSERT dbo.OrganizationBranchMembers(OrganizationId,BranchId,UserId)
+                    SELECT OrganizationId,BranchId,@actor FROM dbo.OrganizationBranches WHERE OrganizationId=@org AND Name='To revoke';
+                COMMIT TRANSACTION;
+                """,new{org,actor},cancellationToken:token));
+            (await ReadTrace(revoked)).CanLink.Should().BeTrue();
+            (await Observe("grant link",Link(legacy,revoked,"predecessor"))).Status.Should().Be(200);
+            (await Observe("grant attach",Attach(revoked,deniedRevoked))).Status.Should().Be(200);
         }
         finally
         {
