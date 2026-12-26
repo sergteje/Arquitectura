@@ -61,7 +61,7 @@ BEGIN
         (@LabTableId,N'Id',N'ID',N'string',N'text',1,1,0,0,1,0,1,140,100,220,N'left',NULL,N'["equals","in"]',N'{"selectedExportKey":true,"selectedExportIdentity":"int64String"}'),
         (@LabTableId,N'Subject',N'Asunto',N'string',N'text',1,1,1,1,0,1,2,250,140,400,N'left',NULL,NULL,NULL),
         (@LabTableId,N'Notes',N'Notas',N'string',N'text',1,1,0,0,0,1,3,300,150,500,N'left',NULL,NULL,NULL),
-        (@LabTableId,N'State',N'Estado',N'status',N'text',1,1,1,1,0,0,4,125,90,200,N'left',N'select',NULL,N'{"options":[{"value":"draft","label":"Borrador"},{"value":"submitted","label":"Enviada"}]}'),
+        (@LabTableId,N'State',N'Estado',N'status',N'text',1,1,1,1,0,0,4,125,90,200,N'left',N'select',NULL,N'{"options":[{"value":"draft","label":"Borrador"},{"value":"submitted","label":"Enviada"},{"value":"approved","label":"Aprobada"},{"value":"rejected","label":"Rechazada"},{"value":"executed","label":"Ejecutada"}]}'),
         (@LabTableId,N'LineCount',N'Líneas',N'integer',N'number',1,1,1,0,0,0,5,100,80,150,N'right',NULL,NULL,N'{"aggregate":"sum"}'),
         (@LabTableId,N'CreatedAt',N'Creado',N'datetime',N'datetime',1,1,1,0,0,0,6,170,130,260,N'left',N'daterange',NULL,NULL),
         (@LabTableId,N'UpdatedAt',N'Actualizado',N'datetime',N'datetime',1,1,0,0,0,0,7,170,130,260,N'left',N'daterange',NULL,NULL);

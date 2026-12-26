@@ -20,7 +20,7 @@ CREATE TABLE dbo.LabRequestAudit (
     CONSTRAINT FK_LabRequestAudit_Request FOREIGN KEY(OrganizationId,RequestId) REFERENCES dbo.LabRequests(OrganizationId,RequestId),
     CONSTRAINT FK_LabRequestAudit_Actor FOREIGN KEY(ActorUserId) REFERENCES dbo.Users(Id),
     CONSTRAINT CK_LabRequestAudit_Entity CHECK (EntityType='lab-request'),
-    CONSTRAINT CK_LabRequestAudit_Change CHECK (ChangeType IN ('created','updated','submitted')),
+    CONSTRAINT CK_LabRequestAudit_Change CHECK (ChangeType IN ('created','updated','submitted','approved','rejected','executed')),
     CONSTRAINT CK_LabRequestAudit_Counts CHECK (PreviousLineCount BETWEEN 0 AND 50 AND CurrentLineCount BETWEEN 1 AND 50),
     CONSTRAINT CK_LabRequestAudit_Correlation CHECK (LEN(CorrelationId)=32 AND CorrelationId NOT LIKE '%[^a-fA-F0-9]%')
 );

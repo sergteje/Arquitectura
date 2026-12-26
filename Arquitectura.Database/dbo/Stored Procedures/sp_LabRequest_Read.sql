@@ -25,6 +25,11 @@ BEGIN
 
         IF @Status=0 AND @RequestId IS NOT NULL
         BEGIN
+            DECLARE @CanWrite BIT=0,@CanDecide BIT=0,@CanExecute BIT=0;
+            SELECT @CanWrite=ISNULL(MAX(CASE WHEN PermissionCode='requests.write' THEN 1 ELSE 0 END),0),
+                @CanDecide=ISNULL(MAX(CASE WHEN PermissionCode='requests.approve' THEN 1 ELSE 0 END),0),
+                @CanExecute=ISNULL(MAX(CASE WHEN PermissionCode='requests.execute' THEN 1 ELSE 0 END),0)
+            FROM dbo.fn_OrganizationPermissions(@OrganizationId,@ActorUserId);
             IF NOT EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId AND ((@AccessMask & 2)=2 OR CreatedByUserId=@ActorUserId))
                 SET @Status=3;
             ELSE SET @Payload=(
@@ -34,6 +39,15 @@ BEGIN
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
                     JSON_QUERY(CASE WHEN (@AccessMask & 4)=4 THEN dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId) END) AS customFields,
+                    CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanWrite=1 AND r.State='draft'
+                        AND dbo.fn_LabRequest_RequiredCustomValuesComplete(r.OrganizationId,r.RequestId)=1 THEN 1 ELSE 0 END AS BIT) AS canSubmit,
+                    CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanDecide=1 AND r.State='submitted'
+                        AND r.CreatedByUserId<>@ActorUserId AND COALESCE(r.SubmittedByUserId,r.UpdatedByUserId)<>@ActorUserId
+                        THEN 1 ELSE 0 END AS BIT) AS canApprove,
+                    CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanDecide=1 AND r.State='submitted'
+                        AND r.CreatedByUserId<>@ActorUserId AND COALESCE(r.SubmittedByUserId,r.UpdatedByUserId)<>@ActorUserId
+                        THEN 1 ELSE 0 END AS BIT) AS canReject,
+                    CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanExecute=1 AND r.State='approved' THEN 1 ELSE 0 END AS BIT) AS canExecute,
                     JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
                         ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines

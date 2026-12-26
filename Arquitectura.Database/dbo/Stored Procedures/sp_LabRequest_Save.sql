@@ -96,6 +96,9 @@ BEGIN
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
                     JSON_QUERY(dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId)) AS customFields,
+                    CAST(CASE WHEN dbo.fn_LabRequest_RequiredCustomValuesComplete(r.OrganizationId,r.RequestId)=1
+                        THEN 1 ELSE 0 END AS BIT) AS canSubmit,
+                    CAST(0 AS BIT) AS canApprove,CAST(0 AS BIT) AS canReject,CAST(0 AS BIT) AS canExecute,
                     JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
                         ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines

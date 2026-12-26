@@ -12,6 +12,8 @@ export interface ProblemDetails {
 
 // Stable server codes, never translated or inferred by matching English error text.
 const problemLabelsEs = {
+  LAB_REQUEST_SEPARATION_REQUIRED: "No puedes aprobar ni rechazar una solicitud que hayas creado o enviado.",
+  LAB_REQUEST_IDEMPOTENCY_CONFLICT: "La clave de esta operación ya se utilizó con otros datos. Vuelve a cargar la solicitud.",
   LAB_REQUEST_NOT_FOUND: "No se encontró la solicitud.",
   LAB_REQUEST_INVALID: "Revisa los datos de la solicitud.",
   LAB_REQUEST_CONFLICT: "La solicitud ha cambiado o ya no se puede editar. Cierra y vuelve a abrirla.",
@@ -127,6 +129,8 @@ const problemLabelsEs = {
 } as const
 
 const problemLabelsEn = {
+  LAB_REQUEST_SEPARATION_REQUIRED: "You cannot approve or reject a request you created or submitted.",
+  LAB_REQUEST_IDEMPOTENCY_CONFLICT: "This operation key was already used with different data. Reload the request.",
   LAB_REQUEST_NOT_FOUND: "The request was not found.",
   LAB_REQUEST_INVALID: "Check the request data.",
   LAB_REQUEST_CONFLICT: "The request changed or is no longer editable. Close and reopen it.",

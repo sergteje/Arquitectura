@@ -16,6 +16,12 @@ public sealed class GetLabRequestHandler(LabRequestService service) : IRequestHa
         (await service.GetAsync(request, cancellationToken)).ToRequestResult();
 }
 
+public sealed class GetLabRequestHistoryHandler(LabRequestService service) : IRequestHandler<GetLabRequestHistoryQuery, LabRequestHistoryPage>
+{
+    public async ValueTask<Result<LabRequestHistoryPage, RequestError>> Handle(GetLabRequestHistoryQuery request, CancellationToken cancellationToken) =>
+        (await service.GetHistoryAsync(request, cancellationToken)).ToRequestResult();
+}
+
 public sealed class CreateLabRequestHandler(LabRequestService service) : IRequestHandler<CreateLabRequestCommand, LabRequestDto>
 {
     public async ValueTask<Result<LabRequestDto, RequestError>> Handle(CreateLabRequestCommand request, CancellationToken cancellationToken) =>

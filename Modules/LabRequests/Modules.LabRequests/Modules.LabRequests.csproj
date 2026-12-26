@@ -10,6 +10,7 @@
     <PackageReference Include="ResulTus.Mediator" />
     <PackageReference Include="ResulTus.SourceGenerators" />
     <PackageReference Include="ResulTus.Contracts" />
+    <PackageReference Include="ResulTus.Workflow" />
   </ItemGroup>
 
   <ItemGroup>

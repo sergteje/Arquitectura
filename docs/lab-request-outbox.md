@@ -43,7 +43,7 @@ No operational log is duplicated into the audit.
 
 ILabRequestOutboxConsumer lives in BuildingBlocks.Abstractions.Jobs. The event DTO includes
 EventId, organization, actor, candidate recipient, request ID, event type (lab-request.created,
-lab-request.updated, lab-request.submitted), state, occurrence, correlation and lease metadata.
+lab-request.updated, lab-request.submitted, lab-request.approved, lab-request.rejected, lab-request.executed), state, occurrence, correlation and lease metadata.
 The DTO is internal, not a notification payload. A user-visible consumer **must reload** audit,
 outbox and current source/recipient metadata by EventId and LeaseId from SQL, acquire the same
 organization lock as RBAC/mutations and recheck active current lease, membership and applicable

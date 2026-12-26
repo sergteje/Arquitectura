@@ -30,7 +30,7 @@ the organization identifier, so SQL rejects a cross-organization assignment. The
 permission catalog is enforced in SQL and `OrganizationPermissionCodes`:
 `organizations.roles.manage`, `organizations.members.manage`, `requests.read`,
 `requests.read.own`, `requests.notes.read`, `requests.customFields.manage`,
-`requests.write`, `requests.approve`, `documents.read`, `documents.write`,
+`requests.write`, `requests.approve`, `requests.execute`, `documents.read`, `documents.write`,
 `documents.delete`, `jobs.read`, `jobs.manage`, and `notifications.read.own`. Future actions must add an explicit known code where
 needed; these names alone do not enable any future module or endpoint. Custom-field schema administration is explicitly separate from request row and Notes access; no grant is added automatically.
 

@@ -33,6 +33,7 @@ const labRequestColumns: Readonly<Record<string, readonly [string, string]>> = {
 }
 const labStateOptions: Readonly<Record<string, readonly [string, string]>> = {
   draft: ['Borrador', 'Draft'], submitted: ['Enviada', 'Submitted'],
+  approved: ['Aprobada', 'Approved'], rejected: ['Rechazada', 'Rejected'], executed: ['Ejecutada', 'Executed'],
 }
 
 function known(value: string, key: string, catalog: Readonly<Record<string, readonly [string, string]>>) {

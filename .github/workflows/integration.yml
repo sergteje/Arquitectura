@@ -105,6 +105,26 @@ jobs:
           INSERT dbo.UserTablePreferencesHistory(UserId,TableId,PreferencesJson,Revision,ChangeType) VALUES(987654,@TableId,N'{}',3,N'UPDATE');
           INSERT dbo.UserTableViews(UserId,TableId,Name,ConfigurationJson,IsDefault,IsShared) VALUES(987654,@TableId,N'Upgrade fixture',N'{}',1,1);
           INSERT dbo.ExportRequests(RequestId,UserId,TableKey,Status) VALUES('15f466e3-7415-4e31-bbd2-aa4fa0febde3',987654,N'GridUpgradeSentinel',N'Failed');
+          -- Existing scoped definition from before LAB-18, with custom labels and metadata.
+          INSERT dbo.TableDefinitions(TableKey,DisplayName,DefinitionVersion,IsActive) VALUES(N'LabRequests',N'CI workflow metadata fixture',7,1);
+          DECLARE @WorkflowTable INT=CONVERT(INT,SCOPE_IDENTITY());
+          INSERT dbo.TableColumns(TableId,ColumnKey,DisplayName,DataType,MetadataJson)
+          VALUES(@WorkflowTable,N'State',N'Estado personalizado',N'status',N'{"fixture":"workflow-upgrade","options":[{"value":"draft","label":"Borrador personalizado"},{"value":"submitted","label":"Enviada personalizada"}]}');
+          DECLARE @WorkflowColumn INT=CONVERT(INT,SCOPE_IDENTITY());
+          UPDATE dbo.TableColumns SET MetadataJson=JSON_MODIFY(JSON_MODIFY(MetadataJson,'$.fixtureTableId',@WorkflowTable),'$.fixtureColumnId',@WorkflowColumn)
+          WHERE Id=@WorkflowColumn;
+          -- Pre-workflow submitted row: original submit actor is the last updater. The new
+          -- nullable immutable column must backfill once without inventing functional history.
+          INSERT dbo.Users(Email,PasswordHash,FirstName,LastName) VALUES
+          ('workflow-upgrade-creator@example.invalid','fixture','Workflow','Creator'),('workflow-upgrade-submitter@example.invalid','fixture','Workflow','Submitter');
+          DECLARE @Creator INT=(SELECT Id FROM dbo.Users WHERE Email='workflow-upgrade-creator@example.invalid'),
+            @Submitter INT=(SELECT Id FROM dbo.Users WHERE Email='workflow-upgrade-submitter@example.invalid');
+          INSERT dbo.Organizations(Name,IsActive) VALUES(N'CI workflow upgrade fixture',1);
+          DECLARE @WorkflowOrg BIGINT=CONVERT(BIGINT,SCOPE_IDENTITY());
+          INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
+          VALUES(@WorkflowOrg,N'Upgrade request',N'Upgrade note','submitted',@Creator,@Submitter,SYSUTCDATETIME(),SYSUTCDATETIME());
+          DECLARE @WorkflowRequest BIGINT=CONVERT(BIGINT,SCOPE_IDENTITY());
+          INSERT dbo.LabRequestLines VALUES(@WorkflowOrg,@WorkflowRequest,1,N'Upgrade line');
           GO
           SQL
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
@@ -122,6 +142,50 @@ jobs:
           DELETE dbo.ExportRequests WHERE RequestId='15f466e3-7415-4e31-bbd2-aa4fa0febde3';
           DELETE dbo.UserTablePreferencesHistory WHERE UserId=987654 AND TableId=@TableId;
           DELETE dbo.TableDefinitions WHERE Id=@TableId;
+
+          DECLARE @WorkflowTable INT,@WorkflowColumn INT,@WorkflowMetadata NVARCHAR(MAX),@WorkflowVersion INT;
+          SELECT @WorkflowTable=td.Id,@WorkflowColumn=tc.Id,@WorkflowMetadata=tc.MetadataJson,@WorkflowVersion=td.DefinitionVersion
+          FROM dbo.TableDefinitions td JOIN dbo.TableColumns tc ON tc.TableId=td.Id WHERE td.TableKey=N'LabRequests' AND tc.ColumnKey=N'State';
+          IF @WorkflowTable IS NULL OR @WorkflowVersion<>8
+             OR ISNULL(TRY_CONVERT(INT,JSON_VALUE(@WorkflowMetadata,'$.fixtureTableId')),-1)<>@WorkflowTable
+             OR ISNULL(TRY_CONVERT(INT,JSON_VALUE(@WorkflowMetadata,'$.fixtureColumnId')),-1)<>@WorkflowColumn
+             OR ISNULL(JSON_VALUE(@WorkflowMetadata,'$.fixture'),N'')<>N'workflow-upgrade'
+             OR ISNULL(JSON_VALUE(@WorkflowMetadata,'$.options[0].label'),N'')<>N'Borrador personalizado'
+             OR ISNULL(JSON_VALUE(@WorkflowMetadata,'$.options[1].label'),N'')<>N'Enviada personalizada'
+             OR (SELECT COUNT(*) FROM OPENJSON(@WorkflowMetadata,'$.options'))<>5
+             OR (SELECT COUNT(DISTINCT JSON_VALUE([value],'$.value')) FROM OPENJSON(@WorkflowMetadata,'$.options')
+                 WHERE JSON_VALUE([value],'$.value') IN (N'draft',N'submitted',N'approved',N'rejected',N'executed'))<>5
+             THROW 51000,'Workflow State metadata upgrade lost data or canonical options',1;
+          DECLARE @WorkflowOrg BIGINT=(SELECT Id FROM dbo.Organizations WHERE Name=N'CI workflow upgrade fixture');
+          DECLARE @WorkflowRequest BIGINT=(SELECT RequestId FROM dbo.LabRequests WHERE OrganizationId=@WorkflowOrg AND Subject=N'Upgrade request');
+          IF NOT EXISTS(SELECT 1 FROM dbo.LabRequests r JOIN dbo.Users u ON u.Id=r.SubmittedByUserId
+              WHERE r.OrganizationId=@WorkflowOrg AND r.RequestId=@WorkflowRequest AND r.State='submitted'
+                AND r.Notes=N'Upgrade note' AND u.Email='workflow-upgrade-submitter@example.invalid')
+             OR EXISTS(SELECT 1 FROM dbo.LabRequestAudit WHERE OrganizationId=@WorkflowOrg)
+             THROW 51000,'Workflow submitter backfill lost data or fabricated history',1;
+          UPDATE dbo.TableColumns SET MetadataJson=JSON_MODIFY(MetadataJson,'$.fixtureBackfillVersion',
+            (SELECT CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2) FROM dbo.LabRequests WHERE OrganizationId=@WorkflowOrg AND RequestId=@WorkflowRequest))
+          WHERE Id=@WorkflowColumn;
+          GO
+          SQL
+          # Republish the same schema with the old fixture rows retained: no second version bump,
+          # duplicate options or rowversion change. Then remove only the disposable fixtures.
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          DECLARE @Metadata NVARCHAR(MAX),@DefinitionVersion INT,@WorkflowTable INT;
+          SELECT @Metadata=tc.MetadataJson,@DefinitionVersion=td.DefinitionVersion,@WorkflowTable=td.Id
+          FROM dbo.TableDefinitions td JOIN dbo.TableColumns tc ON tc.TableId=td.Id WHERE td.TableKey=N'LabRequests' AND tc.ColumnKey=N'State';
+          DECLARE @WorkflowOrg BIGINT=(SELECT Id FROM dbo.Organizations WHERE Name=N'CI workflow upgrade fixture');
+          IF ISNULL(@DefinitionVersion,0)<>8 OR (SELECT COUNT(*) FROM OPENJSON(@Metadata,'$.options'))<>5
+             OR NOT EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@WorkflowOrg
+               AND CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2)=JSON_VALUE(@Metadata,'$.fixtureBackfillVersion'))
+             THROW 51000,'Workflow metadata or submitter backfill is not idempotent',1;
+          DELETE dbo.LabRequestLines WHERE OrganizationId=@WorkflowOrg;
+          DELETE dbo.LabRequests WHERE OrganizationId=@WorkflowOrg;
+          DELETE dbo.Organizations WHERE Id=@WorkflowOrg;
+          DELETE dbo.Users WHERE Email IN ('workflow-upgrade-creator@example.invalid','workflow-upgrade-submitter@example.invalid');
+          DELETE dbo.TableDefinitions WHERE Id=@WorkflowTable AND TableKey=N'LabRequests';
           GO
           SQL
       - name: Seed DataTable metadata
@@ -170,6 +234,11 @@ jobs:
         env:
           Auth__AccountRecovery__Enabled: 'true'
           Notifications__Email__Host: ''
+          # Explicit disposable CI opt-in for the real workflow PDF job. Never alter host defaults.
+          Documents__Enabled: 'true'
+          Documents__Reports__Enabled: 'true'
+          Documents__Reports__License: 'Community'
+          Documents__Storage__RootDirectory: ${{ runner.temp }}/workflow-documents
         run: |
           dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
           dotnet run --project Arquitectura.Host --no-build -c Release --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &

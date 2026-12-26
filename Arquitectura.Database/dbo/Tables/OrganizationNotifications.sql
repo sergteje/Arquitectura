@@ -17,7 +17,7 @@ CREATE TABLE dbo.OrganizationNotifications (
     CONSTRAINT FK_OrganizationNotifications_Source FOREIGN KEY (OrganizationId,RequestId,EventId)
         REFERENCES dbo.LabRequestAudit(OrganizationId,RequestId,EventId),
     CONSTRAINT CK_OrganizationNotifications_Kind CHECK (KindCode IN
-        ('lab-request.created','lab-request.updated','lab-request.submitted'))
+        ('lab-request.created','lab-request.updated','lab-request.submitted','lab-request.approved','lab-request.rejected','lab-request.executed'))
 );
 GO
 CREATE INDEX IX_OrganizationNotifications_Inbox ON dbo.OrganizationNotifications(OrganizationId,RecipientUserId,NotificationId DESC)
