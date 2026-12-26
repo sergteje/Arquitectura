@@ -26,6 +26,7 @@ public sealed class DiagnosticsBehavior<TRequest, TResponse> : IPipelineBehavior
     private static readonly ResultDiagnosticsOptions Options = new()
     {
         ActivityKind = ActivityKind.Internal,
+        SuppressErrorMessages = true,
         Tags = [new KeyValuePair<string, object?>(RequestTag, typeof(TRequest).Name)]
     };
 
