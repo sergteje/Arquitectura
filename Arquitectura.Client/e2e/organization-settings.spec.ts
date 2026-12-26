@@ -30,7 +30,7 @@ test('company settings and branch overrides remain scoped and import follows its
     await page.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption(org)
     const panel = page.getByRole('region', { name: 'Configuración empresarial', exact: true })
     await expect(panel).toBeVisible()
-    await expect(panel.getByText('Valores efectivos: importación Sí, tamaño de página 25.')).toBeVisible()
+    await expect(panel.getByText('Valores efectivos: importación Sí, tamaño de página 20.')).toBeVisible()
     await panel.getByLabel('Importación de solicitudes habilitada').selectOption('false')
     await panel.getByLabel('Tamaño de página predeterminado (10–100)').fill('50')
     await panel.getByRole('button', { name: 'Guardar configuración' }).click()

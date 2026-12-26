@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { scopeGridFilters } from '@/components/data-grid/adapters/query/gridQueryKeys'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
@@ -62,6 +63,8 @@ function SettingsManagement() {
     const prefix = organizationQueryKey(scope, []).slice(0, -1)
     void client.invalidateQueries({ queryKey: prefix,
       predicate: query => query.queryKey[prefix.length + 1] === 'organization-settings' })
+    void client.invalidateQueries(scopeGridFilters(scope, ['grids', 'LabRequests', 'definition']))
+    void branches.refetch()
   }
   return <section className="space-y-3 rounded border p-4" aria-label={t('settings.title')}>
     <h3 className="font-semibold">{t('settings.title')}</h3>

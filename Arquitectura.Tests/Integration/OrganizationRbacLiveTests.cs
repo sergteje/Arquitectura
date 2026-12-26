@@ -224,9 +224,17 @@ public sealed class OrganizationRbacLiveTests
     {
         var token = TestContext.Current.CancellationToken;
         using var root = new WebApplicationFactory<global::Program>();
-        using var admin = root.CreateClient();
-        using var reader = root.CreateClient();
-        using var other = root.CreateClient();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
+            builder.UseSetting("RateLimiting:read:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:write:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:auth:PermitLimit", "1000");
+        });
+        using var admin = factory.CreateClient();
+        using var reader = factory.CreateClient();
+        using var other = factory.CreateClient();
         var adminId = await Register(admin, token);
         var readerId = await Register(reader, token);
         _ = await Register(other, token);
@@ -251,7 +259,7 @@ public sealed class OrganizationRbacLiveTests
             var initial = (await admin.GetFromJsonAsync<OrganizationSettingsDto>(path, token))!;
             initial.Version.Should().Be("0000000000000000");
             initial.EffectiveImportEnabled.Should().BeTrue();
-            initial.EffectiveDefaultPageSize.Should().Be(25);
+            initial.EffectiveDefaultPageSize.Should().Be(20);
             await Status(other.GetAsync(path, token), HttpStatusCode.NotFound, "ORGANIZATION_NOT_FOUND");
             await Status(reader.GetAsync(branchPath, token), HttpStatusCode.NotFound, "ORGANIZATION_SETTINGS_BRANCH_UNAVAILABLE");
             await Status(admin.GetAsync(path + "?branchId=01", token), HttpStatusCode.BadRequest, "ORGANIZATION_SETTINGS_INVALID");
@@ -268,6 +276,12 @@ public sealed class OrganizationRbacLiveTests
             masked.ImportEnabled.Should().BeNull();
             masked.EffectiveImportEnabled.Should().BeFalse();
             masked.EffectiveDefaultPageSize.Should().Be(50);
+            using (var grid = await reader.GetAsync(Path(org, "datatable/LabRequests/definition"), token))
+            {
+                grid.StatusCode.Should().Be(HttpStatusCode.OK);
+                using var json = System.Text.Json.JsonDocument.Parse(await grid.Content.ReadAsStringAsync(token));
+                json.RootElement.GetProperty("defaultPageSize").GetInt32().Should().Be(50);
+            }
             var inherited = (await admin.GetFromJsonAsync<OrganizationSettingsDto>(branchPath, token))!;
             inherited.EffectiveImportEnabled.Should().BeFalse();
             inherited.EffectiveDefaultPageSize.Should().Be(50);

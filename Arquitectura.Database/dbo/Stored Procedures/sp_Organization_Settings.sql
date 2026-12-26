@@ -1,6 +1,6 @@
 CREATE PROCEDURE dbo.sp_Organization_Settings
     @OrganizationId BIGINT, @ActorUserId INT, @BranchId BIGINT = NULL,
-    @Write BIT = 0, @ExpectedVersion VARBINARY(8) = NULL,
+    @Write BIT = 0, @ExpectedVersion VARBINARY(MAX) = NULL,
     @ImportEnabled BIT = NULL, @DefaultPageSize INT = NULL
 AS
 BEGIN
@@ -11,7 +11,7 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Status INT=0,@Payload NVARCHAR(MAX)=NULL,@Active BIT,
                 @Version BINARY(8)=0x0000000000000000,@OldEnabled BIT,@OldSize INT,
-                @InheritedEnabled BIT=1,@InheritedSize INT=25,@CanManage BIT=0;
+                @InheritedEnabled BIT=1,@InheritedSize INT=20,@CanManage BIT=0;
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS (
             SELECT 1 FROM dbo.OrganizationMemberships m JOIN dbo.Users u ON u.Id=m.UserId
@@ -51,7 +51,7 @@ BEGIN
                 END;
             END;
             IF @BranchId IS NOT NULL
-                SELECT @InheritedEnabled=COALESCE(ImportEnabled,1),@InheritedSize=COALESCE(DefaultPageSize,25)
+                SELECT @InheritedEnabled=COALESCE(ImportEnabled,1),@InheritedSize=COALESCE(DefaultPageSize,20)
                 FROM dbo.OrganizationSettings WHERE OrganizationId=@OrganizationId AND BranchId IS NULL;
             IF @Status=0 SELECT @Payload=(SELECT CONVERT(VARCHAR(20),@BranchId) AS branchId,
                 CONVERT(VARCHAR(16),CASE WHEN @CanManage=1 THEN @Version ELSE 0x0000000000000000 END,2) AS version,
