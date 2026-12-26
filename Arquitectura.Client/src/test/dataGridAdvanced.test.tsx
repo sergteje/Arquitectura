@@ -658,6 +658,45 @@ describe('DataGrid advanced controls', () => {
     expect(getData.mock.calls.filter(([, request]) => request.groupPath).map(([, request]) => request.page)).toEqual([1, 2, 3])
   })
 
+  it('never remaps placeholder group rows to a different ordered grouping schema', async () => {
+    const user = userEvent.setup()
+    const ids = [
+      { Summary: 'Warm', __count: 2, __level: 0 },
+      { Summary: 'Warm', Id: 41, __count: 1, __level: 1 },
+      { Summary: 'Warm', Id: 42, __count: 1, __level: 1 },
+    ]
+    const dates = [
+      { Summary: 'Warm', __count: 2, __level: 0 },
+      { Summary: 'Warm', Date: '2026-12-20', __count: 1, __level: 1 },
+      { Summary: 'Warm', Date: '2026-12-21', __count: 1, __level: 1 },
+    ]
+    let finish!: (value: GridDataResponse) => void
+    const delayed = new Promise<GridDataResponse>((resolve) => { finish = resolve })
+    const getData = vi.fn(async (_key: string, request: GridQueryRequest): Promise<GridDataResponse> => {
+      if (request.groupBy?.includes('Date')) return delayed
+      return { ...data, items: ids, totalCount: ids.length }
+    })
+    renderWithClient(
+      <DataGrid definition={definition} tableKey="WeatherForecasts" persistence={false}
+        adapter={{ getData } as unknown as DataTableRestAdapter} initialQuery={{ groupBy: ['Summary', 'Id'] }}>
+        <DataGridToolbar showViews={false} showExport={false} />
+        <DataGridTable />
+      </DataGrid>,
+    )
+    await screen.findByRole('button', { name: 'Expand group 42' })
+    expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3)
+    await user.selectOptions(screen.getByLabelText('Group by level 2'), 'Date')
+
+    // While the new response is pending, the old Id groups must not be assigned
+    // Date keys. Otherwise both children become group:["Warm",null], corrupting
+    // the React/TanStack row identity and leaving duplicate/orphan rows.
+    expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(0)
+    finish({ ...data, items: dates, totalCount: dates.length })
+    await waitFor(() => expect(document.querySelectorAll('tr[data-group-row="true"]')).toHaveLength(3))
+    expect(screen.getByRole('button', { name: 'Expand group 2026-12-20' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Expand group 2026-12-21' })).toBeVisible()
+  })
+
   it('keeps stable group identities even when a group Id equals another group index', async () => {
     const user = userEvent.setup()
     renderWithClient(

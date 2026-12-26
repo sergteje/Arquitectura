@@ -327,6 +327,59 @@ test.describe('Weather App', () => {
     await expect(groupRows).toHaveCount(5)
   })
 
+  test('should not render stale group identities while regrouping from ID to Date', async ({ page }) => {
+    await registerAndLogin(page)
+    const token = randomUUID().slice(0, 8)
+    const summary = `Regroup ${token}`
+    // Two distinct identities in one group expose the duplicate stale Date key.
+    await createForecast(page, summary, 21)
+    await createForecast(page, summary, 23)
+    await page.getByLabel('Search', { exact: true }).fill(token)
+    await expect(page.getByText('2 rows', { exact: true })).toBeVisible()
+    await page.getByLabel('Group by').selectOption('Summary')
+
+    const groupRows = page.locator('tr[data-group-row="true"]')
+    const detailRows = page.locator('tr[data-detail-row="true"]')
+    await expect(groupRows).toHaveCount(1)
+    await page.getByRole('button', { name: `Expand group ${summary}` }).click()
+    await expect(detailRows).toHaveCount(2)
+    await page.getByRole('button', { name: `Collapse group ${summary}` }).click()
+    await expect(detailRows).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Add grouping level' }).click()
+    await expect(page.getByLabel('Group by level 2')).toHaveValue('Id')
+    await expect(groupRows).toHaveCount(3)
+
+    // Delay the real HTTP request without mocking its contents or response.
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const pattern = '**/api/datatable/WeatherForecasts/data'
+    await page.route(pattern, async (route) => {
+      const request = route.request()
+      if (request.method() === 'POST'
+        && JSON.stringify(request.postDataJSON().groupBy) === JSON.stringify(['Summary', 'Date'])) {
+        await gate
+      }
+      await route.continue()
+    })
+    try {
+      await page.getByLabel('Group by level 2').selectOption('Date')
+      await expect(page.getByRole('status', { name: 'Loading grid' })).toBeVisible()
+      await expect(groupRows).toHaveCount(0)
+    } finally {
+      release()
+    }
+
+    // Both forecasts share today's Date, so the real response has one root and
+    // one leaf. No prior ID rows may survive, or appear as duplicate null dates.
+    await expect(groupRows).toHaveCount(2)
+    const keys = await groupRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-grid-row-id')))
+    expect(new Set(keys).size).toBe(2)
+    expect(keys.every(key => key !== null && !key.includes('null'))).toBeTruthy()
+    await expect(groupRows.locator('td[data-column-key="Date"]').last()).not.toContainText('(null)')
+    await page.unroute(pattern)
+  })
+
   test('should expand a leaf group to detail rows', async ({ page }) => {
     await registerAndLogin(page)
     const token = randomUUID().slice(0, 8)
