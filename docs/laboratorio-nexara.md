@@ -1,0 +1,56 @@
+# Arquitectura — Laboratorio tecnológico de Nexara
+
+**Objetivo:** construir, comprobar y evolucionar piezas transversales que puedan reutilizarse en el futuro ERP Nexara. Arquitectura sigue siendo una aplicación de referencia y zona de experimentación; no es el ERP. ResulTus sigue siendo un ecosistema de paquetes .NET independiente, con feedback basado en consumidores reales.
+
+## Límites firmes
+- No desarrollar ventas, compras, facturación, contabilidad, inventario ni fiscalidad; no importar las 205 tablas del esquema V3. Nexara conserva su diseño y futuro repositorio independiente.
+- Monolito modular, .NET/React, Dapper y stored procedures sobre SQL Server, ResulTus; sin Entity Framework. Reutilizar código probado antes de introducir abstracciones o dependencias.
+- Solo desarrollo e infraestructura desechable de CI; no despliegues reales, credenciales reales, envíos de correo a usuarios ni uso de datos del empleador. Conservar ramas.
+- Demostración neutral: dos organizaciones ficticias y un módulo de **Solicitudes** (cabecera/líneas, estados simples), que no modela operaciones ERP.
+
+## Siete bloques de trabajo
+1. Seguridad multiempresa/RBAC: ámbito resuelto en servidor, pertenencias, roles/permisos por acción, selector de organización, aislamiento en DataGrid y todas las vías de datos (filtrado, agrupación, detalle, exportación, preferencias/vistas, caché y jobs). Weather se mantiene como ejemplo global explícito hasta una migración deliberada; no confundirlo con una tabla tenant-aware.
+2. Identidad: evolucionar Auth existente, cambio y recuperación de contraseña, verificación de correo, sesiones revocables y administración de roles/usuarios de la organización. No rehacer JWT o SMTP existentes.
+3. Transacciones, concurrencia, idempotencia, auditoría y outbox: solicitudes ficticias con FK de ámbito y rowversion, reglas y atomicidad junto con entregas fiables tras commit. No reintentar escrituras a ciegas.
+4. Documentos/impresión/importación: storage con ownership, descarga autenticada, PDF QuestPDF (validar licencia para desarrollo/CI y condiciones antes de un uso comercial), CSV/XLSX existentes e importación secuencial con vista previa y errores/advertencias. Sin datos empresariales reales.
+5. SignalR, notificaciones y jobs: bandeja de usuario/empresa, eventos persistentes, progreso, panel React autorizado. No entregar claves de jobs, payload ni trazas privadas al navegador.
+6. Frontend reutilizable: formularios con cambios sin guardar, lookup remoto, maestro-detalle de solicitudes, edición en línea autorizada, campos personalizados declarativos y localización real; accesibilidad y códigos técnicos conservados.
+7. Flujos de aprobación: demostrar ResulTus.Workflow de borrador, envío, aprobación/rechazo a ejecución, con permisos y recuperación, no motor de ERP genérico especulativo.
+
+## Backlog y dependencias
+| LAB-00 | [#148](https://github.com/sergteje/Arquitectura/issues/148) | Laboratorio Nexara: plan incremental y criterios de integración | — |
+| LAB-01 | [#149](https://github.com/sergteje/Arquitectura/issues/149) | Fundamentos multiempresa: organizaciones, pertenencias y contexto autorizado | — |
+| LAB-02 | [#150](https://github.com/sergteje/Arquitectura/issues/150) | RBAC por organización: roles, permisos y administración autorizada | LAB-01 |
+| LAB-03 | [#151](https://github.com/sergteje/Arquitectura/issues/151) | Selector de organización y aislamiento de sesión/cliente | LAB-01, LAB-02 |
+| LAB-04 | [#152](https://github.com/sergteje/Arquitectura/issues/152) | Identidad: cambio seguro de contraseña y gestión de sesiones | — |
+| LAB-05 | [#153](https://github.com/sergteje/Arquitectura/issues/153) | Identidad: recuperación de contraseña y verificación de correo | LAB-04 |
+| LAB-06 | [#154](https://github.com/sergteje/Arquitectura/issues/154) | Solicitudes ficticias: agregado cabecera/líneas con rowversion y transacciones | LAB-01, LAB-02 |
+| LAB-07 | [#155](https://github.com/sergteje/Arquitectura/issues/155) | DataGrid multiempresa: autorización de filas/columnas, vistas y exportación | LAB-02, LAB-03, LAB-06 |
+| LAB-08 | [#156](https://github.com/sergteje/Arquitectura/issues/156) | Transacciones e idempotencia para comandos sensibles | LAB-06 |
+| LAB-09 | [#157](https://github.com/sergteje/Arquitectura/issues/157) | Auditoría de cambios funcionales y outbox fiable | LAB-06, LAB-08 |
+| LAB-10 | [#158](https://github.com/sergteje/Arquitectura/issues/158) | Documentos: almacenamiento autorizado y ciclo de vida | LAB-01, LAB-02 |
+| LAB-11 | [#159](https://github.com/sergteje/Arquitectura/issues/159) | Informes PDF con QuestPDF y generación en streaming/jobs | LAB-10, LAB-06 |
+| LAB-12 | [#160](https://github.com/sergteje/Arquitectura/issues/160) | Importación CSV/XLSX acotada con vista previa y validación por fila | LAB-10, LAB-06 |
+| LAB-13 | [#161](https://github.com/sergteje/Arquitectura/issues/161) | Notificaciones persistentes y SignalR con ámbito seguro | LAB-01, LAB-02, LAB-09 |
+| LAB-14 | [#162](https://github.com/sergteje/Arquitectura/issues/162) | Panel de jobs React: progreso, estado y acciones autorizadas | LAB-02, LAB-09, LAB-13 |
+| LAB-15 | [#163](https://github.com/sergteje/Arquitectura/issues/163) | Frontend: controles reutilizables para formularios y selectores remotos | — |
+| LAB-16 | [#164](https://github.com/sergteje/Arquitectura/issues/164) | Frontend: maestro-detalle de solicitudes, edición en línea y campos personalizados | LAB-06, LAB-07, LAB-15 |
+| LAB-17 | [#165](https://github.com/sergteje/Arquitectura/issues/165) | Internacionalización completa de plataforma y metadatos | LAB-03 |
+| LAB-18 | [#166](https://github.com/sergteje/Arquitectura/issues/166) | Flujo de aprobación de solicitudes con ResulTus.Workflow | LAB-06, LAB-08, LAB-09, LAB-13, LAB-16 |
+
+## Orden de ejecución
+- **Ola 1 (en paralelo):** LAB-01 (organizaciones/contexto), LAB-04 (contraseña/sesiones), LAB-15 (controles de frontend). Se mantienen contratos y módulos existentes; los cambios comunes del Host, SQL project, solución y docs se integran de manera secuencial sin force-push.
+- **Ola 2:** LAB-02 (RBAC), LAB-05 (identidad por correo). Luego LAB-03 (selector), LAB-06 (solicitudes), LAB-10 (storage).
+- **Ola 3:** LAB-07 (DataGrid con ámbito), LAB-08 (idempotencia), LAB-11 (PDF), LAB-12 (importación), LAB-17 (idioma). Sólo en paralelo las PR que no compartan superficie de seguridad/contratos.
+- **Ola 4:** LAB-09 (outbox/auditoría), LAB-13 (notificaciones/SignalR), LAB-16 (maestro-detalle). Después LAB-14 (jobs), LAB-18 (flujo demostrativo y verificación integral).
+- Si en una ola se encuentra un defecto real, corregirlo con una issue y una regresión reproducible. Una PR implementa un incremento usable y probado, no una futura arquitectura vacía.
+
+## Criterios de salida y feedback
+- Dapper/SP con parámetros; contratos de módulo sin acoplarse a infraestructura o persistencia ajena. Host compone módulos, no contiene lógica de negocio.
+- Toda autorización es server-side y fail-closed. Verificar de forma explícita dos usuarios/empresas, acceso cruzado denegado, revocación, permisos de columna/fila, cambios de sesión/ámbito, descarga de exportación/documento y jobs. Pruebas positivas y negativas; no bastan controles ocultos en React.
+- Concurrencia y transacciones reproducidas con SQL Server real: la escritura fallida revierte todo, no hay duplicados ni resultados cruzados. Idempotencia y outbox con pruebas de recuperación y reintentos limitados.
+- Validación de archivos y tipos, cancelación, límites y protección contra fórmulas, no cargar grandes hojas en memoria. Pruebas del contenido real de PDF/XLSX/CSV cuando corresponda.
+- Por cada issue, PR vinculada (Closes #…), revisión del diff, pruebas específicas y CI de SHA exacto (Build/Integration/Auth/Grid/Deployment/Dependency y lockfile cuando cambie el grafo); GitGuardian activo. Merge solo si verde y compatible, comprobar push en master. Sin borrar ramas.
+- ResulTus: registrar el caso concreto, paquete y versión afectados, reproducirlo de forma mínima y distinguir un defecto de consumidor de una limitación del paquete. Crear issue en ResulTus si la limitación está demostrada, corregir/publicar allí y actualizar NuGets de Arquitectura en PR independiente. No añadir APIs por intuición ni depender de versiones no publicadas.
+
+**Resultado esperado:** una plataforma de referencia con evidencia real de las siete capas, documentación, pruebas y componentes portables; Nexara aún no se implementa.
