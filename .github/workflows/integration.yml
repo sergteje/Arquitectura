@@ -258,6 +258,21 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
+          RUN_LAB_DEMO=1 npm run test:e2e -- --config playwright.demo.config.ts
+      - name: Upload verified lab recording and sample downloads
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success()
+        with:
+          name: laboratorio-demo-${{ github.run_attempt }}
+          path: |
+            Arquitectura.Client/demo-results/**/recordings/*.webm
+            Arquitectura.Client/demo-results/**/scenes.jsonl
+            Arquitectura.Client/demo-results/**/informe-real.pdf
+            Arquitectura.Client/demo-results/**/exportacion-real.csv
+            Arquitectura.Client/demo-results/**/seleccion-real.csv
+            Arquitectura.Client/demo-results/**/seleccion-real.xlsx
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -1,0 +1,81 @@
+import { test, scene } from './demo-support'
+import {expect} from '@playwright/test'
+import {randomUUID} from 'node:crypto'
+import {fixtureEnabled,login,register,sql} from '../e2e/fixtures/organizationFixture'
+
+test('real scoped master/detail saves typed custom fields, protects dirty drafts and isolates schema',async({page})=>{
+  test.skip(!fixtureEnabled,'Requires disposable Integration SQL service');test.setTimeout(600_000)
+  const member=await register();const administrator=await register();const tag=randomUUID().replaceAll('-','')
+  const north=(9007199254740993n+BigInt('0x'+tag.slice(0,8))*3n).toString();const south=(BigInt(north)+1n).toString();const ids=`${north},${south}`
+  const labels={text:`Text-${tag.slice(0,8)}`,decimal:`Decimal-${tag.slice(0,8)}`,boolean:`Boolean-${tag.slice(0,8)}`,date:`Date-${tag.slice(0,8)}`,enum:`Enum-${tag.slice(0,8)}`}
+  const subject=`Master detail ${tag}`;const updated=`Updated ${tag}`;const own=`South fixture ${tag}`
+  try{
+    sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      SET IDENTITY_INSERT dbo.Organizations ON;
+      INSERT dbo.Organizations(Id,Name,IsActive) VALUES (${north},N'Editor-North-${tag}',1),(${south},N'Editor-South-${tag}',1);
+      SET IDENTITY_INSERT dbo.Organizations OFF;
+      INSERT dbo.OrganizationMemberships(OrganizationId,UserId,IsActive) VALUES (${north},${member.id},1),(${south},${member.id},1),(${north},${administrator.id},1),(${south},${administrator.id},1);
+      INSERT dbo.OrganizationRoles(OrganizationId,Name) VALUES (${north},N'Editor member'),(${south},N'Editor member'),(${north},N'Editor admin'),(${south},N'Editor admin');
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.write'),('requests.notes.read'),('requests.customFields.manage')) c(Code) WHERE r.OrganizationId=${north} AND r.Name=N'Editor member';
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) SELECT OrganizationId,RoleId,'requests.read.own' FROM dbo.OrganizationRoles WHERE OrganizationId=${south} AND Name=N'Editor member';
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('organizations.members.manage'),('organizations.roles.manage')) c(Code) WHERE r.OrganizationId IN (${ids}) AND r.Name=N'Editor admin';
+      INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId) SELECT OrganizationId,CASE WHEN Name=N'Editor admin' THEN ${administrator.id} ELSE ${member.id} END,RoleId FROM dbo.OrganizationRoles WHERE OrganizationId IN (${ids});
+      INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc) VALUES (${south},N'${own}',N'Not authorized','draft',${member.id},${member.id},SYSUTCDATETIME(),SYSUTCDATETIME());
+      INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,Text) SELECT OrganizationId,RequestId,1,N'South line' FROM dbo.LabRequests WHERE OrganizationId=${south} AND Subject=N'${own}';
+      COMMIT TRANSACTION;`)
+    await scene(page,'Maestro-detalle · seleccionar empresa');
+    await login(page,member)
+    const selector=page.getByRole('combobox',{name:'Empresa',exact:true});await expect(selector.locator(`option[value="${north}"]`)).toHaveCount(1);await selector.selectOption(north)
+    const configure=page.getByRole('button',{name:'Configurar campos personalizados',exact:true});await expect(configure).toBeVisible()
+    await scene(page,'Campos personalizados · texto, decimal, booleano, fecha y opciones');
+    for(const [type,label] of Object.entries(labels)){
+      await configure.click();const dialog=page.getByRole('dialog',{name:'Configurar campos personalizados',exact:true})
+      await dialog.getByLabel('Etiqueta del campo').fill(label);await dialog.getByLabel('Tipo del campo').selectOption(type);await dialog.getByLabel('Campo obligatorio').check()
+      if(type==='enum'){await dialog.getByRole('button',{name:'Añadir opción'}).click();await dialog.getByLabel('Código de opción 1').fill('approved');await dialog.getByLabel('Etiqueta de opción 1').fill('Approved literal')}
+      await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0)
+    }
+    await scene(page,'Solicitudes · crear con validación de campos obligatorios');
+    await page.getByRole('button',{name:'Nueva solicitud',exact:true}).click();let dialog=page.getByRole('dialog',{name:'Nueva solicitud',exact:true})
+    await dialog.getByLabel('Asunto').fill(subject);await dialog.getByLabel('Notas').fill('Private lab note');await dialog.getByLabel('Línea 1',{exact:true}).fill('First line')
+    await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog.getByText('El valor no cumple la configuración del campo.')).toHaveCount(5)
+    await dialog.getByLabel(`${labels.text} *`,{exact:true}).fill('Literal value');await dialog.getByLabel(`${labels.decimal} *`,{exact:true}).fill('99999999999999.9999');await dialog.getByLabel(`${labels.boolean} *`,{exact:true}).selectOption('false');await dialog.getByLabel(`${labels.date} *`,{exact:true}).fill('2028-02-29');await dialog.getByLabel(`${labels.enum} *`,{exact:true}).selectOption('approved')
+    await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0)
+    const grid=page.getByRole('region',{name:'Solicitudes de laboratorio',exact:true});const row=grid.getByRole('row').filter({hasText:subject});await expect(row).toHaveCount(1)
+    await row.getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel(`${labels.decimal} *`,{exact:true})).toHaveValue('99999999999999.9999');await expect(dialog.getByLabel(`${labels.boolean} *`,{exact:true})).toHaveValue('false')
+    await scene(page,'Solicitudes · proteger cambios sin guardar');
+    await dialog.getByLabel('Asunto').fill('Discard draft');await page.keyboard.press('Escape');const confirm=page.getByRole('alertdialog');await expect(confirm).toBeVisible();await confirm.getByRole('button',{name:'Seguir editando'}).click();await expect(dialog.getByLabel('Asunto')).toHaveValue('Discard draft')
+    await scene(page,'Solicitudes · editar y añadir otra línea');
+    await dialog.getByLabel('Asunto').fill(updated);await dialog.getByRole('button',{name:'Añadir línea'}).click();await dialog.getByLabel('Línea 2',{exact:true}).fill('Second line');await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(confirm).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toBeVisible()
+    await grid.getByRole('row').filter({hasText:updated}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveValue('Second line');await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveValue('Literal value');await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();await expect(dialog).toHaveCount(0)
+    await scene(page,'Solicitudes · lectura limitada y notas ocultas por permiso');
+    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
+    await grid.getByRole('row').filter({hasText:own}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Asunto')).toHaveValue(own);await expect(dialog.getByLabel('Asunto')).toBeDisabled();await expect(dialog.getByLabel('Notas')).toHaveCount(0);await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Guardar',exact:true})).toHaveCount(0)
+  }finally{
+    // Disposable rows only; these scoped tables own no production or user data.
+    sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      DELETE dbo.UserTableViews WHERE OrganizationId IN (${ids});
+      DELETE dbo.UserTablePreferencesHistory WHERE OrganizationId IN (${ids});
+      DELETE dbo.UserTablePreferences WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestCustomValues WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestCustomOptions WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestCustomFields WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestCustomSchemas WHERE OrganizationId IN (${ids});
+      IF OBJECT_ID(N'dbo.OrganizationNotifications',N'U') IS NOT NULL DELETE dbo.OrganizationNotifications WHERE OrganizationId IN (${ids});
+      IF OBJECT_ID(N'dbo.OrganizationNotificationReceipts',N'U') IS NOT NULL DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId IN (${ids});
+      IF OBJECT_ID(N'dbo.LabRequestOutboxReceipts',N'U') IS NOT NULL DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId IN (${ids});
+      IF OBJECT_ID(N'dbo.LabRequestOutbox',N'U') IS NOT NULL DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId IN (${ids});
+      IF OBJECT_ID(N'dbo.LabRequestAudit',N'U') IS NOT NULL DELETE dbo.LabRequestAudit WHERE OrganizationId IN (${ids});
+      IF OBJECT_ID(N'dbo.LabRequestCommandReceipts',N'U') IS NOT NULL DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestLines WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequests WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRbacAudit WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRolePermissions WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationMemberships WHERE OrganizationId IN (${ids});
+      DELETE dbo.Organizations WHERE Id IN (${ids});
+      COMMIT TRANSACTION;`)
+  }
+})
