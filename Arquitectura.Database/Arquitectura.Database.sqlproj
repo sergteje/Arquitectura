@@ -402,6 +402,8 @@
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
     </Build>
+    <Build Include="dbo\Tables\LabRequestLinks.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_Trace.sql" />
     <Build Include="dbo\Tables\LabRequests.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>

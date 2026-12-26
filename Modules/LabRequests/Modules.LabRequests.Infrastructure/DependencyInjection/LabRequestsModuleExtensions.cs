@@ -39,6 +39,11 @@ public static class LabRequestsModuleExtensions
         services.AddScoped<ILabRequestSubmissionRepository, LabRequestSubmissionRepository>();
         services.AddScoped<ILabRequestTransitionRepository, LabRequestTransitionRepository>();
         services.AddScoped<LabRequestService>();
+        services.AddContractRequestValidation<GetLabRequestTraceQuery,LabRequestTraceDto>(new GetLabRequestTraceValidator())
+            .AddContractRequestValidation<LinkLabRequestCommand,LabRequestTraceDto>(new LinkLabRequestValidator())
+            .AddContractRequestValidation<AttachLabRequestCommand,LabRequestTraceDto>(new AttachLabRequestValidator());
+        services.AddScoped<ILabRequestTraceRepository,LabRequestTraceRepository>();
+        services.AddScoped<LabRequestTraceService>();
         services.AddScoped<ILabRequestOutboxRepository, LabRequestOutboxRepository>();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddSingleton(new LabRequestOutboxConsumerRequirement(LabRequestLocalReceiptConsumer.ConsumerName));
