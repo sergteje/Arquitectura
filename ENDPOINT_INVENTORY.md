@@ -37,6 +37,8 @@ status must not change without updating this document and the frontend.
 | DELETE | `/api/organizations/{organizationId:long}/jobs/pdf-report/{id:guid}` | bearer, jobs.read/manage + requests.read + documents.read/write, owner | — | 204 scoped cancellation |
 | GET | `/api/organizations/{organizationId:long}/work-context` | bearer, active membership | — | 200 authorized work context |
 | POST | `/api/organizations/{organizationId:long}/work-context` | bearer, manage roles or request write+read and explicit branch grant | typed action/scope/dates | 200 work context, typed 400/403/404/409 |
+| GET | `/api/organizations/{organizationId:long}/document-series/{fiscalYearId}` | bearer + roles.manage | canonical positive fiscal year | 200 series prefix/lastIssued/version |
+| PUT | `/api/organizations/{organizationId:long}/document-series/{fiscalYearId}` | bearer + roles.manage | prefix and version (CAS) | 200 series, 409 after first issue or stale |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
 | GET | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles or members | — | 200 scoped roles |
 | GET | `/api/organizations/{organizationId:long}/members` | bearer, explicit manage members | — | 200 scoped members |

@@ -134,6 +134,129 @@ public sealed class WorkContextLiveTests
         }
     }
 
+    [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "AuthLive")]
+    public async Task SeriesIssuesAtomicallyAndNeverResetsOrDuplicates()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
+            builder.UseSetting("LabRequests:Outbox:Enabled","false");
+            builder.UseSetting("RateLimiting:read:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:write:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:auth:PermitLimit", "1000");
+        });
+        using var a = factory.CreateClient();
+        using var b = factory.CreateClient();
+        var aId = await Register(a, token);
+        var bId = await Register(b, token);
+        await using var db = new SqlConnection(Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection"));
+        await db.OpenAsync(token);
+        var org = await CreateOrg(db, token);
+        var trigger = "TR_Series_Fixture_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var aRole=await SeedRole(db,org,"Series administrator",[ManageRoles,ReadRequests,WriteRequests],token);
+            var bRole=await SeedRole(db,org,"Submitter",[ReadRequests,WriteRequests],token);
+            await SeedMember(db,org,aId,aRole,token);
+            await SeedMember(db,org,bId,bRole,token);
+            var branch=await db.QuerySingleAsync<long>(new CommandDefinition("INSERT dbo.OrganizationBranches(OrganizationId,Name) OUTPUT INSERTED.BranchId VALUES(@org,'Fixture')",new{org},cancellationToken:token));
+            var center=await db.QuerySingleAsync<long>(new CommandDefinition("INSERT dbo.OrganizationWorkCenters(OrganizationId,BranchId,Name) OUTPUT INSERTED.WorkCenterId VALUES(@org,@branch,'Office')",new{org,branch},cancellationToken:token));
+            var year=await db.QuerySingleAsync<long>(new CommandDefinition("INSERT dbo.OrganizationFiscalYears(OrganizationId,Name,StartsOn,EndsOn) OUTPUT INSERTED.FiscalYearId VALUES(@org,'FY','20270101','20271231')",new{org},cancellationToken:token));
+            var period=await db.QuerySingleAsync<long>(new CommandDefinition("INSERT dbo.OrganizationFiscalPeriods(OrganizationId,FiscalYearId,Name,StartsOn,EndsOn,IsClosed) OUTPUT INSERTED.PeriodId VALUES(@org,@year,'Jan','20270101','20270131',0)",new{org,year},cancellationToken:token));
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationBranchMembers VALUES(@org,@branch,@aId),(@org,@branch,@bId)",new{org,branch,aId,bId},cancellationToken:token));
+            async Task<(long Id,string Version)> Draft(int actor)
+            {
+                var id = await db.QuerySingleAsync<long>(new CommandDefinition("""
+                    INSERT dbo.LabRequests(OrganizationId,Subject,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
+                    OUTPUT INSERTED.RequestId VALUES(@org,'Series request','draft',@actor,@actor,SYSUTCDATETIME(),SYSUTCDATETIME())
+                    """,new{org,actor},cancellationToken:token));
+                await db.ExecuteAsync(new CommandDefinition("""
+                    INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@org,@id,1,'Line');
+                    INSERT dbo.LabRequestWorkContexts VALUES(@org,@id,@branch,@center,@year,@period,'20270103');
+                    """,new{org,id,branch,center,year,period},cancellationToken:token));
+                var version = await db.QuerySingleAsync<string>(new CommandDefinition("SELECT CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2) FROM dbo.LabRequests WHERE OrganizationId=@org AND RequestId=@id",new{org,id},cancellationToken:token));
+                return (id,version);
+            }
+            async Task<HttpResponseMessage> Submit(HttpClient client,(long Id,string Version) draft,string key)
+            {
+                using var request=new HttpRequestMessage(HttpMethod.Post,Path(org,$"lab-requests/{draft.Id}/submit")) {Content=JsonContent.Create(new SubmitLabRequestBody(draft.Version))};
+                request.Headers.Add("Idempotency-Key",key);
+                return await client.SendAsync(request,token);
+            }
+            async Task<LabRequestSubmissionDto> Receipt(HttpClient client,(long Id,string Version) draft,string key)
+            {
+                using var response=await Submit(client,draft,key);
+                response.StatusCode.Should().Be(HttpStatusCode.OK,await response.Content.ReadAsStringAsync(token));
+                return (await response.Content.ReadFromJsonAsync<LabRequestSubmissionDto>(token))!;
+            }
+            var first=await Draft(aId); var second=await Draft(bId); var third=await Draft(aId);
+            await Status(Submit(a,first,"first-series"),HttpStatusCode.Conflict,"LAB_REQUEST_SERIES_UNAVAILABLE");
+            var seriesPath=Path(org,$"document-series/{year}");
+            var initial=(await a.GetFromJsonAsync<DocumentSeriesDto>(seriesPath,token))!;
+            initial.Prefix.Should().BeNull(); initial.Version.Should().Be("0000000000000000");
+            await Status(b.GetAsync(seriesPath,token),HttpStatusCode.Forbidden);
+            await Status(a.PutAsJsonAsync(seriesPath,new SetDocumentSeriesRequest("bad",initial.Version),token),HttpStatusCode.BadRequest,"DOCUMENT_SERIES_INVALID");
+            using(var configured=await a.PutAsJsonAsync(seriesPath,new SetDocumentSeriesRequest("LAB",initial.Version),token))
+                configured.StatusCode.Should().Be(HttpStatusCode.OK);
+            var receipts=await Task.WhenAll(Receipt(a,first,"first-series"),Receipt(b,second,"second-series"));
+            receipts.Select(x=>x.DocumentNumber).Should().BeEquivalentTo(["LAB-000001","LAB-000002"]);
+            (await Receipt(a,first,"first-series")).Should().Be(receipts[0]);
+            var details=(await a.GetFromJsonAsync<LabRequestDto>(Path(org,$"lab-requests/{first.Id}"),token))!;
+            details.DocumentNumber.Should().Be(receipts[0].DocumentNumber);
+            var issued=(await a.GetFromJsonAsync<DocumentSeriesDto>(seriesPath,token))!;
+            issued.LastIssued.Should().Be(2);
+            await Status(a.PutAsJsonAsync(seriesPath,new SetDocumentSeriesRequest("RESET",issued.Version),token),HttpStatusCode.Conflict,"DOCUMENT_SERIES_CONFLICT");
+            // Fault after counter increment, inside the same transaction. No partial number or state.
+            await db.ExecuteAsync(new CommandDefinition($"""
+                CREATE TRIGGER dbo.[{trigger}] ON dbo.LabRequestNumbers AFTER INSERT AS
+                BEGIN
+                 IF EXISTS(SELECT 1 FROM inserted WHERE OrganizationId={org} AND RequestId={third.Id})
+                  THROW 51000,'Disposable number rollback probe',1;
+                END;
+                """,cancellationToken:token));
+            await Status(Submit(a,third,"third-series"),HttpStatusCode.InternalServerError);
+            (await a.GetFromJsonAsync<DocumentSeriesDto>(seriesPath,token))!.LastIssued.Should().Be(2);
+            await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER dbo.[{trigger}];",cancellationToken:token));
+            (await Receipt(a,third,"third-series")).DocumentNumber.Should().Be("LAB-000003");
+            await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationFiscalPeriods SET IsClosed=1 WHERE OrganizationId=@org AND PeriodId=@period",new{org,period},cancellationToken:token));
+            (await Receipt(a,first,"first-series")).Should().Be(receipts[0]);
+            await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=@org AND BranchId=@branch AND UserId=@aId",new{org,branch,aId},cancellationToken:token));
+            await Status(Submit(a,first,"first-series"),HttpStatusCode.Forbidden);
+            (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.LabRequestNumbers WHERE OrganizationId=@org",new{org},cancellationToken:token))).Should().Be(3);
+        }
+        finally
+        {
+            await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER IF EXISTS dbo.[{trigger}]",cancellationToken:token));
+            await db.ExecuteAsync(new CommandDefinition("""
+                DELETE dbo.OrganizationNotifications WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId=@org;
+                DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
+                DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
+                DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;
+                DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId=@org;
+                DELETE dbo.LabRequestNumbers WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationDocumentSeries WHERE OrganizationId=@org;
+                DELETE dbo.LabRequestWorkContexts WHERE OrganizationId=@org;
+                DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
+                DELETE dbo.LabRequests WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationFiscalPeriods WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationFiscalYears WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationWorkCenters WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationBranches WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationMemberships WHERE OrganizationId=@org;
+                DELETE dbo.Organizations WHERE Id=@org;
+                """,new{org},cancellationToken:token));
+        }
+    }
+
     private static string Path(long org, string resource) => $"/api/organizations/{org}/{resource}";
 
     private static async Task Status(Task<HttpResponseMessage> task, HttpStatusCode expected, string? code = null)

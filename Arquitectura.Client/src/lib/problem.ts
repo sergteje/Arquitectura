@@ -40,6 +40,9 @@ const problemLabelsEs = {
   LAB_IMPORT_EMPTY: 'El archivo no contiene solicitudes.',
   LAB_IMPORT_FILE_UNSUPPORTED: 'El formato del archivo no es compatible.',
   LAB_IMPORT_NOT_COMMITTABLE: 'La vista previa no permite confirmar la importación.',
+  DOCUMENT_SERIES_CONFLICT: 'La serie ha cambiado o ya emitió un documento.',
+  DOCUMENT_SERIES_INVALID: 'La serie no es válida.',
+  LAB_REQUEST_SERIES_UNAVAILABLE: 'Configura una serie disponible para este ejercicio antes de enviar.',
   LAB_IMPORT_CUSTOM_FIELDS_REQUIRED: 'La plantilla no incluye los campos personalizados obligatorios. Introduce las solicitudes desde el editor.',
 
   NOTIFICATION_NOT_FOUND: "La notificación no está disponible.",
@@ -157,6 +160,9 @@ const problemLabelsEn = {
   LAB_IMPORT_EMPTY: 'The file contains no requests.',
   LAB_IMPORT_FILE_UNSUPPORTED: 'The file format is not supported.',
   LAB_IMPORT_NOT_COMMITTABLE: 'The preview cannot be committed.',
+  DOCUMENT_SERIES_CONFLICT: 'Series changed or already issued a document.',
+  DOCUMENT_SERIES_INVALID: 'Series is invalid.',
+  LAB_REQUEST_SERIES_UNAVAILABLE: 'Configure an available series for this fiscal year before submitting.',
   LAB_IMPORT_CUSTOM_FIELDS_REQUIRED: 'The template cannot supply required custom fields. Create the requests in the editor.',
 
   NOTIFICATION_NOT_FOUND: "The notification is unavailable.",

@@ -105,6 +105,7 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
   return <form className="space-y-4" noValidate onSubmit={event=>{event.preventDefault();void save()}}>
     {record&&<dl className="grid grid-cols-2 gap-2 text-sm">
       <dt>{t('labRequests.identifier')}</dt><dd className="break-all">{record.requestId}</dd>
+      {record.documentNumber&&<><dt>{t('series.documentNumber')}</dt><dd>{record.documentNumber}</dd></>}
       <dt>{t('labRequests.state')}</dt><dd>{t(`labRequests.${record.state}`)}</dd>
       <dt>{t('labRequests.updated')}</dt><dd>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(record.updatedAtUtc))}</dd>
     </dl>}

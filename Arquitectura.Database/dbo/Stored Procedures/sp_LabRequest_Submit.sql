@@ -75,6 +75,28 @@ BEGIN
                 IF @@ROWCOUNT<>1 SET @Status=6;
                 ELSE
                 BEGIN
+                    DECLARE @FiscalYearId BIGINT,@IssuedNumber VARCHAR(19),@Ordinal INT,@Prefix VARCHAR(12);
+                    SELECT @FiscalYearId=FiscalYearId FROM dbo.LabRequestWorkContexts
+                        WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId;
+                    -- A scoped request needs an explicitly configured series. Legacy unassigned
+                    -- requests keep their existing behavior. No increment survives a failed unit of work.
+                    IF @FiscalYearId IS NOT NULL
+                    BEGIN
+                        SELECT @Ordinal=LastIssued,@Prefix=Prefix FROM dbo.OrganizationDocumentSeries
+                            WHERE OrganizationId=@OrganizationId AND FiscalYearId=@FiscalYearId AND DocumentType='lab-request';
+                        IF @Ordinal IS NULL OR @Ordinal>=999999 SET @Status=22;
+                        ELSE
+                        BEGIN
+                            SET @Ordinal=@Ordinal+1;
+                            SET @IssuedNumber=@Prefix+'-'+RIGHT('000000'+CONVERT(VARCHAR(6),@Ordinal),6);
+                            UPDATE dbo.OrganizationDocumentSeries SET LastIssued=@Ordinal
+                                WHERE OrganizationId=@OrganizationId AND FiscalYearId=@FiscalYearId AND DocumentType='lab-request';
+                            INSERT dbo.LabRequestNumbers(OrganizationId,RequestId,FiscalYearId,DocumentType,Ordinal,DocumentNumber)
+                                VALUES(@OrganizationId,@RequestId,@FiscalYearId,'lab-request',@Ordinal,@IssuedNumber);
+                        END;
+                    END;
+                    IF @Status=0
+                    BEGIN
                     DECLARE @BeforeCount INT=(SELECT COUNT(*) FROM dbo.LabRequestLines
                         WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId),@Recorded BIT;
                     EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,'submitted',
@@ -85,11 +107,12 @@ BEGIN
                     SET @Payload=(SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                         CONVERT(VARCHAR(20),r.RequestId) AS requestId,r.State AS state,
                         CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
-                        CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS submittedAtUtc
+                        CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS submittedAtUtc,@IssuedNumber AS documentNumber
                         FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND r.RequestId=@RequestId
                         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
                     INSERT dbo.LabRequestCommandReceipts(OrganizationId,ActorUserId,Operation,IdempotencyKey,RequestId,PayloadHash,ResponseJson,CreatedAtUtc)
                         VALUES(@OrganizationId,@ActorUserId,'submit',@Key,@RequestId,@Hash,@Payload,@Now);
+                    END;
                     END;
                 END;
             END;

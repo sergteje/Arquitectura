@@ -77,7 +77,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
 
     private static bool ValidDetail(LabRequestDto value, long organizationId, long? requestId) =>
         ValidId(value.OrganizationId, organizationId) && ValidId(value.RequestId, requestId)
-        && LabRequestRules.IsVersion(value.Version) && value.Lines is { Count: >= 1 and <= LabRequestRules.MaximumLines }
+        && LabRequestRules.IsVersion(value.Version) && LabRequestRules.IsDocumentNumber(value.DocumentNumber) && value.Lines is { Count: >= 1 and <= LabRequestRules.MaximumLines }
         && LabCustomFieldRules.IsValuesProjection(value.CustomFields);
 
     private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, Func<T, bool> validateResponse, CancellationToken cancellationToken)

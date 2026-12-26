@@ -13,6 +13,10 @@ public static class LabRequestRules
     public const int MaximumHistoryPageSize = 50;
 
     public static bool IsText(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= MaximumTextLength;
+    public static bool IsDocumentNumber(string? value) => value is null || (value.Length is >= 8 and <= 19
+        && value[^7] == '-' && (char.IsAsciiLetterUpper(value[0]) || char.IsAsciiDigit(value[0]))
+        && value[..^7].All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c == '-')
+        && value[^6..].All(char.IsAsciiDigit) && value[^6..] != "000000");
     public static bool IsVersion(string? value) => value is { Length: 16 } && value.All(Uri.IsHexDigit);
     public static bool IsLines(List<string?>? lines) => lines is { Count: >= 1 and <= MaximumLines } && lines.All(IsText);
     public static bool IsContent(SaveLabRequestBody? body) => body is not null && IsText(body.Subject)

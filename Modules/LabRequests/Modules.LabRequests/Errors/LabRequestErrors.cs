@@ -21,4 +21,6 @@ public static partial class LabRequestErrors
     public static partial Error IdempotencyConflict();
     [ErrorFactory("LAB_REQUEST_CONFLICT", ErrorType.Conflict, "The laboratory request changed or is no longer editable. Reload it before retrying.")]
     public static partial Error Conflict();
+    [ErrorFactory("LAB_REQUEST_SERIES_UNAVAILABLE", ErrorType.Conflict, "Configure an available series for this fiscal year before submitting.")]
+    public static partial Error SeriesUnavailable();
 }

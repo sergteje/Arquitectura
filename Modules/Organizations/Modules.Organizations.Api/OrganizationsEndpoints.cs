@@ -79,6 +79,13 @@ public static partial class OrganizationsEndpoints
         scoped.MapPost("/work-context", async (long organizationId, WorkContextMutation request, ISender sender, CancellationToken token) =>
                 (await sender.Send(new MutateWorkContextCommand(organizationId, request), token)).ToHttpResult())
             .RequireRateLimiting("write").Produces<WorkContextDto>();
+        scoped.MapGet("/document-series/{fiscalYearId}", async (long organizationId, string fiscalYearId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new GetDocumentSeriesQuery(organizationId, fiscalYearId), token)).ToHttpResult())
+            .Produces<DocumentSeriesDto>();
+        scoped.MapPut("/document-series/{fiscalYearId}", async (long organizationId, string fiscalYearId, SetDocumentSeriesRequest request,
+                ISender sender, CancellationToken token) =>
+                (await sender.Send(new SetDocumentSeriesCommand(organizationId, fiscalYearId, request), token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<DocumentSeriesDto>();
         return app;
     }
 }
