@@ -23,5 +23,7 @@ GO
 CREATE INDEX IX_OrganizationNotifications_Inbox ON dbo.OrganizationNotifications(OrganizationId,RecipientUserId,NotificationId DESC)
     INCLUDE(EventId,RequestId,KindCode,OccurredAtUtc,ReadAtUtc);
 GO
-CREATE INDEX IX_OrganizationNotifications_Unread ON dbo.OrganizationNotifications(OrganizationId,RecipientUserId)
-    INCLUDE(RequestId) WHERE ReadAtUtc IS NULL;
+-- ReadAtUtc is a key so unread count seeks the NULL range; RequestId covers
+-- the authorized source join. A regular index avoids filtered-index SET prerequisites.
+CREATE INDEX IX_OrganizationNotifications_Unread ON dbo.OrganizationNotifications(OrganizationId,RecipientUserId,ReadAtUtc)
+    INCLUDE(RequestId);

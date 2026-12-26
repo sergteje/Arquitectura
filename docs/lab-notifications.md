@@ -13,7 +13,10 @@ emisor. No interpreta argumentos de trabajos Hangfire ni asigna destinatarios po
   no duplica el efecto; el recibo omitido no repesca eventos tras una concesión posterior. El receptor
   consume eventos elegibles pendientes/futuros, sin repescar eventos ya completados.
   Las FK compuestas obligan al ámbito y al destinatario persistidos de origen; no se purgan
-  eventos que aún referencian notificaciones/recibos (retención futura explícita).
+  eventos que aún referencian notificaciones/recibos (retención futura explícita). El contador
+  no leído usa un índice normal cubriente por organización/destinatario/ReadAtUtc (seek al
+  rango NULL); el proyecto declara ANSI_NULLS y QUOTED_IDENTIFIER ON en los nuevos objetos
+  sin exigir opciones SET de índices filtrados para las operaciones.
 - Revocación o desactivación vuelve inaccesible el buzón; el cliente vuelve a consultar autorización
   vigente al reconectar. No se usa un grant cacheado ni se incluye actor, Notes, asunto, correlación,
   estado previo/detalles de excepción o argumentos de trabajos en la respuesta.

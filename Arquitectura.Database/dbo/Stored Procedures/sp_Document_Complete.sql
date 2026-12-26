@@ -19,7 +19,7 @@ BEGIN
             DECLARE @Now DATETIMEOFFSET(7)=SYSUTCDATETIME();
             UPDATE dbo.PrivateDocuments SET State=1, SizeBytes=@SizeBytes, Sha256=@Sha256, ExpiresAt=DATEADD(HOUR,24,@Now)
                 OUTPUT inserted.Id, inserted.FileName, inserted.ContentType, inserted.SizeBytes, inserted.Sha256, inserted.ExpiresAt INTO @Result
-                WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId AND State=0 AND ExpiresAt>@Now;
+                WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId AND State=0 AND SourceRequestId IS NULL AND ExpiresAt>@Now;
         END;
         COMMIT TRANSACTION;
         SELECT Id,FileName,ContentType,SizeBytes,Sha256,ExpiresAt FROM @Result;

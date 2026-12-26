@@ -9,7 +9,7 @@ namespace Modules.Documents.Api;
 
 public static class DocumentsEndpoints
 {
-    public static IEndpointRouteBuilder MapDocumentsEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapDocumentsEndpoints(this IEndpointRouteBuilder app, bool reportsEnabled = false)
     {
         var group = app.MapGroup("/api/documents/{organizationId:long}")
             .WithTags("Documents").RequireAuthorization();
@@ -50,6 +50,37 @@ public static class DocumentsEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status403Forbidden);
+
+        if (reportsEnabled)
+        {
+            group.MapPost("/reports/{requestId:long}", async (long organizationId, long requestId, CreatePdfReportBody? body,
+                    IPdfReportJobService service, CancellationToken token) =>
+                    (await service.CreateAsync(organizationId, requestId, body, token)).Match<IResult>(
+                        job => Results.Accepted($"/api/documents/{organizationId}/reports/{job.Id}", job),
+                        error => error.ToProblemHttpResult()))
+                .RequireRateLimiting("write")
+                .Produces<PdfReportJobDto>(StatusCodes.Status202Accepted)
+                .ProducesProblem(StatusCodes.Status400BadRequest)
+                .ProducesProblem(StatusCodes.Status403Forbidden)
+                .ProducesProblem(StatusCodes.Status404NotFound)
+                .ProducesProblem(StatusCodes.Status409Conflict);
+
+            group.MapGet("/reports/{id:guid}", async (long organizationId, Guid id, IPdfReportJobService service, CancellationToken token) =>
+                    (await service.StatusAsync(organizationId, id, token)).Match<IResult>(job => Results.Ok(job), error => error.ToProblemHttpResult()))
+                .RequireRateLimiting("read")
+                .Produces<PdfReportJobDto>()
+                .ProducesProblem(StatusCodes.Status403Forbidden)
+                .ProducesProblem(StatusCodes.Status404NotFound);
+
+            group.MapDelete("/reports/{id:guid}", async (long organizationId, Guid id, IPdfReportJobService service, CancellationToken token) =>
+                    (await service.CancelAsync(organizationId, id, token)).Match<IResult>(() => Results.NoContent(),
+                        error => error.ToProblemHttpResult()))
+                .RequireRateLimiting("write")
+                .Produces(StatusCodes.Status204NoContent)
+                .ProducesProblem(StatusCodes.Status403Forbidden)
+                .ProducesProblem(StatusCodes.Status404NotFound)
+                .ProducesProblem(StatusCodes.Status409Conflict);
+        }
 
         return app;
     }

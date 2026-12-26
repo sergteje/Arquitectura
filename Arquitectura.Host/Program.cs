@@ -69,8 +69,11 @@ builder.Services.AddOrganizationNotificationTransport();
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);
 var documentsEnabled = builder.Configuration.GetValue("Documents:Enabled", builder.Environment.IsDevelopment());
+var reportLicense = builder.Configuration["Documents:Reports:License"] ?? (builder.Environment.IsDevelopment() ? "Community" : null);
+var reportsEnabled = documentsEnabled && builder.Configuration.GetValue("Documents:Reports:Enabled", builder.Environment.IsDevelopment())
+    && string.Equals(reportLicense, "Community", StringComparison.Ordinal);
 if (documentsEnabled)
-    builder.Services.AddDocumentsModule(builder.Configuration);
+    builder.Services.AddDocumentsModule(builder.Configuration, reportsEnabled);
 
 // The ResulTus.Mediator source generator emits the closed dispatcher, handlers and behaviors here.
 builder.Services.AddResulTusMediator();
@@ -301,7 +304,7 @@ app.MapOrganizationNotificationTransport();
 app.MapWeatherEndpoints();
 app.MapDataTableEndpoints();
 if (documentsEnabled)
-    app.MapDocumentsEndpoints();
+    app.MapDocumentsEndpoints(reportsEnabled);
 app.MapOpenApi();
 app.MapScalarApiReference();
 app.MapDefaultEndpoints();
