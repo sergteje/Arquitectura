@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Dapper;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
@@ -100,6 +101,24 @@ public sealed class LabRequestImportLiveTests
             (await CountRequests(db,orgA,token)).Should().Be(0);
             await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@orgA,@roleA,'requests.notes.read')",
                 new { orgA,roleA },cancellationToken:token));
+
+            // Schema may change after preview. A fixed template cannot supply
+            // newly required values, and must not create invalid requests.
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@orgA,@roleA,'requests.customFields.manage')",
+                new{orgA,roleA},cancellationToken:token));
+            var schemaPath=$"/api/organizations/{orgA}/lab-requests/custom-fields";
+            using var requiredResponse=await a.PostAsJsonAsync(schemaPath,
+                new SaveLabCustomFieldBody("0000000000000000","Required import fixture","text",true,true,[]),token);
+            requiredResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+            var required=(await requiredResponse.Content.ReadFromJsonAsync<MutationLabCustomFieldDto>(token))!;
+            await Status(a.PostAsync(CommitRoute(orgA,doc),null,token),HttpStatusCode.Conflict,token,"LAB_IMPORT_CUSTOM_FIELDS_REQUIRED");
+            (await CountRequests(db,orgA,token)).Should().Be(0);
+            (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.LabRequestImportPreviews WHERE PreviewId=@doc AND CommittedAt IS NULL",
+                new{doc},cancellationToken:token))).Should().Be(1);
+            using var inactiveResponse=await a.PutAsJsonAsync(schemaPath+"/"+required.FieldId,
+                new SaveLabCustomFieldBody(required.SchemaVersion,"Required import fixture","text",true,false,[]),token);
+            inactiveResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            var inactive=(await inactiveResponse.Content.ReadFromJsonAsync<MutationLabCustomFieldDto>(token))!;
 
             // Force the second line insert to fail after the first request+line was inserted.
             // XACT_ABORT/rollback must leave neither requests nor a committed receipt.
@@ -215,6 +234,32 @@ public sealed class LabRequestImportLiveTests
                 new { deleted }, cancellationToken: token))).Should().Be(0);
             (await CountRequests(db, orgA, token)).Should().Be(2);
             (await CountRequests(db, orgB, token)).Should().Be(0);
+
+            // Once imported requests have valid custom values, required
+            // tightening is allowed. A previously authorized committed receipt
+            // is still replayable; the guard only applies to new writes.
+            using var optionalResponse=await a.PutAsJsonAsync(schemaPath+"/"+inactive.FieldId,
+                new SaveLabCustomFieldBody(inactive.SchemaVersion,"Required import fixture","text",false,true,[]),token);
+            optionalResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            var optional=(await optionalResponse.Content.ReadFromJsonAsync<MutationLabCustomFieldDto>(token))!;
+            var importedIds=await db.QueryAsync<long>(new CommandDefinition("SELECT RequestId FROM dbo.LabRequests WHERE OrganizationId=@orgA ORDER BY RequestId",
+                new{orgA},cancellationToken:token));
+            foreach(var requestId in importedIds)
+            {
+                var requestPath=$"/api/organizations/{orgA}/lab-requests/{requestId}";
+                var detail=await a.GetFromJsonAsync<LabRequestDto>(requestPath,token);
+                Assert.NotNull(detail);
+                var body=new SaveLabRequestBody(detail.Subject,detail.Notes,detail.Lines.Select(x=>(string?)x.Text).ToList(),
+                    detail.Version,new SaveLabCustomFieldValues(optional.SchemaVersion,
+                        [new(optional.FieldId,JsonSerializer.SerializeToElement("Filled"))]));
+                using var saved=await a.PutAsJsonAsync(requestPath,body,token);
+                saved.StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+            using var tightened=await a.PutAsJsonAsync(schemaPath+"/"+optional.FieldId,
+                new SaveLabCustomFieldBody(optional.SchemaVersion,"Required import fixture","text",true,true,[]),token);
+            tightened.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Commit(a,orgA,doc,token)).Should().Be(commits[0]);
+            (await CountRequests(db,orgA,token)).Should().Be(2);
         }
         finally
         {
@@ -226,6 +271,10 @@ public sealed class LabRequestImportLiveTests
                     DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
                     DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;
                     DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequestCustomValues WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequestCustomOptions WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequestCustomFields WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequestCustomSchemas WHERE OrganizationId=@org;
                     DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
                     DELETE dbo.LabRequests WHERE OrganizationId=@org;
                     DELETE dbo.PrivateDocuments WHERE OrganizationId=@org;

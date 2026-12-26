@@ -33,6 +33,7 @@ BEGIN
                     r.State AS state, CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
+                    JSON_QUERY(CASE WHEN (@AccessMask & 4)=4 THEN dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId) END) AS customFields,
                     JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
                         ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines

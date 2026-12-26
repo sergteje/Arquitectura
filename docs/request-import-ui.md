@@ -38,3 +38,5 @@ transport. Backend #160 supplies actual CSV/XLSX readers, private source/preview
 authorization, atomic commit and idempotency. The real browser fixture must exercise
 that integrated backend in disposable development/CI SQL; no production data or
 application admission backdoor.
+
+When the organization has active required custom fields, the fixed CSV/XLSX template cannot provide them. Commit of an uncommitted preview returns HTTP 409 `LAB_IMPORT_CUSTOM_FIELDS_REQUIRED`, without inserting requests or a receipt. The editor supports the full typed values; optional fields may remain absent. A valid authorized replay of an already committed preview remains identical and does not insert again.

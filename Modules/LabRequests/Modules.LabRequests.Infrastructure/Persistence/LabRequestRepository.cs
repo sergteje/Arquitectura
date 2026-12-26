@@ -37,14 +37,31 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
     public async Task<Result<LabRequestDto>> SaveAsync(int actorUserId, long organizationId, long? requestId, byte[]? expectedVersion,
         SaveLabRequestBody body, CancellationToken token)
     {
+        if (!LabCustomFieldRules.IsValuesBody(body.CustomFields))
+            return Result<LabRequestDto>.Failure(LabCustomFieldErrors.Invalid());
         var correlation = LabRequestCorrelation.Generate();
         var result = await ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Save", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = requestId, ExpectedVersion = expectedVersion, body.Subject, body.Notes,
-            LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation }, value => ValidDetail(value, organizationId, requestId), token);
+            LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation,
+            ExpectedCustomSchemaVersion = body.CustomFields is { } custom ? Convert.FromHexString(custom.SchemaVersion!) : null,
+            CustomValuesJson = body.CustomFields is { } values ? JsonSerializer.Serialize(values.Values, JsonOptions) : null }, value => ValidDetail(value, organizationId, requestId), token);
         if (result.IsSuccess)
             LabRequestCorrelation.SetEffective(correlation);
         return result;
     }
+
+    public Task<Result<LabCustomFieldSchemaDto>> GetCustomFieldsAsync(int actorUserId, long organizationId, bool includeInactive,
+        CancellationToken token) => ExecuteAsync<LabCustomFieldSchemaDto>("dbo.sp_LabRequest_CustomFields_Read",
+        new { ActorUserId = actorUserId, OrganizationId = organizationId, IncludeInactive = includeInactive },
+        value => LabCustomFieldRules.IsSchemaProjection(value, includeInactive), token);
+
+    public Task<Result<MutationLabCustomFieldDto>> SaveCustomFieldAsync(int actorUserId, long organizationId, long? fieldId,
+        byte[] expectedSchemaVersion, SaveLabCustomFieldBody body, CancellationToken token) =>
+        ExecuteAsync<MutationLabCustomFieldDto>("dbo.sp_LabRequest_CustomFields_Save",
+            new { ActorUserId = actorUserId, OrganizationId = organizationId, FieldId = fieldId, ExpectedSchemaVersion = expectedSchemaVersion,
+                body.Label, FieldType = body.Type, IsRequired = body.Required, body.IsActive, OptionsJson = JsonSerializer.Serialize(body.Options, JsonOptions) },
+            value => ValidId(value.FieldId, fieldId) && LabRequestRules.IsVersion(value.SchemaVersion)
+                && value.SchemaVersion != LabCustomFieldRules.EmptySchemaVersion, token);
 
     private static bool ValidId(string? value, long? expected = null) =>
         long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
@@ -52,7 +69,8 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
 
     private static bool ValidDetail(LabRequestDto value, long organizationId, long? requestId) =>
         ValidId(value.OrganizationId, organizationId) && ValidId(value.RequestId, requestId)
-        && LabRequestRules.IsVersion(value.Version) && value.Lines is { Count: >= 1 and <= LabRequestRules.MaximumLines };
+        && LabRequestRules.IsVersion(value.Version) && value.Lines is { Count: >= 1 and <= LabRequestRules.MaximumLines }
+        && LabCustomFieldRules.IsValuesProjection(value.CustomFields);
 
     private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, Func<T, bool> validateResponse, CancellationToken cancellationToken)
     {
@@ -71,6 +89,10 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
                     4 => LabRequestErrors.Invalid(),
                     6 => LabRequestErrors.Conflict(),
                     9 => CommonErrors.DatabaseError(),
+                    20 => LabCustomFieldErrors.SchemaConflict(),
+                    21 => LabCustomFieldErrors.Invalid(),
+                    22 => LabCustomFieldErrors.NotFound(),
+                    23 => LabCustomFieldErrors.SchemaLimit(),
                     _ => InvalidResponse(row.Status)
                 });
 
@@ -93,7 +115,8 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
 
     private Error ClassifyFailure(Exception exception)
     {
-        logger.LogError(exception, "A laboratory request database operation failed.");
+        logger.LogError("A laboratory request database operation failed ({ExceptionType}). {StackTrace}",
+            exception.GetType().Name, exception.StackTrace);
         return SqlErrorClassification.Classify(exception);
     }
 

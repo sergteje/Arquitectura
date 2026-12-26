@@ -14,7 +14,7 @@ const role = '9223372036854775807'
 const marker = 'a'.repeat(64) // synthetic test-only marker, never a live invitation
 const expiry = '2027-01-01T10:00:00Z'
 const memberships = [{ organizationId: north, name: 'North' }, { organizationId: south, name: 'South' }]
-const permissions = ['organizations.members.manage', 'organizations.roles.manage', 'requests.read', 'requests.read.own', 'requests.notes.read', 'future.read']
+const permissions = ['organizations.members.manage', 'organizations.roles.manage', 'requests.read', 'requests.read.own', 'requests.notes.read', 'requests.customFields.manage', 'future.read']
 function login(id = 1) {
   useAuthStore.getState().login({ user: { id, email: 'fixture@example.invalid', firstName: 'Fixture', lastName: 'User' },
     accessToken: 'access-' + id, refreshToken: 'refresh-' + id, expiresAt: new Date(Date.now() + 3600000).toISOString() })
@@ -108,6 +108,9 @@ describe('organization invitation and administration', () => {
     const notes = within(roles).getByRole('checkbox', { name: 'requests.notes.read', exact: true })
     expect(own).toHaveAccessibleDescription('Consultar solo las solicitudes propias')
     expect(notes).toHaveAccessibleDescription('Consultar notas de las solicitudes permitidas')
+    const custom = within(roles).getByRole('checkbox', { name: 'requests.customFields.manage', exact: true })
+    expect(custom).toHaveAccessibleDescription('Administrar la configuración de campos personalizados')
+    expect(custom).not.toBeChecked()
     fireEvent.change(within(roles).getByLabelText('Nombre del rol'), { target: { value: 'Own request notes' } })
     fireEvent.click(own)
     fireEvent.click(notes)
@@ -116,6 +119,7 @@ describe('organization invitation and administration', () => {
     await waitFor(() => expect(written).toEqual({ name: 'Own request notes', permissionCodes: ['requests.read.own', 'requests.notes.read'] }))
     act(() => setUiLocale('en-US'))
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'requests.read.own', exact: true })).toHaveAccessibleDescription('Read only own requests'))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'requests.customFields.manage', exact: true })).toHaveAccessibleDescription('Manage custom field configuration'))
   })
 
   it('uses the actor effective permission codes dynamically and preserves typed business failures', async () => {

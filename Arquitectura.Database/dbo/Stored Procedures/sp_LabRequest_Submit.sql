@@ -58,6 +58,11 @@ BEGIN
         BEGIN
             IF NOT EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId)
                 SET @Status=3;
+            -- Do not disclose sensitive field/schema details to a transition
+            -- actor without Notes. First execution must preserve the invariant;
+            -- an already authorized idempotent replay retains its receipt.
+            ELSE IF dbo.fn_LabRequest_RequiredCustomValuesComplete(@OrganizationId,@RequestId)=0
+                SET @Status=6;
             ELSE
             BEGIN
                 DECLARE @Now DATETIME2(7)=SYSUTCDATETIME();

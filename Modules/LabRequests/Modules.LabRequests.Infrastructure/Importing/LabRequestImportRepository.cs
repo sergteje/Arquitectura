@@ -87,6 +87,7 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
                     4 => LabRequestImportErrors.InvalidSnapshot(),
                     5 => LabRequestImportErrors.NotCommittable(),
                     9 => CommonErrors.DatabaseError(),
+                    20 => LabRequestImportErrors.RequiredCustomFields(),
                     _ => LabRequestImportErrors.InvalidSnapshot(),
                 });
 

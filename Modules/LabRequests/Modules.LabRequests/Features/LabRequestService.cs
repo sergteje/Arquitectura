@@ -23,14 +23,34 @@ public sealed class LabRequestService(ICurrentUser currentUser, ILabRequestRepos
 
     public Task<Result<LabRequestDto>> CreateAsync(CreateLabRequestCommand command, CancellationToken token) =>
         WithActor(command.OrganizationId, user => LabRequestRules.IsContent(command.Body) && command.Body.Version is null
-            ? repository.SaveAsync(user, command.OrganizationId, null, null, command.Body, token)
+            ? SaveValidatedAsync(user, command.OrganizationId, null, null, command.Body, token)
             : Invalid<LabRequestDto>());
 
     public Task<Result<LabRequestDto>> UpdateAsync(UpdateLabRequestCommand command, CancellationToken token) =>
         WithActor(command.OrganizationId, user => command.RequestId > 0 && LabRequestRules.IsContent(command.Body)
             && LabRequestRules.IsVersion(command.Body.Version)
-            ? repository.SaveAsync(user, command.OrganizationId, command.RequestId, Convert.FromHexString(command.Body.Version!), command.Body, token)
+            ? SaveValidatedAsync(user, command.OrganizationId, command.RequestId, Convert.FromHexString(command.Body.Version!), command.Body, token)
             : Invalid<LabRequestDto>());
+
+    public Task<Result<LabCustomFieldSchemaDto>> GetCustomFieldsAsync(GetLabCustomFieldSchemaQuery query, CancellationToken token) =>
+        WithActor(query.OrganizationId, user => repository.GetCustomFieldsAsync(user, query.OrganizationId, query.IncludeInactive, token));
+
+    public Task<Result<MutationLabCustomFieldDto>> CreateCustomFieldAsync(CreateLabCustomFieldCommand command, CancellationToken token) =>
+        WithActor(command.OrganizationId, user => LabCustomFieldRules.IsSchemaBody(command.Body, creating: true)
+            ? repository.SaveCustomFieldAsync(user, command.OrganizationId, null, Convert.FromHexString(command.Body.SchemaVersion!), command.Body, token)
+            : InvalidCustom<MutationLabCustomFieldDto>());
+
+    public Task<Result<MutationLabCustomFieldDto>> UpdateCustomFieldAsync(UpdateLabCustomFieldCommand command, CancellationToken token) =>
+        WithActor(command.OrganizationId, user => command.FieldId > 0 && LabCustomFieldRules.IsSchemaBody(command.Body, creating: false)
+            ? repository.SaveCustomFieldAsync(user, command.OrganizationId, command.FieldId, Convert.FromHexString(command.Body.SchemaVersion!), command.Body, token)
+            : InvalidCustom<MutationLabCustomFieldDto>());
+
+    private Task<Result<LabRequestDto>> SaveValidatedAsync(int user, long organizationId, long? requestId, byte[]? expectedVersion,
+        SaveLabRequestBody body, CancellationToken token) => LabCustomFieldRules.IsValuesBody(body.CustomFields)
+        ? repository.SaveAsync(user, organizationId, requestId, expectedVersion, body, token)
+        : InvalidCustom<LabRequestDto>();
+
+    private static Task<Result<T>> InvalidCustom<T>() => Task.FromResult(Result<T>.Failure(LabCustomFieldErrors.Invalid()));
 
     private Task<Result<T>> WithActor<T>(long organizationId, Func<int, Task<Result<T>>> execute)
     {

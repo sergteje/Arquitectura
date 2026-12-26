@@ -1,6 +1,7 @@
 CREATE PROCEDURE dbo.sp_LabRequest_Save
     @OrganizationId BIGINT, @ActorUserId INT, @RequestId BIGINT=NULL, @ExpectedVersion VARBINARY(MAX)=NULL,
-    @Subject NVARCHAR(MAX), @Notes NVARCHAR(MAX)=NULL, @LinesJson NVARCHAR(MAX), @CorrelationId VARCHAR(MAX)=NULL
+    @Subject NVARCHAR(MAX), @Notes NVARCHAR(MAX)=NULL, @LinesJson NVARCHAR(MAX), @CorrelationId VARCHAR(MAX)=NULL,
+    @ExpectedCustomSchemaVersion VARBINARY(MAX)=NULL, @CustomValuesJson NVARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -78,6 +79,12 @@ BEGIN
                 DELETE dbo.LabRequestLines WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId;
                 INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text])
                     SELECT @OrganizationId,@RequestId,LineNumber,LineText FROM @InputLines;
+                -- Same transaction and organization lock as header/lines.
+                -- A schema/value rejection rolls back before the audit/outbox.
+                EXEC dbo.sp_LabRequest_SaveCustomValues @OrganizationId,@ActorUserId,@RequestId,
+                    @ExpectedCustomSchemaVersion,@CustomValuesJson,@Status OUTPUT;
+                IF @Status=0
+                BEGIN
                 DECLARE @Recorded BIT;
                 EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,@ChangeType,
                     @BeforeState,@BeforeVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT;
@@ -88,11 +95,13 @@ BEGIN
                     r.State AS state, CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
+                    JSON_QUERY(dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId)) AS customFields,
                     JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
                         ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines
                 FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND r.RequestId=@RequestId
                 FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
+                END;
             END;
         END;
 

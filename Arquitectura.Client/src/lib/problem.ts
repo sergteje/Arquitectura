@@ -12,6 +12,13 @@ export interface ProblemDetails {
 
 // Stable server codes, never translated or inferred by matching English error text.
 const problemLabelsEs = {
+  LAB_REQUEST_NOT_FOUND: "No se encontró la solicitud.",
+  LAB_REQUEST_INVALID: "Revisa los datos de la solicitud.",
+  LAB_REQUEST_CONFLICT: "La solicitud ha cambiado o ya no se puede editar. Cierra y vuelve a abrirla.",
+  LAB_CUSTOM_FIELD_SCHEMA_CONFLICT: "La configuración de campos cambió o entra en conflicto con datos existentes. Cierra y vuelve a abrir.",
+  LAB_CUSTOM_FIELD_INVALID: "Revisa los campos personalizados.",
+  LAB_CUSTOM_FIELD_NOT_FOUND: "El campo personalizado no está disponible.",
+  LAB_CUSTOM_FIELD_SCHEMA_LIMIT: "Se alcanzó el límite de campos personalizados.",
   LAB_IMPORT_NOT_AVAILABLE: 'El archivo o la vista previa no está disponible.',
   LAB_IMPORT_SNAPSHOT_INVALID: 'La vista previa de importación no es válida.',
   IMPORT_INPUT_INVALID: 'El archivo de importación no es válido.',
@@ -31,6 +38,7 @@ const problemLabelsEs = {
   LAB_IMPORT_EMPTY: 'El archivo no contiene solicitudes.',
   LAB_IMPORT_FILE_UNSUPPORTED: 'El formato del archivo no es compatible.',
   LAB_IMPORT_NOT_COMMITTABLE: 'La vista previa no permite confirmar la importación.',
+  LAB_IMPORT_CUSTOM_FIELDS_REQUIRED: 'La plantilla no incluye los campos personalizados obligatorios. Introduce las solicitudes desde el editor.',
 
   DATABASE_ERROR: 'No se pudo completar la operación de base de datos.',
   DATABASE_PROCEDURE_MISSING: 'Falta un procedimiento de base de datos necesario.',
@@ -107,6 +115,13 @@ const problemLabelsEs = {
 } as const
 
 const problemLabelsEn = {
+  LAB_REQUEST_NOT_FOUND: "The request was not found.",
+  LAB_REQUEST_INVALID: "Check the request data.",
+  LAB_REQUEST_CONFLICT: "The request changed or is no longer editable. Close and reopen it.",
+  LAB_CUSTOM_FIELD_SCHEMA_CONFLICT: "Field configuration changed or conflicts with existing data. Close and reopen.",
+  LAB_CUSTOM_FIELD_INVALID: "Check the custom fields.",
+  LAB_CUSTOM_FIELD_NOT_FOUND: "The custom field is unavailable.",
+  LAB_CUSTOM_FIELD_SCHEMA_LIMIT: "The custom field limit has been reached.",
   LAB_IMPORT_NOT_AVAILABLE: 'The file or preview is unavailable.',
   LAB_IMPORT_SNAPSHOT_INVALID: 'The import preview is invalid.',
   IMPORT_INPUT_INVALID: 'The import file is invalid.',
@@ -126,6 +141,7 @@ const problemLabelsEn = {
   LAB_IMPORT_EMPTY: 'The file contains no requests.',
   LAB_IMPORT_FILE_UNSUPPORTED: 'The file format is not supported.',
   LAB_IMPORT_NOT_COMMITTABLE: 'The preview cannot be committed.',
+  LAB_IMPORT_CUSTOM_FIELDS_REQUIRED: 'The template cannot supply required custom fields. Create the requests in the editor.',
 
   DATABASE_ERROR: 'Could not complete the database operation.',
   DATABASE_PROCEDURE_MISSING: 'A required database procedure is missing.',
