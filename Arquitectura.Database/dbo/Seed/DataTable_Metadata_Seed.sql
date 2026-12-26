@@ -41,3 +41,30 @@ PRINT 'Seed completado: WeatherForecasts';
 END;
 COMMIT TRANSACTION;
 GO
+
+-- Neutral laboratory requests: the scoped provider alone authorizes this definition and its Notes column.
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF NOT EXISTS (SELECT 1 FROM dbo.TableDefinitions WITH (UPDLOCK,HOLDLOCK) WHERE TableKey=N'LabRequests')
+BEGIN
+    INSERT dbo.TableDefinitions
+        (TableKey,DisplayName,Description,DefaultPageSize,MaxPageSize,DefaultDensity,DefinitionVersion,
+         AllowGlobalSearch,AllowColumnReorder,AllowColumnResize,AllowColumnVisibility,AllowColumnPinning,AllowSelection,AllowExport,IsActive)
+    VALUES(N'LabRequests',N'Solicitudes de laboratorio',N'Solicitudes ficticias de la organización',20,100,'comfortable',1,1,1,1,1,1,1,1,1);
+
+    DECLARE @LabTableId INT=CONVERT(INT,SCOPE_IDENTITY());
+    INSERT dbo.TableColumns
+        (TableId,ColumnKey,DisplayName,DataType,Renderer,IsSortable,IsFilterable,IsVisibleByDefault,
+         IsFilterVisibleByDefault,IsAlwaysVisible,IsSearchable,SortOrder,Width,MinWidth,MaxWidth,Alignment,
+         FilterType,AllowedOperatorsJson,MetadataJson)
+    VALUES
+        (@LabTableId,N'Id',N'ID',N'string',N'text',1,1,0,0,1,0,1,140,100,220,N'left',NULL,N'["equals","in"]',N'{"selectedExportKey":true,"selectedExportIdentity":"int64String"}'),
+        (@LabTableId,N'Subject',N'Asunto',N'string',N'text',1,1,1,1,0,1,2,250,140,400,N'left',NULL,NULL,NULL),
+        (@LabTableId,N'Notes',N'Notas',N'string',N'text',1,1,0,0,0,1,3,300,150,500,N'left',NULL,NULL,NULL),
+        (@LabTableId,N'State',N'Estado',N'status',N'text',1,1,1,1,0,0,4,125,90,200,N'left',N'select',NULL,N'{"options":[{"value":"draft","label":"Borrador"},{"value":"submitted","label":"Enviada"}]}'),
+        (@LabTableId,N'LineCount',N'Líneas',N'integer',N'number',1,1,1,0,0,0,5,100,80,150,N'right',NULL,NULL,N'{"aggregate":"sum"}'),
+        (@LabTableId,N'CreatedAt',N'Creado',N'datetime',N'datetime',1,1,1,0,0,0,6,170,130,260,N'left',N'daterange',NULL,NULL),
+        (@LabTableId,N'UpdatedAt',N'Actualizado',N'datetime',N'datetime',1,1,0,0,0,0,7,170,130,260,N'left',N'daterange',NULL,NULL);
+END;
+COMMIT TRANSACTION;
+GO

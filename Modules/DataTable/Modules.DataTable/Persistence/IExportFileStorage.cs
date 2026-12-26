@@ -17,6 +17,10 @@ public interface IExportFileStorage
         string fileName,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Opens a scoped completed export by its server-derived immutable file name, not a stored path.</summary>
+    Task<Result<DataTableExportDownload>> OpenScopedReadAsync(string expectedFileName,CancellationToken cancellationToken=default) =>
+        Task.FromResult(Result<DataTableExportDownload>.Failure(Modules.DataTable.Errors.DataTableErrors.ExportNotFound()));
+
     /// <summary>Opens the export file for reading when it exists inside the configured export directory.</summary>
     /// <param name="filePath">The persisted file reference.</param>
     /// <param name="fileName">The persisted download file name.</param>

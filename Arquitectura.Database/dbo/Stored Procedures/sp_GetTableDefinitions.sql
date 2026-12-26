@@ -13,7 +13,7 @@ BEGIN
         Description,
         DefinitionVersion
     FROM dbo.TableDefinitions
-    WHERE IsActive = 1
+    WHERE IsActive = 1 AND TableKey<>N'LabRequests'
     ORDER BY DisplayName, TableKey;
 END
 GO

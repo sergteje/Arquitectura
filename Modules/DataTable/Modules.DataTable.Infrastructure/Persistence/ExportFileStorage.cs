@@ -5,6 +5,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Infrastructure.Jobs;
 using Modules.DataTable.Persistence;
 using ResulTus;
+using Modules.DataTable.Scoped;
 
 namespace Modules.DataTable.Infrastructure.Persistence;
 
@@ -18,8 +19,11 @@ public sealed class ExportFileStorage(
     /// <inheritdoc />
     public string? FindPublished(string fileName)
     {
-        var path = Path.Combine(Path.GetFullPath(ResolveOutputDirectory()), SanitizeFileName(fileName, "export.csv"));
-        if (!File.Exists(path))
+        var scoped = IsScopedFileName(fileName);
+        var directory = scoped ? ResolveScopedDirectory() : Path.GetFullPath(ResolveOutputDirectory());
+        if (directory is null) return null;
+        var path = Path.Combine(directory, SanitizeFileName(fileName, "export.csv"));
+        if (!File.Exists(path) || (scoped && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)))
             return null;
 
         // A previous attempt may have completed atomic publication before its state write
@@ -36,18 +40,20 @@ public sealed class ExportFileStorage(
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var root = Path.GetFullPath(ResolveOutputDirectory());
+            var scoped = IsScopedFileName(fileName);
+            var root = scoped ? ResolveScopedDirectory() : Path.GetFullPath(ResolveOutputDirectory());
+            if(root is null) return Task.FromResult(Result<IExportFileWriter>.Failure(DataTableErrors.ExportFailed()));
             Directory.CreateDirectory(root);
             var safeName = SanitizeFileName(fileName, "export.csv");
             var fullPath = Path.Combine(root, safeName);
             var tempPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".part";
-            var stream = new FileStream(
-                tempPath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                bufferSize: 81920,
-                useAsync: true);
+            var streamOptions = new FileStreamOptions
+            {
+                Mode=FileMode.CreateNew,Access=FileAccess.Write,Share=FileShare.None,
+                BufferSize=81920,Options=FileOptions.Asynchronous,
+            };
+            if(scoped && !OperatingSystem.IsWindows()) streamOptions.UnixCreateMode=UnixFileMode.UserRead|UnixFileMode.UserWrite;
+            var stream=new FileStream(tempPath,streamOptions);
             return Task.FromResult<Result<IExportFileWriter>>(
                 Result<IExportFileWriter>.Success(
                     new LocalExportFileWriter(fullPath, tempPath, stream, logger)));
@@ -79,6 +85,8 @@ public sealed class ExportFileStorage(
             var relative = Path.GetRelativePath(root, fullPath);
             if (Path.IsPathRooted(relative)
                 || relative.StartsWith("..", StringComparison.Ordinal)
+                || relative.Contains(Path.DirectorySeparatorChar) || relative.Contains(Path.AltDirectorySeparatorChar)
+                || IsScopedFileName(relative)
                 || fullPath.EndsWith(".part", StringComparison.OrdinalIgnoreCase)
                 || !File.Exists(fullPath))
             {
@@ -116,6 +124,50 @@ public sealed class ExportFileStorage(
         }
     }
 
+    public Task<Result<DataTableExportDownload>> OpenScopedReadAsync(string expectedFileName,CancellationToken cancellationToken=default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if(!IsScopedFileName(expectedFileName)) return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
+        try
+        {
+            var root=ResolveScopedDirectory();
+            if(root is null) return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
+            var fullPath=Path.Combine(root,expectedFileName);
+            if(File.GetAttributes(fullPath).HasFlag(FileAttributes.ReparsePoint))
+                return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
+            var stream=new FileStream(fullPath,FileMode.Open,FileAccess.Read,FileShare.Read,81920,useAsync:true);
+            var contentType=expectedFileName.EndsWith(".csv",StringComparison.Ordinal)?"text/csv":
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            return Task.FromResult(Result<DataTableExportDownload>.Success(new(stream,expectedFileName,contentType)));
+        }
+        catch(Exception exception) when(exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            logger.LogWarning("Scoped export file could not be opened.");
+            return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
+        }
+    }
+
+    private static bool IsScopedFileName(string fileName) =>
+        fileName.StartsWith(LabRequestGridPolicy.TableKey+"-",StringComparison.Ordinal)
+        && Path.GetFileName(fileName)==fileName
+        && Path.GetExtension(fileName) is ".csv" or ".xlsx"
+        && Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName).AsSpan(LabRequestGridPolicy.TableKey.Length+1),"N",out _);
+
+    // Keep private exports out of the legacy global directory and restrict local OS access.
+    // The configured parent is service-controlled; refuse a linked or non-private scoped directory.
+    private string? ResolveScopedDirectory()
+    {
+        var parent=Path.GetFullPath(ResolveOutputDirectory());
+        if(Directory.Exists(parent)&&File.GetAttributes(parent).HasFlag(FileAttributes.ReparsePoint)) return null;
+        Directory.CreateDirectory(parent);
+        var root=Path.Combine(parent,"scoped");
+        if(OperatingSystem.IsWindows()) Directory.CreateDirectory(root);
+        else Directory.CreateDirectory(root,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+        if(File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint)) return null;
+        if(!OperatingSystem.IsWindows() && File.GetUnixFileMode(root)!=(UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute)) return null;
+        return root;
+    }
+
     /// <summary>Removes aged export files and abandoned temporary writes.</summary>
     public void CleanupExpiredFiles(DateTime utcNow)
     {
@@ -123,6 +175,14 @@ public sealed class ExportFileStorage(
         if (!Directory.Exists(root))
             return;
 
+        CleanupDirectory(root,utcNow);
+        var scoped = Path.Combine(root,"scoped");
+        if(Directory.Exists(scoped) && !File.GetAttributes(scoped).HasFlag(FileAttributes.ReparsePoint))
+            CleanupDirectory(scoped,utcNow);
+    }
+
+    private void CleanupDirectory(string root,DateTime utcNow)
+    {
         foreach (var path in Directory.EnumerateFiles(root))
         {
             var name = Path.GetFileName(path);

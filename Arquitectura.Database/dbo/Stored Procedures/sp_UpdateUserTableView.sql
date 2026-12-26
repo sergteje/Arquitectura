@@ -23,7 +23,7 @@ BEGIN
         SELECT v.TableId
         FROM dbo.UserTableViews AS v
         INNER JOIN dbo.TableDefinitions AS t ON t.Id = v.TableId
-        WHERE v.Id = @Id AND v.UserId = @UserId AND t.IsActive = 1
+        WHERE v.OrganizationId IS NULL AND v.AccessMask=0 AND v.Id = @Id AND v.UserId = @UserId AND t.IsActive = 1
     );
 
     IF @TableId IS NULL
@@ -35,7 +35,7 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM dbo.UserTableViews
-        WHERE UserId = @UserId AND TableId = @TableId AND Name = @Name AND Id <> @Id
+        WHERE OrganizationId IS NULL AND AccessMask=0 AND UserId = @UserId AND TableId = @TableId AND Name = @Name AND Id <> @Id
     )
     BEGIN
         SELECT 'NAME_CONFLICT' AS Outcome, CAST(NULL AS INT) AS Id;
@@ -48,7 +48,7 @@ BEGIN
         ConfigurationJson = @ConfigurationJson,
         IsShared = @IsShared,
         UpdatedAt = GETUTCDATE()
-    WHERE Id = @Id AND UserId = @UserId;
+    WHERE OrganizationId IS NULL AND AccessMask=0 AND Id = @Id AND UserId = @UserId;
 
     SELECT 'SAVED' AS Outcome, @Id AS Id;
 END

@@ -556,7 +556,7 @@ public sealed class DataTableRepository(
 
     private sealed record ViewOutcome(string Outcome, int? Id);
 
-    private static ExportRequestRecord MapExportRequest(dynamic row) =>
+    internal static ExportRequestRecord MapExportRequest(dynamic row, bool scoped = false) =>
         new(
             RequestId: (Guid)row.RequestId,
             TableKey: (string)row.TableKey,
@@ -575,9 +575,12 @@ public sealed class DataTableRepository(
             CreatedAt: (DateTime?)row.CreatedAt,
             CompletedAt: (DateTime?)row.CompletedAt,
             ExpiresAt: (DateTime?)row.ExpiresAt,
-            Format: (string)row.Format);
+            Format: (string)row.Format,
+            OrganizationId: scoped ? (long?)row.OrganizationId : null,
+            AccessMask: scoped ? (byte)row.AccessMask : (byte)0,
+            ActorUserId: scoped ? (int?)row.UserId : null);
 
-    private static DataTableViewDto MapView(dynamic row)
+    internal static DataTableViewDto MapView(dynamic row)
     {
         var configurationJson = (string?)row.ConfigurationJson;
         var configuration = string.IsNullOrWhiteSpace(configurationJson)
@@ -605,7 +608,7 @@ public sealed class DataTableRepository(
             Description: (string?)row.Description,
             DefinitionVersion: (int)row.DefinitionVersion);
 
-    private static DataTableColumnDefinitionDto MapColumn(dynamic column)
+    internal static DataTableColumnDefinitionDto MapColumn(dynamic column)
     {
         var dataType = (string)column.DataType;
 

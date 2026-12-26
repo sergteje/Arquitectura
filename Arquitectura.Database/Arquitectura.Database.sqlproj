@@ -138,6 +138,7 @@
     <None Include="Migrations\20261226_ExportRequests_Format.sql" />
     <None Include="Migrations\20261226_WeatherForecast_SelectedExportIdentity.sql" />
     <None Include="Migrations\20261226_WeatherForecast_SpanishOptionLabels.sql" />
+    <None Include="Migrations\20261226_LabRequestGridScope.sql" />
     <None Include="Maintenance\20261221_AuditLegacyPasswordHashes.sql" />
     <None Include="dbo\Seed\DataTable_Metadata_Seed.sql" />
     <None Include="Benchmarks\Fixture.sql" />
@@ -349,6 +350,13 @@
     <Build Include="dbo\Tables\OrganizationMembershipRoles.sql" />
     <Build Include="dbo\Tables\OrganizationRbacAudit.sql" />
     <Build Include="dbo\Functions\fn_OrganizationPermissions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_GridData.sql" />
+    <Build Include="dbo\Stored Procedures\sp_GetScopedExportWorkerRequest.sql" />
+    <Build Include="dbo\Stored Procedures\sp_GetScopedExportRequest.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Views.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Preferences.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Definition.sql" />
+    <Build Include="dbo\Functions\fn_LabRequestReadMask.sql" />
     <Build Include="dbo\Functions\fn_OrganizationHasAdministrator.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_GetRbac.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_SetRole.sql" />
