@@ -2,6 +2,8 @@ import { useUiLocale, t } from '@/lib/uiText'
 import { useRef, useState } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { LabRequestsWorkspace, type LabRequestsWorkspaceHandle } from '@/components/requests/LabRequestsWorkspace'
+import { OrganizationAuditPanel } from '@/components/requests/OrganizationAuditPanel'
+import { canReadRequestAudit } from '@/services/labRequestAuditApi'
 import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
 import { OrganizationJobsPanel } from '@/components/jobs/OrganizationJobsPanel'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
@@ -56,6 +58,7 @@ function ScopedModules({onStatusChange, requestLeave, clearLeave}: {
   const sections:WorkspaceSection[]=[]
   if(canReadInbox(grants))sections.push({id:'inbox',label:'inbox.activity',content:<OrganizationInbox transport={signalRInboxWakeTransport}/>})
   if(canReadRequests||canManageCustomFields(grants))sections.push({id:'requests',label:'labRequests.title',content:<LabRequestsWorkspace ref={requests} onStatusChange={onStatusChange} requestLeave={requestLeave} clearLeave={clearLeave}/>})
+  if(canReadRequestAudit(grants))sections.push({id:'audit',label:'audit.title',content:<OrganizationAuditPanel/>})
   if(canImportRequests(grants))sections.push({id:'imports',label:'import.title',content:<ImportRequestsPanel/>})
   if(canReadJobs(grants))sections.push({id:'jobs',label:'jobs.title',content:<OrganizationJobsPanel/>})
   if(!sections.length)return null

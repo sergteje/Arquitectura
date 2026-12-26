@@ -24,6 +24,18 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
         RespectRequiredConstructorParameters = true
     };
 
+    public Task<Result<LabRequestAuditPage>> ListAuditAsync(int actorUserId, ListLabRequestAuditQuery query, CancellationToken token) =>
+        ExecuteAsync<LabRequestAuditPage>("dbo.sp_LabRequest_ListAudit", new { ActorUserId = actorUserId, query.OrganizationId,
+            FilterActorUserId = query.ActorUserId, query.RequestId, query.Action, query.Page, query.PageSize },
+            value => value.Items is not null && value.Page == query.Page && value.PageSize == query.PageSize
+                && value.TotalCount >= value.Items.Count && value.Items.Count <= query.PageSize && value.Items.All(item =>
+                    item is not null && ValidId(item.AuditId) && ValidId(item.RequestId, query.RequestId)
+                    && item.ActorUserId > 0 && (query.ActorUserId is null || item.ActorUserId == query.ActorUserId)
+                    && LabRequestTransitionRules.IsHistoryAction(item.Action) && (query.Action is null || item.Action == query.Action)
+                    && LabRequestTransitionRules.IsState(item.State) && (item.PreviousState is null || LabRequestTransitionRules.IsState(item.PreviousState))
+                    && item.LineCount is >= 1 and <= LabRequestRules.MaximumLines
+                    && item.PreviousLineCount is not (< 0 or > LabRequestRules.MaximumLines)), token);
+
     public Task<Result<LabRequestPage>> ListAsync(int actorUserId, long organizationId, int page, int pageSize, CancellationToken token) =>
         ExecuteAsync<LabRequestPage>("dbo.sp_LabRequest_Read", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = (long?)null, Page = page, PageSize = pageSize },

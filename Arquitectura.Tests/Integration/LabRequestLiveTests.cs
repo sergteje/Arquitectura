@@ -86,6 +86,34 @@ public sealed class LabRequestLiveTests
                 new{orgB,idA},cancellationToken:token));
             (await crossFk.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(547);
 
+            // HTTP's request body cannot override path scope or signed actor.
+            using (var spoof=await a.PutAsJsonAsync(Route(orgA,idA),new
+            {
+                subject="Scoped change",lines=new[]{"Scoped"},version=first.Version,
+                organizationId=orgB.ToString(),requestId=idB.ToString(),actorUserId=userB
+            },token))
+                spoof.StatusCode.Should().Be(HttpStatusCode.OK);
+            var current=await Read(a,orgA,idA,token);
+            current.Subject.Should().Be("Scoped change");
+            current.Version.Should().NotBe(first.Version);
+            (await Read(b,orgB,idB,token)).Should().BeEquivalentTo(second);
+
+            var auditRoute=Route(orgA)+"/audit";
+            await Status(a.GetAsync(auditRoute,token),HttpStatusCode.Forbidden,token);
+            await db.ExecuteAsync(new CommandDefinition(
+                "INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.audit.read')",
+                new{orgA,roleA},cancellationToken:token));
+            var audit=await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+"?pageSize=1",token);
+            audit!.TotalCount.Should().Be(2);
+            audit.Items.Single().Action.Should().Be("updated");
+            audit.Items.Single().PreviousLineCount.Should().Be(2);
+            audit.Items.Single().LineCount.Should().Be(1);
+            audit.Items.Single().ActorUserId.Should().Be(userA);
+            (await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+"?action=created",token))!.Items.Single().PreviousState.Should().BeNull();
+            (await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+$"?requestId={idB}",token))!.Items.Should().BeEmpty();
+            await Status(a.GetAsync(Route(orgB)+"/audit",token),HttpStatusCode.NotFound,token);
+            await Status(a.GetAsync(auditRoute+"?action=unknown",token),HttpStatusCode.BadRequest,token);
+
             // Exact optional pricing, old text-only clients and imports stay compatible.
             var priced=await Save(a,orgA,new SaveLabRequestBody("Priced request",null,["First","Second"],
                 Pricing:new SaveLabRequestPricing("EUR",[new("1250","799"),new("500","1")])),token);
@@ -149,18 +177,6 @@ public sealed class LabRequestLiveTests
             await db.ExecuteAsync(new CommandDefinition(
                 "INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.notes.read')",
                 new{orgA,roleA},cancellationToken:token));
-
-            // HTTP's request body cannot override path scope or signed actor.
-            using (var spoof=await a.PutAsJsonAsync(Route(orgA,idA),new
-            {
-                subject="Scoped change",lines=new[]{"Scoped"},version=first.Version,
-                organizationId=orgB.ToString(),requestId=idB.ToString(),actorUserId=userB
-            },token))
-                spoof.StatusCode.Should().Be(HttpStatusCode.OK);
-            var current=await Read(a,orgA,idA,token);
-            current.Subject.Should().Be("Scoped change");
-            current.Version.Should().NotBe(first.Version);
-            (await Read(b,orgB,idB,token)).Should().BeEquivalentTo(second);
 
             // Two concurrent HTTP writers use exactly the same prior version.
             var changes=await Task.WhenAll(
