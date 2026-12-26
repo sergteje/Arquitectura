@@ -115,6 +115,33 @@ public class RepositoryFailureClassificationTests
         logger.Entries.Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task WeatherRepositoryPreservesDatabaseFailureInsteadOfMissingForecastDuringRailwayProjection()
+    {
+        var logger = new RecordingLogger<WeatherForecastRepository>();
+        var repository = new WeatherForecastRepository(new ThrowingConnectionFactory(), logger);
+        var token = TestContext.Current.CancellationToken;
+        var loaded = await repository.GetByIdAsync(1, token);
+        var updated = await repository.UpdateAsync(1, new global::Modules.Weather.Contracts.WeatherForecastDto
+        {
+            Date = new DateOnly(2026, 12, 26), TemperatureC = 12, Summary = "fixture"
+        }, token);
+        var deleted = await repository.DeleteAsync(1, token);
+
+        foreach (var error in new[]
+        {
+            loaded.Match(_ => throw new Xunit.Sdk.XunitException("expected a failure"), captured => captured),
+            updated.Match(_ => throw new Xunit.Sdk.XunitException("expected a failure"), captured => captured),
+            deleted.Match(() => throw new Xunit.Sdk.XunitException("expected a failure"), captured => captured)
+        })
+        {
+            error.Code.Should().Be("DATABASE_ERROR");
+            error.Message.Should().NotContain("Salary");
+        }
+        logger.Entries.Should().HaveCount(3).And.OnlyContain(entry => entry.Level == LogLevel.Error
+            && entry.Exception is InvalidOperationException);
+    }
+
     /// <summary>
     /// GIVEN a caller that cancels
     /// WHEN the repository runs
