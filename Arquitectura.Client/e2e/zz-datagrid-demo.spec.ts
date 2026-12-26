@@ -467,6 +467,7 @@ test('DataGrid real demonstration, paced', async ({ page, request }, info) => {
   const groupedData = await (await dateGrouping).json() as { items: unknown[] }
   expect(groupedData.items).toHaveLength(15)
   await expect(groupRows).toHaveCount(15, { timeout: 15000 })
+  expect(new Set(await groupRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-grid-row-id')))).size).toBe(15)
   await pause(page, 2000)
   await page.getByRole('button', { name: `Collapse group ${sunny}` }).click()
   await expect(groupRows).toHaveCount(11)
