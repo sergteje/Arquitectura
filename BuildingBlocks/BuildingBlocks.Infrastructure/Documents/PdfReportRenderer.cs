@@ -14,7 +14,10 @@ public static class PdfReportRenderer
     public const int MaxDescriptionLength = 250;
     public const decimal MaxAbsoluteValue = 999_999_999.99m;
 
-    private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-ES");
+    private static readonly Labels Spanish = new(CultureInfo.GetCultureInfo("es-ES"), "dd/MM/yyyy",
+        "Referencia", "Fecha", "Asunto", "N.º", "Descripción", "Valor", "Total", "Total líneas", "Sin registros.", "Página ", " de ");
+    private static readonly Labels English = new(CultureInfo.GetCultureInfo("en-US"), "MM/dd/yyyy",
+        "Reference", "Date", "Subject", "No.", "Description", "Value", "Total", "Total lines", "No records.", "Page ", " of ");
 
     /// <summary>
     /// Writes a PDF at the destination's current position. The caller configures the QuestPDF
@@ -35,7 +38,9 @@ public static class PdfReportRenderer
 
     private static Result<ReportSnapshot> Snapshot(PdfReport? report, CancellationToken cancellationToken)
     {
-        if (report is null || report.Rows is null)
+        if (report is null || report.Rows is null ||
+            report.Locale is not (PdfReportLocale.EsEs or PdfReportLocale.EnUs) ||
+            report.Measure is not (PdfReportMeasure.Value or PdfReportMeasure.LineCount))
             return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
 
         var title = ValidateText(report.Title, 100);
@@ -44,6 +49,13 @@ public static class PdfReportRenderer
         var reference = ValidateText(report.Reference, 80);
         if (reference.TryGetError(out var referenceError))
             return Result<ReportSnapshot>.Failure(referenceError);
+
+        if (report.Subject is not null)
+        {
+            var subject = ValidateText(report.Subject, 200);
+            if (subject.TryGetError(out var subjectError))
+                return Result<ReportSnapshot>.Failure(subjectError);
+        }
 
         var declaredCount = report.Rows.Count;
         if (declaredCount < 0)
@@ -92,7 +104,8 @@ public static class PdfReportRenderer
                 if (description.TryGetError(out var descriptionError))
                     return Result<ReportSnapshot>.Failure(descriptionError);
                 if (row.Value < -MaxAbsoluteValue || row.Value > MaxAbsoluteValue ||
-                    decimal.Round(row.Value, 2) != row.Value)
+                    decimal.Round(row.Value, 2) != row.Value ||
+                    (report.Measure == PdfReportMeasure.LineCount && row.Value != 1m))
                     return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidValue());
                 rows.Add(row);
                 total += row.Value;
@@ -101,7 +114,8 @@ public static class PdfReportRenderer
 
         if (rows.Count != declaredCount)
             return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
-        return Result<ReportSnapshot>.Success(new(report.Title, report.Reference, report.Date, rows, total));
+        return Result<ReportSnapshot>.Success(new(report.Title, report.Reference, report.Date, rows, total,
+            report.Subject, report.Locale, report.Measure));
     }
 
     private static Result Write(ReportSnapshot report, Stream destination, CancellationToken cancellationToken)
@@ -109,6 +123,8 @@ public static class PdfReportRenderer
         cancellationToken.ThrowIfCancellationRequested();
         var rows = report.Rows;
         var total = report.Total;
+        var labels = report.Locale == PdfReportLocale.EsEs ? Spanish : English;
+        var withValues = report.Measure == PdfReportMeasure.Value;
         try
         {
             Document.Create(document =>
@@ -121,8 +137,10 @@ public static class PdfReportRenderer
                     page.Header().PaddingBottom(12).Column(header =>
                     {
                         header.Item().Text(report.Title).FontSize(18).SemiBold();
-                        header.Item().Text($"Referencia: {report.Reference}");
-                        header.Item().Text($"Fecha: {report.Date.ToString("dd/MM/yyyy", Spanish)}");
+                        header.Item().Text($"{labels.Reference}: {report.Reference}");
+                        header.Item().Text($"{labels.Date}: {report.Date.ToString(labels.DateFormat, labels.Culture)}");
+                        if (report.Subject is not null)
+                            header.Item().Text($"{labels.Subject}: {report.Subject}");
                     });
                     page.Content().Column(content =>
                     {
@@ -132,34 +150,40 @@ public static class PdfReportRenderer
                             {
                                 columns.ConstantColumn(28);
                                 columns.RelativeColumn();
-                                columns.ConstantColumn(100);
+                                if (withValues)
+                                    columns.ConstantColumn(100);
                             });
                             table.Header(header =>
                             {
-                                header.Cell().Element(HeaderCell).Text("N.º");
-                                header.Cell().Element(HeaderCell).Text("Descripción");
-                                header.Cell().Element(HeaderCell).AlignRight().Text("Valor");
+                                header.Cell().Element(HeaderCell).Text(labels.Index);
+                                header.Cell().Element(HeaderCell).Text(labels.Description);
+                                if (withValues)
+                                    header.Cell().Element(HeaderCell).AlignRight().Text(labels.Value);
                             });
 
                             for (var index = 0; index < rows.Count; index++)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
                                 var row = rows[index];
-                                table.Cell().Element(BodyCell).Text((index + 1).ToString(Spanish));
+                                table.Cell().Element(BodyCell).Text((index + 1).ToString(labels.Culture));
                                 table.Cell().Element(BodyCell).Text(row.Description);
-                                table.Cell().Element(BodyCell).AlignRight().Text(row.Value.ToString("N2", Spanish));
+                                if (withValues)
+                                    table.Cell().Element(BodyCell).AlignRight().Text(row.Value.ToString("N2", labels.Culture));
                             }
                         });
 
                         if (rows.Count == 0)
-                            content.Item().PaddingVertical(8).Text("Sin registros.");
-                        content.Item().PaddingTop(10).AlignRight().Text($"Total: {total.ToString("N2", Spanish)}").SemiBold();
+                            content.Item().PaddingVertical(8).Text(labels.Empty);
+                        var totalText = withValues
+                            ? $"{labels.Total}: {total.ToString("N2", labels.Culture)}"
+                            : $"{labels.TotalLines}: {rows.Count.ToString("N0", labels.Culture)}";
+                        content.Item().PaddingTop(10).AlignRight().Text(totalText).SemiBold();
                     });
                     page.Footer().AlignCenter().Text(text =>
                     {
-                        text.Span("Página ");
+                        text.Span(labels.Page);
                         text.CurrentPageNumber();
-                        text.Span(" de ");
+                        text.Span(labels.Of);
                         text.TotalPages();
                     });
                 });
@@ -206,5 +230,8 @@ public static class PdfReportRenderer
     }
 
     private sealed record ReportSnapshot(string Title, string Reference, DateOnly Date,
-        IReadOnlyList<PdfReportRow> Rows, decimal Total);
+        IReadOnlyList<PdfReportRow> Rows, decimal Total, string? Subject, PdfReportLocale Locale, PdfReportMeasure Measure);
+
+    private sealed record Labels(CultureInfo Culture, string DateFormat, string Reference, string Date, string Subject,
+        string Index, string Description, string Value, string Total, string TotalLines, string Empty, string Page, string Of);
 }

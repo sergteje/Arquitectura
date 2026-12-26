@@ -1,3 +1,4 @@
+using BuildingBlocks.Abstractions.Requests;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using BuildingBlocks.Abstractions.Jobs;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +30,7 @@ public static class LabRequestsModuleExtensions
         services.AddScoped<ILabRequestImportRepository,LabRequestImportRepository>();
         services.AddScoped<LabRequestImportService>();
         services.AddScoped<ILabRequestRepository, LabRequestRepository>();
+        services.AddScoped<IAuthorizedLabRequestReportReader, LabRequestReportReader>();
         services.AddScoped<ILabRequestSubmissionRepository, LabRequestSubmissionRepository>();
         services.AddScoped<LabRequestService>();
         services.AddScoped<ILabRequestOutboxRepository, LabRequestOutboxRepository>();
