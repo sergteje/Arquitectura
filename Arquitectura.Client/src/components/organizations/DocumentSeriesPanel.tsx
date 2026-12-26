@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { documentSeriesApi, validSeriesPrefix, type DocumentSeries } from '@/services/documentSeriesApi'
 import { problemMessage } from '@/lib/problem'
+import type { OrganizationFailure } from '@/services/organizationsApi'
 import { t, useUiLocale } from '@/lib/uiText'
 import { useOrganizationQuery, useOrganizationScope } from './organizationScope'
 
@@ -10,18 +11,18 @@ function SeriesEditor({ value, onSaved }: { value: DocumentSeries; onSaved: () =
   const operation = useRef<AbortController | null>(null)
   const [prefix, setPrefix] = useState(value.prefix ?? '')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<OrganizationFailure['error'] | 'transport' | null>(null)
   useEffect(() => () => { operation.current?.abort(); operation.current = null }, [])
   async function save() {
     if (!scope.isCurrent() || operation.current || !validSeriesPrefix(prefix) || value.lastIssued > 0) return
     const controller = new AbortController(); operation.current = controller
-    setBusy(true); setError('')
+    setBusy(true); setError(null)
     try {
       const result = await documentSeriesApi.series(scope, value.fiscalYearId, controller.signal, { prefix, version: value.version })
       if (controller.signal.aborted || !scope.isCurrent()) return
       if (result.ok) onSaved()
-      else setError(problemMessage({ status: result.error.status, code: result.error.code }, t('series.saveFailed')))
-    } catch { if (!controller.signal.aborted && scope.isCurrent()) setError(t('series.saveFailed')) }
+      else setError(result.error)
+    } catch { if (!controller.signal.aborted && scope.isCurrent()) setError('transport') }
     finally { if (operation.current === controller) { operation.current = null; setBusy(false) } }
   }
   return <form className="space-y-2" onSubmit={event => {event.preventDefault(); void save()}}>
@@ -32,7 +33,7 @@ function SeriesEditor({ value, onSaved }: { value: DocumentSeries; onSaved: () =
     <p>{t('series.lastIssued',{ number: value.lastIssued })}</p>
     {value.lastIssued > 0 && <p>{t('series.locked')}</p>}
     <Button type="submit" disabled={!validSeriesPrefix(prefix) || busy || value.lastIssued > 0}>{t('series.save')}</Button>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{error === 'transport' ? t('series.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('series.saveFailed'))}</p>}
   </form>
 }
 
@@ -60,6 +61,8 @@ function SeriesManagement() {
       </select>
     </label>
     <Button type="button" variant="outline" onClick={() => void years.refetch()}>{t('series.refreshYears')}</Button>
+    {years.isPending && <p role="status">{t('series.loading')}</p>}
+    {(years.isError || years.data?.ok === false) && <p role="alert">{t('series.loadFailed')}</p>}
     {year && <SeriesForYear key={year} year={year}/>}
   </section>
 }
