@@ -11,7 +11,6 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
@@ -27,7 +26,7 @@ public sealed class LabRequestTransitionRepository(IDbConnectionFactory connecti
     public async Task<Result<LabRequestTransitionSnapshot>> LoadAsync(int actorUserId, long organizationId, long requestId,
         string operation, CancellationToken token)
     {
-        var result = await Result.TryAsync(async ct =>
+        return await Result.TryResultAsync(async ct =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(ct);
@@ -44,13 +43,12 @@ public sealed class LabRequestTransitionRepository(IDbConnectionFactory connecti
                 ? Result<LabRequestTransitionSnapshot>.Failure(InvalidResponse(row.Status))
                 : Result<LabRequestTransitionSnapshot>.Success(snapshot);
         }, ClassifyFailure, token);
-        return result.Bind(static value => value);
     }
 
     public async Task<Result<LabRequestTransitionDto>> TransitionAsync(int actorUserId, long organizationId, long requestId,
         LabRequestTransitionPlan plan, string idempotencyKey, byte[] expectedVersion, CancellationToken token)
     {
-        var result = await Result.TryAsync(async ct =>
+        return await Result.TryResultAsync(async ct =>
         {
             await using var unit = unitOfWorkFactory.Create();
             await unit.BeginTransactionAsync(ct);
@@ -78,7 +76,6 @@ public sealed class LabRequestTransitionRepository(IDbConnectionFactory connecti
             LabRequestCorrelation.SetEffective(parameters.Get<string?>("EffectiveCorrelationId"));
             return Result<LabRequestTransitionDto>.Success(receipt);
         }, ClassifyFailure, token);
-        return result.Bind(static value => value);
     }
 
     private Error MapStatus(int status) => status switch

@@ -8,7 +8,6 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -83,7 +82,7 @@ public sealed class OrganizationRbacRepository(
     private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, CancellationToken cancellationToken,
         bool sensitive = false)
     {
-        var result = await Result.TryAsync(async token =>
+        return await Result.TryResultAsync(async token =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(token);
@@ -108,8 +107,6 @@ public sealed class OrganizationRbacRepository(
                 throw new InvalidOperationException("Invalid organization RBAC response.");
             return Result<T>.Success(payload);
         }, sensitive ? ClassifySensitiveFailure : ClassifyFailure, cancellationToken);
-
-        return result.Bind(static value => value);
     }
 
     // System.Text.Json checks required constructor members and nullable annotations above,

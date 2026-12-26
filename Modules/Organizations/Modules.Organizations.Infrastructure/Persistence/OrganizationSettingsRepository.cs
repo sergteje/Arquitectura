@@ -9,7 +9,6 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
-using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -32,7 +31,7 @@ public sealed class OrganizationSettingsRepository(IDbConnectionFactory connecti
 
     private async Task<Result<OrganizationSettingsDto>> ExecuteAsync(long org, long? branch, object parameters, CancellationToken token)
     {
-        var result = await Result.TryAsync(async cancellationToken =>
+        return await Result.TryResultAsync(async cancellationToken =>
         {
             await using var connection = connectionFactory.CreateConnection();
             await connection.OpenAsync(cancellationToken);
@@ -61,7 +60,6 @@ public sealed class OrganizationSettingsRepository(IDbConnectionFactory connecti
             logger.LogError(exception, "Organization settings operation failed for {OrganizationId}", org);
             return SqlErrorClassification.Classify(exception);
         }, token);
-        return result.Bind(static value => value);
     }
     private sealed record SqlResponse(int Status, string? Payload);
 }

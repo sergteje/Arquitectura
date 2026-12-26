@@ -130,10 +130,11 @@ public sealed class CreateDataTableViewCommandHandler(
 
         var result = await Result<SaveDataTableViewRequestDto?>.Success(request.Request)
             .Ensure(_ => providerRegistry.IsRegistered(request.TableKey), () => DataTableErrors.TableNotFound(request.TableKey))
-            .Ensure(payload => payload?.Configuration is not null, () => DataTableErrors.InvalidViewConfiguration())
+            .RequireValue(() => DataTableErrors.InvalidViewConfiguration())
+            .Ensure(payload => payload.Configuration is not null, () => DataTableErrors.InvalidViewConfiguration())
             .Match(async payload =>
             {
-                var configuration = payload!.Configuration!;
+                var configuration = payload.Configuration!;
                 return await repository.GetDefinitionAsync(request.TableKey, cancellationToken)
                     .EnsureAsync(
                         (definition, _) => ValueTask.FromResult(definition.Columns.Count > 0),
@@ -197,10 +198,11 @@ public sealed class UpdateDataTableViewCommandHandler(
 
         var result = await Result<SaveDataTableViewRequestDto?>.Success(request.Request)
             .Ensure(_ => providerRegistry.IsRegistered(request.TableKey), () => DataTableErrors.TableNotFound(request.TableKey))
-            .Ensure(payload => payload?.Configuration is not null, () => DataTableErrors.InvalidViewConfiguration())
+            .RequireValue(() => DataTableErrors.InvalidViewConfiguration())
+            .Ensure(payload => payload.Configuration is not null, () => DataTableErrors.InvalidViewConfiguration())
             .Match(async payload =>
             {
-                var configuration = payload!.Configuration!;
+                var configuration = payload.Configuration!;
                 return await DataTableViewOwnership.LoadOwnedAsync(
                         repository,
                         request.TableKey,

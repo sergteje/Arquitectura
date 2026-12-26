@@ -23,7 +23,7 @@ public sealed class OrganizationJobPanelRepository(IDbConnectionFactory connecti
 
     private async Task<Result<OrganizationJobPage>> ListAtScopeAsync(Guid? storageScope, long organizationId, int ownerId, int page, int pageSize, CancellationToken token)
     {
-        var result = await Result.TryAsync(async ct =>
+        return await Result.TryResultAsync(async ct =>
         {
             await using var connection = connections.CreateConnection();
             await connection.OpenAsync(ct);
@@ -43,7 +43,6 @@ public sealed class OrganizationJobPanelRepository(IDbConnectionFactory connecti
                 _ => Result<OrganizationJobPage>.Failure(CommonErrors.DatabaseError())
             };
         }, ClassifyFailure, token);
-        return result.Bind(static value => value);
     }
 
     public Task<Result> CancelPdfAsync(long organizationId, int ownerId, Guid id, CancellationToken token) =>
