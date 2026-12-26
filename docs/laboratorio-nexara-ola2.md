@@ -53,7 +53,7 @@ La integración detectó y corrigió dos regresiones reproducibles: [#229](https
 
 La grabación se verificó en la rama exclusiva de demostración [PR #233](https://github.com/sergteje/Arquitectura/pull/233) (SHA `350cec2fb85afc85b7c10878aeb02ec64c0b273f`), sin integrarla en master. La [CI de captura](https://github.com/sergteje/Arquitectura/actions/runs/51958119635) completó 44/44 casos normales y 31/31 escenarios de demostración con la aplicación real y datos ficticios; sin omisiones ni casos inestables. La captura incluye funcionalidades de las dos olas, acciones pausadas y validaciones reales. Sus seis workflows concluyeron correctamente.
 
-**Estado de entrega:** captura verificada; renderizado y entrega del vídeo pendientes de confirmación. No cerrar [#209](https://github.com/sergteje/Arquitectura/issues/209) hasta que se entregue el vídeo.
+**Estado de entrega:** vídeo final entregado de forma privada al propietario del proyecto. Duración 19:38, 14 capítulos, 31 escenarios reales a velocidad normal (1×), resolución 1440 × 960 y decodificación completa verificada. La documentación no publica vínculos al vídeo ni identificadores de los archivos privados. Se han satisfecho los criterios de aceptación técnica y de entrega de [#209](https://github.com/sergteje/Arquitectura/issues/209).
 
 ## Principios obligatorios
 
