@@ -1,9 +1,11 @@
 namespace BuildingBlocks.Infrastructure.Importing;
 
 // Never disposes the caller's stream. Sequential reads probe one byte beyond the limit.
-internal sealed class ImportInputStream(Stream input, long limit, bool seekable, CancellationToken cancellationToken, bool rejectNul = false) : Stream
+internal sealed class ImportInputStream(Stream input, long limit, bool seekable, CancellationToken cancellationToken, bool rejectNul = false, bool verifyCrc = false) : Stream
 {
     private long _position = seekable ? input.Position : 0;
+    private readonly System.IO.Hashing.Crc32? _crc = verifyCrc ? new() : null;
+    internal uint Crc32 => _crc?.GetCurrentHashAsUInt32() ?? 0;
 
     public override bool CanRead => input.CanRead;
     public override bool CanSeek => seekable && input.CanSeek;
@@ -30,6 +32,7 @@ internal sealed class ImportInputStream(Stream input, long limit, bool seekable,
             throw new InvalidDataException("Import byte limit exceeded.");
         if (rejectNul && buffer[..read].Contains((byte)0))
             throw new InvalidDataException("CSV contains NUL.");
+        _crc?.Append(buffer[..read]);
         _position += read;
         return read;
     }

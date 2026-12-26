@@ -387,7 +387,8 @@
           "ResulTus.Validation": "[1.8.0, )",
           "StackExchange.Redis": "[3.6.0, )",
           "Sylvan.Data.Csv": "[1.4.4, )",
-          "Sylvan.Data.Excel": "[0.5.8, )"
+          "Sylvan.Data.Excel": "[0.5.8, )",
+          "System.IO.Hashing": "[10.0.16, )"
         }
       },
       "modules.auth": {

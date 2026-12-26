@@ -24,6 +24,7 @@
     <PackageReference Include="StackExchange.Redis" />
     <PackageReference Include="Sylvan.Data.Csv" />
     <PackageReference Include="Sylvan.Data.Excel" />
+    <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
 
   <ItemGroup>

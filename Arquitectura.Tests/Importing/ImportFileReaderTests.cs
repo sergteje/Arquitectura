@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using BuildingBlocks.Infrastructure.Importing;
@@ -137,6 +138,78 @@ public sealed class ImportFileReaderTests
         var error = await Record.ExceptionAsync(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
         Assert.True(error is InvalidDataException or System.Xml.XmlException);
         Assert.True(workbook.CanRead);
+    }
+
+    [Fact]
+    public async Task Xlsx_RejectsCachedFormulaInActualWorksheetRatherThanReturningItsValue()
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("xl/worksheets/sheet1.xml")!;
+            string xml;
+            using (var reader = new StreamReader(entry.Open()))
+                xml = await reader.ReadToEndAsync(Token);
+            Assert.Contains("<v>42.5</v>", xml, StringComparison.Ordinal);
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            await writer.WriteAsync(xml.Replace("<v>42.5</v>", "<f>40+2.5</f><v>42.5</v>", StringComparison.Ordinal).AsMemory(), Token);
+        }
+        workbook.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+    }
+
+    [Theory]
+    [InlineData("file:///tmp/other.xml")]
+    [InlineData("//server/share/file.xml")]
+    [InlineData("C:/tmp/file.xml")]
+    [InlineData("..\\..\\file.xml")]
+    [InlineData("../../file.xml")]
+    [InlineData("%2e%2e/file.xml")]
+    [InlineData("missing.xml")]
+    public async Task Xlsx_RejectsUnsafeRelationshipTarget(string target)
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            using var writer = new StreamWriter(zip.CreateEntry("xl/_rels/unreferenced.xml.rels").Open());
+            await writer.WriteAsync($"<Relationships><Relationship Target='{target}' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet'/></Relationships>".AsMemory(), Token);
+        }
+        workbook.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+    }
+
+    [Fact]
+    public async Task Xlsx_RejectsBinaryWorksheetTargetAndCrcMismatch()
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            using (var part = new StreamWriter(zip.CreateEntry("xl/fake.bin").Open()))
+                await part.WriteAsync("<worksheet><f>1+1</f></worksheet>".AsMemory(), Token);
+            using var writer = new StreamWriter(zip.CreateEntry("xl/_rels/unreferenced.xml.rels").Open());
+            await writer.WriteAsync("<Relationships><Relationship Target='fake.bin' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet'/></Relationships>".AsMemory(), Token);
+        }
+        workbook.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+
+        using var valid = await Workbook();
+        var bytes = valid.ToArray();
+        // Locate the end-of-central-directory record (writer produces no archive comment)
+        // and alter the first central directory entry's CRC while preserving compressed bytes.
+        var directoryOffset = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(bytes.Length - 6, 4));
+        Assert.Equal(0x02014b50u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(directoryOffset, 4)));
+        bytes[directoryOffset + 16] ^= 0x80;
+        using var corrupted = new MemoryStream(bytes);
+        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(corrupted, cancellationToken: Token)));
+    }
+
+    [Fact]
+    public async Task BudgetsCannotBeRaisedAboveHardCeilings()
+    {
+        using var stream = Csv("a");
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Collect(ImportFileReader.ReadCsvAsync(stream,
+            new() { MaxRows = new ImportReadLimits().MaxRows + 1 }, cancellationToken: Token)));
     }
 
     private static MemoryStream Csv(string text) => new(Encoding.UTF8.GetBytes(text));
