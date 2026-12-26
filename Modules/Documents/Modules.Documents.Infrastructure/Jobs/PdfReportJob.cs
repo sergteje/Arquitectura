@@ -129,7 +129,7 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            logger.LogWarning(exception, "Private PDF intermediate stream failed.");
+            logger.LogWarning("Private PDF intermediate stream failed ({FailureType}).", exception.GetType().Name);
             return Result<StoredDocumentFile>.Failure(DocumentFileErrors.StorageFailed());
         }
     }

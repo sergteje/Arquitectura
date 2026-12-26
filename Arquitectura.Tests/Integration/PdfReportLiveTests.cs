@@ -153,6 +153,60 @@ public sealed class PdfReportLiveTests
             var cancelled=await repository.FindAsync(org,userA,cancelledJob,token);
             Assert.True(cancelled.TryGetValue(out var cancelledState)); Assert.NotNull(cancelledState);Assert.Equal("Cancelled",cancelledState.State);Assert.Null(cancelledState.DocumentId);
             using(var inaccessible=await a.GetAsync($"/api/documents/{org}/{cancelledDoc}/content",token)) Assert.Equal(HttpStatusCode.NotFound,inaccessible.StatusCode);
+            // A worker that begins before expiry but waits across the organization lock until
+            // after its lease expires must never publish. Confirm a SQL blocking session before
+            // the deadline and use the SQL Server clock, not a local sleep estimate.
+            var expiredJob=Guid.NewGuid();var expiredExecution=Guid.NewGuid();var expiredDoc=Guid.NewGuid();
+            Assert.True((await repository.CreateAsync(org,userA,requestId,expiredJob,"es-ES",token)).IsSuccess);
+            var expiredClaim=await repository.ClaimAsync(expiredJob,expiredExecution,expiredDoc,token);
+            Assert.True(expiredClaim.TryGetValue(out var expiredClaims));Assert.NotNull(expiredClaims);Assert.Single(expiredClaims);
+            using var expiringStream=new MemoryStream(bytes);
+            var expiringPublish=await store.PublishAsync(expiredDoc,"application/pdf",expiringStream,token);
+            Assert.True(expiringPublish.TryGetValue(out var expiringFile));Assert.NotNull(expiringFile);
+            var leaseUntil=await db.QuerySingleAsync<DateTimeOffset>(new CommandDefinition(
+                "UPDATE dbo.PdfReportJobs SET LeaseUntil=DATEADD(SECOND,5,SYSUTCDATETIME()) OUTPUT inserted.LeaseUntil WHERE Id=@expiredJob",
+                new{expiredJob},cancellationToken:token));
+            var blockingSession=await db.QuerySingleAsync<int>(new CommandDefinition("SELECT @@SPID",cancellationToken:token));
+            await using(var lockTransaction=(SqlTransaction)await db.BeginTransactionAsync(token))
+            {
+                await db.QuerySingleAsync<long>(new CommandDefinition("SELECT Id FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@org",new{org},transaction:lockTransaction,cancellationToken:token));
+                var blocked=repository.CompleteAsync(expiredJob,expiredExecution,expiredDoc,expiringFile,token);
+                bool completionFailed;
+                try
+                {
+                    var blockedBeforeExpiry=false;
+                    for(var poll=0;poll<40;poll++)
+                    {
+                        var waiting=await db.QuerySingleAsync<bool>(new CommandDefinition("""
+                            SELECT CAST(CASE WHEN SYSUTCDATETIME()<@leaseUntil AND EXISTS(
+                                SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id=@blockingSession
+                            ) THEN 1 ELSE 0 END AS BIT);
+                            """,new{leaseUntil,blockingSession},transaction:lockTransaction,cancellationToken:token));
+                        if(waiting){blockedBeforeExpiry=true;break;}
+                        if(blocked.IsCompleted)break;
+                        await Task.Delay(TimeSpan.FromMilliseconds(100),token);
+                    }
+                    Assert.True(blockedBeforeExpiry,"Completion must already be waiting before lease expiry.");
+                    for(var poll=0;poll<100;poll++)
+                    {
+                        if(await db.QuerySingleAsync<bool>(new CommandDefinition("SELECT CAST(CASE WHEN SYSUTCDATETIME()>=@leaseUntil THEN 1 ELSE 0 END AS BIT)",
+                            new{leaseUntil},transaction:lockTransaction,cancellationToken:token)))break;
+                        await Task.Delay(TimeSpan.FromMilliseconds(100),token);
+                    }
+                    Assert.True(await db.QuerySingleAsync<bool>(new CommandDefinition("SELECT CAST(CASE WHEN SYSUTCDATETIME()>=@leaseUntil THEN 1 ELSE 0 END AS BIT)",
+                        new{leaseUntil},transaction:lockTransaction,cancellationToken:token)));
+                    Assert.False(blocked.IsCompleted);
+                }
+                finally
+                {
+                    await lockTransaction.CommitAsync(CancellationToken.None);
+                    completionFailed=(await blocked).IsFailure;
+                }
+                Assert.True(completionFailed);
+            }
+            Assert.Equal(0,await db.QuerySingleAsync<int>(new CommandDefinition("SELECT CAST(State AS INT) FROM dbo.PrivateDocuments WHERE Id=@expiredDoc",new{expiredDoc},cancellationToken:token)));
+            using(var inaccessible=await a.GetAsync($"/api/documents/{org}/{expiredDoc}/content",token)) Assert.Equal(HttpStatusCode.NotFound,inaccessible.StatusCode);
+            using(var cancellation=await a.DeleteAsync($"{reportRoute}/{expiredJob}",token)) Assert.Equal(HttpStatusCode.NoContent,cancellation.StatusCode);
             var reservations=await Task.WhenAll(Enumerable.Range(0,7).Select(_=>repository.CreateAsync(org,userA,requestId,Guid.NewGuid(),"es-ES",token)));
             Assert.Equal(5,reservations.Count(x=>x.IsSuccess));Assert.Equal(2,reservations.Count(x=>x.IsFailure));
         }

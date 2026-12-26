@@ -11,7 +11,7 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Active BIT,@OwnerUserId INT,@RequestId BIGINT,@SourceVersion BINARY(8),@Locale VARCHAR(5),
             @State VARCHAR(16),@Attempts INT,@LeaseUntil DATETIMEOFFSET(7),@ExpiresAt DATETIMEOFFSET(7),
-            @PreviousDocument UNIQUEIDENTIFIER,@ErrorCode VARCHAR(64),@Now DATETIMEOFFSET(7)=SYSUTCDATETIME();
+            @PreviousDocument UNIQUEIDENTIFIER,@ErrorCode VARCHAR(64),@Now DATETIMEOFFSET(7);
         DECLARE @Claim TABLE (OrganizationId BIGINT,OwnerUserId INT,RequestId BIGINT,SourceVersion BINARY(8),
             Locale VARCHAR(5),DocumentId UNIQUEIDENTIFIER);
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
@@ -19,6 +19,8 @@ BEGIN
             @State=State,@Attempts=AttemptCount,@LeaseUntil=LeaseUntil,@ExpiresAt=ExpiresAt,@PreviousDocument=DocumentId
             FROM dbo.PdfReportJobs WITH (UPDLOCK,HOLDLOCK)
             WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId;
+        -- Time must be taken after the organization and actual job locks, never before waiting.
+        SET @Now=SYSUTCDATETIME();
         IF @ExpiresAt>@Now AND (@State='Pending' OR (@State='Running' AND @LeaseUntil<=@Now))
         BEGIN
             IF @PreviousDocument IS NOT NULL
@@ -36,20 +38,26 @@ BEGIN
                 OR (SELECT COUNT_BIG(*) FROM dbo.PrivateDocuments WHERE OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId)>=20
                 SET @ErrorCode='DOCUMENT_QUOTA';
 
-            IF @ErrorCode IS NOT NULL
-                UPDATE dbo.PdfReportJobs SET State='Failed',ErrorCode=@ErrorCode,ExecutionId=NULL,LeaseUntil=NULL,DocumentId=NULL WHERE Id=@Id;
-            ELSE
+            -- Permission, source and quota reads can also wait. Recheck expiry with a fresh
+            -- clock immediately before allocating a new lease and its pending file.
+            SET @Now=SYSUTCDATETIME();
+            IF @ExpiresAt>@Now
             BEGIN
-                DECLARE @FileName NVARCHAR(120)=CASE WHEN @Locale='es-ES' THEN N'solicitud-' ELSE N'request-' END
-                    + CONVERT(NVARCHAR(20),@RequestId) + N'.pdf';
-                INSERT dbo.PrivateDocuments(Id,StorageScope,OrganizationId,OwnerUserId,SourceRequestId,SourceVersion,
-                    FileName,ContentType,State,CreatedAt,ExpiresAt)
-                    VALUES(@DocumentId,@StorageScope,@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,
-                        @FileName,'application/pdf',0,@Now,DATEADD(MINUTE,10,@Now));
-                UPDATE dbo.PdfReportJobs SET State='Running',AttemptCount=AttemptCount+1,ExecutionId=@ExecutionId,
-                    LeaseUntil=DATEADD(MINUTE,5,@Now),DispatchAfter=DATEADD(MINUTE,5,@Now),DocumentId=@DocumentId,ErrorCode=NULL
-                    WHERE Id=@Id;
-                INSERT @Claim VALUES(@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,@Locale,@DocumentId);
+                IF @ErrorCode IS NOT NULL
+                    UPDATE dbo.PdfReportJobs SET State='Failed',ErrorCode=@ErrorCode,ExecutionId=NULL,LeaseUntil=NULL,DocumentId=NULL WHERE Id=@Id;
+                ELSE
+                BEGIN
+                    DECLARE @FileName NVARCHAR(120)=CASE WHEN @Locale='es-ES' THEN N'solicitud-' ELSE N'request-' END
+                        + CONVERT(NVARCHAR(20),@RequestId) + N'.pdf';
+                    INSERT dbo.PrivateDocuments(Id,StorageScope,OrganizationId,OwnerUserId,SourceRequestId,SourceVersion,
+                        FileName,ContentType,State,CreatedAt,ExpiresAt)
+                        VALUES(@DocumentId,@StorageScope,@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,
+                            @FileName,'application/pdf',0,@Now,DATEADD(MINUTE,10,@Now));
+                    UPDATE dbo.PdfReportJobs SET State='Running',AttemptCount=AttemptCount+1,ExecutionId=@ExecutionId,
+                        LeaseUntil=DATEADD(MINUTE,5,@Now),DispatchAfter=DATEADD(MINUTE,5,@Now),DocumentId=@DocumentId,ErrorCode=NULL
+                        WHERE Id=@Id;
+                    INSERT @Claim VALUES(@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,@Locale,@DocumentId);
+                END;
             END;
         END;
         COMMIT TRANSACTION;

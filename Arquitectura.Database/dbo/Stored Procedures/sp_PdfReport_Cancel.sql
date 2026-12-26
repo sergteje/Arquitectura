@@ -7,14 +7,14 @@ BEGIN
     SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
     BEGIN TRY
         BEGIN TRANSACTION;
-        DECLARE @Active BIT,@State VARCHAR(16),@Code INT=1;
+        DECLARE @Active BIT,@State VARCHAR(16),@Code INT=1,@ExpiresAt DATETIMEOFFSET(7);
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
         IF @Active=1 AND EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='requests.read')
             AND EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@OwnerUserId) WHERE PermissionCode='documents.write')
         BEGIN
-            SELECT @State=State FROM dbo.PdfReportJobs WITH (UPDLOCK,HOLDLOCK)
-                WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId
-                    AND ExpiresAt>SYSUTCDATETIME();
+            SELECT @State=State,@ExpiresAt=ExpiresAt FROM dbo.PdfReportJobs WITH (UPDLOCK,HOLDLOCK)
+                WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId AND OwnerUserId=@OwnerUserId;
+            IF @ExpiresAt<=SYSUTCDATETIME() SET @State=NULL;
             IF @State IN ('Pending','Running','Cancelled')
             BEGIN
                 -- Invalidate the execution fence immediately. A worker may still be rendering,

@@ -6,9 +6,10 @@ BEGIN
     SET XACT_ABORT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
-        DECLARE @DocumentId UNIQUEIDENTIFIER,@OrganizationId BIGINT,@OwnerUserId INT,@Now DATETIMEOFFSET(7)=SYSUTCDATETIME();
+        DECLARE @DocumentId UNIQUEIDENTIFIER,@OrganizationId BIGINT,@OwnerUserId INT,@Now DATETIMEOFFSET(7);
         SELECT @DocumentId=DocumentId,@OrganizationId=OrganizationId,@OwnerUserId=OwnerUserId FROM dbo.PdfReportJobs WITH (UPDLOCK,HOLDLOCK)
             WHERE Id=@Id AND StorageScope=@StorageScope AND State='Running' AND ExecutionId=@ExecutionId;
+        SET @Now=SYSUTCDATETIME();
         IF @DocumentId IS NOT NULL
         BEGIN
             UPDATE dbo.PrivateDocuments SET State=2 WHERE Id=@DocumentId AND StorageScope=@StorageScope
