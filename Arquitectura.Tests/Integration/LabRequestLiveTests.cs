@@ -109,6 +109,11 @@ public sealed class LabRequestLiveTests
                     PricingJson="""{"currency":"EUR","totalMinor":"1","lines":[{"quantityMilli":"1000","unitPriceMinor":"100","lineTotalMinor":"1"}]}"""},
                 commandType:CommandType.StoredProcedure,cancellationToken:token));
             invalidPrice.Status.Should().Be(4);
+            var malformedPrice=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
+                    Subject="Malformed pricing",Notes=(string?)null,LinesJson="""["Wrong"]""",PricingJson="{bad"},
+                commandType:CommandType.StoredProcedure,cancellationToken:token));
+            malformedPrice.Status.Should().Be(4);
             var extremePrice=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
                 new{OrganizationId=orgA,ActorUserId=userA,RequestId=pricedId,ExpectedVersion=Convert.FromHexString(priced.Version),
                     Subject="Invalid extreme price",Notes=(string?)null,LinesJson="""["Wrong"]""",

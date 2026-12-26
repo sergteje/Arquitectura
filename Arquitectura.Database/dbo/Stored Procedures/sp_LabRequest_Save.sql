@@ -56,7 +56,9 @@ BEGIN
         IF @Status=0 AND @PricingJson IS NOT NULL
         BEGIN
             IF DATALENGTH(@PricingJson)>40000 OR ISJSON(@PricingJson,OBJECT)<>1 SET @Status=4;
-            IF @Status=0 AND (JSON_VALUE(@PricingJson,'$.currency') IS NULL OR
+            IF @Status=0
+            BEGIN
+            IF (JSON_VALUE(@PricingJson,'$.currency') IS NULL OR
                 JSON_VALUE(@PricingJson,'$.currency') COLLATE Latin1_General_100_BIN2 NOT IN ('EUR','USD','GBP','JPY','KWD')
                 OR DATALENGTH(JSON_VALUE(@PricingJson,'$.currency'))<>6
                 OR ISNULL(ISJSON(JSON_QUERY(@PricingJson,'$.lines'),ARRAY),0)<>1
@@ -64,6 +66,7 @@ BEGIN
                 OR NOT EXISTS(SELECT 1 FROM OPENJSON(@PricingJson) WHERE [key]='totalMinor' AND [type]=1)
                 OR NOT EXISTS(SELECT 1 FROM OPENJSON(@PricingJson) WHERE [key]='currency' AND [type]=1)
                 OR (SELECT COUNT(*) FROM OPENJSON(@PricingJson,'$.lines'))<>(SELECT COUNT(*) FROM @InputLines)) SET @Status=4;
+            END;
             IF @Status=0
             BEGIN
                 SET @CurrencyCode=JSON_VALUE(@PricingJson,'$.currency');
