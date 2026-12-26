@@ -14,6 +14,7 @@ using static BuildingBlocks.Abstractions.Identity.OrganizationPermissionCodes;
 
 namespace Arquitectura.Tests.Integration;
 
+[Collection("LabRequestOutboxIsolation")]
 public sealed class WorkContextLiveTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
@@ -222,6 +223,9 @@ public sealed class WorkContextLiveTests
             (await a.GetFromJsonAsync<DocumentSeriesDto>(seriesPath,token))!.LastIssued.Should().Be(2);
             await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER dbo.[{trigger}];",cancellationToken:token));
             (await Receipt(a,third,"third-series")).DocumentNumber.Should().Be("LAB-000003");
+            var exhausted=await Draft(aId);
+            await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationDocumentSeries SET LastIssued=999999 WHERE OrganizationId=@org AND FiscalYearId=@year",new{org,year},cancellationToken:token));
+            await Status(Submit(a,exhausted,"exhausted-series"),HttpStatusCode.Conflict,"LAB_REQUEST_SERIES_UNAVAILABLE");
             await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.OrganizationFiscalPeriods SET IsClosed=1 WHERE OrganizationId=@org AND PeriodId=@period",new{org,period},cancellationToken:token));
             (await Receipt(a,first,"first-series")).Should().Be(receipts[0]);
             await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationBranchMembers WHERE OrganizationId=@org AND BranchId=@branch AND UserId=@aId",new{org,branch,aId},cancellationToken:token));
