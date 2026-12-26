@@ -64,13 +64,9 @@ public sealed class LabRequestRepositoryContractTests
     public async Task UnexpectedScopeIdentityOrVersionCannotEscapeDatabaseProtocol(string organizationId,string requestId,string version)
     {
         var token=TestContext.Current.CancellationToken;
-        var pricing=System.Text.Json.JsonSerializer.Serialize(new
-        {
-            currency="EUR",totalMinor=returnedAmount,
-            lines=new[]{new {quantityMilli="1250",unitPriceMinor=returnedPrice,lineTotalMinor=returnedAmount}}
-        });
-        var json=Detail.TrimEnd();
-        var payload=json[..^1]+",\"pricing\":"+pricing+"}";
+        var payload=Detail.Replace("9007199254740993",organizationId)
+            .Replace("9007199254741001",requestId)
+            .Replace("AABBCCDDEEFF0011",version);
         using var fixture=new LabRequestSqlFixture(0,payload);
         var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
         (await repository.GetAsync(42,Org,Request,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
@@ -109,8 +105,13 @@ public sealed class LabRequestRepositoryContractTests
     public async Task ExactPricingProjectionCannotBeSubstitutedBySql(string returnedPrice,string returnedAmount,bool expectedSuccess)
     {
         var token=TestContext.Current.CancellationToken;
-        var payload=Detail.Replace("\"lines\":[{\"lineNumber\":1,\"text\":\"First\"}]", 
-            $""" "lines":[{"lineNumber":1,"text":"First"}],"pricing":{"currency":"EUR","totalMinor":"{{returnedAmount}}","lines":[{"quantityMilli":"1250","unitPriceMinor":"{{returnedPrice}}","lineTotalMinor":"{{returnedAmount}}"}]} """);
+        var pricing=System.Text.Json.JsonSerializer.Serialize(new
+        {
+            currency="EUR",totalMinor=returnedAmount,
+            lines=new[]{new {quantityMilli="1250",unitPriceMinor=returnedPrice,lineTotalMinor=returnedAmount}}
+        });
+        var json=Detail.TrimEnd();
+        var payload=json[..^1]+",\"pricing\":"+pricing+"}";
         using var fixture=new LabRequestSqlFixture(0,payload);
         var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
         var body=new SaveLabRequestBody("Fixture",null,["First"],"AABBCCDDEEFF0011",

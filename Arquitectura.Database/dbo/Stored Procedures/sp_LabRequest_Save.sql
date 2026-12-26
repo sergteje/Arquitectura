@@ -105,6 +105,7 @@ BEGIN
         IF @Status=0 AND @RequestId IS NOT NULL AND NOT EXISTS(
             SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId)
             SET @Status=3;
+        IF @Status=0 AND @RequestId IS NOT NULL SET @Status=dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId);
         -- An old client omitting pricing must never silently erase already-valued lines.
         IF @Status=0 AND EXISTS(SELECT 1 FROM dbo.LabRequests
             WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId AND CurrencyCode IS NOT NULL
@@ -155,6 +156,7 @@ BEGIN
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
                     JSON_QUERY(dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId)) AS customFields,
                     CAST(CASE WHEN dbo.fn_LabRequest_RequiredCustomValuesComplete(r.OrganizationId,r.RequestId)=1
+                        AND dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,r.RequestId)=0
                         AND dbo.fn_LabRequest_PricingComplete(r.OrganizationId,r.RequestId)=1
                         THEN 1 ELSE 0 END AS BIT) AS canSubmit,
                     CAST(0 AS BIT) AS canApprove,CAST(0 AS BIT) AS canReject,CAST(0 AS BIT) AS canExecute,

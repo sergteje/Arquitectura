@@ -113,7 +113,7 @@ function AppContent() {
       
       <main className="container mx-auto py-8 px-4 max-w-screen-2xl relative">
         <WorkspaceShell key={epoch} storageKey={`arquitectura-workspace-favorites:${user?.id}:global`} requestLeave={guard.requestLeave} sections={[
-          {id:'organization',label:'organization.title',content:<OrganizationWorkspace><ScopedModules onStatusChange={setRequestStatus} requestLeave={guard.requestLeave} clearLeave={guard.cancelLeave}/></OrganizationWorkspace>},
+          {id:'organization',label:'organization.title',content:<OrganizationWorkspace requestLeave={guard.requestLeave}><ScopedModules onStatusChange={setRequestStatus} requestLeave={guard.requestLeave} clearLeave={guard.cancelLeave}/></OrganizationWorkspace>},
           {id:'weather',label:'weather.title',content:<div className="space-y-3"><p className="text-sm text-muted-foreground">{t('organization.weatherGlobal')}</p><WeatherList onCreate={handleCreate} onEdit={handleEdit}/></div>},
         ]}/>
       </main>

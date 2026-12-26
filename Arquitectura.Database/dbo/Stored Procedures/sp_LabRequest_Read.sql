@@ -41,14 +41,21 @@ BEGIN
                     JSON_QUERY(CASE WHEN (@AccessMask & 4)=4 THEN dbo.fn_LabRequest_CustomValuesJson(r.OrganizationId,r.RequestId) END) AS customFields,
                     CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanWrite=1 AND r.State='draft'
                         AND dbo.fn_LabRequest_RequiredCustomValuesComplete(r.OrganizationId,r.RequestId)=1
+                        AND dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId)=0
                         AND dbo.fn_LabRequest_PricingComplete(r.OrganizationId,r.RequestId)=1 THEN 1 ELSE 0 END AS BIT) AS canSubmit,
                     CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanDecide=1 AND r.State='submitted'
                         AND r.CreatedByUserId<>@ActorUserId AND COALESCE(r.SubmittedByUserId,r.UpdatedByUserId)<>@ActorUserId
+                        AND dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId)=0
+                        AND dbo.fn_LabRequest_PricingComplete(r.OrganizationId,r.RequestId)=1
                         THEN 1 ELSE 0 END AS BIT) AS canApprove,
                     CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanDecide=1 AND r.State='submitted'
                         AND r.CreatedByUserId<>@ActorUserId AND COALESCE(r.SubmittedByUserId,r.UpdatedByUserId)<>@ActorUserId
+                        AND dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId)=0
+                        AND dbo.fn_LabRequest_PricingComplete(r.OrganizationId,r.RequestId)=1
                         THEN 1 ELSE 0 END AS BIT) AS canReject,
-                    CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanExecute=1 AND r.State='approved' THEN 1 ELSE 0 END AS BIT) AS canExecute,
+                    CAST(CASE WHEN (@AccessMask & 2)=2 AND @CanExecute=1 AND r.State='approved'
+                        AND dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId)=0
+                        AND dbo.fn_LabRequest_PricingComplete(r.OrganizationId,r.RequestId)=1 THEN 1 ELSE 0 END AS BIT) AS canExecute,
                     JSON_QUERY(CASE WHEN r.CurrencyCode IS NOT NULL AND (@AccessMask & 4)=4 THEN
                         (SELECT r.CurrencyCode currency, CONVERT(VARCHAR(20),(SELECT SUM(CONVERT(DECIMAL(38,0),l.LineTotalMinor))
                             FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId)) totalMinor,
