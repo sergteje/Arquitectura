@@ -256,7 +256,12 @@ function InvitationEditor({ roles }: { roles: readonly OrganizationRole[] }) {
       <label className="block text-sm">
         {t('organization.adminOneTimeToken')}
         <input className="block w-full rounded border bg-background p-2" type="password" autoComplete="off"
-          readOnly value={secret.token} />
+          readOnly ref={input => {
+            if (!input) return
+            // Keep the secret in the masked DOM property, not serialized HTML attributes.
+            input.value = secret.token
+            return () => { input.value = '' }
+          }} />
       </label>
       <div className="flex gap-2">
         <Button type="button" onClick={() => { void copy() }}>{t('organization.adminCopyToken')}</Button>

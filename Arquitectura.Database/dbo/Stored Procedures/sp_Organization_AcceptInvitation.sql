@@ -9,20 +9,17 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Status INT=0, @Payload NVARCHAR(MAX)=NULL, @Active BIT, @NowUtc DATETIME2;
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
-        -- Observe expiry after acquiring the shared RBAC organization lock.
-        SET @NowUtc=SYSUTCDATETIME();
-
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS(SELECT 1 FROM dbo.Users WHERE Id=@ActorUserId AND IsActive=1)
             SET @Status=7;
 
-        DECLARE @InvitationId BIGINT, @IssuerUserId INT;
+        DECLARE @InvitationId BIGINT, @IssuerUserId INT, @ExpiresAtUtc DATETIME2;
         IF @Status=0
         BEGIN
-            SELECT @InvitationId=InvitationId,@IssuerUserId=IssuerUserId
+            SELECT @InvitationId=InvitationId,@IssuerUserId=IssuerUserId,@ExpiresAtUtc=ExpiresAtUtc
             FROM dbo.OrganizationInvitations
             WHERE OrganizationId=@OrganizationId AND TokenHash=@TokenHash AND TargetUserId=@ActorUserId AND TargetEligibleAtIssue=1
-                AND ConsumedAtUtc IS NULL AND RevokedAtUtc IS NULL AND ExpiresAtUtc>@NowUtc;
-            IF @InvitationId IS NULL SET @Status=7;
+                AND ConsumedAtUtc IS NULL AND RevokedAtUtc IS NULL;
+            IF @InvitationId IS NULL OR @ExpiresAtUtc<=SYSUTCDATETIME() SET @Status=7;
         END;
         DECLARE @IssuerPermissions TABLE(Code VARCHAR(64) COLLATE Latin1_General_100_BIN2 PRIMARY KEY);
         IF @Status=0
@@ -51,6 +48,10 @@ BEGIN
                 SELECT RoleId,PermissionCode FROM dbo.OrganizationInvitationPermissions WHERE OrganizationId=@OrganizationId AND InvitationId=@InvitationId)
             OR dbo.fn_OrganizationHasAdministrator(@OrganizationId)=0)
             SET @Status=7;
+        -- The org lock serializes RBAC, not every Users-row lock. Sample SQL time again
+        -- after the signed-target, issuer, role and membership reads have completed.
+        SET @NowUtc=SYSUTCDATETIME();
+        IF @Status=0 AND @ExpiresAtUtc<=@NowUtc SET @Status=7;
         IF @Status=0
         BEGIN
             INSERT dbo.OrganizationMemberships(OrganizationId,UserId,IsActive) VALUES(@OrganizationId,@ActorUserId,1);
@@ -64,6 +65,12 @@ BEGIN
             SET @Payload=(SELECT CONVERT(VARCHAR(20),@OrganizationId) AS organizationId FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
         END;
 
+        -- Even writes can wait on independent constraints. Never commit an expired admission.
+        IF @Status=0 AND @ExpiresAtUtc<=SYSUTCDATETIME()
+        BEGIN
+            SET @Status=7;
+            SET @Payload=NULL;
+        END;
         IF @Status=0 COMMIT TRANSACTION;
         ELSE ROLLBACK TRANSACTION;
         SELECT @Status AS Status, @Payload AS Payload;

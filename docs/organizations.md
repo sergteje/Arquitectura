@@ -180,7 +180,8 @@ All invitation operations use the existing organization lock and serializable SQ
 Issuance requires active issuer membership and manage members, all role IDs scoped to the
 organization and all role permissions contained in the issuer's effective grants. The exact
 role permission snapshot is saved. On acceptance, SQL checks the same organization lock,
-expiry after acquiring the lock, matching token hash, active signed target, pending state,
+expiry using fresh database time after the lock and all blocking authority reads, matching
+token hash, active signed target, pending state,
 issuer still active with manage members and exact current role snapshot and issuer permission
 subset. An invite cannot replace existing membership, silently grant changed privileges, or
 survive explicit revocation. Membership, assignments, consumption timestamp and minimal audit
@@ -193,8 +194,9 @@ denials return the normal 403/404 scoped authorization codes; a target already i
 organization returns 409 `ORGANIZATION_MEMBER_ALREADY_EXISTS` at issuance. Missing, expired,
 wrong actor, consumed, revoked or invalidated invitation acceptance returns the same
 404 `ORGANIZATION_INVITATION_NOT_FOUND`, never an indication of global account status.
-The listed invitation state is consumed/revoked/expired/pending; pending still requires live
-authorization and an unchanged role permission snapshot before admission.
+A final expiry recheck before commit rolls back membership, consumption and audit together if
+a database wait crossed the deadline. The listed invitation state is consumed/revoked/expired/pending;
+pending still requires live authorization and an unchanged role permission snapshot before admission.
 
 In Development/CI, register a fresh fictitious recipient, copy their self-disclosed ID, sign in
 as the fixture admin, issue a role containing only permissions that admin currently holds,

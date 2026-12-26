@@ -10,9 +10,6 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Status INT=0, @Payload NVARCHAR(MAX)=NULL, @Active BIT, @NowUtc DATETIME2;
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
-        -- Observe expiry after acquiring the shared RBAC organization lock.
-        SET @NowUtc=SYSUTCDATETIME();
-
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS(
             SELECT 1 FROM dbo.OrganizationMemberships m JOIN dbo.Users u ON u.Id=m.UserId
             WHERE m.OrganizationId=@OrganizationId AND m.UserId=@ActorUserId AND m.IsActive=1 AND u.IsActive=1)
@@ -50,9 +47,12 @@ BEGIN
             SET @Status=4; -- no duplicate-key exception containing a secret digest
         IF @Status=0
         BEGIN
-            DECLARE @InvitationId BIGINT, @Expiry DATETIME2=DATEADD(HOUR,24,@NowUtc);
+            DECLARE @InvitationId BIGINT, @Expiry DATETIME2;
             -- Private, exact-ID eligibility snapshot only; no global account information enters the response.
             DECLARE @TargetEligible BIT=CASE WHEN EXISTS(SELECT 1 FROM dbo.Users WHERE Id=@TargetUserId AND IsActive=1) THEN 1 ELSE 0 END;
+            -- Do not spend the invitation's validity waiting on the eligibility/authority reads.
+            SET @NowUtc=SYSUTCDATETIME();
+            SET @Expiry=DATEADD(HOUR,24,@NowUtc);
             INSERT dbo.OrganizationInvitations(OrganizationId,IssuerUserId,TargetUserId,TargetEligibleAtIssue,TokenHash,CreatedAtUtc,ExpiresAtUtc)
                 VALUES(@OrganizationId,@ActorUserId,@TargetUserId,@TargetEligible,@TokenHash,@NowUtc,@Expiry);
             SET @InvitationId=CONVERT(BIGINT,SCOPE_IDENTITY());

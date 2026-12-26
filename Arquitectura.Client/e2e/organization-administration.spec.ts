@@ -54,12 +54,15 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     const receipt = await issued.json() as { token?: unknown }
     if (typeof receipt.token !== 'string' || !/^[0-9a-f]{64}$/.test(receipt.token)) throw new Error('Invalid invitation receipt')
     const token = receipt.token
-    await expect(page.getByLabel('Token de invitación emitido')).toHaveAttribute('type', 'password')
+    const issuedTokenInput = invitations.locator('input').and(invitations.getByLabel('Token de invitación emitido', { exact: true }))
+    await expect.poll(() => issuedTokenInput.evaluateAll(nodes => nodes.length === 1
+      && nodes[0] instanceof HTMLInputElement && nodes[0].type === 'password'
+      && nodes[0].value.length === 64 && !nodes[0].hasAttribute('value'))).toBe(true)
 
     // A verified scope change unmounts the one-time token and all admin data.
     await select.selectOption(south)
     await expect(page.getByText('Identificador: ' + south)).toBeVisible()
-    await expect(page.getByLabel('Token de invitación emitido')).toHaveCount(0)
+    await expect.poll(() => page.getByLabel('Token de invitación emitido', { exact: true }).count()).toBe(0)
     await page.getByRole('button', { name: 'Administrar empresa' }).click()
     await expect(page.getByRole('region', { name: 'Roles de empresa' }).getByText(readerName, { exact: true })).toHaveCount(0)
 
@@ -69,9 +72,14 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await expect(recipientPage.getByText('No tienes pertenencias activas a ninguna empresa.')).toBeVisible()
     await recipientPage.getByRole('button', { name: 'Aceptar invitación', exact: true }).click()
     await recipientPage.getByLabel('ID de empresa').fill(north)
-    const receive = recipientPage.getByLabel('Token de invitación recibido')
-    await expect(receive).toHaveAttribute('type', 'password')
+    const receive = recipientPage.getByLabel('Token de invitación recibido', { exact: true })
+    await expect.poll(() => receive.evaluateAll(nodes => nodes.length === 1
+      && nodes[0] instanceof HTMLInputElement && nodes[0].type === 'password'
+      && !nodes[0].hasAttribute('value'))).toBe(true)
     await fillSecret(receive, token)
+    await expect.poll(() => receive.evaluateAll(nodes => nodes.length === 1
+      && nodes[0] instanceof HTMLInputElement && nodes[0].value.length === 64
+      && !nodes[0].hasAttribute('value'))).toBe(true)
     await recipientPage.getByRole('button', { name: 'Confirmar invitación' }).click()
     await expect(recipientPage.getByText('Invitación aceptada. Selecciona la empresa para continuar.')).toBeVisible()
     await expect(recipientSelect.locator('option', { hasText: 'Admission North-' + tag })).toHaveCount(1)
@@ -99,7 +107,7 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await expect(recipientPage.getByText('requests.read', { exact: true })).toHaveCount(0)
     // An already consumed token never reactivates a deactivated membership.
     await recipientPage.getByLabel('ID de empresa').fill(north)
-    await fillSecret(recipientPage.getByLabel('Token de invitación recibido'), token)
+    await fillSecret(recipientPage.getByLabel('Token de invitación recibido', { exact: true }), token)
     await recipientPage.getByRole('button', { name: 'Confirmar invitación' }).click()
     await expect(recipientPage.getByText('La invitación no está disponible.')).toBeVisible()
     await expect(recipientSelect).toHaveValue('')

@@ -62,6 +62,7 @@ describe('organization invitation and administration', () => {
     const secretInput = screen.getByLabelText('Token de invitación recibido')
     expect(secretInput).toHaveAttribute('type', 'password')
     fireEvent.change(secretInput, { target: { value: marker } })
+    expect(secretInput instanceof HTMLInputElement && secretInput.value === marker && !secretInput.hasAttribute('value')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar invitación' }))
     await screen.findByText('Invitación aceptada. Selecciona la empresa para continuar.')
     await screen.findByRole('option', { name: 'North' })
@@ -111,6 +112,27 @@ describe('organization invitation and administration', () => {
     await screen.findByText('La organización debe conservar un administrador activo.')
     expect(screen.getByLabelText('Empresa')).toHaveValue(north)
     expect(fetch.mock.calls.some(([url, init]) => path(url).endsWith('/members/1') && init?.method === 'PUT')).toBe(true)
+  })
+
+  it('keeps issued token only in a masked input property and clears it when dismissed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const suffix = path(url)
+      if (suffix === '/' + north + '/invitations' && init?.method === 'POST')
+        return json({ invitationId: role, organizationId: north, token: marker, expiresAtUtc: expiry }, 201)
+      return adminResponse(suffix)
+    })
+    renderWorkspace()
+    await select(north)
+    fireEvent.click(screen.getByRole('button', { name: 'Administrar empresa' }))
+    fireEvent.change(await screen.findByLabelText('ID de usuario destinatario'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Emitir invitación' }))
+    const aside = await screen.findByRole('complementary', { name: 'Token de invitación emitido' })
+    const input = within(aside).getByLabelText('Token de invitación emitido', { selector: 'input' }) as HTMLInputElement
+    expect(input.type === 'password' && input.value === marker && !input.hasAttribute('value')).toBe(true)
+    expect(aside.outerHTML.includes(marker)).toBe(false)
+    fireEvent.click(within(aside).getByRole('button', { name: 'Cerrar token' }))
+    expect(input.value.length).toBe(0)
+    expect(aside.isConnected).toBe(false)
   })
 
   it('drops late invitation secrets when leaving an organization and never stores them', async () => {

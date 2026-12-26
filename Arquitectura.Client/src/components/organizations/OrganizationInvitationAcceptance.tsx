@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
@@ -13,18 +13,29 @@ export function OrganizationInvitationAcceptance({ epoch, userId, onRefreshMembe
   const operation = useRef<AbortController | null>(null)
   const [open, setOpen] = useState(false)
   const [organizationId, setOrganizationId] = useState('')
-  const [secret, setSecret] = useState('')
+  const secretInput = useRef<HTMLInputElement | null>(null)
+  const [hasToken, setHasToken] = useState(false)
+  const attachSecret = useCallback((input: HTMLInputElement | null) => {
+    if (!input) return
+    secretInput.current = input
+    return () => { input.value = ''; secretInput.current = null }
+  }, [])
   const [pending, setPending] = useState(false)
   const [outcome, setOutcome] = useState<OrganizationFailure | 'accepted' | 'invalid' | 'unconfirmed' | null>(null)
   useEffect(() => () => operation.current?.abort(), [])
+
+  function clearSecret() {
+    if (secretInput.current) secretInput.current.value = ''
+    setHasToken(false)
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (operation.current || !isCurrentSession(epoch)) return
     const id = parseOrganizationId(organizationId.trim())
-    const supplied = secret.trim()
+    const supplied = secretInput.current?.value.trim() ?? ''
     // Never persist the invitation secret or retry a mutation automatically.
-    setSecret('')
+    clearSecret()
     if (!id || !/^[0-9a-f]{64}$/.test(supplied)) { setOutcome('invalid'); return }
     const controller = new AbortController()
     operation.current = controller
@@ -50,7 +61,7 @@ export function OrganizationInvitationAcceptance({ epoch, userId, onRefreshMembe
   function toggle() {
     if (pending) return
     setOpen(value => !value)
-    setSecret('')
+    clearSecret()
     setOutcome(null)
   }
 
@@ -69,9 +80,9 @@ export function OrganizationInvitationAcceptance({ epoch, userId, onRefreshMembe
       <label className="text-sm">
         {t('organization.invitationReceivedToken')}
         <input className="block rounded border bg-background p-2 w-full" type="password" autoComplete="off"
-          spellCheck={false} value={secret} disabled={pending} onChange={event => setSecret(event.target.value)} />
+          spellCheck={false} ref={attachSecret} disabled={pending} onChange={event => setHasToken(Boolean(event.target.value.trim()))} />
       </label>
-      <Button type="submit" disabled={pending || !organizationId.trim() || !secret.trim()}>
+      <Button type="submit" disabled={pending || !organizationId.trim() || !hasToken}>
         {pending ? t('organization.adminSaving') : t('organization.invitationConfirm')}
       </Button>
       {outcome === 'accepted' && <p role="status">{t('organization.invitationAccepted')}</p>}
