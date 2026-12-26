@@ -119,7 +119,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-            <Button type="submit" disabled={pending}>{pending ? t('auth.passwordSaving') : t('auth.changePassword')}</Button>
+            <Button type="submit" disabled={pending}>{pending ? t('auth.saving') : t('auth.changePassword')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

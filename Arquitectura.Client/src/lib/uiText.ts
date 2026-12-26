@@ -69,7 +69,7 @@ export const es = {
   "auth.sessionStale": "Tu sesión ya no es válida. Vuelve a iniciar sesión.",
   "auth.passwordChangeFailed": "No se pudo cambiar la contraseña.",
   "auth.passwordChangeUnconfirmed": "No se pudo confirmar el cambio. Si se completó, vuelve a iniciar sesión con la nueva contraseña.",
-  "auth.passwordSaving": "Guardando…",
+  "auth.saving": "Guardando…",
   "weather.editForecast": "Editar pronóstico",
   "weather.newForecast": "Nuevo pronóstico",
   "weather.editDescription": "Actualiza los datos del pronóstico",
