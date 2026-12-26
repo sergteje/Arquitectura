@@ -4,6 +4,7 @@ import { scopeGridFilters } from '@/components/data-grid/adapters/query/gridQuer
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
+import type { OrganizationFailure } from '@/services/organizationsApi'
 import { organizationSettingsApi, type Settings } from '@/services/organizationSettingsApi'
 import { canImportRequests } from '@/services/requestImportsApi'
 import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
@@ -17,22 +18,22 @@ function SettingsForm({ row, onSaved }: { row: Settings; onSaved: () => void }) 
   const [enabled, setEnabled] = useState(row.importEnabled === null ? '' : String(row.importEnabled))
   const [pageSize, setPageSize] = useState(row.defaultPageSize === null ? '' : String(row.defaultPageSize))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<OrganizationFailure['error'] | 'transport' | null>(null)
   useEffect(() => () => { operation.current?.abort(); operation.current = null }, [])
   const valid = pageSize === '' || (/^\d{2,3}$/.test(pageSize) && Number(pageSize) >= 10 && Number(pageSize) <= 100)
   async function save() {
     if (!valid || operation.current || !scope.isCurrent()) return
     const controller = new AbortController()
     operation.current = controller
-    setBusy(true); setError('')
+    setBusy(true); setError(null)
     try {
       const result = await organizationSettingsApi.fetch(scope, row.branchId, controller.signal,
         { version: row.version, importEnabled: enabled === '' ? null : enabled === 'true',
           defaultPageSize: pageSize === '' ? null : Number(pageSize) })
       if (controller.signal.aborted || !scope.isCurrent()) return
       if (result.ok) onSaved()
-      else setError(problemMessage({ status: result.error.status, code: result.error.code }, t('settings.saveFailed')))
-    } catch { if (!controller.signal.aborted && scope.isCurrent()) setError(t('settings.saveFailed')) }
+      else setError(result.error)
+    } catch { if (!controller.signal.aborted && scope.isCurrent()) setError('transport') }
     finally { if (operation.current === controller) { operation.current = null; setBusy(false) } }
   }
   return <form className="space-y-3" onSubmit={event => {event.preventDefault(); void save()}}>
@@ -47,7 +48,7 @@ function SettingsForm({ row, onSaved }: { row: Settings; onSaved: () => void }) 
     </label>
     <p>{t('settings.effective', { enabled: t(row.effectiveImportEnabled ? 'settings.yes' : 'settings.no'), size: row.effectiveDefaultPageSize })}</p>
     <Button type="submit" disabled={!valid || busy}>{t('settings.save')}</Button>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{error === 'transport' ? t('settings.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('settings.saveFailed'))}</p>}
   </form>
 }
 

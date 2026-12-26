@@ -98,6 +98,37 @@ public sealed class OrganizationRbacEndpointTests
         repository.VerifyAll();
     }
 
+    [Fact]
+    public async Task SettingsEndpointsDispatchSignedScope()
+    {
+        const long org=9007199254740993L;
+        var token=TestContext.Current.CancellationToken;
+        var key=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var repository=new Mock<IOrganizationSettingsRepository>(MockBehavior.Strict);
+        var dto=new OrganizationSettingsDto("11","1122334455667788",false,50,false,50);
+        repository.Setup(x=>x.ReadAsync(org,42,11,It.IsAny<CancellationToken>())).ReturnsAsync(Result<OrganizationSettingsDto>.Success(dto));
+        repository.Setup(x=>x.WriteAsync(org,42,11,It.IsAny<byte[]>(),false,50,It.IsAny<CancellationToken>())).ReturnsAsync(Result<OrganizationSettingsDto>.Success(dto));
+        var route=$"/api/organizations/{org}/settings?branchId=11";
+        using var root=new WebApplicationFactory<global::Program>();
+        using var factory=root.WithWebHostBuilder(builder=>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:DefaultConnection"," ");
+            builder.UseSetting("Jwt:Key",key);
+            builder.UseSetting("ApiKey:Key",Guid.NewGuid().ToString("N"));
+            builder.ConfigureTestServices(services=>services.AddSingleton(repository.Object));
+        });
+        using var client=factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",CreateToken(key));
+        using var response=await client.GetAsync(route,token);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<OrganizationSettingsDto>(token)).Should().Be(dto);
+        using var write=await client.PutAsJsonAsync(route,new SetOrganizationSettingsRequest("0000000000000000",false,50),token);
+        write.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await write.Content.ReadFromJsonAsync<OrganizationSettingsDto>(token)).Should().Be(dto);
+        repository.VerifyAll();
+    }
+
     private static string CreateToken(string key)
     {
         static string B64(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
