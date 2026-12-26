@@ -205,4 +205,9 @@ Notes:
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.
 
+### Laboratory traceability
+- GET `/api/organizations/{organizationId}/lab-requests/{requestId}/trace` returns the authorized relation projection and the caller's ready, unexpired source documents with immutable source versions; latest 50 actual audit snapshots contain version, state, line count and UTC only.
+- POST `.../{requestId}/links/{otherId}` with kind (related/predecessor/replacement) and exact 16-hex versions of both requests; 409 for stale versions or bounded link count. All links canonicalize lower ID to higher ID, so directed predecessor/replacement graphs are acyclic. Duplicate exact links are no-ops.
+- POST `.../{requestId}/attachments/{documentId}` with exact request version; available only with Documents enabled. It associates an existing private upload owned by the caller in the current storage scope. Reads and downloads never grant access to another owner; existing generated reports appear alongside uploads. Deleting/expiring the file removes it from the list without changing links. No Notes, file storage paths, or tokens in trace responses.
+
 - Optional laboratory line pricing uses signed Int64 canonical strings (quantity thousandths, price/amount minor units, explicit currency). The application computes rounded line/total amounts and SQL verifies the exact product; pricing does not widen existing Notes authorization. See [line editor](docs/lab-request-line-editor.md).

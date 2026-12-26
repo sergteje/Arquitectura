@@ -14,6 +14,7 @@ import { currencyScale,formatScaled,toPricingInput,type DraftLine } from './line
 import { CustomValueFields,type CustomDraft } from './CustomValueFields'
 import { LabRequestWorkflowActions,type WorkflowActionState } from './LabRequestWorkflowActions'
 import { LabRequestWorkflowHistory } from './LabRequestWorkflowHistory'
+import { LabRequestTracePanel } from './LabRequestTracePanel'
 import type { WorkflowReceipt } from '@/services/labRequestWorkflowApi'
 
 type EditorError={key:UiTextKey;problem?:OrganizationFailure['error']}
@@ -67,6 +68,7 @@ export function LabRequestEditor(props:EditorProps) {
     {receipt&&<p role="status" className="text-sm">{t('workflow.receipt',{state:t(`labRequests.${receipt.state}`),time:new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(receipt.occurredAtUtc))})}</p>}
     <RequestDraft {...props} loaded={loaded} onWorkflowCommitted={committed} onWorkflowReload={()=>{setReceipt(null);reloadDetail()}}/>
     {workflowProjection&&loaded.record&&<LabRequestWorkflowHistory requestId={loaded.record.requestId}/>}
+    {loaded.record&&<LabRequestTracePanel key={loaded.record.version} record={loaded.record}/>}
   </>
 }
 
