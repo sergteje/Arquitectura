@@ -22,6 +22,8 @@ public sealed class OrganizationRbacRepositoryContractTests
     [InlineData(4, "ORGANIZATION_RBAC_INVALID")]
     [InlineData(5, "ORGANIZATION_LAST_ADMIN")]
     [InlineData(6, "ORGANIZATION_ROLE_NAME_CONFLICT")]
+    [InlineData(7, "ORGANIZATION_INVITATION_NOT_FOUND")]
+    [InlineData(8, "ORGANIZATION_MEMBER_ALREADY_EXISTS")]
     [InlineData(99, "DATABASE_ERROR")]
     public async Task MapsDatabaseRejectionsWithoutAFalseGrant(int status, string code)
     {
@@ -83,6 +85,43 @@ public sealed class OrganizationRbacRepositoryContractTests
             fixture.Value("TargetUserId").Should().Be(43);
             fixture.Value("IsActive").Should().Be(true);
             fixture.Value("RoleIds").Should().Be($$"""["{{role}}"]""");
+        }
+    }
+
+    [Fact]
+    public async Task InvitationDapperContractPassesOnlyHashAndReturnsScopedMetadata()
+    {
+        const long org = 9007199254740993L;
+        const string invitation = "9223372036854775807";
+        var token = TestContext.Current.CancellationToken;
+        var hash = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        using (var fixture = new RbacResponse(0, $$"""{"invitationId":"{{invitation}}","expiresAtUtc":"2026-12-27T03:00:00Z"}"""))
+        {
+            (await fixture.Repository.IssueInvitationAsync(org, 42, 43, ["1"], hash, token))
+                .ShouldSucceed().InvitationId.Should().Be(invitation);
+            fixture.AssertCommand("dbo.sp_Organization_IssueInvitation", org, 42);
+            fixture.Value("TargetUserId").Should().Be(43);
+            fixture.Value("RoleIds").Should().Be("""["1"]""");
+            Assert.True(fixture.Value("TokenHash") is byte[] persisted &&
+                System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(persisted, hash), "Incorrect token hash parameter.");
+        }
+        using (var fixture = new RbacResponse(0, $$"""{"organizationId":"{{org}}"}"""))
+        {
+            (await fixture.Repository.AcceptInvitationAsync(org, 43, hash, token)).ShouldSucceed().OrganizationId.Should().Be(org.ToString());
+            fixture.AssertCommand("dbo.sp_Organization_AcceptInvitation", org, 43);
+            Assert.True(fixture.Value("TokenHash") is byte[] persisted &&
+                System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(persisted, hash), "Incorrect token hash parameter.");
+        }
+        using (var fixture = new RbacResponse(0, $$"""[{"invitationId":"{{invitation}}","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":[{"roleId":"1"}]}]"""))
+        {
+            (await fixture.Repository.ListInvitationsAsync(org, 42, token)).ShouldSucceed().Single().InvitationId.Should().Be(invitation);
+            fixture.AssertCommand("dbo.sp_Organization_ListInvitations", org, 42);
+        }
+        using (var fixture = new RbacResponse(0, "true"))
+        {
+            (await fixture.Repository.RevokeInvitationAsync(org, 42, long.MaxValue, token)).ShouldSucceed().Should().BeTrue();
+            fixture.AssertCommand("dbo.sp_Organization_RevokeInvitation", org, 42);
+            fixture.Value("InvitationId").Should().Be(long.MaxValue);
         }
     }
 

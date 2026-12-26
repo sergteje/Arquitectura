@@ -24,4 +24,12 @@ public static partial class OrganizationErrors
 
     [ErrorFactory("ORGANIZATION_ROLE_NAME_CONFLICT", ErrorType.Conflict, "This role name already exists in the organization.")]
     public static partial Error RoleNameConflict();
+    [ErrorFactory("ORGANIZATION_INVITATION_NOT_FOUND", ErrorType.NotFound, "The organization invitation is not available.")]
+    public static partial Error InvitationNotAvailable();
+
+    [ErrorFactory("ORGANIZATION_INVITATION_INVALID", ErrorType.Validation, "The organization invitation request is invalid.")]
+    public static partial Error InvalidInvitation();
+
+    [ErrorFactory("ORGANIZATION_MEMBER_ALREADY_EXISTS", ErrorType.Conflict, "The organization membership already exists.")]
+    public static partial Error MembershipAlreadyExists();
 }

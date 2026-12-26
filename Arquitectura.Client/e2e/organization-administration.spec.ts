@@ -1,0 +1,120 @@
+import { test, expect, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { fixtureEnabled, fillSecret, login, register, sql } from './fixtures/organizationFixture'
+
+// Generated invitation tokens/passwords must never appear in traces, screenshots or video.
+test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+
+test('admin roles, explicit one-time admission, scope switch, last administrator and membership revocation', async ({ page, context }) => {
+  test.skip(!fixtureEnabled, 'Requires the disposable Integration SQL service')
+  test.setTimeout(120_000)
+  const admin = await register()
+  const recipient = await register()
+  const tag = randomUUID().replaceAll('-', '')
+  const north = (9007199254740993n + BigInt('0x' + tag.slice(0, 8)) * 4n).toString()
+  const south = (BigInt(north) + 1n).toString()
+  const readerName = 'Reader-' + tag.slice(0, 8)
+  const ids = north + ',' + south
+  let recipientPage: Page | undefined
+  try {
+    sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      SET IDENTITY_INSERT dbo.Organizations ON;
+      INSERT dbo.Organizations (Id,Name,IsActive) VALUES
+        (${north},N'Admission North-${tag}',1),(${south},N'Admission South-${tag}',1);
+      SET IDENTITY_INSERT dbo.Organizations OFF;
+      INSERT dbo.OrganizationMemberships VALUES(${north},${admin.id},1),(${south},${admin.id},1);
+      INSERT dbo.OrganizationRoles(OrganizationId,Name) VALUES(${north},N'Fixture admin'),(${south},N'Fixture admin');
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+        SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r
+        CROSS JOIN (VALUES ('organizations.members.manage'),('organizations.roles.manage'),('requests.read')) c(Code)
+        WHERE r.OrganizationId IN (${ids}) AND r.Name=N'Fixture admin';
+      INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId)
+        SELECT OrganizationId,${admin.id},RoleId FROM dbo.OrganizationRoles WHERE OrganizationId IN (${ids});
+      COMMIT TRANSACTION;`)
+    await login(page, admin)
+    const select = page.getByRole('combobox', { name: 'Empresa', exact: true })
+    await expect(select.locator('option', { hasText: 'Admission North-' + tag })).toHaveCount(1)
+    await select.selectOption(north)
+    await expect(page.getByText('Identificador: ' + north)).toBeVisible()
+    await page.getByRole('button', { name: 'Administrar empresa' }).click()
+    const roles = page.getByRole('region', { name: 'Roles de empresa' })
+    await roles.getByLabel('Nombre del rol').fill(readerName)
+    await roles.getByRole('checkbox', { name: 'requests.read', exact: true }).check()
+    await roles.getByRole('button', { name: 'Crear rol' }).click()
+    await expect(roles.getByText(readerName, { exact: true })).toBeVisible()
+
+    const invitations = page.getByRole('region', { name: 'Invitaciones de empresa' })
+    await invitations.getByLabel('ID de usuario destinatario').fill(String(recipient.id))
+    await invitations.getByRole('checkbox', { name: readerName, exact: true }).check()
+    const issuedPromise = page.waitForResponse(response => response.request().method() === 'POST'
+      && response.url().endsWith('/api/organizations/' + north + '/invitations'))
+    await invitations.getByRole('button', { name: 'Emitir invitación' }).click()
+    const issued = await issuedPromise
+    expect(issued.status()).toBe(201)
+    const receipt = await issued.json() as { token?: unknown }
+    if (typeof receipt.token !== 'string' || !/^[0-9a-f]{64}$/.test(receipt.token)) throw new Error('Invalid invitation receipt')
+    const token = receipt.token
+    await expect(page.getByLabel('Token de invitación emitido')).toHaveAttribute('type', 'password')
+
+    // A verified scope change unmounts the one-time token and all admin data.
+    await select.selectOption(south)
+    await expect(page.getByText('Identificador: ' + south)).toBeVisible()
+    await expect(page.getByLabel('Token de invitación emitido')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Administrar empresa' }).click()
+    await expect(page.getByRole('region', { name: 'Roles de empresa' }).getByText(readerName, { exact: true })).toHaveCount(0)
+
+    recipientPage = await context.newPage()
+    await login(recipientPage, recipient)
+    const recipientSelect = recipientPage.getByRole('combobox', { name: 'Empresa', exact: true })
+    await expect(recipientPage.getByText('No tienes pertenencias activas a ninguna empresa.')).toBeVisible()
+    await recipientPage.getByRole('button', { name: 'Aceptar invitación', exact: true }).click()
+    await recipientPage.getByLabel('ID de empresa').fill(north)
+    const receive = recipientPage.getByLabel('Token de invitación recibido')
+    await expect(receive).toHaveAttribute('type', 'password')
+    await fillSecret(receive, token)
+    await recipientPage.getByRole('button', { name: 'Confirmar invitación' }).click()
+    await expect(recipientPage.getByText('Invitación aceptada. Selecciona la empresa para continuar.')).toBeVisible()
+    await expect(recipientSelect.locator('option', { hasText: 'Admission North-' + tag })).toHaveCount(1)
+    await expect(recipientSelect).toHaveValue('')
+    await recipientSelect.selectOption(north)
+    await expect(recipientPage.getByText('requests.read', { exact: true })).toBeVisible()
+    await expect(recipientPage.getByRole('button', { name: 'Administrar empresa' })).toHaveCount(0)
+
+    await select.selectOption(north)
+    await expect(page.getByText('Identificador: ' + north)).toBeVisible()
+    await page.getByRole('button', { name: 'Administrar empresa' }).click()
+    const members = page.getByRole('region', { name: 'Miembros de empresa' })
+    await members.getByRole('button', { name: 'Editar miembro ' + admin.id }).click()
+    await members.getByLabel('Pertenencia activa').uncheck()
+    await members.getByRole('button', { name: 'Guardar pertenencia' }).click()
+    await expect(members.getByText('La organización debe conservar un administrador activo.')).toBeVisible()
+    await members.getByRole('button', { name: 'Cancelar' }).click()
+    await members.getByRole('button', { name: 'Editar miembro ' + recipient.id }).click()
+    await members.getByLabel('Pertenencia activa').uncheck()
+    await members.getByRole('button', { name: 'Guardar pertenencia' }).click()
+    await expect(members.getByText('Inactivo', { exact: true })).toBeVisible()
+
+    await recipientPage.getByRole('button', { name: 'Actualizar empresas y permisos' }).click()
+    await expect(recipientSelect).toHaveValue('')
+    await expect(recipientPage.getByText('requests.read', { exact: true })).toHaveCount(0)
+    // An already consumed token never reactivates a deactivated membership.
+    await recipientPage.getByLabel('ID de empresa').fill(north)
+    await fillSecret(recipientPage.getByLabel('Token de invitación recibido'), token)
+    await recipientPage.getByRole('button', { name: 'Confirmar invitación' }).click()
+    await expect(recipientPage.getByText('La invitación no está disponible.')).toBeVisible()
+    await expect(recipientSelect).toHaveValue('')
+  } finally {
+    await recipientPage?.close()
+    sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      DELETE dbo.OrganizationInvitationPermissions WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationInvitationRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationInvitations WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRbacAudit WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRolePermissions WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationMemberships WHERE OrganizationId IN (${ids});
+      DELETE dbo.Organizations WHERE Id IN (${ids});
+      COMMIT TRANSACTION;`)
+  }
+})

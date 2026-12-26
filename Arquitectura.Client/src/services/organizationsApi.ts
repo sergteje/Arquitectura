@@ -27,13 +27,16 @@ export type OrganizationResult<T> = { ok: true; value: T } | OrganizationFailure
 export function organizationFailure(kind: OrganizationFailure['error']['kind'], status?: number, code?: string): OrganizationFailure {
   return { ok: false, error: { kind, status, code } }
 }
-function success<T>(value: T): OrganizationResult<T> { return { ok: true, value } }
+export function organizationSuccess<T>(value: T): OrganizationResult<T> { return { ok: true, value } }
 
 /** The server contract is a canonical, positive SQL BIGINT represented as decimal text. */
-export function parseOrganizationId(value: unknown): OrganizationId | null {
+export function parsePositiveBigintText(value: unknown): string | null {
   if (typeof value !== 'string' || !/^[1-9]\d{0,18}$/.test(value)
     || (value.length === 19 && value > '9223372036854775807')) return null
-  return value as OrganizationId
+  return value
+}
+export function parseOrganizationId(value: unknown): OrganizationId | null {
+  return parsePositiveBigintText(value) as OrganizationId | null
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -42,7 +45,8 @@ function record(value: unknown): Record<string, unknown> | null {
 
 // Expected HTTP/security/contract validation outcomes are data. Only transport/runtime
 // exceptions and cancellation use the existing rejected-promise query path.
-async function get(path: string, epoch: number, signal: AbortSignal): Promise<OrganizationResult<unknown>> {
+export async function organizationRequest(path: string, epoch: number, signal: AbortSignal,
+  request?: { method: 'POST' | 'PUT' | 'DELETE'; body?: unknown }): Promise<OrganizationResult<unknown>> {
   assertCurrentSession(epoch)
   signal.throwIfAborted()
   const token = await getValidAccessToken(epoch)
@@ -50,7 +54,10 @@ async function get(path: string, epoch: number, signal: AbortSignal): Promise<Or
   signal.throwIfAborted()
   if (!token) return organizationFailure('http', 401, 'AUTH_REQUIRED')
   const response = await fetch(`${API_BASE}/api/organizations${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    method: request?.method ?? 'GET',
+    headers: { Authorization: `Bearer ${token}`, ...(request?.body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: request?.body === undefined ? undefined : JSON.stringify(request.body),
+    cache: 'no-store',
     signal,
   })
   assertCurrentSession(epoch)
@@ -61,15 +68,16 @@ async function get(path: string, epoch: number, signal: AbortSignal): Promise<Or
     signal.throwIfAborted()
     return organizationFailure('http', response.status, typeof problem?.code === 'string' ? problem.code : undefined)
   }
+  if (response.status === 204) return request ? organizationSuccess(null) : organizationFailure('invalidResponse')
   const body: unknown = await response.json().catch(() => null)
   assertCurrentSession(epoch)
   signal.throwIfAborted()
-  return body === null ? organizationFailure('invalidResponse') : success(body)
+  return body === null ? organizationFailure('invalidResponse') : organizationSuccess(body)
 }
 
 export const organizationsApi = {
   async memberships(epoch: number, signal: AbortSignal): Promise<OrganizationResult<OrganizationMembership[]>> {
-    const result = await get('', epoch, signal)
+    const result = await organizationRequest('', epoch, signal)
     if (!result.ok) return result
     if (!Array.isArray(result.value)) return organizationFailure('invalidResponse')
     const memberships: OrganizationMembership[] = []
@@ -83,18 +91,18 @@ export const organizationsApi = {
       ids.add(organizationId)
       memberships.push({ organizationId, name: row.name })
     }
-    return success(memberships)
+    return organizationSuccess(memberships)
   },
 
   async resolve(id: OrganizationId, epoch: number, signal: AbortSignal): Promise<OrganizationResult<OrganizationContext>> {
     const validated = parseOrganizationId(id)
     if (!validated) return organizationFailure('invalidRequest')
     const path = '/' + validated
-    const resolved = await get(path + '/context', epoch, signal)
+    const resolved = await organizationRequest(path + '/context', epoch, signal)
     if (!resolved.ok) return resolved
     const context = record(resolved.value)
     if (parseOrganizationId(context?.organizationId) !== id) return organizationFailure('invalidResponse')
-    const grants = await get(path + '/permissions', epoch, signal)
+    const grants = await organizationRequest(path + '/permissions', epoch, signal)
     if (!grants.ok) return grants
     if (!Array.isArray(grants.value)) return organizationFailure('invalidResponse')
     const permissions = new Set<string>()
@@ -105,6 +113,6 @@ export const organizationsApi = {
     }
     assertCurrentSession(epoch)
     signal.throwIfAborted()
-    return success({ organizationId: id, permissions: [...permissions].sort() })
+    return organizationSuccess({ organizationId: id, permissions: [...permissions].sort() })
   },
 }

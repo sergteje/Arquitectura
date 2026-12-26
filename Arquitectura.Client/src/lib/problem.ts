@@ -30,6 +30,9 @@ const problemLabelsEs = {
   ORGANIZATION_RBAC_INVALID: 'Revisa los datos del rol o de la pertenencia.',
   ORGANIZATION_LAST_ADMIN: 'La organización debe conservar un administrador activo.',
   ORGANIZATION_ROLE_NAME_CONFLICT: 'Ya existe un rol con ese nombre en la organización.',
+  ORGANIZATION_INVITATION_NOT_FOUND: 'La invitación no está disponible.',
+  ORGANIZATION_INVITATION_INVALID: 'Revisa los datos de la invitación.',
+  ORGANIZATION_MEMBER_ALREADY_EXISTS: 'La pertenencia a la organización ya existe.',
   AUTH_REQUIRED: 'Debes iniciar sesión.',
   VALIDATION_ERROR: 'Revisa los datos introducidos.',
   WEATHERFORECAST_NOT_FOUND: 'No se encontró el pronóstico.',
@@ -145,6 +148,9 @@ const problemLabelsEn = {
   ORGANIZATION_RBAC_INVALID: 'The role or membership request is invalid.',
   ORGANIZATION_LAST_ADMIN: 'The organization must retain an active administrator.',
   ORGANIZATION_ROLE_NAME_CONFLICT: 'A role with that name already exists in the organization.',
+  ORGANIZATION_INVITATION_NOT_FOUND: 'The invitation is unavailable.',
+  ORGANIZATION_INVITATION_INVALID: 'Check the invitation details.',
+  ORGANIZATION_MEMBER_ALREADY_EXISTS: 'The organization membership already exists.',
 } satisfies Record<keyof typeof problemLabelsEs, string>
 
 const statusLabelsEs: Readonly<Record<number, string>> = {
