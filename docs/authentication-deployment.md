@@ -34,6 +34,25 @@ change. The screen does not promise immediate global access-token invalidation.
 The existing auth diagnostics exclusion applies to the password change route;
 never add submitted credentials, hashes, or tokens to telemetry.
 
+## Own-session administration
+
+The account toolbar lists only the authenticated user's active refresh sessions:
+an opaque identifier required for individual revocation, the UTC refresh expiry,
+and which entry matches the signed session. The UI abbreviates noncurrent
+identifiers. Individual revocation carries the opaque identifier only in the
+Auth request body, excluded from body diagnostics; it never enters the audited URL.
+The response includes no user ID/email, refresh/access credential,
+hash, IP address, user-agent or device fingerprint.
+
+The list and mutations check that both the account and its signed session still
+exist and are active. A user-first SQL lock serializes list and revocation with
+login, rotation and password change. The target session is checked server-side
+against the authenticated owner; missing, expired and foreign targets receive
+the same 404. Revoking others preserves the caller; revoking all or the current
+session clears the browser's local authentication state. Existing access JWTs
+are not checked globally; their normal configured expiry still applies. These
+operations revoke existing refresh sessions at commit and do not prohibit a
+fresh login using valid account credentials afterward.
 ## Account recovery and email verification (lab only)
 
 The account recovery routes are under the existing Auth rate limiter. Configure

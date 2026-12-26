@@ -40,6 +40,8 @@ public sealed class OrganizationRbacTests
     [InlineData(ManageRoles)]
     [InlineData(ManageMembers)]
     [InlineData(ReadRequests)]
+    [InlineData(ReadOwnRequests)]
+    [InlineData(ReadRequestNotes)]
     [InlineData(WriteRequests)]
     [InlineData(ApproveRequests)]
     [InlineData(ReadDocuments)]
@@ -111,7 +113,7 @@ public sealed class OrganizationRbacTests
         {
             new(null, []), new(" ", []), new(new string('x', 101), []), new("Name", null),
             new("Name", [null]), new("Name", ["REQUESTS.READ"]), new("Name", [ReadRequests, ReadRequests]),
-            new("Name", Enumerable.Repeat<string?>(ReadRequests, 11).ToList())
+            new("Name", Enumerable.Repeat<string?>(ReadRequests, 13).ToList())
         })
             (await rbac.SetRoleAsync(new(1, null, request), token)).ShouldFail().Code.Should().Be("ORGANIZATION_RBAC_INVALID");
         foreach (var request in new SetOrganizationMemberRequest[]
@@ -122,6 +124,21 @@ public sealed class OrganizationRbacTests
             (await rbac.SetMemberAsync(new(1, 43, request), token)).ShouldFail().Code.Should().Be("ORGANIZATION_RBAC_INVALID");
         (await rbac.SetMemberAsync(new(1, 0, new(true, [])), token)).ShouldFail().Code.Should().Be("ORGANIZATION_RBAC_INVALID");
         repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CompleteCurrentCatalogOfTwelvePermissionsCanReachAuthoritativeSql()
+    {
+        var token = TestContext.Current.CancellationToken;
+        List<string?> codes = [ManageRoles, ManageMembers, ReadRequests, ReadOwnRequests, ReadRequestNotes,
+            WriteRequests, ApproveRequests, ReadDocuments, WriteDocuments, DeleteDocuments, ReadJobs, ManageJobs];
+        var repository = new Mock<IOrganizationRbacRepository>(MockBehavior.Strict);
+        repository.Setup(x => x.SetRoleAsync(1, 42, null, "All permissions",
+                It.Is<List<string?>>(actual => actual.SequenceEqual(codes)), token))
+            .ReturnsAsync(Result<OrganizationRoleRefDto>.Success(new("1")));
+        var rbac = new OrganizationRbac(Actor(true, 42), repository.Object);
+        (await rbac.SetRoleAsync(new(1, null, new("All permissions", codes)), token)).ShouldSucceed().RoleId.Should().Be("1");
+        repository.VerifyAll();
     }
 
     [Fact]

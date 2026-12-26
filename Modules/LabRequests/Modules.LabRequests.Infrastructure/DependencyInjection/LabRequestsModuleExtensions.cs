@@ -1,16 +1,20 @@
 using BuildingBlocks.Abstractions.Requests;
 using BuildingBlocks.Infrastructure.DependencyInjection;
+using BuildingBlocks.Abstractions.Jobs;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Features;
 using Modules.LabRequests.Infrastructure.Persistence;
+using Modules.LabRequests.Infrastructure.Jobs;
 using Modules.LabRequests.Persistence;
 
 namespace Modules.LabRequests.Infrastructure.DependencyInjection;
 
 public static class LabRequestsModuleExtensions
 {
-    public static IServiceCollection AddLabRequestsModule(this IServiceCollection services)
+    public static IServiceCollection AddLabRequestsModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(new ListLabRequestsValidator())
             .AddContractRequestValidation<GetLabRequestQuery, LabRequestDto>(new GetLabRequestValidator())
@@ -21,6 +25,13 @@ public static class LabRequestsModuleExtensions
         services.AddScoped<IAuthorizedLabRequestReportReader, LabRequestReportReader>();
         services.AddScoped<ILabRequestSubmissionRepository, LabRequestSubmissionRepository>();
         services.AddScoped<LabRequestService>();
+        services.AddScoped<ILabRequestOutboxRepository, LabRequestOutboxRepository>();
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.AddSingleton(new LabRequestOutboxConsumerRequirement(LabRequestLocalReceiptConsumer.ConsumerName));
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ILabRequestOutboxConsumer, LabRequestLocalReceiptConsumer>());
+        if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString("DefaultConnection"))
+            && configuration.GetValue("LabRequests:Outbox:Enabled", true))
+            services.AddHostedService<LabRequestOutboxWorker>();
         return services;
     }
 }

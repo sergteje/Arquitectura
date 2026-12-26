@@ -97,6 +97,48 @@ public static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests);
 
+        group.MapGet("/sessions", async (
+                ICurrentUser currentUser, ClaimsPrincipal principal, ISender sender, CancellationToken cancellationToken) =>
+            {
+                if (!TryReadSessionId(principal, out var currentSessionId))
+                    return CommonErrors.AuthRequired().ToProblemHttpResult();
+
+                return await currentUser.UserIdResult.Match(
+                    async userId => (await sender.Send(new GetOwnSessionsQuery(userId, currentSessionId), cancellationToken))
+                        .ToHttpResult(),
+                    error => Task.FromResult(error.ToProblemHttpResult()));
+            })
+            .RequireAuthorization()
+            .Produces<IReadOnlyList<OwnSessionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/sessions/revoke", (RevokeSessionRequest request, ICurrentUser currentUser, ClaimsPrincipal principal,
+                ISender sender, CancellationToken cancellationToken) =>
+                RevokeSessions(SessionRevocationMode.Individual, request.SessionId, currentUser, principal, sender, cancellationToken))
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/sessions/revoke-others", (ICurrentUser currentUser, ClaimsPrincipal principal,
+                ISender sender, CancellationToken cancellationToken) =>
+                RevokeSessions(SessionRevocationMode.Others, null, currentUser, principal, sender, cancellationToken))
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/sessions/revoke-all", (ICurrentUser currentUser, ClaimsPrincipal principal,
+                ISender sender, CancellationToken cancellationToken) =>
+                RevokeSessions(SessionRevocationMode.All, null, currentUser, principal, sender, cancellationToken))
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
         group.MapPost("/request-password-reset", async (RequestPasswordReset request, ISender sender, CancellationToken cancellationToken) =>
                 (await sender.Send(new RequestPasswordResetCommand(request), cancellationToken)).Match<IResult>(
                     _ => Results.Accepted(), error => error.ToProblemHttpResult()))
@@ -136,5 +178,20 @@ public static class AuthEndpoints
             .Produces(StatusCodes.Status429TooManyRequests);
 
         return app;
+    }
+
+    private static bool TryReadSessionId(ClaimsPrincipal principal, out Guid sessionId) =>
+        Guid.TryParse(principal.FindFirst(AuthTokenClaims.SessionId)?.Value, out sessionId) && sessionId != Guid.Empty;
+
+    private static async Task<IResult> RevokeSessions(SessionRevocationMode mode, Guid? targetSessionId,
+        ICurrentUser currentUser, ClaimsPrincipal principal, ISender sender, CancellationToken cancellationToken)
+    {
+        if (!TryReadSessionId(principal, out var currentSessionId))
+            return CommonErrors.AuthRequired().ToProblemHttpResult();
+
+        return await currentUser.UserIdResult.Match(
+            async userId => (await sender.Send(new RevokeOwnSessionsCommand(userId, currentSessionId, mode, targetSessionId),
+                cancellationToken)).ToNoContentHttpResult(),
+            error => Task.FromResult(error.ToProblemHttpResult()));
     }
 }

@@ -353,6 +353,38 @@
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
     </Build>
+    <Build Include="dbo\Tables\LabRequestAudit.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Tables\LabRequestOutbox.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Tables\LabRequestOutboxReceipts.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequest_RecordChange.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequestOutbox_Claim.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequestOutbox_RecordReceipt.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequestOutbox_Complete.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_LabRequestOutbox_Fail.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
     <Build Include="dbo\Tables\LabRequests.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
@@ -401,6 +433,13 @@
     <Build Include="dbo\Stored Procedures\sp_Organization_GetRbac.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_SetRole.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_SetMember.sql" />
+    <Build Include="dbo\Tables\OrganizationInvitations.sql" />
+    <Build Include="dbo\Tables\OrganizationInvitationRoles.sql" />
+    <Build Include="dbo\Tables\OrganizationInvitationPermissions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_IssueInvitation.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_AcceptInvitation.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_RevokeInvitation.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_ListInvitations.sql" />
     <Build Include="dbo\Tables\WeatherForecasts.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>
@@ -437,6 +476,8 @@
     <Build Include="dbo\Stored Procedures\sp_User_RevokeRefreshToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_ChangePassword.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_GetActiveSessionPasswordHash.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_ListSessions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_User_RevokeSessions.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_IssueAccountToken.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_ResetPassword.sql" />
     <Build Include="dbo\Stored Procedures\sp_User_VerifyEmail.sql" />

@@ -34,6 +34,8 @@ public static class AuthModuleExtensions
             .AddContractRequestValidation<RefreshTokenCommand, RefreshTokenResponse>(
                 new RefreshTokenCommandValidator())
             .AddContractRequestValidation<ChangePasswordCommand, Unit>(new ChangePasswordCommandValidator())
+            .AddContractRequestValidation<GetOwnSessionsQuery, IReadOnlyList<OwnSessionDto>>(new GetOwnSessionsQueryValidator())
+            .AddContractRequestValidation<RevokeOwnSessionsCommand, Unit>(new RevokeOwnSessionsCommandValidator())
             .AddContractRequestValidation<RequestPasswordResetCommand, Unit>(new RequestPasswordResetCommandValidator())
             .AddContractRequestValidation<RequestEmailVerificationCommand, Unit>(new RequestEmailVerificationCommandValidator())
             .AddContractRequestValidation<ResetPasswordCommand, Unit>(new ResetPasswordCommandValidator())

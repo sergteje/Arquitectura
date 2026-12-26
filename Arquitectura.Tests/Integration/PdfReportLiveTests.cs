@@ -21,10 +21,8 @@ using Xunit;
 
 namespace Arquitectura.Tests.Integration;
 
-[CollectionDefinition("PDF report live", DisableParallelization = true)]
-public sealed class PdfReportLiveCollection;
-
-[Collection("PDF report live")]
+// Create/PUT now records durable audit/outbox events; share the global worker isolation.
+[Collection("LabRequestOutboxIsolation")]
 public sealed class PdfReportLiveTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
@@ -46,6 +44,7 @@ public sealed class PdfReportLiveTests
             builder.UseSetting("Documents:Enabled", "true");
             builder.UseSetting("Documents:Reports:Enabled", "true");
             builder.UseSetting("Documents:Reports:License", "Community");
+            builder.UseSetting("LabRequests:Outbox:Enabled", "false"); // isolate global request-event delivery in this fixture
             builder.UseSetting("Documents:Storage:RootDirectory", storage);
             builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
             builder.UseSetting("RateLimiting:read:PermitLimit", "1000");
@@ -225,8 +224,13 @@ public sealed class PdfReportLiveTests
             if(org>0) await db.ExecuteAsync(new CommandDefinition("""
                 DELETE dbo.PdfReportJobs WHERE OrganizationId=@org;
                 DELETE dbo.PrivateDocuments WHERE OrganizationId=@org;
+                DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
+                DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
+                DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;
+                DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId=@org;
                 DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
                 DELETE dbo.LabRequests WHERE OrganizationId=@org;
+                DELETE dbo.OrganizationRbacAudit WHERE OrganizationId=@org;
                 DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@org;
                 DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org;
                 DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;

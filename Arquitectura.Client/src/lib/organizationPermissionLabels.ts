@@ -1,0 +1,22 @@
+import { t,type UiTextKey } from './uiText'
+
+/** Presentation catalogue only. Actual choices come from effective server grants. */
+const labels:Readonly<Record<string,UiTextKey>>={
+  'organizations.roles.manage':'permissions.rolesManage',
+  'organizations.members.manage':'permissions.membersManage',
+  'requests.read':'permissions.requestsRead',
+  'requests.read.own':'permissions.requestsReadOwn',
+  'requests.notes.read':'permissions.requestsNotesRead',
+  'requests.write':'permissions.requestsWrite',
+  'requests.approve':'permissions.requestsApprove',
+  'documents.read':'permissions.documentsRead',
+  'documents.write':'permissions.documentsWrite',
+  'documents.delete':'permissions.documentsDelete',
+  'jobs.read':'permissions.jobsRead',
+  'jobs.manage':'permissions.jobsManage',
+}
+
+/** New server codes stay visible without inventing their meaning or granting them implicitly. */
+export function organizationPermissionLabel(code:string):string|null {
+  return Object.prototype.hasOwnProperty.call(labels,code)?t(labels[code]):null
+}

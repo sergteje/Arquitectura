@@ -34,11 +34,17 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
         ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Read", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = requestId, Page = 1, PageSize = 1 }, value => ValidDetail(value, organizationId, requestId), token);
 
-    public Task<Result<LabRequestDto>> SaveAsync(int actorUserId, long organizationId, long? requestId, byte[]? expectedVersion,
-        SaveLabRequestBody body, CancellationToken token) =>
-        ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Save", new { ActorUserId = actorUserId, OrganizationId = organizationId,
+    public async Task<Result<LabRequestDto>> SaveAsync(int actorUserId, long organizationId, long? requestId, byte[]? expectedVersion,
+        SaveLabRequestBody body, CancellationToken token)
+    {
+        var correlation = LabRequestCorrelation.Generate();
+        var result = await ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Save", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = requestId, ExpectedVersion = expectedVersion, body.Subject, body.Notes,
-            LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions) }, value => ValidDetail(value, organizationId, requestId), token);
+            LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation }, value => ValidDetail(value, organizationId, requestId), token);
+        if (result.IsSuccess)
+            LabRequestCorrelation.SetEffective(correlation);
+        return result;
+    }
 
     private static bool ValidId(string? value, long? expected = null) =>
         long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) && parsed > 0
@@ -64,6 +70,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
                     3 => LabRequestErrors.NotFound(),
                     4 => LabRequestErrors.Invalid(),
                     6 => LabRequestErrors.Conflict(),
+                    9 => CommonErrors.DatabaseError(),
                     _ => InvalidResponse(row.Status)
                 });
 

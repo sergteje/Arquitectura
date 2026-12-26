@@ -10,6 +10,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
 | POST | `/api/auth/change-password` | bearer with active signed session | `ChangePasswordRequest` | 204; refresh sessions revoked |
+| GET | `/api/auth/sessions` | bearer with active signed session | — | 200 active own sessions (opaque ID, UTC refresh expiry, current flag) |
+| POST | `/api/auth/sessions/revoke` | bearer with active signed session | `RevokeSessionRequest` (opaque ID in redacted body) | 204; 404 unavailable/foreign/expired |
+| POST | `/api/auth/sessions/revoke-others` | bearer with active signed session | — | 204; own current refresh retained |
+| POST | `/api/auth/sessions/revoke-all` | bearer with active signed session | — | 204; all existing own refresh sessions revoked |
 | POST | `/api/auth/request-password-reset` | anonymous | `RequestPasswordReset` | 202 generic acknowledgement |
 | POST | `/api/auth/reset-password` | anonymous, single-use reset token | `ResetPasswordRequest` | 204; refresh sessions revoked |
 | POST | `/api/auth/request-email-verification` | bearer; issuance requires live signed session | — | 202 generic acknowledgement |
@@ -27,6 +31,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles | `SetOrganizationRoleRequest` | 201 role ID |
 | PUT | `/api/organizations/{organizationId:long}/roles/{roleId}` | bearer, explicit manage roles | `SetOrganizationRoleRequest` | 200 role ID |
 | PUT | `/api/organizations/{organizationId:long}/members/{userId:int}` | bearer, explicit manage members | `SetOrganizationMemberRequest` | 204 |
+| GET | `/api/organizations/{organizationId:long}/invitations` | bearer, explicit manage members | — | 200 latest 100 scoped invitations; no token/hash |
+| POST | `/api/organizations/{organizationId:long}/invitations` | bearer, explicit manage members | `IssueOrganizationInvitationRequest` | 201 invitation ID, org ID, one-time token, expiry |
+| POST | `/api/organizations/{organizationId:long}/invitations/accept` | bearer, invitation target only | `AcceptOrganizationInvitationRequest` | 200 organization context; invalid/unavailable/replay 404 |
+| DELETE | `/api/organizations/{organizationId:long}/invitations/{invitationId}` | bearer, explicit manage members | — | 204 revoked; unavailable 404 |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |

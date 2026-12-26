@@ -1,11 +1,12 @@
 import { LanguageSelect } from '@/components/LanguageSelect'
 import { t, useUiLocale } from '@/lib/uiText'
 import { useState } from 'react'
-import { Cloud, KeyRound, LogOut, MailCheck, Menu, X } from 'lucide-react'
+import { Cloud, KeyRound, LogOut, MailCheck, Menu, ShieldCheck, X } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
 import { ChangePasswordDialog } from './auth/ChangePasswordDialog'
+import { OwnSessionsDialog } from './auth/OwnSessionsDialog'
 import { APP_NAME, API_BASE } from '@/lib/constants'
 import { getValidAccessToken, isCurrentSession, useAuthStore } from '@/stores/authStore'
 import { toast } from 'sonner'
@@ -21,6 +22,8 @@ export function Header({ user, onLogout }: HeaderProps) {
   const { resolvedTheme } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
+  const [sessionsOpen, setSessionsOpen] = useState(false)
+  const sessionEpoch = useAuthStore(state => state.sessionEpoch)
   const isDark = resolvedTheme === 'dark'
   const [verificationPending, setVerificationPending] = useState(false)
 
@@ -81,6 +84,12 @@ export function Header({ user, onLogout }: HeaderProps) {
               </Button>
             )}
             {user && (
+              <Button variant="ghost" size="icon" title={t('sessions.title')} aria-label={t('sessions.title')}
+                onClick={() => setSessionsOpen(true)}>
+                <ShieldCheck className="h-4 w-4" />
+              </Button>
+            )}
+            {user && (
               <Button variant="ghost" size="icon" title={t('auth.changePassword')} aria-label={t('auth.changePassword')}
                 onClick={() => setPasswordOpen(true)}>
                 <KeyRound className="h-4 w-4" />
@@ -134,6 +143,14 @@ export function Header({ user, onLogout }: HeaderProps) {
               {user && (
                 <Button variant="ghost" className="w-full justify-start" onClick={() => {
                   setMenuOpen(false)
+                  setSessionsOpen(true)
+                }}>
+                  <ShieldCheck className="h-4 w-4 mr-2" />{t('sessions.title')}
+                </Button>
+              )}
+              {user && (
+                <Button variant="ghost" className="w-full justify-start" onClick={() => {
+                  setMenuOpen(false)
                   setPasswordOpen(true)
                 }}>
                   <KeyRound className="h-4 w-4 mr-2" />{t('auth.changePassword')}
@@ -156,6 +173,7 @@ export function Header({ user, onLogout }: HeaderProps) {
         )}
       </header>
       {user && <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />}
+      {user && sessionsOpen && <OwnSessionsDialog key={sessionEpoch} onClose={() => setSessionsOpen(false)} />}
     </>
   )
 }

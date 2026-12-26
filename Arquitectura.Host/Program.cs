@@ -55,7 +55,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // Compose the modules. Each module owns its own registrations.
 builder.Services.AddAuthModule(builder.Configuration);
-builder.Services.AddLabRequestsModule();
+builder.Services.AddLabRequestsModule(builder.Configuration);
 builder.Services.AddOrganizationsModule();
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);

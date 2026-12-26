@@ -5,6 +5,8 @@ import { t, useUiLocale } from '@/lib/uiText'
 import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 import { organizationsApi, organizationFailure, type OrganizationId } from '@/services/organizationsApi'
 import { OrganizationScopeBoundary } from './OrganizationScopeBoundary'
+import { OrganizationInvitationAcceptance } from './OrganizationInvitationAcceptance'
+import { OrganizationAdmin } from './OrganizationAdmin'
 import { useOrganizationScope } from './organizationScope'
 
 interface Selection {
@@ -133,8 +135,16 @@ function OrganizationSessionWorkspace({ epoch, userId, children }: WorkspaceProp
     {context && selection && <OrganizationScopeBoundary context={context}
       epoch={epoch} userId={userId} revision={selection.revision} selectionSignal={selection.cancel.signal} onAccessDenied={invalidateAccess}>
       <VerifiedSummary />
+      <OrganizationAdmin onAccessChanged={refresh} />
       {children}
     </OrganizationScopeBoundary>}
+    <OrganizationInvitationAcceptance epoch={epoch} userId={userId} onRefreshMemberships={() => {
+      if (!isCurrentSession(epoch)) return
+      selection?.cancel.abort()
+      setSelection(null)
+      setAccessFailure(null)
+      void memberships.refetch()
+    }} />
   </section>
 }
 

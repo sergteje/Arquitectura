@@ -97,3 +97,45 @@ test('changes password from account toolbar and revokes refresh sessions', async
   await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
   await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
 })
+
+test('manages only own sessions from the account toolbar and revokes refresh credentials', async ({ page, request }) => {
+  const api = process.env.VITE_API_URL ?? 'http://localhost:8080'
+  const email = `sessions-browser-${randomUUID()}@example.invalid`
+  const password = randomUUID()
+
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Registrarse' }).click()
+  await page.getByLabel('Nombre').fill('Browser')
+  await page.getByLabel('Apellidos').fill('Fixture')
+  await page.getByLabel('Correo electrónico').fill(email)
+  await page.getByLabel('Contraseña').fill(password)
+  const registered = page.waitForResponse(response => response.url().endsWith('/api/auth/register'))
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  const browserSession = await (await registered).json()
+  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+
+  const other = await request.post(`${api}/api/auth/login`, { data: { email, password } })
+  expect(other.status()).toBe(200)
+  const otherSession = await other.json()
+
+  await page.getByRole('button', { name: 'Mis sesiones', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Mis sesiones' })
+  await expect(dialog.getByRole('listitem')).toHaveCount(2)
+  await expect(dialog.getByText('Sesión actual', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Revocar otras sesiones' }).click()
+  const confirmation = page.getByRole('alertdialog', { name: '¿Revocar sesiones?' })
+  await confirmation.getByRole('button', { name: 'Confirmar revocación' }).click()
+  await expect(dialog.getByRole('listitem')).toHaveCount(1)
+  const otherRevoked = await request.post(`${api}/api/auth/refresh`, { data: { refreshToken: otherSession.refreshToken } })
+  expect(otherRevoked.status()).toBe(401)
+
+  await dialog.getByRole('button', { name: 'Revocar todas las sesiones' }).click()
+  await confirmation.getByRole('button', { name: 'Confirmar revocación' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  const browserRevoked = await request.post(`${api}/api/auth/refresh`, { data: { refreshToken: browserSession.refreshToken } })
+  expect(browserRevoked.status()).toBe(401)
+  await page.getByLabel('Correo electrónico').fill(email)
+  await page.getByLabel('Contraseña').fill(password)
+  await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
+  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+})

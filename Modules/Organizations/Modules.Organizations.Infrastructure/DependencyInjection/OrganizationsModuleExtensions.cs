@@ -13,7 +13,10 @@ public static class OrganizationsModuleExtensions
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<OrganizationAccess>();
         services.AddScoped<IOrganizationAccess>(provider => provider.GetRequiredService<OrganizationAccess>());
-        services.AddScoped<IOrganizationRbacRepository, OrganizationRbacRepository>();
+        services.AddScoped<OrganizationRbacRepository>();
+        services.AddScoped<IOrganizationRbacRepository>(provider => provider.GetRequiredService<OrganizationRbacRepository>());
+        services.AddScoped<IOrganizationInvitationRepository>(provider => provider.GetRequiredService<OrganizationRbacRepository>());
+        services.AddScoped<OrganizationInvitations>();
         services.AddScoped<OrganizationRbac>();
         services.AddScoped<IOrganizationPermissionAccess>(provider => provider.GetRequiredService<OrganizationRbac>());
         return services;

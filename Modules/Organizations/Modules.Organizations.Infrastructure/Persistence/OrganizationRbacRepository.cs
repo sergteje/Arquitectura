@@ -13,9 +13,13 @@ namespace Modules.Organizations.Infrastructure.Persistence;
 
 public sealed class OrganizationRbacRepository(
     IDbConnectionFactory connectionFactory,
-    ILogger<OrganizationRbacRepository> logger) : IOrganizationRbacRepository
+    ILogger<OrganizationRbacRepository> logger) : IOrganizationRbacRepository, IOrganizationInvitationRepository
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true
+    };
 
     public Task<Result<List<OrganizationPermissionDto>>> PermissionsAsync(long organizationId, int actorUserId, CancellationToken token) =>
         ReadAsync<List<OrganizationPermissionDto>>(organizationId, actorUserId, "permissions", token);
@@ -42,13 +46,41 @@ public sealed class OrganizationRbacRepository(
             RoleIds = JsonSerializer.Serialize(roleIds)
         }, token);
 
+    public Task<Result<List<OrganizationInvitationDto>>> ListInvitationsAsync(long organizationId, int actorUserId, CancellationToken token) =>
+        ExecuteAsync<List<OrganizationInvitationDto>>("dbo.sp_Organization_ListInvitations", new
+        {
+            OrganizationId = organizationId, ActorUserId = actorUserId
+        }, token, sensitive: true);
+
+    public Task<Result<OrganizationInvitationReceiptDto>> IssueInvitationAsync(long organizationId, int actorUserId,
+        int targetUserId, List<string?> roleIds, byte[] tokenHash, CancellationToken token) =>
+        ExecuteAsync<OrganizationInvitationReceiptDto>("dbo.sp_Organization_IssueInvitation", new
+        {
+            OrganizationId = organizationId, ActorUserId = actorUserId, TargetUserId = targetUserId,
+            RoleIds = JsonSerializer.Serialize(roleIds), TokenHash = tokenHash
+        }, token, sensitive: true);
+
+    public Task<Result<OrganizationContextDto>> AcceptInvitationAsync(long organizationId, int actorUserId,
+        byte[] tokenHash, CancellationToken token) =>
+        ExecuteAsync<OrganizationContextDto>("dbo.sp_Organization_AcceptInvitation", new
+        {
+            OrganizationId = organizationId, ActorUserId = actorUserId, TokenHash = tokenHash
+        }, token, sensitive: true);
+
+    public Task<Result<bool>> RevokeInvitationAsync(long organizationId, int actorUserId, long invitationId, CancellationToken token) =>
+        ExecuteAsync<bool>("dbo.sp_Organization_RevokeInvitation", new
+        {
+            OrganizationId = organizationId, ActorUserId = actorUserId, InvitationId = invitationId
+        }, token, sensitive: true);
+
     private Task<Result<T>> ReadAsync<T>(long organizationId, int actorUserId, string kind, CancellationToken token) =>
         ExecuteAsync<T>("dbo.sp_Organization_GetRbac", new
         {
             OrganizationId = organizationId, ActorUserId = actorUserId, ReadKind = kind
         }, token);
 
-    private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, CancellationToken cancellationToken)
+    private async Task<Result<T>> ExecuteAsync<T>(string procedure, object parameters, CancellationToken cancellationToken,
+        bool sensitive = false)
     {
         var result = await Result.TryAsync(async token =>
         {
@@ -65,20 +97,45 @@ public sealed class OrganizationRbacRepository(
                     4 => OrganizationErrors.InvalidRbacRequest(),
                     5 => OrganizationErrors.LastAdministrator(),
                     6 => OrganizationErrors.RoleNameConflict(),
+                    7 => OrganizationErrors.InvitationNotAvailable(),
+                    8 => OrganizationErrors.MembershipAlreadyExists(),
                     _ => throw new InvalidOperationException("Unknown organization RBAC status.")
                 });
 
             var payload = JsonSerializer.Deserialize<T>(row.Payload ?? throw new InvalidOperationException("Missing RBAC response."), JsonOptions);
-            return Result<T>.Success(payload ?? throw new InvalidOperationException("Null organization RBAC response."));
-        }, ClassifyFailure, cancellationToken);
+            if (payload is null || HasInvalidRows(payload))
+                throw new InvalidOperationException("Invalid organization RBAC response.");
+            return Result<T>.Success(payload);
+        }, sensitive ? ClassifySensitiveFailure : ClassifyFailure, cancellationToken);
 
         return result.Match(value => value, error => Result<T>.Failure(error));
     }
+
+    // System.Text.Json checks required constructor members and nullable annotations above,
+    // but generic collection element nullability is not enforced by the runtime serializer.
+    // Malformed persistence payload is exceptional, never a successful list with phantom grants.
+    private static bool HasInvalidRows<T>(T payload) => payload switch
+    {
+        List<OrganizationPermissionDto> rows => rows.Any(row => row is null),
+        List<OrganizationRoleDto> rows => rows.Any(row => row?.Permissions is null || row.Permissions.Any(permission => permission is null)),
+        List<OrganizationMemberDto> rows => rows.Any(row => row?.Roles is null || row.Roles.Any(role => role is null)),
+        List<OrganizationInvitationDto> rows => rows.Any(row => row?.Roles is null || row.Roles.Any(role => role is null)),
+        _ => false
+    };
 
     private Error ClassifyFailure(Exception exception)
     {
         logger.LogError(exception, "An organization RBAC database operation failed.");
         return SqlErrorClassification.Classify(exception);
+    }
+
+    private Error ClassifySensitiveFailure(Exception exception)
+    {
+        var error = SqlErrorClassification.Classify(exception);
+        // SQL errors may include parameter/constraint values. Never log invitation hashes or exception messages.
+        logger.LogError("An organization invitation database operation failed ({ErrorCode}, {ExceptionType}).",
+            error.Code, exception.GetType().Name);
+        return error;
     }
 
     private sealed record RbacRow(int Status, string? Payload);
