@@ -67,6 +67,33 @@ public sealed class OrganizationEndpointTests
         repository.VerifyAll();
     }
 
+    [Fact]
+    public async Task WorkContextRoutesBindSignedActor()
+    {
+        var token=TestContext.Current.CancellationToken;
+        var key=Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var repository=new Mock<IWorkContextRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.ExecuteAsync(10,42,It.IsAny<WorkContextOperation>(),It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<WorkContextDto>.Success(new([],[],[],[],[],[])));
+        using var root=new WebApplicationFactory<global::Program>();
+        using var factory=root.WithWebHostBuilder(builder=>{
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ConnectionStrings:DefaultConnection"," ");
+            builder.UseSetting("Jwt:Key",key);
+            builder.UseSetting("ApiKey:Key",Guid.NewGuid().ToString("N"));
+            builder.ConfigureTestServices(services=>services.AddSingleton(repository.Object));
+        });
+        using var client=factory.CreateClient();
+        using(var anonymous=await client.GetAsync("/api/organizations/10/work-context",token))
+            anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",CreateToken(key));
+        using(var read=await client.GetAsync("/api/organizations/10/work-context?actorUserId=99",token))
+            read.StatusCode.Should().Be(HttpStatusCode.OK);
+        using(var write=await client.PostAsJsonAsync("/api/organizations/10/work-context",new WorkContextMutation("branch","Fixture"),token))
+            write.StatusCode.Should().Be(HttpStatusCode.OK);
+        repository.Verify(x=>x.ExecuteAsync(10,42,It.IsAny<WorkContextOperation>(),It.IsAny<CancellationToken>()),Times.Exactly(2));
+    }
+
     private static string CreateToken(string key)
     {
         static string B64(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
