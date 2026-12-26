@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Errors;
+using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using Moq;
 using ResulTus;
@@ -38,6 +39,12 @@ public sealed class LabRequestEndpointTests
             It.Is<SaveLabRequestBody>(b=>b.Subject=="Fixture"),It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<LabRequestDto>.Failure(LabRequestErrors.Conflict()));
 
+        var traceRepository=new Mock<ILabRequestTraceRepository>(MockBehavior.Strict);
+        var trace=new LabRequestTraceDto(value.Version,true,true,[],[],[]);
+        traceRepository.Setup(x=>x.ExecuteAsync(42,org,id,"read",null,null,null,null,null,It.IsAny<CancellationToken>())).ReturnsAsync(Result<LabRequestTraceDto>.Success(trace));
+        traceRepository.Setup(x=>x.ExecuteAsync(42,org,id,"link",id+1,"related",It.IsAny<byte[]>(),It.IsAny<byte[]>(),null,It.IsAny<CancellationToken>())).ReturnsAsync(Result<LabRequestTraceDto>.Success(trace));
+        var docId=Guid.NewGuid();
+        traceRepository.Setup(x=>x.ExecuteAsync(42,org,id,"attach",null,null,It.IsAny<byte[]>(),null,docId,It.IsAny<CancellationToken>())).ReturnsAsync(Result<LabRequestTraceDto>.Success(trace));
         using var root = new WebApplicationFactory<global::Program>();
         using var factory = root.WithWebHostBuilder(builder =>
         {
@@ -45,7 +52,8 @@ public sealed class LabRequestEndpointTests
             builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
             builder.UseSetting("Jwt:Key", key);
             builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
-            builder.ConfigureTestServices(services => services.AddSingleton(repository.Object));
+            builder.UseSetting("Documents:Enabled","true");
+            builder.ConfigureTestServices(services => { services.AddSingleton(repository.Object); services.AddSingleton(traceRepository.Object); });
         });
         using var client = factory.CreateClient();
         var route = $"/api/organizations/{org}/lab-requests";
@@ -88,6 +96,13 @@ public sealed class LabRequestEndpointTests
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using(var invalid=await client.GetAsync(route+"?pageSize=101",token))
             invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using(var result=await client.GetAsync($"{route}/{id}/trace",token))
+            result.StatusCode.Should().Be(HttpStatusCode.OK);
+        using(var result=await client.PostAsJsonAsync($"{route}/{id}/links/{id+1}",new LinkLabRequestBody("related",value.Version,value.Version),token))
+            result.StatusCode.Should().Be(HttpStatusCode.OK);
+        using(var result=await client.PostAsJsonAsync($"{route}/{id}/attachments/{docId}",new AttachLabRequestBody(value.Version),token))
+            result.StatusCode.Should().Be(HttpStatusCode.OK);
+        traceRepository.VerifyAll();
         repository.VerifyAll();
     }
 
