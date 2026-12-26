@@ -3,6 +3,9 @@ using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Jobs;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Modules.LabRequests.Infrastructure.DependencyInjection;
 using Modules.LabRequests.Infrastructure.Jobs;
 using Modules.LabRequests.Persistence;
 using Moq;
@@ -19,6 +22,25 @@ public sealed class LabRequestOutboxWorkerTests
         var now=DateTimeOffset.UtcNow;
         return new(Guid.NewGuid(),2,42,43,3,"lab-request.submitted","submitted",now,Guid.NewGuid().ToString("N"),
             Guid.NewGuid(),now.AddMinutes(2),1);
+    }
+
+    [Theory]
+    [InlineData(true,null,true)]
+    [InlineData(true,"false",false)]
+    [InlineData(false,null,false)]
+    public void HostedWorkerRegistrationRequiresConfiguredDatabaseAndEnabledOption(bool databaseConfigured,string? enabled,bool expected)
+    {
+        var settings=new Dictionary<string,string?>();
+        if(databaseConfigured)
+            settings["ConnectionStrings:DefaultConnection"]="Server=localhost;Database=LabFixture;Integrated Security=true";
+        if(enabled is not null)
+            settings["LabRequests:Outbox:Enabled"]=enabled;
+        var configuration=new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        using var services=new ServiceCollection().AddLogging().AddLabRequestsModule(configuration).BuildServiceProvider();
+        services.GetServices<IHostedService>().OfType<LabRequestOutboxWorker>().Should().HaveCount(expected?1:0);
+        services.GetServices<LabRequestOutboxConsumerRequirement>().Select(x=>x.Name)
+            .Should().Equal(LabRequestLocalReceiptConsumer.ConsumerName);
+        // No worker is started and no fixture database connection is attempted in this composition test.
     }
 
     [Fact]
@@ -172,7 +194,8 @@ public sealed class LabRequestOutboxWorkerTests
         });
         using var provider=Services(repository,consumer);
         var time=new ManualTimerProvider();
-        using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,new RecordingLogger<LabRequestOutboxWorker>());
+        var logger=new RecordingLogger<LabRequestOutboxWorker>();
+        using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,logger);
         await worker.StartAsync(token);
         try
         {
@@ -188,6 +211,48 @@ public sealed class LabRequestOutboxWorkerTests
         {
             await worker.StopAsync(token);
         }
+        worker.ExecuteTask!.IsCompletedSuccessfully.Should().BeTrue("the hosted worker stops normally, not as a fault");
+        logger.Entries.Should().ContainSingle();
+        repository.Verify(x=>x.ClaimAsync(20,120,It.IsAny<CancellationToken>()),Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task HostedShutdownDuringDeliveryLeavesTheCurrentLeaseUnsettled()
+    {
+        var token=TestContext.Current.CancellationToken;
+        var item=Event();
+        var repository=new Mock<ILabRequestOutboxRepository>(MockBehavior.Strict);
+        var consumer=new Mock<ILabRequestOutboxConsumer>(MockBehavior.Strict);
+        consumer.SetupGet(x=>x.Name).Returns("receiver");
+        var delivering=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        repository.Setup(x=>x.ClaimAsync(20,120,It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<List<LabRequestOutboxEvent>>.Success([item]));
+        consumer.Setup(x=>x.ConsumeAsync(item,It.IsAny<CancellationToken>()))
+            .Returns(async (LabRequestOutboxEvent _,CancellationToken cancellationToken)=>
+            {
+                delivering.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan,cancellationToken);
+                return Result.Success();
+            });
+        using var provider=Services(repository,consumer);
+        var time=new ManualTimerProvider();
+        var logger=new RecordingLogger<LabRequestOutboxWorker>();
+        using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,logger);
+        await worker.StartAsync(token);
+        try
+        {
+            var timer=await time.Timer.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+            timer.Tick();
+            await delivering.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+        }
+        finally
+        {
+            await worker.StopAsync(token);
+        }
+        worker.ExecuteTask!.IsCompletedSuccessfully.Should().BeTrue();
+        logger.Entries.Should().BeEmpty();
+        repository.Verify(x=>x.CompleteAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>()),Times.Never);
+        repository.Verify(x=>x.FailAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>()),Times.Never);
     }
 
     private static ServiceProvider Services(Mock<ILabRequestOutboxRepository> repository,params Mock<ILabRequestOutboxConsumer>[] consumers)

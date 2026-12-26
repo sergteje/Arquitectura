@@ -15,12 +15,20 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15), timeProvider);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        try
         {
-            var attempted = await Result.TryAsync(ct => DispatchAsync(ct), _ => LabRequestOutboxErrors.ConsumerFailed(), stoppingToken);
-            var result = attempted.Match(value => value, Result.Failure);
-            if (result.TryGetError(out var error))
-                logger.LogWarning("Outbox dispatch returned {ErrorCode}; the next bounded pass will recover eligible events.", error.Code);
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                var attempted = await Result.TryAsync(ct => DispatchAsync(ct), _ => LabRequestOutboxErrors.ConsumerFailed(), stoppingToken);
+                var result = attempted.Match(value => value, Result.Failure);
+                if (result.TryGetError(out var error))
+                    logger.LogWarning("Outbox dispatch returned {ErrorCode}; the next bounded pass will recover eligible events.", error.Code);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Hosted service shutdown is expected. Any claimed but unsettled event retains its
+            // lease for recovery; do not mark it complete, fail it, or report a shutdown error.
         }
     }
 
