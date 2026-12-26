@@ -51,6 +51,8 @@ public class EndpointSmokeTests : IClassFixture<WebApplicationFactory<global::Pr
         var normalized = content.ToLowerInvariant();
         normalized.Should().Contain("/api/auth/login");
         normalized.Should().Contain("/api/weatherforecast");
+        normalized.Should().Contain("/api/organizations");
+        normalized.Should().Contain("/api/organizations/{organizationid}/context");
         normalized.Should().Contain("/api/datatable/{tablekey}/definition");
     }
 
@@ -68,6 +70,15 @@ public class EndpointSmokeTests : IClassFixture<WebApplicationFactory<global::Pr
     {
         var response = await _client.GetAsync("/api/weatherforecast", Token);
 
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("/api/organizations")]
+    [InlineData("/api/organizations/1/context")]
+    public async Task Organizations_WithoutToken_ReturnsUnauthorized(string path)
+    {
+        using var response = await _client.GetAsync(path, Token);
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
