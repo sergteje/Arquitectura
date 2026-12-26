@@ -42,35 +42,32 @@ export function DataGridToolbar({
 }: DataGridToolbarProps) {
   const grid = useDataGridContext()
 
+  const hasSelection = grid.selectedRowCount > 0
+  const canExport = showExport && grid.definition?.capabilities.export
+
   return (
     <div
-      className={cn('space-y-2', className)}
+      className={cn('flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2', className)}
       role="toolbar"
       aria-label="Grid toolbar"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card p-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {showSearch && <DataGridSearch placeholder={searchPlaceholder} />}
-          {children}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {showViews && grid.tableKey && <DataGridViewMenu adapter={grid.adapter} />}
-          {showExport && grid.definition?.capabilities.export && (
-            <DataGridExportMenu adapter={grid.adapter} />
-          )}
-          {showGrouping && <DataGridGroupMenu />}
-          {showColumnMenu && <DataGridColumnMenu />}
-          {showDensity && <DataGridDensityMenu />}
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {showSearch && <DataGridSearch placeholder={searchPlaceholder} />}
+        {children}
       </div>
-      {grid.selectedRowCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {showSelectionSummary && <DataGridSelectionBar />}
-          {bulkActions !== undefined && (
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {showViews && grid.tableKey && <DataGridViewMenu adapter={grid.adapter} />}
+        {showGrouping && <DataGridGroupMenu />}
+        {showColumnMenu && <DataGridColumnMenu />}
+        {showDensity && <DataGridDensityMenu />}
+      </div>
+      {/* The export menu remains mounted while its row moves, preserving job status on selection changes. */}
+      {(hasSelection || canExport) && (
+        <div className={cn('flex flex-wrap items-center gap-2', hasSelection && 'basis-full')}>
+          {hasSelection && showSelectionSummary && <DataGridSelectionBar />}
+          {canExport && <DataGridExportMenu adapter={grid.adapter} />}
+          {hasSelection && bulkActions !== undefined && (
             <DataGridBulkActions>{bulkActions}</DataGridBulkActions>
-          )}
-          {showExport && grid.definition?.capabilities.export && (
-            <span className="text-xs text-muted-foreground">Export menu: current page or all filtered rows, not selected IDs.</span>
           )}
         </div>
       )}

@@ -171,6 +171,64 @@ public class DataTableExportTests
     }
 
     [Theory]
+    [InlineData(true, "[11,42]", null)]
+    [InlineData(false, "[11,42]", "INVALID_FILTER_COLUMN")]
+    [InlineData(true, "[\"11\"]", "INVALID_FILTER_VALUE")]
+    [InlineData(true, "[]", "INVALID_FILTER_VALUE")]
+    [InlineData(true, "too-many", "INVALID_FILTER_VALUE")]
+    public async Task SelectedExport_UsesNormalFilterValidationAndKeepsExistingCriteria(
+        bool supported, string ids, string? errorCode)
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var definition = Definition();
+        if (supported)
+        {
+            definition.Columns[0] = definition.Columns[0] with
+            {
+                Filterable = true, AllowedOperators = ["equals", "in"],
+                Metadata = Value("""{"selectedExportKey":true}""")
+            };
+        }
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(definition));
+
+        var id = Guid.NewGuid();
+        ExportRequestPayload? payload = null;
+        repository.Setup(x => x.CreateExportRequestAsync(7, "WeatherForecasts", It.IsAny<ExportRequestPayload>(), It.IsAny<CancellationToken>()))
+            .Callback<int, string, ExportRequestPayload, CancellationToken>((_, _, value, _) => payload = value)
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Success(new DataTableExportResponseDto { RequestId = id }));
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+        if (ids == "too-many") ids = JsonSerializer.Serialize(Enumerable.Range(1, 101));
+        var request = JsonSerializer.Deserialize<DataTableExportRequestDto>(
+            $$$"""
+            {"tableKey":"WeatherForecasts","format":"xlsx","page":1,"pageSize":20,
+             "search":"sun","sorting":[],"allFiltered":true,
+             "filters":[{"id":"Id","operator":"equals","value":42},{"id":"Id","operator":"in","value":{{{ids}}} }],
+             "filterGroup":{"operator":"or","filters":[{"id":"Summary","operator":"contains","value":"rain"}],"groups":[]}}
+            """, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+
+        var result = await handler.Handle(new CreateDataTableExportCommand(7, request), Token);
+        if (errorCode is not null)
+        {
+            result.ShouldFail().Error.Code.Should().Be(errorCode);
+            payload.Should().BeNull();
+            queue.Verify(x => x.Enqueue(It.IsAny<Guid>(), It.IsAny<int>()), Times.Never);
+            return;
+        }
+
+        result.ShouldSucceed().RequestId.Should().Be(id);
+        payload.Should().NotBeNull();
+        payload!.Format.Should().Be("xlsx");
+        payload.Search.Should().Be("sun");
+        payload.AllFiltered.Should().BeTrue();
+        var persisted = Value(payload.FiltersJson);
+        persisted.GetProperty("filters")[0].GetProperty("value").GetInt32().Should().Be(42);
+        persisted.GetProperty("filters")[1].GetProperty("value").EnumerateArray().Select(value => value.GetInt32()).Should().Equal(11, 42);
+        persisted.GetProperty("filterGroup").GetProperty("operator").GetString().Should().Be("or");
+        queue.Verify(x => x.Enqueue(id, 7), Times.Once);
+    }
+
+    [Theory]
     [InlineData(false, false, "csv")]
     [InlineData(true, false, "csv")]
     [InlineData(false, true, "csv")]

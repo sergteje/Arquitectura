@@ -4,6 +4,8 @@ import type { GridColumnDefinition, GridFilterEntry, GridFilterGroup } from '../
 export const maxFilterRules = 20
 export const maxFilterGroups = 20
 export const maxFilterDepth = 4
+export const maxFilterArrayLength = 100
+export const maxFilterValueBudget = 32_768
 
 export function newFilterRule(column: GridColumnDefinition): GridFilterEntry {
   return { id: column.key, operator: column.allowedOperators[0] ?? 'equals' }

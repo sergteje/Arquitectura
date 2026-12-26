@@ -196,5 +196,7 @@ export interface GridColumnMetadata {
   options?: GridColumnMetadataOption[]
   variants?: Record<string, string>
   aggregate?: 'avg' | 'sum' | 'min' | 'max'
+  /** Opt-in unique integer identity for exact selected-row export through the ordinary query filters. */
+  selectedExportKey?: boolean
   [key: string]: unknown
 }

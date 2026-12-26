@@ -104,6 +104,104 @@ function setup(initialQuery?: Partial<GridQueryState>) {
   return { adapter, user: userEvent.setup() }
 }
 
+function setupSelection({ supported = true, malformed = false }: { supported?: boolean; malformed?: boolean } = {}) {
+  const remoteDefinition: GridDefinition = {
+    ...definition,
+    columns: [
+      {
+        ...definition.columns[0],
+        key: 'Id', title: 'ID', dataType: 'integer', renderer: 'number', order: 0,
+        allowedOperators: ['equals', 'in'], metadata: supported ? { selectedExportKey: true } : null,
+      },
+      ...definition.columns,
+    ],
+  }
+  const adapter = {
+    getData: vi.fn().mockImplementation((_key: string, request: { page: number }) => Promise.resolve({
+      ...data, page: request.page, totalCount: 3, totalPages: 2,
+      hasNextPage: request.page === 1, hasPreviousPage: request.page === 2,
+      items: request.page === 1 ? [
+        { Id: malformed ? null : 11, Summary: 'One' },
+        { Id: 22, Summary: 'Two' },
+      ] : [{ Id: 33, Summary: 'Three' }],
+    })),
+    createExport: vi.fn().mockResolvedValue({
+      requestId: 'req-1', message: 'Export started', downloadUrl: null, fileName: null,
+    }),
+    getExportStatus: vi.fn().mockResolvedValue(completed),
+  }
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <DataGrid tableKey="WeatherForecasts" definition={remoteDefinition}
+        adapter={adapter as unknown as DataTableRestAdapter} persistence={false} showViews={false}
+        initialQuery={{ pageSize: 20, search: 'warm' }} />
+    </QueryClientProvider>,
+  )
+  return { adapter, user: userEvent.setup() }
+}
+
+describe('contextual export', () => {
+  it('exports selected IDs from two pages and keeps the existing job status on clear', async () => {
+    const { user, adapter } = setupSelection()
+    const first = await screen.findByLabelText('Select row 11')
+    await waitFor(() => expect(first).toBeEnabled())
+    await user.click(first)
+    await user.click(screen.getByRole('button', { name: 'Next page' }))
+    const second = await screen.findByLabelText('Select row 33')
+    await waitFor(() => expect(second).toBeEnabled())
+    await user.click(second)
+    expect(screen.getByText('2 selected', { exact: true })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export selected rows (CSV)', exact: true }))
+    expect(adapter.createExport).toHaveBeenCalledOnce()
+    expect(adapter.createExport.mock.calls[0][1]).toMatchObject({
+      format: 'csv', allFiltered: true, page: 1, search: 'warm',
+      filters: [{ id: 'Id', operator: 'in', value: [11, 33] }],
+    })
+    await screen.findByText('Export ready: forecasts.csv')
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.getByText('Export ready: forecasts.csv')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+    expect(screen.queryByRole('menuitem', { name: 'Export selected rows (CSV)' })).not.toBeInTheDocument()
+  })
+
+  it('offers the selected all-matching Excel export without injecting IDs', async () => {
+    const { user, adapter } = setupSelection()
+    const first = await screen.findByLabelText('Select row 11')
+    await waitFor(() => expect(first).toBeEnabled())
+    await user.click(first)
+    await user.click(screen.getByRole('button', { name: 'Select all 3 matching' }))
+    await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+    await user.click(screen.getByRole('menuitem', { name: 'Export selected matches (Excel)', exact: true }))
+    expect(adapter.createExport.mock.calls[0][1]).toMatchObject({
+      format: 'xlsx', allFiltered: true, search: 'warm', filters: [],
+    })
+    await user.clear(screen.getByLabelText('Search', { exact: true }))
+    await user.type(screen.getByLabelText('Search', { exact: true }), 'new search')
+    await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+    expect(screen.queryByRole('menuitem', { name: 'Export selected matches (Excel)' })).not.toBeInTheDocument()
+  })
+
+  it.each([{ supported: false, malformed: false }, { supported: true, malformed: true }])(
+    'disables selected export for unsupported or malformed identities (%j)', async options => {
+      const { user, adapter } = setupSelection(options)
+      const row = await screen.findByLabelText(options.malformed ? 'Select row __unexportable_row_0' : 'Select row 11')
+      await waitFor(() => expect(row).toBeEnabled())
+      await user.click(row)
+      await user.click(screen.getByRole('button', { name: 'Export', exact: true }))
+      const selected = screen.getByRole('menuitem', { name: 'Export selected rows (Excel)' })
+      expect(selected).toBeDisabled()
+      expect(screen.getByText(options.malformed
+        ? 'Some selected rows do not have a valid unique identity.'
+        : 'This grid does not declare a supported selection identity.')).toBeVisible()
+      await user.click(selected)
+      expect(adapter.createExport).not.toHaveBeenCalled()
+    },
+  )
+})
+
 describe('grid export semantics and polling', () => {
   it('disables grouped-page export and sends an explicitly ungrouped all-filtered request', async () => {
     const filterGroup = {

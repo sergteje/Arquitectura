@@ -55,6 +55,16 @@ requests; the frontend never adds columns the server did not send.
     Excel also caps logical input bytes, columns at 16,384 and text cells at 32,767 characters.
     Limit violations fail the export instead of truncating it. Downloads use the correct MIME and
     extension; expiry and abandoned-file cleanup apply to both formats.
+  - The contextual export menu supports exact selected rows across server pages in both formats.
+    A module declares a unique integer `rowIdKey` column with `metadata.selectedExportKey: true`,
+    `filterable: true` and the `in` operator (WeatherForecasts uses Id). The client adds one
+    typed flat ID IN rule to the existing query; it never replaces existing ID filters or flattens
+    nested filter groups. Selection is bounded to 100 explicit safe-integer IDs and shares the normal
+    server filter rule/depth/value budgets; unsupported providers, missing/invalid identities and
+    exhausted budgets disable selected export with a reason. No client-side row index becomes
+    a database identity. The all-matching selection uses the existing all-filtered query. Both
+    selections are re-evaluated by the server, not a frozen data snapshot; same permissions,
+    limits, grouping restrictions and job lifecycle apply. Changing criteria clears selection.
 - **SQL**: all DataTable persistence uses stored procedures; see `ENDPOINT_INVENTORY.md` for the frozen
   HTTP contract and `odd/tasks/datagrid.md` for the complete adapted specification.
 
@@ -281,6 +291,6 @@ existing weather endpoints and hooks, and invalidates the grid data query after 
 - Existing databases must apply the idempotent scripts in `Arquitectura.Database/Migrations`
   (`20261219_UserTablePreferences_ToJson`, `20261221_ExportRequests_ExtendedColumns`,
   `20261224_WeatherForecast_TemperatureC_AggregateMetadata`, `20261225_ExportRequests_DurableDispatch`,
-  `20261226_ExportRequests_Format`) before publishing the updated SQL project. Existing export rows
+  `20261226_ExportRequests_Format`, `20261226_WeatherForecast_SelectedExportIdentity`) before publishing the updated SQL project. Existing export rows
   default to CSV; deploy the additive format schema/procedures before the updated worker and finish
   queued XLSX requests before a rollback to a CSV-only worker.
