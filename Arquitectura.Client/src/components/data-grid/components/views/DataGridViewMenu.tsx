@@ -31,6 +31,8 @@ export function DataGridViewMenu({
 }: DataGridViewMenuProps) {
   useUiLocale()
   const grid = useDataGridContext()
+  const scope = grid.adapter?.organizationScope
+  const canShare = !scope || scope.permissions.includes('requests.read')
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
   const hookOptions = { adapter, enabled: Boolean(tableKey) }
   const viewsQuery = useGridViews(tableKey, hookOptions)
@@ -89,7 +91,7 @@ export function DataGridViewMenu({
         name,
         description: null,
         configuration: buildConfiguration(),
-        isShared: newIsShared,
+        isShared: canShare && newIsShared,
       },
       {
         onSuccess: (created) => {
@@ -124,6 +126,7 @@ export function DataGridViewMenu({
   }
 
   const handleShareChange = (view: GridView, isShared: boolean) => {
+    if (!canShare) return
     updateView.mutate({
       id: view.id,
       request: {
@@ -215,13 +218,13 @@ export function DataGridViewMenu({
                       )}
                       {view.isOwner && (
                         <>
-                          <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                          {canShare && <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                             <Checkbox
                               checked={view.isShared}
                               onCheckedChange={(checked) => handleShareChange(view, checked)}
                               aria-label={t('grid.shareNamedView', { name: view.name })}
                             />{t('grid.shared')}
-                          </label>
+                          </label>}
                           <Button
                             type="button"
                             variant="ghost"
@@ -286,13 +289,13 @@ export function DataGridViewMenu({
               >{t('grid.saveView')}
               </Button>
             </div>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            {canShare && <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <Checkbox
                 checked={newIsShared}
                 onCheckedChange={(checked) => setNewIsShared(checked)}
                 aria-label={t('grid.shareView')}
               />{t('grid.shareView')}
-            </label>
+            </label>}
           </form>
 
           {error && (

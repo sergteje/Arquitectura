@@ -325,6 +325,15 @@ BEGIN
             WHERE (SELECT COUNT(*) FROM OPENJSON(r.[value]) f WHERE f.[key]='value' AND f.[type] IN (0,1,2,3))<>1)
             BEGIN COMMIT TRANSACTION; SELECT 3 AS Status; RETURN; END;
 
+        -- Canonical identity is part of the SQL boundary too, not just the API validator.
+        IF EXISTS(SELECT 1 FROM OPENJSON(@GroupPathJson) r
+            CROSS APPLY OPENJSON(r.[value]) f
+            WHERE LOWER(JSON_VALUE(r.[value],'$.id'))=N'id' AND f.[key]='value'
+                AND (f.[type]<>1 OR TRY_CONVERT(BIGINT,f.[value]) IS NULL OR TRY_CONVERT(BIGINT,f.[value])<=0
+                    OR CONVERT(NVARCHAR(20),TRY_CONVERT(BIGINT,f.[value]))<>f.[value]
+                    OR DATALENGTH(CONVERT(NVARCHAR(20),TRY_CONVERT(BIGINT,f.[value])))<>DATALENGTH(f.[value])))
+            BEGIN COMMIT TRANSACTION; SELECT 3 AS Status; RETURN; END;
+
         DECLARE @pathCursor CURSOR;
         SET @pathCursor = CURSOR FAST_FORWARD FOR
             SELECT CONVERT(INT, [key]), JSON_VALUE([value], '$.id')

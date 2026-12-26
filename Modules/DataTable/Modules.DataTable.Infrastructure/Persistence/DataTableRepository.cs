@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
+using Modules.DataTable.Scoped;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -548,7 +549,12 @@ public sealed class DataTableRepository(
             DataTableErrors.ExportError,
             cancellationToken);
         return result.Match(
-            updated => updated == 1 ? Result.Success() : Result.Failure(DataTableErrors.ExportError()),
+            updated => updated switch
+            {
+                1 => Result.Success(),
+                2 => Result.Failure(LabRequestGridErrors.Forbidden()),
+                _ => Result.Failure(DataTableErrors.ExportError()),
+            },
             error => Result.Failure(error));
     }
 

@@ -115,7 +115,18 @@ public sealed class DataTableExportJob(
         {
             // An ambiguous state write must not be overwritten as Failed. The dispatcher
             // can recover the same request; storage only publishes one immutable complete file.
-            await PersistStateAsync(requestId, executionId, "Completed", export.FilePath, export.FileName, null);
+            var completion=await TryPersistStateAsync(requestId,executionId,"Completed",export.FilePath,export.FileName,null);
+            // Only a definitive SQL outcome that this exact lease was atomically failed permits deleting
+            // its immutable file. Ambiguous writes and competing/expired leases retain recovery semantics.
+            if(record.OrganizationId is not null && completion.TryGetError(out var revoked)
+                && revoked.Code=="ORGANIZATION_FORBIDDEN")
+            {
+                using var discardTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                var discarded=await fileStorage.DiscardScopedPublishedAsync(export.FileName,discardTimeout.Token);
+                if(!discarded.IsSuccess)logger.LogWarning("Revoked scoped export {RequestId} file awaits bounded cleanup.",requestId);
+                return;
+            }
+            EnsurePersisted(completion,requestId,"Completed");
             return;
         }
 
@@ -127,15 +138,23 @@ public sealed class DataTableExportJob(
         throw new InvalidOperationException("Export execution failed.");
     }
 
-    private async Task PersistStateAsync(
-        Guid requestId, Guid executionId, string status, string? filePath, string? fileName, string? errorMessage)
+    private async Task PersistStateAsync(Guid requestId,Guid executionId,string status,string? filePath,string? fileName,string? errorMessage)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var result = await repository.CompleteExportRequestAsync(
-            requestId, executionId, status, filePath, fileName, errorMessage, timeout.Token);
-        if (!result.IsSuccess)
+        var result=await TryPersistStateAsync(requestId,executionId,status,filePath,fileName,errorMessage);
+        EnsurePersisted(result,requestId,status);
+    }
+
+    private async Task<Result> TryPersistStateAsync(Guid requestId,Guid executionId,string status,string? filePath,string? fileName,string? errorMessage)
+    {
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return await repository.CompleteExportRequestAsync(requestId,executionId,status,filePath,fileName,errorMessage,timeout.Token);
+    }
+
+    private void EnsurePersisted(Result result,Guid requestId,string status)
+    {
+        if(!result.IsSuccess)
         {
-            logger.LogError("Export request {RequestId} could not be marked as {Status}.", requestId, status);
+            logger.LogError("Export request {RequestId} could not be marked as {Status}.",requestId,status);
             throw new InvalidOperationException("Export state persistence failed.");
         }
     }

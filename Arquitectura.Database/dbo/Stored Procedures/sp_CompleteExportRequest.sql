@@ -10,10 +10,10 @@ AS
 BEGIN
     SET NOCOUNT ON;
     IF @Status IS NULL OR @Status NOT IN ('Pending', 'Completed', 'Failed')
-        THROW 51000, 'Invalid export completion status.', 1;
+    BEGIN SELECT 0 AS UpdatedRows; RETURN; END;
 
     SET XACT_ABORT ON;
-    DECLARE @OrganizationId BIGINT,@UserId INT,@Required TINYINT;
+    DECLARE @OrganizationId BIGINT,@UserId INT,@Required TINYINT,@Revoked BIT=0;
     SELECT @OrganizationId=OrganizationId,@UserId=UserId,@Required=AccessMask
     FROM dbo.ExportRequests WHERE RequestId=@RequestId AND ExecutionId=@ExecutionId;
     BEGIN TRY
@@ -28,7 +28,7 @@ BEGIN
                 SELECT 1 FROM dbo.OrganizationMemberships m JOIN dbo.Users u ON u.Id=m.UserId
                 WHERE m.OrganizationId=@OrganizationId AND m.UserId=@UserId AND m.IsActive=1 AND u.IsActive=1)
         BEGIN
-            SET @Status='Failed'; SET @FilePath=NULL; SET @FileName=NULL;
+            SET @Revoked=1; SET @Status='Failed'; SET @FilePath=NULL; SET @FileName=NULL;
             SET @ErrorMessage=N'Organization authorization is required.';
         END;
     END;
@@ -50,7 +50,8 @@ BEGIN
 
     DECLARE @Rows INT=@@ROWCOUNT;
     COMMIT TRANSACTION;
-    SELECT @Rows AS UpdatedRows;
+    -- Outcome 2 proves the exact current lease was atomically failed for revoked authorization.
+    SELECT CASE WHEN @Rows=1 AND @Revoked=1 THEN 2 ELSE @Rows END AS UpdatedRows;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;

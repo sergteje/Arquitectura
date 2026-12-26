@@ -17,6 +17,10 @@ public interface IExportFileStorage
         string fileName,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Discards only the deterministic scoped file after SQL proves its exact lease failed.</summary>
+    Task<Result> DiscardScopedPublishedAsync(string expectedFileName,CancellationToken cancellationToken=default) =>
+        Task.FromResult(Result.Failure(Modules.DataTable.Errors.DataTableErrors.ExportError()));
+
     /// <summary>Opens a scoped completed export by its server-derived immutable file name, not a stored path.</summary>
     Task<Result<DataTableExportDownload>> OpenScopedReadAsync(string expectedFileName,CancellationToken cancellationToken=default) =>
         Task.FromResult(Result<DataTableExportDownload>.Failure(Modules.DataTable.Errors.DataTableErrors.ExportNotFound()));

@@ -1,6 +1,7 @@
 import { useUiLocale, t } from '@/lib/uiText'
 import { useState } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
+import { LabRequestsGrid } from '@/components/requests/LabRequestsGrid'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
 import { WeatherList } from './pages/WeatherList'
 import { WeatherForm } from './pages/WeatherForm'
@@ -76,11 +77,11 @@ function AppContent() {
 
   return (
     <Background>
-      <Header user={user ? { firstName: user.firstName, lastName: user.lastName } : null} onLogout={handleLogout} />
+      <Header user={user ? { firstName: user.firstName, lastName: user.lastName, emailConfirmed: user.emailConfirmed } : null} onLogout={handleLogout} />
       
       <main className="container mx-auto py-8 px-4 max-w-6xl relative">
         <div className="space-y-6 animate-in fade-in zoom-in-95 duration-500">
-          <OrganizationWorkspace />
+          <OrganizationWorkspace><LabRequestsGrid /></OrganizationWorkspace>
           <p className="text-sm text-muted-foreground">{t('organization.weatherGlobal')}</p>
           <WeatherList onCreate={handleCreate} onEdit={handleEdit} />
         </div>

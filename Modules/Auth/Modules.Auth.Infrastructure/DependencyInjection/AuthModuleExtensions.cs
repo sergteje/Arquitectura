@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Modules.Auth.Contracts;
 using Modules.Auth.Features.Auth.Validators;
 using Modules.Auth.Infrastructure.Auth;
@@ -32,7 +33,11 @@ public static class AuthModuleExtensions
             .AddContractRequestValidation<RegisterCommand, AuthResponse>(new RegisterCommandValidator())
             .AddContractRequestValidation<RefreshTokenCommand, RefreshTokenResponse>(
                 new RefreshTokenCommandValidator())
-            .AddContractRequestValidation<ChangePasswordCommand, Unit>(new ChangePasswordCommandValidator());
+            .AddContractRequestValidation<ChangePasswordCommand, Unit>(new ChangePasswordCommandValidator())
+            .AddContractRequestValidation<RequestPasswordResetCommand, Unit>(new RequestPasswordResetCommandValidator())
+            .AddContractRequestValidation<RequestEmailVerificationCommand, Unit>(new RequestEmailVerificationCommandValidator())
+            .AddContractRequestValidation<ResetPasswordCommand, Unit>(new ResetPasswordCommandValidator())
+            .AddContractRequestValidation<VerifyEmailCommand, Unit>(new VerifyEmailCommandValidator());
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
@@ -40,6 +45,17 @@ public static class AuthModuleExtensions
                 options => !string.IsNullOrWhiteSpace(options.Key),
                 "The 'Jwt:Key' setting is required. Provide it through configuration or the 'Jwt__Key' environment variable.")
             .ValidateOnStart();
+
+        services.AddOptions<AccountRecoveryOptions>()
+            .Bind(configuration.GetSection(AccountRecoveryOptions.SectionName))
+            .Validate(options => !options.Enabled || options.HasTrustedOrigin(), "Account recovery requires a trusted HTTPS or loopback frontend origin.")
+            .Validate<IHostEnvironment>((options, environment) => !options.Enabled || environment.IsDevelopment(),
+                "Account recovery is enabled only in the Development environment.")
+            .ValidateOnStart();
+
+        services.AddSingleton<AccountRecoveryWorker>();
+        services.AddSingleton<IAccountRecoveryRequests>(provider => provider.GetRequiredService<AccountRecoveryWorker>());
+        services.AddHostedService<AccountRecoveryWorker>(provider => provider.GetRequiredService<AccountRecoveryWorker>());
 
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IUserRepository, UserRepository>();

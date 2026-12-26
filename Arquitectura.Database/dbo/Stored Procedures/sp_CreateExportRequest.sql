@@ -25,7 +25,7 @@ BEGIN
     -- Scope is immutable. New jobs demand the actual access class when created.
     IF @OrganizationId IS NULL
     BEGIN
-        IF @AccessMask<>0 OR @TableKey=N'LabRequests'
+        IF @AccessMask IS NULL OR @AccessMask<>0 OR @TableKey IS NULL OR @TableKey=N'LabRequests'
         BEGIN COMMIT TRANSACTION; SELECT 'FORBIDDEN' AS Outcome; RETURN; END;
     END
     ELSE

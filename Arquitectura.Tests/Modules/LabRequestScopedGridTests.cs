@@ -126,6 +126,44 @@ public sealed class LabRequestScopedGridTests
     }
 
     [Fact]
+    public async Task EveryScopedHandlerFailsClosedWhenTheDemandCannotBeServed()
+    {
+        var legacy=new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry=new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var bad=new OrganizationGridDemand(101,12);
+        var invalid=new OrganizationGridDemand(0,12);
+        var r=legacy.Object;var p=registry.Object;
+        (await new GetDataTableDefinitionsQueryHandler(r,p).Handle(new(){OrganizationScope=invalid},Token)).ShouldFail();
+        (await new GetDataTableDefinitionQueryHandler(r,p).Handle(new("LabRequests"){OrganizationScope=invalid},Token)).ShouldFail();
+        (await new GetDataTableGridDataQueryHandler(r,p).Handle(new("LabRequests",new()){OrganizationScope=invalid},Token)).ShouldFail();
+        (await new GetDataTablePreferencesQueryHandler(r,p).Handle(new("LabRequests",13){OrganizationScope=bad},Token)).ShouldFail();
+        (await new SaveDataTablePreferencesCommandHandler(r,p).Handle(new("LabRequests",13,new()){OrganizationScope=bad},Token)).ShouldFail();
+        (await new DeleteDataTablePreferencesCommandHandler(r,p).Handle(new("LabRequests",13){OrganizationScope=bad},Token)).ShouldFail();
+        (await new GetDataTableViewsQueryHandler(r,p).Handle(new("LabRequests",13){OrganizationScope=bad},Token)).ShouldFail();
+        (await new GetDataTableViewQueryHandler(r,p).Handle(new("LabRequests",13,1){OrganizationScope=bad},Token)).ShouldFail();
+        (await new CreateDataTableViewCommandHandler(r,p).Handle(new("LabRequests",13,new()){OrganizationScope=bad},Token)).ShouldFail();
+        (await new UpdateDataTableViewCommandHandler(r,p).Handle(new("LabRequests",13,1,new()){OrganizationScope=bad},Token)).ShouldFail();
+        (await new DeleteDataTableViewCommandHandler(r,p).Handle(new("LabRequests",13,1){OrganizationScope=bad},Token)).ShouldFail();
+        (await new SetDefaultDataTableViewCommandHandler(r,p).Handle(new("LabRequests",13,1){OrganizationScope=bad},Token)).ShouldFail();
+        legacy.VerifyNoOtherCalls();registry.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void ScopedQueryRequiresTrustedProjectionAndCanonicalNestedIdentities()
+    {
+        LabRequestGridQueryRules.Validate(new(),Definition(true),Own).Should().NotBeNull();
+        LabRequestGridQueryRules.Validate(new(),Definition(),Own with {OrganizationId=0}).Should().NotBeNull();
+        LabRequestGridQueryRules.Validate(new(){GroupPath=[new(){Id="Id",Value=Json("\"9007199254740993\"")}]},Definition(),Own).Should().BeNull();
+        LabRequestGridQueryRules.Validate(new(){GroupPath=[new(){Id="Id",Value=Json("\"01\"")}]},Definition(),Own).Should().NotBeNull();
+        LabRequestGridQueryRules.Validate(new(){FilterGroup=new(){Operator="and",Groups=[
+            new(){Operator="or",Filters=[new(){Id="Id",Operator="equals",Value=Json("\"9007199254740993\"")}]}
+        ]}},Definition(),Own).Should().BeNull();
+        LabRequestGridQueryRules.Validate(new(){FilterGroup=new(){Operator="and",Groups=[
+            new(){Operator="or",Filters=[new(){Id="Id",Operator="equals",Value=Json("\"+1\"")}]}
+        ]}},Definition(),Own).Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task StoredConfigurationIsRevalidatedBeforeResponse()
     {
         var repository=new Mock<ILabRequestGridRepository>(MockBehavior.Strict);

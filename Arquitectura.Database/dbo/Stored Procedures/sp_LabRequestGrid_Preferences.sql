@@ -41,7 +41,7 @@ BEGIN
         ELSE IF @Operation='save'
         BEGIN
             IF @PreferencesJson IS NULL OR ISJSON(@PreferencesJson)<>1 OR DATALENGTH(@PreferencesJson)>262144
-                OR @SchemaVersion<>1 OR @ExpectedRevision IS NULL OR @ExpectedRevision<0 OR @Revision=2147483647
+                OR @SchemaVersion IS NULL OR @SchemaVersion<>1 OR @ExpectedRevision IS NULL OR @ExpectedRevision<0 OR @Revision=2147483647
             BEGIN COMMIT TRANSACTION; SELECT 3 AS Status; RETURN; END;
             IF @ExpectedRevision<>@Revision
             BEGIN COMMIT TRANSACTION; SELECT 4 AS Status,@Revision AS Revision,@UpdatedAt AS UpdatedAt; RETURN; END;

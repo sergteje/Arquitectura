@@ -147,6 +147,29 @@ public sealed class ExportFileStorage(
         }
     }
 
+    public Task<Result> DiscardScopedPublishedAsync(string expectedFileName,CancellationToken cancellationToken=default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if(!IsScopedFileName(expectedFileName))return Task.FromResult(Result.Failure(DataTableErrors.ExportNotFound()));
+        try
+        {
+            var root=ResolveScopedDirectory();
+            if(root is null)return Task.FromResult(Result.Failure(DataTableErrors.ExportError()));
+            var fullPath=Path.Combine(root,expectedFileName);
+            if(File.GetAttributes(fullPath).HasFlag(FileAttributes.ReparsePoint))
+                return Task.FromResult(Result.Failure(DataTableErrors.ExportError()));
+            File.Delete(fullPath);
+            return Task.FromResult(Result.Success());
+        }
+        catch(Exception exception) when(exception is FileNotFoundException or DirectoryNotFoundException)
+        {return Task.FromResult(Result.Success());}
+        catch(Exception exception) when(exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            logger.LogWarning("Scoped export file could not be discarded; bounded retention cleanup remains active.");
+            return Task.FromResult(Result.Failure(DataTableErrors.ExportError()));
+        }
+    }
+
     private static bool IsScopedFileName(string fileName) =>
         fileName.StartsWith(LabRequestGridPolicy.TableKey+"-",StringComparison.Ordinal)
         && Path.GetFileName(fileName)==fileName

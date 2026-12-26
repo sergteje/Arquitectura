@@ -45,7 +45,7 @@ BEGIN
             IF @Operation IN ('create','update')
             BEGIN
                 IF @Name IS NULL OR LEN(@Name)=0 OR DATALENGTH(@Name)>200 OR DATALENGTH(@Description)>1000
-                    OR @ConfigurationJson IS NULL OR ISJSON(@ConfigurationJson)<>1 OR DATALENGTH(@ConfigurationJson)>262144
+                    OR @IsShared IS NULL OR @IsDefault IS NULL OR @ConfigurationJson IS NULL OR ISJSON(@ConfigurationJson)<>1 OR DATALENGTH(@ConfigurationJson)>262144
                 BEGIN COMMIT TRANSACTION; SELECT 3 AS Status; RETURN; END;
                 IF @IsShared=1 AND (@AccessMask & 2)<>2
                 BEGIN COMMIT TRANSACTION; SELECT 2 AS Status; RETURN; END;
