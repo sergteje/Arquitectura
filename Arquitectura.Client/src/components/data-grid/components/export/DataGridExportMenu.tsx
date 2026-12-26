@@ -96,7 +96,7 @@ export function DataGridExportMenu({
       .finally(() => setDownloading(false))
   }
 
-  const technicalDetail = technicalErrorDetail(createError?.error ?? statusQuery.error)
+  const technicalDetail = adapter.organizationScope ? null : technicalErrorDetail(createError?.error ?? statusQuery.error)
   const status = statusQuery.data
   const isExcel = status?.fileName ? status.fileName.toLowerCase().endsWith('.xlsx') : requestedFormat === 'xlsx'
   const statusMessage = createError
@@ -216,7 +216,7 @@ export function DataGridExportMenu({
           <span>{technicalDetail}</span>
         </details>
       )}
-      {status?.status === 'Failed' && status.error && (
+      {!adapter.organizationScope && status?.status === 'Failed' && status.error && (
         <details className="text-xs text-muted-foreground">
           <summary>{t('common.technicalDetail')}</summary>
           <span>{status.error}</span>

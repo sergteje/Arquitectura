@@ -36,3 +36,7 @@ CREATE TABLE [dbo].[ExportRequests] (
     CONSTRAINT [CK_ExportRequests_SortingJson] CHECK ([SortingJson] IS NULL OR ISJSON([SortingJson]) = 1)
 );
 GO
+CREATE NONCLUSTERED INDEX [IX_ExportRequests_OrganizationOwnerPanel]
+    ON [dbo].[ExportRequests]([OrganizationId],[UserId],[CreatedAt])
+    INCLUDE ([RequestId],[TableKey],[AccessMask],[Status],[Format],[FileName],[ExpiresAt]);
+GO

@@ -6,7 +6,7 @@ using Modules.Organizations.Persistence;
 
 namespace Modules.Organizations.Infrastructure.DependencyInjection;
 
-public static class OrganizationsModuleExtensions
+public static partial class OrganizationsModuleExtensions
 {
     public static IServiceCollection AddOrganizationsModule(this IServiceCollection services)
     {

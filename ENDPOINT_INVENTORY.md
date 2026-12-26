@@ -27,6 +27,8 @@ status must not change without updating this document and the frontend.
 | POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{previewId:guid}/commit` | bearer + requests.read/write/notes.read + documents.read | — | 200 exact scoped receipt/replay; 409 invalid preview |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
+| GET | `/api/organizations/{organizationId:long}/jobs` | bearer, jobs.read and underlying current scoped grants, own | page, pageSize (max 100) | 200 `OrganizationJobPage` |
+| DELETE | `/api/organizations/{organizationId:long}/jobs/pdf-report/{id:guid}` | bearer, jobs.read/manage + requests.read + documents.read/write, owner | — | 204 scoped cancellation |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
 | GET | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles or members | — | 200 scoped roles |
 | GET | `/api/organizations/{organizationId:long}/members` | bearer, explicit manage members | — | 200 scoped members |

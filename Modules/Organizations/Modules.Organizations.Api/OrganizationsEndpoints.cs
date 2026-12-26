@@ -8,7 +8,7 @@ using Modules.Organizations.Contracts;
 
 namespace Modules.Organizations.Api;
 
-public static class OrganizationsEndpoints
+public static partial class OrganizationsEndpoints
 {
     public static IEndpointRouteBuilder MapOrganizationsEndpoints(this IEndpointRouteBuilder app)
     {

@@ -46,7 +46,7 @@ function record(value: unknown): Record<string, unknown> | null {
 
 // Expected HTTP/security/contract validation outcomes are data. Only transport/runtime
 // exceptions and cancellation use the existing rejected-promise query path.
-export async function requestSessionResult(path: string, epoch: number, signal: AbortSignal, init: RequestInit = {}): Promise<OrganizationResult<unknown>> {
+async function requestSessionResponse(path: string, epoch: number, signal: AbortSignal, init: RequestInit = {}): Promise<OrganizationResult<Response>> {
   const route = path.split('?')[0]
   if (!route.startsWith('/api/') || route.includes('\\') || route.includes('%') || route.split('/').some(part => part === '..' || part === '.')) return organizationFailure('invalidRequest')
   assertCurrentSession(epoch)
@@ -66,11 +66,28 @@ export async function requestSessionResult(path: string, epoch: number, signal: 
     signal.throwIfAborted()
     return organizationFailure('http', response.status, typeof problem?.code === 'string' ? problem.code : undefined)
   }
-  if (response.status === 204) return organizationSuccess(null)
-  const body: unknown = await response.json().catch(() => null)
+  return organizationSuccess(response)
+}
+
+export async function requestSessionResult(path: string, epoch: number, signal: AbortSignal, init: RequestInit = {}): Promise<OrganizationResult<unknown>> {
+  const result = await requestSessionResponse(path, epoch, signal, init)
+  if (!result.ok) return result
+  if (result.value.status === 204) return organizationSuccess(null)
+  const body: unknown = await result.value.json().catch(() => null)
   assertCurrentSession(epoch)
   signal.throwIfAborted()
   return body === null ? organizationFailure('invalidResponse') : organizationSuccess(body)
+}
+
+/** Authenticated binary response; expected HTTP problems remain Result values. */
+export async function requestSessionBlob(path: string, epoch: number, signal: AbortSignal, contentType: string): Promise<OrganizationResult<Blob>> {
+  const result = await requestSessionResponse(path, epoch, signal)
+  if (!result.ok) return result
+  if (result.value.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== contentType) return organizationFailure('invalidResponse')
+  const blob = await result.value.blob()
+  assertCurrentSession(epoch)
+  signal.throwIfAborted()
+  return blob.size > 0 ? organizationSuccess(blob) : organizationFailure('invalidResponse')
 }
 
 export async function organizationRequest(path: string, epoch: number, signal: AbortSignal,
