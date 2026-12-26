@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import type { GridQueryRequest } from '../../types/grid'
@@ -14,6 +14,7 @@ export interface DataGridBulkActionsProps {
 }
 
 export function DataGridBulkActions({ children, className }: DataGridBulkActionsProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   if (!grid.definition?.capabilities.selection || grid.selectedRowCount === 0) {
     return null

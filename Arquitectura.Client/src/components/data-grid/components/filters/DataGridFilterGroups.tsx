@@ -1,4 +1,4 @@
-import { t, operatorLabel } from '@/lib/uiText'
+import { useUiLocale, t, operatorLabel } from '@/lib/uiText'
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,7 @@ interface FilterGroupEditorProps {
 function FilterGroupEditor({
   group, columns, depth, label, canAddRule, canAddGroup, onChange, onRemove,
 }: FilterGroupEditorProps) {
+  useUiLocale()
   return (
     <fieldset className="min-w-0 space-y-2 rounded-md border border-border p-3">
       <legend className="px-1 text-sm font-medium">{label}</legend>
@@ -124,6 +125,7 @@ function GroupChips({ group, columns, path = [], onEdit, onRemove }: {
   onEdit?: (address: RuleAddress, rule: GridFilterEntry) => void
   onRemove: (address: RuleAddress) => void
 }) {
+  useUiLocale()
   const connector = t(group.operator === 'and' ? 'grid.and' : 'grid.or')
   return <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-primary/25 bg-primary/5 p-1 text-xs">
     <span className="font-semibold">(</span>
@@ -161,6 +163,7 @@ interface FilterGroupsProps {
 export function DataGridFilterGroups({
   columns, group, flatCount, onChange, showActive, showEditor,
 }: FilterGroupsProps) {
+  useUiLocale()
   const [draft, setDraft] = useState<GridFilterGroup | null>(null)
   const [editing, setEditing] = useState<{ address: RuleAddress; rule: GridFilterEntry; original: GridFilterGroup } | null>(null)
   const candidate = editing && group === editing.original

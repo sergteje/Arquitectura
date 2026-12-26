@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { TableCell, TableFooter, TableRow } from '@/components/ui/table'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -17,6 +17,7 @@ export function DataGridFooter({
   showActions = false,
   className,
 }: DataGridFooterProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const table = useGridTableInstance()
 

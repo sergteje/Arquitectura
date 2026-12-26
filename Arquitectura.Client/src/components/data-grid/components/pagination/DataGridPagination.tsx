@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -13,6 +13,7 @@ export function DataGridPagination({
   className,
   pageSizeOptions = [10, 20, 50, 100],
 }: DataGridPaginationProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const data = grid.data
 

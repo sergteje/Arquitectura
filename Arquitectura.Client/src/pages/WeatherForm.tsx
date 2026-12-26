@@ -1,4 +1,5 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
+import { localizedError } from '@/lib/problem'
 import { useEffect } from 'react'
 import { FormStatusMessage, type FormStatus } from '@/components/common'
 import { useForm } from 'react-hook-form'
@@ -21,9 +22,9 @@ import { toast } from 'sonner'
 import { useTheme } from '@/lib/theme'
 
 const forecastSchema = z.object({
-  date: z.string().min(1, t('weather.dateRequired')),
-  temperatureC: z.number().min(-100, t('weather.temperatureRange')).max(100, t('weather.temperatureRange')),
-  summary: z.string().max(500, t('weather.summaryLimit')).default(''),
+  date: z.string().min(1, 'i18n:weather.dateRequired'),
+  temperatureC: z.number().min(-100, 'i18n:weather.temperatureRange').max(100, 'i18n:weather.temperatureRange'),
+  summary: z.string().max(500, 'i18n:weather.summaryLimit').default(''),
 })
 
 type ForecastFormData = z.infer<typeof forecastSchema>
@@ -36,6 +37,7 @@ interface WeatherFormProps {
 }
 
 export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: WeatherFormProps) {
+  useUiLocale()
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
   const isEditing = !!forecast
@@ -76,7 +78,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
           },
           onError: (error: Error) => {
             toast.error(t('weather.updateFailed'), {
-              description: error.message,
+              description: localizedError(error),
             })
           },
         }
@@ -90,7 +92,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
         },
         onError: (error: Error) => {
           toast.error(t('weather.createFailed'), {
-            description: error.message,
+            description: localizedError(error),
           })
         },
       })

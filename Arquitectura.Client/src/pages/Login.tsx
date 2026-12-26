@@ -1,4 +1,5 @@
-import { t } from '@/lib/uiText'
+import { LanguageSelect } from '@/components/LanguageSelect'
+import { t, useUiLocale } from '@/lib/uiText'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,7 +12,7 @@ import { LogIn, UserPlus, ArrowRight } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Background } from '@/components/Background'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { APP_NAME, APP_TAGLINE, API_BASE } from '@/lib/constants'
+import { APP_NAME, API_BASE } from '@/lib/constants'
 import { problemMessage } from '@/lib/problem'
 import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 
@@ -25,6 +26,7 @@ interface LoginResponse {
 type AuthMode = 'login' | 'register'
 
 export default function Login() {
+  useUiLocale()
   const [mode, setMode] = useState<AuthMode>('login')
   const [loading, setLoading] = useState(false)
   const { resolvedTheme } = useTheme()
@@ -137,11 +139,11 @@ export default function Login() {
                 {APP_NAME}
               </h1>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
-                {APP_TAGLINE}
+                {t('app.tagline')}
               </p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2"><LanguageSelect /><ThemeToggle /></div>
         </div>
       </header>
 

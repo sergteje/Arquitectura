@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
-import { t } from '@/lib/uiText'
+import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import { getValidAccessToken, isCurrentSession, useAuthStore } from '@/stores/authStore'
 
 interface Props {
@@ -15,8 +15,9 @@ interface Props {
 }
 
 export function ChangePasswordDialog({ open, onOpenChange }: Props) {
+  useUiLocale()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: UiTextKey; problem?: ProblemDetails } | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const submitting = useRef(false)
 
@@ -24,7 +25,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
     if (submitting.current) return
     if (!next) {
       formRef.current?.reset()
-      setError('')
+      setError(null)
     }
     onOpenChange(next)
   }
@@ -37,21 +38,21 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
     const currentPassword = String(data.get('currentPassword') ?? '')
     const newPassword = String(data.get('newPassword') ?? '')
     if (newPassword !== data.get('confirmPassword')) {
-      setError(t('auth.passwordMismatch'))
+      setError({ key: 'auth.passwordMismatch' })
       return
     }
     if (currentPassword === newPassword) {
-      setError(t('auth.passwordUnchanged'))
+      setError({ key: 'auth.passwordUnchanged' })
       return
     }
     if (!currentPassword || newPassword.length < 8) {
-      setError(t('auth.passwordMinimum'))
+      setError({ key: 'auth.passwordMinimum' })
       return
     }
 
     submitting.current = true
     setPending(true)
-    setError('')
+    setError(null)
     const epoch = useAuthStore.getState().sessionEpoch
     try {
       const token = await getValidAccessToken(epoch)
@@ -81,12 +82,12 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
       }
       const problem = await response.json().catch(() => null) as ProblemDetails | null
       if (isCurrentSession(epoch)) {
-        setError(problemMessage(problem ?? { status: response.status }, t('auth.passwordChangeFailed')))
+        setError({ key: 'auth.passwordChangeFailed', problem: problem ?? { status: response.status } })
       }
     } catch {
       if (isCurrentSession(epoch)) {
         form.reset()
-        setError(t('auth.passwordChangeUnconfirmed'))
+        setError({ key: 'auth.passwordChangeUnconfirmed' })
       }
     } finally {
       submitting.current = false
@@ -116,7 +117,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
               <Input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} />
             </div>
           </fieldset>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button type="submit" disabled={pending}>{pending ? t('auth.saving') : t('auth.changePassword')}</Button>

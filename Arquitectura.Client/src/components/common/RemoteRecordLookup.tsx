@@ -1,10 +1,10 @@
+import { useUiLocale, t } from '@/lib/uiText'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useDebouncedValue } from '@/components/data-grid/utils/debounce'
 import { assertCurrentSession, isCurrentSession, useAuthStore } from '@/stores/authStore'
-import { t } from '@/lib/uiText'
 
 export interface LookupRequest {
   search: string
@@ -38,6 +38,7 @@ export function RemoteRecordLookup<T>(props: RemoteRecordLookupProps<T>) {
 function ScopedLookup<T>({
   sourceKey, scopeKey, loadPage, getId, getLabel, onSelect, epoch,
 }: RemoteRecordLookupProps<T> & { epoch: number }) {
+  const locale = useUiLocale()
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -49,7 +50,7 @@ function ScopedLookup<T>({
   const query = useQuery({
     // Change the key immediately on typing, rather than keep old results selectable
     // while the debounce timer or an out-of-order network response is pending.
-    queryKey: ['recordLookup', epoch, scopeKey, sourceKey, search, page],
+    queryKey: ['recordLookup', epoch, scopeKey, sourceKey, locale, search, page],
     enabled: !debouncing,
     placeholderData: undefined,
     retry: false,

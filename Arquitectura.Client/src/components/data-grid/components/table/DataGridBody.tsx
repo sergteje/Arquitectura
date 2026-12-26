@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { setRowsSelection } from '../../engine/selectionEngine'
@@ -28,6 +28,7 @@ export function DataGridBody({
   rowHeight = 44,
   scrollRef,
 }: DataGridBodyProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const table = useGridTableInstance()
   const rows = table.getRowModel().rows

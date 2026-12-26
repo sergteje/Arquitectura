@@ -1,4 +1,5 @@
-import { t } from '@/lib/uiText'
+import { localizedError, technicalErrorDetail } from '@/lib/problem'
+import { useUiLocale, t, type UiTextKey } from '@/lib/uiText'
 import { useId, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,7 @@ export function DataGridExportMenu({
   className,
   label = t('grid.export'),
 }: DataGridExportMenuProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const adapter = useGridAdapter({ adapter: providedAdapter ?? grid.adapter })
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
@@ -29,7 +31,7 @@ export function DataGridExportMenu({
   const [open, setOpen] = useState(false)
   const [requestId, setRequestId] = useState('')
   const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx'>('csv')
-  const [createError, setCreateError] = useState<string | null>(null)
+  const [createError, setCreateError] = useState<{ error: unknown; key: UiTextKey } | null>(null)
   const [downloading, setDownloading] = useState(false)
   const statusQuery = useGridExportStatus(tableKey, requestId, { adapter })
   const selectionReasonId = useId()
@@ -59,7 +61,7 @@ export function DataGridExportMenu({
           setOpen(false)
         },
         onError: (error) => {
-          setCreateError(error.message)
+          setCreateError({ error, key: 'api.createExport' })
         },
       },
     )
@@ -87,17 +89,18 @@ export function DataGridExportMenu({
         URL.revokeObjectURL(url)
       })
       .catch((error: unknown) => {
-        setCreateError(error instanceof Error ? error.message : t('grid.downloadFailed'))
+        setCreateError({ error, key: 'grid.downloadFailed' })
       })
       .finally(() => setDownloading(false))
   }
 
+  const technicalDetail = technicalErrorDetail(createError?.error ?? statusQuery.error)
   const status = statusQuery.data
   const isExcel = status?.fileName ? status.fileName.toLowerCase().endsWith('.xlsx') : requestedFormat === 'xlsx'
   const statusMessage = createError
-    ? createError
+    ? localizedError(createError.error, t(createError.key))
     : statusQuery.isError
-      ? t('grid.exportStatusError', { detail: statusQuery.error.message })
+      ? t('grid.exportStatusError', { detail: localizedError(statusQuery.error, t('common.error')) })
       : status
       ? status.status === 'Completed'
         ? t('grid.exportReady', { suffix: status.fileName ? `: ${status.fileName}` : '' })
@@ -204,6 +207,12 @@ export function DataGridExportMenu({
         <span role="status" className="text-xs text-muted-foreground">
           {statusMessage}
         </span>
+      )}
+      {technicalDetail && (
+        <details className="text-xs text-muted-foreground">
+          <summary>{t('common.technicalDetail')}</summary>
+          <span>{technicalDetail}</span>
+        </details>
       )}
       {status?.status === 'Failed' && status.error && (
         <details className="text-xs text-muted-foreground">

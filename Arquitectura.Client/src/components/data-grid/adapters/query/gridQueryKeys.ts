@@ -1,8 +1,9 @@
+import { uiLocale, type UiLocale } from '@/lib/uiText'
 import type { GridQueryRequest } from '../../types/grid'
 
 export const gridQueryKeys = {
   all: (tableKey: string) => ['grids', tableKey] as const,
-  definition: (tableKey: string) => ['grids', tableKey, 'definition'] as const,
+  definition: (tableKey: string, locale: UiLocale = uiLocale) => ['grids', tableKey, 'definition', locale] as const,
   data: (tableKey: string, request: GridQueryRequest) =>
     ['grids', tableKey, 'data', request] as const,
   groupDetails: (tableKey: string, request: GridQueryRequest) =>

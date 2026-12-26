@@ -1,4 +1,4 @@
-import { t, operatorLabel } from '@/lib/uiText'
+import { useUiLocale, t, operatorLabel } from '@/lib/uiText'
 import type { GridColumnDefinition, GridFilterEntry } from '../../types/grid'
 import { DataGridFilterValueInput } from './DataGridFilterValueInput'
 import { newFilterRule } from './filterValues'
@@ -13,6 +13,7 @@ interface FilterFieldsProps {
 }
 
 export function DataGridFilterFields({ columns, rule, onChange }: FilterFieldsProps) {
+  useUiLocale()
   const column = columns.find((candidate) => candidate.key === rule.id)
   const isList = ['in', 'notin'].includes(rule.operator.toLowerCase())
   const displayValue = Array.isArray(rule.value) && isList

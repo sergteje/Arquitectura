@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,7 @@ export function DataGridSearch({
   label = t('grid.search'),
   className,
 }: DataGridSearchProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   if (!grid.definition?.capabilities.globalSearch) {
     return null

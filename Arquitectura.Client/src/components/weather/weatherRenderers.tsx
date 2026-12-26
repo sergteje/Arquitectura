@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import type { GridRendererProps } from '@/components/data-grid'
 import { formatDateValue, formatTextValue, formatNumberValue, resolveEnumLabel } from '@/components/data-grid/utils'
 
@@ -16,6 +16,7 @@ export function WeatherIdRenderer({ value }: GridRendererProps) {
 }
 
 export function WeatherDateRenderer({ value }: GridRendererProps) {
+  useUiLocale()
   return (
     <span className="rounded-md bg-blue-500/15 px-2 py-1 text-blue-700 dark:text-blue-300">
       {formatDateValue(value)}
@@ -24,6 +25,7 @@ export function WeatherDateRenderer({ value }: GridRendererProps) {
 }
 
 export function WeatherTemperatureRenderer({ value }: GridRendererProps) {
+  useUiLocale()
   const temperature = Number(value)
   const celsius = Number.isFinite(temperature) ? temperature : 0
   const fahrenheit = Math.round((celsius * 9) / 5 + 32)
@@ -44,6 +46,7 @@ export function WeatherTemperatureRenderer({ value }: GridRendererProps) {
 }
 
 export function WeatherSummaryRenderer({ value, column }: GridRendererProps) {
+  useUiLocale()
   const summary = formatTextValue(value)
   if (summary === '') {
     return <span className="italic text-muted-foreground">{t('weather.noSummary')}</span>
