@@ -1,0 +1,261 @@
+using System.Data;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Dapper;
+using FluentAssertions;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
+using Modules.Auth.Contracts;
+using Modules.LabRequests.Contracts;
+using Xunit;
+
+namespace Arquitectura.Tests.Integration;
+
+public sealed class LabRequestLiveTests
+{
+    public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
+
+    [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
+    [Trait("Category", "AuthLive")]
+    public async Task RealSqlAndHttpEnforceOrganizationPermissionsCompareAndSwapAndRollback()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
+            builder.UseSetting("RateLimiting:read:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:write:PermitLimit", "1000");
+            builder.UseSetting("RateLimiting:auth:PermitLimit", "1000");
+        });
+        using var a = factory.CreateClient();
+        using var b = factory.CreateClient();
+        using var anonymous = factory.CreateClient();
+        var userA = await Register(a, token);
+        var userB = await Register(b, token);
+
+        var cs = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(cs);
+        await using var db = new SqlConnection(cs);
+        await db.OpenAsync(token);
+        long orgA=0,orgB=0;
+        var trigger = "TR_LabRequestFixture_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            (orgA, var roleA) = await SeedOrganization(db,userA,token);
+            (orgB, _) = await SeedOrganization(db,userB,token);
+            await Status(anonymous.GetAsync(Route(orgA),token),HttpStatusCode.Unauthorized,token);
+            await Status(a.GetAsync(Route(orgB),token),HttpStatusCode.NotFound,token,"ORGANIZATION_NOT_FOUND");
+            await Status(a.GetAsync(Route(0),token),HttpStatusCode.BadRequest,token);
+            (await List(a,orgA,token)).Items.Should().BeEmpty();
+
+            var first=await Save(a,orgA,new("Request A",null,["First","Second"]),token);
+            var second=await Save(b,orgB,new("Request B","Note",["Other"]),token);
+            var idA=long.Parse(first.RequestId,CultureInfo.InvariantCulture);
+            var idB=long.Parse(second.RequestId,CultureInfo.InvariantCulture);
+            first.OrganizationId.Should().Be(orgA.ToString(CultureInfo.InvariantCulture));
+            first.State.Should().Be("draft");
+            first.Version.Should().MatchRegex("^[A-F0-9]{16}$");
+            first.Lines.Select(x=>x.Text).Should().Equal("First","Second");
+            (await List(a,orgA,token)).Items.Select(x=>x.RequestId).Should().Equal(first.RequestId);
+            (await List(b,orgB,token)).Items.Select(x=>x.RequestId).Should().Equal(second.RequestId);
+            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(first);
+            await Status(a.GetAsync(Route(orgA,idB),token),HttpStatusCode.NotFound,token,"LAB_REQUEST_NOT_FOUND");
+            await Status(a.GetAsync(Route(orgB,idB),token),HttpStatusCode.NotFound,token,"ORGANIZATION_NOT_FOUND");
+            await Status(a.PutAsJsonAsync(Route(orgA,idB),new SaveLabRequestBody("Spoof",null,["X"],second.Version),token),
+                HttpStatusCode.NotFound,token,"LAB_REQUEST_NOT_FOUND");
+            await Status(a.PutAsJsonAsync(Route(orgB,idB),new SaveLabRequestBody("Spoof",null,["X"],second.Version),token),
+                HttpStatusCode.NotFound,token,"ORGANIZATION_NOT_FOUND");
+            var crossFk=()=>db.ExecuteAsync(new CommandDefinition(
+                "INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@orgB,@idA,3,'cross')",
+                new{orgB,idA},cancellationToken:token));
+            (await crossFk.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(547);
+
+            // HTTP's request body cannot override path scope or signed actor.
+            using (var spoof=await a.PutAsJsonAsync(Route(orgA,idA),new
+            {
+                subject="Scoped change",lines=new[]{"Scoped"},version=first.Version,
+                organizationId=orgB.ToString(),requestId=idB.ToString(),actorUserId=userB
+            },token))
+                spoof.StatusCode.Should().Be(HttpStatusCode.OK);
+            var current=await Read(a,orgA,idA,token);
+            current.Subject.Should().Be("Scoped change");
+            current.Version.Should().NotBe(first.Version);
+            (await Read(b,orgB,idB,token)).Should().BeEquivalentTo(second);
+
+            // Two concurrent HTTP writers use exactly the same prior version.
+            var changes=await Task.WhenAll(
+                a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Race one",null,["One"],current.Version),token),
+                a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Race two",null,["Two"],current.Version),token));
+            LabRequestDto winner;
+            try
+            {
+                changes.Select(x=>x.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK,HttpStatusCode.Conflict]);
+                winner=(await changes.Single(x=>x.StatusCode==HttpStatusCode.OK).Content.ReadFromJsonAsync<LabRequestDto>(token))!;
+                (await changes.Single(x=>x.StatusCode==HttpStatusCode.Conflict).Content.ReadAsStringAsync(token)).Should().Contain("LAB_REQUEST_CONFLICT");
+            }
+            finally
+            {
+                foreach(var response in changes) response.Dispose();
+            }
+            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner);
+
+            // Bypass HTTP validation from authorized fixture SQL: malformed line content must leave
+            // the entire aggregate unchanged, including the rowversion.
+            var bad=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                new{OrganizationId=orgA,ActorUserId=userA,RequestId=idA,ExpectedVersion=Convert.FromHexString(winner.Version),
+                    Subject="Invalid save",Notes=(string?)null,LinesJson="[\"\"]"},commandType:CommandType.StoredProcedure,cancellationToken:token));
+            bad.Status.Should().Be(4);
+            bad.Payload.Should().BeNull();
+            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner);
+
+            // Fixture-only trigger scoped to this invented organization forces an actual SQL failure
+            // AFTER the header CAS and line delete, proving transaction rollback rather than only
+            // pre-validation. Identifier and bigint derive solely from generated fixture values.
+            await db.ExecuteAsync(new CommandDefinition($"""
+                CREATE TRIGGER dbo.[{trigger}] ON dbo.LabRequestLines AFTER INSERT AS
+                BEGIN
+                    IF EXISTS(SELECT 1 FROM inserted WHERE OrganizationId={orgA.ToString(CultureInfo.InvariantCulture)})
+                    BEGIN
+                        THROW 51042, 'Lab rollback fixture', 1;
+                    END;
+                END;
+                """,cancellationToken:token));
+            try
+            {
+                await Status(a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Must rollback",null,["New line"],winner.Version),token),
+                    HttpStatusCode.InternalServerError,token,"DATABASE_ERROR");
+            }
+            finally
+            {
+                await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER IF EXISTS dbo.[{trigger}]",cancellationToken:token));
+            }
+            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner);
+
+            // Hold the RBAC serialization lock, enqueue a write, revoke permission, then release.
+            // A stale preflight authorization cannot admit the write after the lock is released.
+            await using(var tx=(SqlTransaction)await db.BeginTransactionAsync(token))
+            {
+                await db.QuerySingleAsync<long>(new CommandDefinition(
+                    "SELECT Id FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@orgA",new{orgA},tx,cancellationToken:token));
+                var pending=a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Denied",null,["Denied"],winner.Version),token);
+                await using var observer = new SqlConnection(cs);
+                await observer.OpenAsync(token);
+                var blocked=false;
+                for(int attempt=0;attempt<100&&!pending.IsCompleted;attempt++)
+                {
+                    blocked=await observer.QuerySingleAsync<int>(new CommandDefinition("""
+                        SELECT COUNT(*) FROM sys.dm_exec_requests WHERE blocking_session_id=@session AND wait_type LIKE 'LCK%'
+                        """,new{session=db.ServerProcessId},cancellationToken:token))>0;
+                    if(blocked) break;
+                    await Task.Delay(50,token);
+                }
+                blocked.Should().BeTrue("the request must wait on the same organization authorization transaction");
+                await db.ExecuteAsync(new CommandDefinition(
+                    "DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@orgA AND RoleId=@roleA AND PermissionCode='requests.write'",
+                    new{orgA,roleA},tx,cancellationToken:token));
+                await tx.CommitAsync(token);
+                await Status(pending,HttpStatusCode.Forbidden,token,"ORGANIZATION_FORBIDDEN");
+            }
+            (await Read(a,orgA,idA,token)).Should().BeEquivalentTo(winner);
+            await Status(a.PostAsJsonAsync(Route(orgA),new SaveLabRequestBody("Denied",null,["Denied"]),token),
+                HttpStatusCode.Forbidden,token,"ORGANIZATION_FORBIDDEN");
+
+            // Write-only does not disclose detail returned by the write response.
+            await db.ExecuteAsync(new CommandDefinition("""
+                DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@orgA AND RoleId=@roleA AND PermissionCode='requests.read';
+                INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.write');
+                """,new{orgA,roleA},cancellationToken:token));
+            await Status(a.GetAsync(Route(orgA,idA),token),HttpStatusCode.Forbidden,token,"ORGANIZATION_FORBIDDEN");
+            await Status(a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Denied",null,["Denied"],winner.Version),token),
+                HttpStatusCode.Forbidden,token,"ORGANIZATION_FORBIDDEN");
+
+            await db.ExecuteAsync(new CommandDefinition("""
+                INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.read');
+                UPDATE dbo.OrganizationMemberships SET IsActive=0 WHERE OrganizationId=@orgA AND UserId=@userA;
+                """,new{orgA,roleA,userA},cancellationToken:token));
+            await Status(a.GetAsync(Route(orgA),token),HttpStatusCode.NotFound,token,"ORGANIZATION_NOT_FOUND");
+            await Status(a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Denied",null,["Denied"],winner.Version),token),
+                HttpStatusCode.NotFound,token,"ORGANIZATION_NOT_FOUND");
+            (await Read(b,orgB,idB,token)).Should().BeEquivalentTo(second);
+        }
+        finally
+        {
+            await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER IF EXISTS dbo.[{trigger}]",cancellationToken:token));
+            foreach(var org in new[]{orgA,orgB}.Where(x=>x>0))
+                await db.ExecuteAsync(new CommandDefinition("""
+                    DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
+                    DELETE dbo.LabRequests WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationRbacAudit WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;
+                    DELETE dbo.OrganizationMemberships WHERE OrganizationId=@org;
+                    DELETE dbo.Organizations WHERE Id=@org;
+                    """,new{org},cancellationToken:token));
+        }
+    }
+
+    private sealed record SqlStatus(int Status,string? Payload);
+
+    private static string Route(long org,long? id=null) =>
+        $"/api/organizations/{org}/lab-requests" + (id is null ? "" : $"/{id}");
+
+    private static async Task<int> Register(HttpClient client,CancellationToken token)
+    {
+        using var response=await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest($"requests-lab-{Guid.NewGuid():N}@example.invalid",Guid.NewGuid().ToString("N")+"Aa1!","Request","Fixture"),token);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var auth=(await response.Content.ReadFromJsonAsync<AuthResponse>(token))!;
+        client.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",auth.AccessToken);
+        return auth.User.Id;
+    }
+
+    private static async Task<(long Organization,long Role)> SeedOrganization(SqlConnection db,int user,CancellationToken token)
+    {
+        var org=await db.QuerySingleAsync<long>(new CommandDefinition(
+            "INSERT dbo.Organizations(Name,IsActive) OUTPUT INSERTED.Id VALUES(@name,1)",new{name=$"Request fixture {Guid.NewGuid():N}"},cancellationToken:token));
+        var role=await db.QuerySingleAsync<long>(new CommandDefinition(
+            "INSERT dbo.OrganizationRoles(OrganizationId,Name) OUTPUT INSERTED.RoleId VALUES(@org,'Fixture role')",new{org},cancellationToken:token));
+        await db.ExecuteAsync(new CommandDefinition("""
+            INSERT dbo.OrganizationMemberships VALUES(@org,@user,1);
+            INSERT dbo.OrganizationMembershipRoles VALUES(@org,@user,@role);
+            INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+            VALUES(@org,@role,'requests.read'),(@org,@role,'requests.write');
+            """,new{org,user,role},cancellationToken:token));
+        return (org,role);
+    }
+
+    private static async Task<LabRequestDto> Save(HttpClient client,long org,SaveLabRequestBody body,CancellationToken token)
+    {
+        using var resp=await client.PostAsJsonAsync(Route(org),body,token);
+        resp.StatusCode.Should().Be(HttpStatusCode.Created);
+        return (await resp.Content.ReadFromJsonAsync<LabRequestDto>(token))!;
+    }
+
+    private static async Task<LabRequestDto> Read(HttpClient client,long org,long id,CancellationToken token)
+    {
+        using var resp=await client.GetAsync(Route(org,id),token);
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        return(await resp.Content.ReadFromJsonAsync<LabRequestDto>(token))!;
+    }
+
+    private static async Task<LabRequestPage> List(HttpClient client,long org,CancellationToken token)
+    {
+        using var resp=await client.GetAsync(Route(org),token);
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+        return(await resp.Content.ReadFromJsonAsync<LabRequestPage>(token))!;
+    }
+
+    private static async Task Status(Task<HttpResponseMessage> task,HttpStatusCode expected,CancellationToken token,string? code=null)
+    {
+        using var response=await task;
+        var body=await response.Content.ReadAsStringAsync(token);
+        response.StatusCode.Should().Be(expected,body);
+        if(code is not null) body.Should().Contain(code);
+    }
+}

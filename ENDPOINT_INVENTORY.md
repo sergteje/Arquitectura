@@ -9,6 +9,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/register` | anonymous | `RegisterRequest` | 201 `AuthResponse` |
 | POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
+| GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read | `?page&pageSize` | 200 scoped page |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read | — | 200 detail; 404 unavailable |
+| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write | `SaveLabRequestBody` without version | 201 detail |
+| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write | `SaveLabRequestBody` with version | 200 detail; 409 stale or non-draft |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
