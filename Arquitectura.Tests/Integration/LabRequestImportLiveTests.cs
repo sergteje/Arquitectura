@@ -105,6 +105,8 @@ public sealed class LabRequestImportLiveTests
             // The company feature flag is checked in the same SQL transaction as confirmation.
             await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationSettings(OrganizationId,ImportEnabled) VALUES(@orgA,0)",
                 new { orgA }, cancellationToken: token));
+            var malformedDisabled = await Upload(a, orgA, "Wrong,Notes,Line\nA,,B", token);
+            await Status(a.PostAsync(PreviewRoute(orgA,malformedDisabled),null,token),HttpStatusCode.Conflict,token,"LAB_IMPORT_DISABLED");
             await Status(a.PostAsync(PreviewRoute(orgA,doc),null,token),HttpStatusCode.Conflict,token,"LAB_IMPORT_DISABLED");
             await Status(a.PostAsync(CommitRoute(orgA,doc),null,token),HttpStatusCode.Conflict,token,"LAB_IMPORT_DISABLED");
             (await CountRequests(db,orgA,token)).Should().Be(0);

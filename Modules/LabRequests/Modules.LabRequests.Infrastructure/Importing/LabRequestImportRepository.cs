@@ -25,6 +25,10 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
     };
 
+    public Task<Result<bool>> CheckEnabledAsync(int actorUserId, long organizationId, CancellationToken token) =>
+        ExecuteAsync<bool>("dbo.sp_LabRequestImport_CheckEnabled", new { ActorUserId = actorUserId, OrganizationId = organizationId },
+            value => value, token);
+
     public Task<Result<LabRequestImportPreview>> StorePreviewAsync(int actorUserId, long organizationId, Guid documentId,
         LabRequestImportSnapshot snapshot, CancellationToken token)
     {

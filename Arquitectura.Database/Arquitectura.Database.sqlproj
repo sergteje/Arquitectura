@@ -460,6 +460,7 @@
     <Build Include="dbo\Functions\fn_LabRequest_RequiredCustomValuesComplete.sql" />
     <Build Include="dbo\Tables\LabRequestImportPreviews.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_StorePreview.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestImport_CheckEnabled.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestImport_Commit.sql" />
     <Build Include="dbo\Functions\fn_OrganizationHasAdministrator.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_GetRbac.sql" />

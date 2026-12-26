@@ -17,7 +17,7 @@ public sealed class OrganizationSettingsService(ICurrentUser currentUser, IOrgan
     public Task<Result<OrganizationSettingsDto>> WriteAsync(SetOrganizationSettingsCommand command, CancellationToken token) =>
         WithScope(command.OrganizationId, command.BranchId, (actor, branch) =>
             Result<SetOrganizationSettingsRequest>.Success(command.Request)
-                .Ensure(request => request.Version is { Length: 16 } version && version.All(Uri.IsHexDigit)
+                .Ensure(request => request is not null && request.Version is { Length: 16 } version && version.All(Uri.IsHexDigit)
                     && request.DefaultPageSize is null or (>= 10 and <= 100), () => OrganizationSettingsErrors.Invalid())
                 .Match(request => repository.WriteAsync(command.OrganizationId, actor, branch, Convert.FromHexString(request.Version!),
                     request.ImportEnabled, request.DefaultPageSize, token), Failure));

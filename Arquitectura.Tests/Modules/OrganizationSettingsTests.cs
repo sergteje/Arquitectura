@@ -26,6 +26,7 @@ public sealed class OrganizationSettingsTests
         (await service.ReadAsync(new(10,"01"),token)).ShouldFail().Code.Should().Be("ORGANIZATION_SETTINGS_INVALID");
         (await service.WriteAsync(new(10,null,new("bad",false,20)),token)).ShouldFail().Code.Should().Be("ORGANIZATION_SETTINGS_INVALID");
         (await service.WriteAsync(new(10,"11",new("0000000000000000",false,101)),token)).ShouldFail().Code.Should().Be("ORGANIZATION_SETTINGS_INVALID");
+        (await service.WriteAsync(new(10,null,null!),token)).ShouldFail().Code.Should().Be("ORGANIZATION_SETTINGS_INVALID");
         repository.VerifyNoOtherCalls();
     }
 }

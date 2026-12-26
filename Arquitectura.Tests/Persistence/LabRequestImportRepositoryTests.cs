@@ -42,6 +42,25 @@ public sealed class LabRequestImportRepositoryTests
     }
 
     [Fact]
+    public async Task PreflightHasScopedAuthorizationAndRejectsFalsePayload()
+    {
+        using(var allowed=new LabRequestSqlFixture(0,"true"))
+        {
+            var repository=new LabRequestImportRepository(allowed.ConnectionFactory,NullLogger<LabRequestImportRepository>.Instance);
+            (await repository.CheckEnabledAsync(Actor,Org,Token)).ShouldSucceed().Should().BeTrue();
+            allowed.AssertCommand("dbo.sp_LabRequestImport_CheckEnabled",Org,Actor);
+        }
+        using(var rejected=new LabRequestSqlFixture(21,null))
+        {
+            var repository=new LabRequestImportRepository(rejected.ConnectionFactory,NullLogger<LabRequestImportRepository>.Instance);
+            (await repository.CheckEnabledAsync(Actor,Org,Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_DISABLED");
+        }
+        using var malformed=new LabRequestSqlFixture(0,"false");
+        var bad=new LabRequestImportRepository(malformed.ConnectionFactory,NullLogger<LabRequestImportRepository>.Instance);
+        (await bad.CheckEnabledAsync(Actor,Org,Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_SNAPSHOT_INVALID");
+    }
+
+    [Fact]
     public async Task PreviewAndCommitMapStrictScopedReceipts()
     {
         var preview=Preview();
