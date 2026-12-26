@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { t } from '@/lib/uiText'
+import { t, useUiLocale } from '@/lib/uiText'
 import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 import { organizationsApi, organizationFailure, type OrganizationId } from '@/services/organizationsApi'
 import { OrganizationScopeBoundary } from './OrganizationScopeBoundary'
@@ -22,6 +22,7 @@ function failureText(error?: AccessFailure, fallback = t('organization.unavailab
 }
 
 function VerifiedSummary() {
+  useUiLocale()
   const scope = useOrganizationScope()
   return <section aria-label={t('organization.verified')} className="space-y-2">
     <p role="status" className="font-medium">{t('organization.verified')}</p>
@@ -41,6 +42,7 @@ interface WorkspaceProps {
 }
 
 function OrganizationSessionWorkspace({ epoch, userId, children }: WorkspaceProps & { epoch: number; userId: number }) {
+  useUiLocale()
   const id = useId()
   const generation = useRef(0)
   const [selection, setSelection] = useState<Selection | null>(null)

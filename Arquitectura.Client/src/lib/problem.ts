@@ -1,4 +1,4 @@
-import { t } from './uiText'
+import { t, uiLocale } from './uiText'
 
 export interface ProblemDetails {
   type?: string
@@ -11,7 +11,7 @@ export interface ProblemDetails {
 }
 
 // Stable server codes, never translated or inferred by matching English error text.
-const problemLabels: Readonly<Record<string, string>> = {
+const problemLabelsEs = {
   DATABASE_ERROR: 'No se pudo completar la operación de base de datos.',
   DATABASE_PROCEDURE_MISSING: 'Falta un procedimiento de base de datos necesario.',
   DATABASE_COLUMN_MISSING: 'Falta una columna de base de datos necesaria.',
@@ -77,20 +77,111 @@ const problemLabels: Readonly<Record<string, string>> = {
   AUTH_LOGOUT_FAILED: 'No se pudo cerrar la sesión.',
   USER_NOT_FOUND: 'No se encontró el usuario.',
   USER_NOT_FOUND_BY_ID: 'No se encontró el usuario.',
-}
+} as const
 
-const statusLabels: Readonly<Record<number, string>> = {
+const problemLabelsEn = {
+  DATABASE_ERROR: 'Could not complete the database operation.',
+  DATABASE_PROCEDURE_MISSING: 'A required database procedure is missing.',
+  DATABASE_COLUMN_MISSING: 'A required database column is missing.',
+  DATABASE_OBJECT_MISSING: 'A required database object is missing.',
+  DATABASE_CONSTRAINT_VIOLATION: 'The operation conflicts with existing data.',
+  DATABASE_UNAVAILABLE: 'The database is unavailable.',
+  DATABASE_TIMEOUT: 'The database operation timed out.',
+  DATABASE_DEADLOCK: 'The database operation was rolled back due to a deadlock.',
+  DATABASE_PERMISSION_DENIED: 'The database denied the operation.',
+  DATABASE_QUERY_INVALID: 'The database query is invalid.',
+  DATABASE_DATA_INVALID: 'The supplied data is invalid.',
+  AUTH_REQUIRED: 'You must sign in.',
+  VALIDATION_ERROR: 'Check the information you entered.',
+  WEATHERFORECAST_NOT_FOUND: 'The forecast was not found.',
+  TABLE_NOT_FOUND: 'The table was not found.',
+  CONFIG_ERROR: 'Could not read the table configuration.',
+  SAVE_CONFIG_ERROR: 'Could not save the table configuration.',
+  RESET_CONFIG_ERROR: 'Could not reset the table configuration.',
+  DATA_ERROR: 'Could not read table data.',
+  GRID_GROUP_LIMIT_EXCEEDED: 'The grouped result is too large. Adjust filters or reduce the page size.',
+  EXPORT_ERROR: 'Could not create the export.',
+  INVALID_SORT_COLUMN: 'The sorting column is not allowed.',
+  INVALID_FILTER_COLUMN: 'The filter column is not allowed.',
+  INVALID_FILTER_OPERATOR: 'The operator is not allowed for that column.',
+  INVALID_FILTER_VALUE: 'The filter value is invalid.',
+  INVALID_TABLE_REQUEST: 'The table request is invalid.',
+  PAGE_SIZE_OUT_OF_RANGE: 'The page size is outside the allowed range.',
+  INVALID_PREFERENCES: 'The preferences are invalid.',
+  PREFERENCES_CONFLICT: 'The preferences were modified concurrently.',
+  VIEW_NOT_FOUND: 'The view was not found.',
+  INVALID_GROUP_COLUMN: 'The grouping column is not allowed.',
+  VIEW_NAME_CONFLICT: 'A view with this name already exists for the table.',
+  INVALID_VIEW_CONFIGURATION: 'The view configuration is invalid.',
+  EXPORT_NOT_SUPPORTED: 'Export is not enabled for this table.',
+  EXPORT_NOT_FOUND: 'The export was not found.',
+  EXPORT_NOT_READY: 'The export is not ready yet.',
+  EXPORT_DEFINITION_NOT_FOUND: 'The table definition was not found.',
+  EXPORT_REQUEST_INVALID: 'The export request is invalid.',
+  EXPORT_DATA_READ_FAILED: 'Could not read the export data.',
+  EXPORT_QUOTA_EXCEEDED: 'The export request limit has been reached. Try again later.',
+  EXPORT_LIMIT_EXCEEDED: 'The export exceeds the row or file size limit.',
+  EXPORT_TIMEOUT: 'The export timed out.',
+  EXPORT_FAILED: 'Could not complete the export.',
+  AUTH_INVALID_CREDENTIALS: 'The email address or password is incorrect.',
+  AUTH_ACCOUNT_DISABLED: 'The account is disabled.',
+  AUTH_LOOKUP_FAILED: 'Could not check the account.',
+  AUTH_EMAIL_EXISTS: 'This email address is already registered.',
+  AUTH_CREATE_FAILED: 'Could not create the account.',
+  AUTH_UPDATE_FAILED: 'Could not update the account.',
+  AUTH_INVALID_REFRESH_TOKEN: 'The session is no longer valid.',
+  AUTH_USER_NOT_FOUND: 'The account was not found.',
+  AUTH_REFRESH_TOKEN_EXPIRED: 'The session has expired.',
+  AUTH_LOGOUT_FAILED: 'Could not sign out.',
+  USER_NOT_FOUND: 'The user was not found.',
+  USER_NOT_FOUND_BY_ID: 'The user was not found.',
+  AUTH_CURRENT_PASSWORD_INCORRECT: 'The current password is incorrect.',
+  AUTH_PASSWORD_UNCHANGED: 'The new password must be different from the current password.',
+  AUTH_SESSION_STALE: 'Your session is no longer valid. Sign in again.',
+  ORGANIZATION_SCOPE_REQUIRED: 'Select a valid organization.',
+  ORGANIZATION_NOT_FOUND: 'The organization is unavailable.',
+  ORGANIZATION_FORBIDDEN: 'You do not have permission for this action in the organization.',
+  ORGANIZATION_RBAC_TARGET_NOT_FOUND: 'The role or member is unavailable.',
+  ORGANIZATION_RBAC_INVALID: 'The role or membership request is invalid.',
+  ORGANIZATION_LAST_ADMIN: 'The organization must retain an active administrator.',
+  ORGANIZATION_ROLE_NAME_CONFLICT: 'A role with that name already exists in the organization.',
+} satisfies Record<keyof typeof problemLabelsEs, string>
+
+const statusLabelsEs: Readonly<Record<number, string>> = {
   400: 'Revisa los datos introducidos.',
   401: 'Debes iniciar sesión.',
   403: 'No tienes permiso para esta acción.',
   429: 'Se han realizado demasiadas solicitudes. Inténtalo más tarde.',
 }
 
+const statusLabelsEn: Readonly<Record<number, string>> = {
+  400: 'Check the information you entered.',
+  401: 'You must sign in.',
+  403: 'You do not have permission for this action.',
+  429: 'Too many requests. Try again later.',
+}
+
 /** User-facing localized message. The original RFC 9457 document remains available to callers. */
 export function problemMessage(problem: ProblemDetails | null | undefined, fallback = t('common.error')): string {
   if (!problem) return fallback
+  const problemLabels: Readonly<Record<string, string>> = uiLocale === 'en-US' ? problemLabelsEn : problemLabelsEs
+  const statusLabels = uiLocale === 'en-US' ? statusLabelsEn : statusLabelsEs
   const code = problem.code
   if (code && Object.prototype.hasOwnProperty.call(problemLabels, code)) return problemLabels[code]
   if (problem.status && Object.prototype.hasOwnProperty.call(statusLabels, problem.status)) return statusLabels[problem.status]
   return code ? `${fallback} (${code})` : fallback
+}
+
+// Re-render cached structured errors against the currently selected language.
+export function localizedError(error: unknown, fallback = t('common.error')): string {
+  if (typeof error !== 'object' || error === null) return fallback
+  const candidate = error as { problem?: ProblemDetails | null; code?: string | null; status?: number | null }
+  return problemMessage(candidate.problem ?? { code: candidate.code ?? undefined, status: candidate.status ?? undefined }, fallback)
+}
+
+/** Technical detail is never translated and is only shown behind an explicit disclosure. */
+export function technicalErrorDetail(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const candidate = error as { problem?: ProblemDetails | null; code?: string | null; message?: string }
+  return candidate.problem?.detail ?? candidate.problem?.code ?? candidate.code ?? candidate.message
 }

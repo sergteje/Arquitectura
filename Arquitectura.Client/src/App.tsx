@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { useState } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
@@ -35,6 +35,7 @@ function LoginPage() {
 }
 
 function AppContent() {
+  useUiLocale()
   const [modalOpen, setModalOpen] = useState(false)
   const [formStatus, setFormStatus] = useState<FormStatus>({ dirty: false, saving: false })
   const [selectedForecast, setSelectedForecast] = useState<WeatherForecast | null>(null)

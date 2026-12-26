@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,7 @@ export interface DataGridSelectionBarProps {
 }
 
 export function DataGridSelectionBar({ className }: DataGridSelectionBarProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   if (!grid.definition?.capabilities.selection || grid.selectedRowCount === 0) {
     return null

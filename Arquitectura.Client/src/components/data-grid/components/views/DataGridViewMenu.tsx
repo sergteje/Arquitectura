@@ -1,4 +1,5 @@
-import { t } from '@/lib/uiText'
+import { localizedError } from '@/lib/problem'
+import { useUiLocale, t } from '@/lib/uiText'
 import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ export function DataGridViewMenu({
   className,
   label = t('grid.views'),
 }: DataGridViewMenuProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const tableKey = grid.tableKey ?? grid.definition?.tableKey ?? ''
   const hookOptions = { adapter, enabled: Boolean(tableKey) }
@@ -60,13 +62,8 @@ export function DataGridViewMenu({
   }
 
   const views = viewsQuery.data ?? []
-  const error =
-    createView.error?.message
-    ?? updateView.error?.message
-    ?? deleteView.error?.message
-    ?? setDefaultView.error?.message
-    ?? viewsQuery.error?.message
-    ?? null
+  const failure = createView.error ?? updateView.error ?? deleteView.error ?? setDefaultView.error ?? viewsQuery.error
+  const error = failure ? localizedError(failure, t('api.gridViews')) : null
 
   const buildConfiguration = (): GridViewConfiguration => {
     const preferences = preferencesFromState(grid.visual, grid.query, grid.definition)

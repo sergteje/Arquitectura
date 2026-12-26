@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { useRef } from 'react'
 import { useDataGridContext } from '../../core/DataGridContext'
 import type { GridColumnDefinition } from '../../types/grid'
@@ -8,6 +8,7 @@ export interface ColumnResizerProps {
 }
 
 export function ColumnResizer({ column }: ColumnResizerProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const startX = useRef(0)
   const startWidth = useRef(0)

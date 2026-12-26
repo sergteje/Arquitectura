@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { TableCell, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -27,6 +27,7 @@ export function DataGridRow({
   virtualIndex,
   measureElement,
 }: DataGridRowProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const table = useGridTableInstance()
   const row = table.getRowModel().rowsById[rowId]

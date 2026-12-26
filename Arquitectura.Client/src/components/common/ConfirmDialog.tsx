@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { Loader2 } from 'lucide-react'
 import {
   AlertDialog,
@@ -38,6 +38,7 @@ export function ConfirmDialog({
   onOpenChange, 
   onConfirm
 }: ConfirmDialogProps) {
+  useUiLocale()
   const confirmClass = variant === 'danger' 
     ? 'bg-red-600 hover:bg-red-700 text-white'
     : 'bg-blue-600 hover:bg-blue-700 text-white'

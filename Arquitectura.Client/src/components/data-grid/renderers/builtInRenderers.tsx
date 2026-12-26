@@ -1,3 +1,4 @@
+import { useUiLocale } from '@/lib/uiText'
 import type { GridRendererProps } from './types'
 import {
   formatBooleanValue,
@@ -27,22 +28,27 @@ export function TextRenderer({ value }: GridRendererProps) {
 }
 
 export function NumberRenderer({ value }: GridRendererProps) {
+  useUiLocale()
   return <span className="tabular-nums">{formatNumberValue(value)}</span>
 }
 
 export function CurrencyRenderer({ value, column }: GridRendererProps) {
+  useUiLocale()
   return <span className="tabular-nums">{formatCurrencyValue(value, column.format ?? 'USD')}</span>
 }
 
 export function DateRenderer({ value }: GridRendererProps) {
+  useUiLocale()
   return <span>{formatDateValue(value)}</span>
 }
 
 export function DateTimeRenderer({ value }: GridRendererProps) {
+  useUiLocale()
   return <span>{formatDateTimeValue(value)}</span>
 }
 
 export function BooleanRenderer({ value }: GridRendererProps) {
+  useUiLocale()
   return <span>{formatBooleanValue(value)}</span>
 }
 
@@ -60,5 +66,6 @@ export function StatusRenderer({ value, column }: GridRendererProps) {
 }
 
 export function EnumRenderer({ value, column }: GridRendererProps) {
+  useUiLocale()
   return <span>{resolveEnumLabel(column, value)}</span>
 }

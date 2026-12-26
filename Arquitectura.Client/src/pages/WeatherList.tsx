@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { formatDateValue, formatNumberValue } from '@/components/data-grid/utils/format'
 import { useState } from 'react'
 import { Edit2, Trash2, Thermometer, Cloud, Wind, Sun } from 'lucide-react'
@@ -47,6 +47,7 @@ interface WeatherGridContentProps {
 }
 
 function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridContentProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const lookupAdapter = useGridAdapter({ adapter: grid.adapter })
   const [lookupOpen, setLookupOpen] = useState(false)
@@ -178,6 +179,7 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
 }
 
 export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
+  useUiLocale()
   const [deleteId, setDeleteId] = useState<number | null>(null)
   const deleteMutation = useDeleteForecast()
   const { resolvedTheme } = useTheme()
