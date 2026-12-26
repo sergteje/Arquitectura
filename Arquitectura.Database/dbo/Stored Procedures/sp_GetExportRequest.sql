@@ -29,6 +29,6 @@ BEGIN
         CompletedAt,
         ExpiresAt
     FROM dbo.ExportRequests
-    WHERE RequestId = @RequestId AND UserId = @UserId;
+    WHERE OrganizationId IS NULL AND AccessMask=0 AND RequestId = @RequestId AND UserId = @UserId;
 END
 GO

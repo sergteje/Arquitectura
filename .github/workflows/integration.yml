@@ -89,16 +89,41 @@ jobs:
           name: database-baseline
           path: dacpac-baseline
       - name: Deploy database and validate upgrade preserves existing data
+        env:
+          CI_SQL_PASSWORD: CiOnly!Password42
         run: |
           dotnet tool install --global microsoft.sqlpackage --version 170.6.60
           sqlpackage /Action:Publish /SourceFile:dacpac-baseline/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
           docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
             -Q "INSERT dbo.WeatherForecasts ([Date], TemperatureC, Summary) VALUES ('20260101', 42, N'CI upgrade sentinel')"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          INSERT dbo.TableDefinitions(TableKey,DisplayName,IsActive) VALUES(N'GridUpgradeSentinel',N'Upgrade fixture',0);
+          DECLARE @TableId INT=CONVERT(INT,SCOPE_IDENTITY());
+          INSERT dbo.UserTablePreferences(UserId,TableId,PreferencesJson,Revision) VALUES(987654,@TableId,N'{}',3);
+          INSERT dbo.UserTablePreferencesHistory(UserId,TableId,PreferencesJson,Revision,ChangeType) VALUES(987654,@TableId,N'{}',3,N'UPDATE');
+          INSERT dbo.UserTableViews(UserId,TableId,Name,ConfigurationJson,IsDefault,IsShared) VALUES(987654,@TableId,N'Upgrade fixture',N'{}',1,1);
+          INSERT dbo.ExportRequests(RequestId,UserId,TableKey,Status) VALUES('15f466e3-7415-4e31-bbd2-aa4fa0febde3',987654,N'GridUpgradeSentinel',N'Failed');
+          GO
+          SQL
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
           docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
             -Q "IF NOT EXISTS (SELECT 1 FROM dbo.WeatherForecasts WHERE Summary = N'CI upgrade sentinel' AND TemperatureC = 42) THROW 51000, 'Upgrade lost existing data', 1; DELETE dbo.WeatherForecasts WHERE Summary = N'CI upgrade sentinel'"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          DECLARE @TableId INT=(SELECT Id FROM dbo.TableDefinitions WHERE TableKey=N'GridUpgradeSentinel');
+          IF NOT EXISTS(SELECT 1 FROM dbo.UserTablePreferences WHERE UserId=987654 AND TableId=@TableId AND Revision=3 AND OrganizationId IS NULL AND AccessMask=0)
+             OR NOT EXISTS(SELECT 1 FROM dbo.UserTablePreferencesHistory WHERE UserId=987654 AND TableId=@TableId AND Revision=3 AND OrganizationId IS NULL AND AccessMask=0)
+             OR NOT EXISTS(SELECT 1 FROM dbo.UserTableViews WHERE UserId=987654 AND TableId=@TableId AND Name=N'Upgrade fixture' AND IsShared=1 AND IsDefault=1 AND OrganizationId IS NULL AND AccessMask=0)
+             OR NOT EXISTS(SELECT 1 FROM dbo.ExportRequests WHERE RequestId='15f466e3-7415-4e31-bbd2-aa4fa0febde3' AND OrganizationId IS NULL AND AccessMask=0)
+            THROW 51000, 'Upgrade lost existing global grid records or scope defaults', 1;
+          DELETE dbo.ExportRequests WHERE RequestId='15f466e3-7415-4e31-bbd2-aa4fa0febde3';
+          DELETE dbo.UserTablePreferencesHistory WHERE UserId=987654 AND TableId=@TableId;
+          DELETE dbo.TableDefinitions WHERE Id=@TableId;
+          GO
+          SQL
       - name: Seed DataTable metadata
         env:
           CI_SQL_PASSWORD: CiOnly!Password42

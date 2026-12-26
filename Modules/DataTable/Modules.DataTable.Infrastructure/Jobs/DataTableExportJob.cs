@@ -9,6 +9,7 @@ using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using Modules.DataTable.Scoped;
 using SpreadCheetah;
 using SpreadCheetah.Styling;
 
@@ -23,7 +24,7 @@ public sealed class DataTableExportJob(
     IDataTableRepository repository,
     IGridDataProviderRegistry providerRegistry,
     IExportFileStorage fileStorage,
-    ILogger<DataTableExportJob> logger)
+    ILogger<DataTableExportJob> logger, ILabRequestGridRepository? scopedRepository = null, ILabRequestGridProvider? scopedProvider = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private const int MaxRows = 100_000;
@@ -50,6 +51,8 @@ public sealed class DataTableExportJob(
         cancellationToken.ThrowIfCancellationRequested();
 
         var recordResult = await repository.GetExportRequestAsync(userId, requestId, cancellationToken);
+        if (scopedRepository is not null && recordResult.TryGetError(out var globalError) && globalError.Code=="EXPORT_NOT_FOUND")
+            recordResult=await scopedRepository.ResolveWorkerExportAsync(userId,requestId,cancellationToken);
         if (!recordResult.TryGetValue(out var record) || record is null)
         {
             if (recordResult.TryGetError(out var lookupError) && lookupError.Code == "EXPORT_NOT_FOUND")
@@ -61,6 +64,8 @@ public sealed class DataTableExportJob(
             throw new InvalidOperationException("Export request lookup failed.");
         }
 
+        if (record.Status == "Failed" && record.OrganizationId is not null)
+            return; // A scoped terminal domain failure is not an exceptional retry.
         if (record.Status == "Failed")
             throw new InvalidOperationException("Export request is already in failed terminal state.");
 
@@ -101,7 +106,8 @@ public sealed class DataTableExportJob(
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Export request {RequestId} failed unexpectedly.", requestId);
+            if(record.OrganizationId is null) logger.LogError(exception, "Export request {RequestId} failed unexpectedly.", requestId);
+            else logger.LogError("Scoped export request {RequestId} failed unexpectedly.",requestId);
             outcome = Result<ExportFile>.Failure(DataTableErrors.ExportFailed());
         }
 
@@ -109,25 +115,46 @@ public sealed class DataTableExportJob(
         {
             // An ambiguous state write must not be overwritten as Failed. The dispatcher
             // can recover the same request; storage only publishes one immutable complete file.
-            await PersistStateAsync(requestId, executionId, "Completed", export.FilePath, export.FileName, null);
+            var completion=await TryPersistStateAsync(requestId,executionId,"Completed",export.FilePath,export.FileName,null);
+            // Only a definitive SQL outcome that this exact lease was atomically failed permits deleting
+            // its immutable file. Ambiguous writes and competing/expired leases retain recovery semantics.
+            if(record.OrganizationId is not null && completion.TryGetError(out var revoked)
+                && revoked.Code=="ORGANIZATION_FORBIDDEN")
+            {
+                using var discardTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                var discarded=await fileStorage.DiscardScopedPublishedAsync(export.FileName,discardTimeout.Token);
+                if(!discarded.IsSuccess)logger.LogWarning("Revoked scoped export {RequestId} file awaits bounded cleanup.",requestId);
+                return;
+            }
+            EnsurePersisted(completion,requestId,"Completed");
             return;
         }
 
         outcome.TryGetError(out var error);
         await PersistStateAsync(requestId, executionId, "Failed", null, null,
-            error.Message ?? DataTableErrors.ExportRequestInvalid().Message);
+            record.OrganizationId is null ? error.Message ?? DataTableErrors.ExportRequestInvalid().Message
+                : "Scoped export could not be completed.");
+        if(record.OrganizationId is not null) return;
         throw new InvalidOperationException("Export execution failed.");
     }
 
-    private async Task PersistStateAsync(
-        Guid requestId, Guid executionId, string status, string? filePath, string? fileName, string? errorMessage)
+    private async Task PersistStateAsync(Guid requestId,Guid executionId,string status,string? filePath,string? fileName,string? errorMessage)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var result = await repository.CompleteExportRequestAsync(
-            requestId, executionId, status, filePath, fileName, errorMessage, timeout.Token);
-        if (!result.IsSuccess)
+        var result=await TryPersistStateAsync(requestId,executionId,status,filePath,fileName,errorMessage);
+        EnsurePersisted(result,requestId,status);
+    }
+
+    private async Task<Result> TryPersistStateAsync(Guid requestId,Guid executionId,string status,string? filePath,string? fileName,string? errorMessage)
+    {
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return await repository.CompleteExportRequestAsync(requestId,executionId,status,filePath,fileName,errorMessage,timeout.Token);
+    }
+
+    private void EnsurePersisted(Result result,Guid requestId,string status)
+    {
+        if(!result.IsSuccess)
         {
-            logger.LogError("Export request {RequestId} could not be marked as {Status}.", requestId, status);
+            logger.LogError("Export request {RequestId} could not be marked as {Status}.",requestId,status);
             throw new InvalidOperationException("Export state persistence failed.");
         }
     }
@@ -137,7 +164,21 @@ public sealed class DataTableExportJob(
         if (!DataTableExportFormats.IsSupported(record.Format))
             return Result<ExportFile>.Failure(DataTableErrors.ExportRequestInvalid());
 
-        var definitionResult = await repository.GetDefinitionAsync(record.TableKey, cancellationToken);
+        LabRequestGridAccess? access=null;
+        Result<DataTableDefinitionDto> definitionResult;
+        if(record.OrganizationId is { } organizationId)
+        {
+            if(scopedRepository is null || scopedProvider is null || record.ActorUserId is not { } actor
+                || !LabRequestGridPolicy.IsValid((LabRequestGridAccessMask)record.AccessMask)
+                || record.TableKey!=LabRequestGridPolicy.TableKey)
+                return Result<ExportFile>.Failure(LabRequestGridErrors.Forbidden());
+            var scoped=await scopedRepository.GetDefinitionAsync(organizationId,actor,(LabRequestGridAccessMask)record.AccessMask,cancellationToken);
+            if(!scoped.TryGetValue(out var scope,out var error)||scope is null)
+                return Result<ExportFile>.Failure(error);
+            access=scope.Access;
+            definitionResult=Result<DataTableDefinitionDto>.Success(scope.Definition);
+        }
+        else definitionResult=await repository.GetDefinitionAsync(record.TableKey,cancellationToken);
         if (!definitionResult.TryGetValue(out var definition) || definition is null || definition.Columns.Count == 0)
         {
             return Result<ExportFile>.Failure(DataTableErrors.ExportDefinitionNotFound());
@@ -148,8 +189,8 @@ public sealed class DataTableExportJob(
             return Result<ExportFile>.Failure(DataTableErrors.ExportNotSupported());
         }
 
-        var provider = providerRegistry.Resolve(record.TableKey);
-        if (provider is null)
+        var provider = access is null ? providerRegistry.Resolve(record.TableKey) : null;
+        if (access is null && provider is null)
         {
             return Result<ExportFile>.Failure(DataTableErrors.ExportDefinitionNotFound());
         }
@@ -179,7 +220,8 @@ public sealed class DataTableExportJob(
             FilterGroup = filterGroup
         };
 
-        if (DataTableQueryRules.Validate(baseQuery, definition) is Error validationError)
+        if ((access is null ? DataTableQueryRules.Validate(baseQuery,definition) :
+            LabRequestGridQueryRules.Validate(baseQuery,definition,access)) is Error validationError)
         {
             return Result<ExportFile>.Failure(validationError);
         }
@@ -220,7 +262,8 @@ public sealed class DataTableExportJob(
                     Filters = filters,
                     FilterGroup = filterGroup
                 };
-                var pageResult = await provider.ExecuteAsync(pageRequest, definition, cancellationToken);
+                var pageResult = access is null ? await provider!.ExecuteAsync(pageRequest,definition,cancellationToken)
+                    : await scopedProvider!.ExecuteAsync(access,pageRequest,definition,cancellationToken);
                 if (!pageResult.TryGetValue(out var page) || page is null)
                     return Result.Failure(DataTableErrors.ExportDataReadFailed());
 
@@ -248,6 +291,13 @@ public sealed class DataTableExportJob(
             {
                 renderResult.TryGetError(out var renderError);
                 return Result<ExportFile>.Failure(renderError);
+            }
+
+            // Revalidate the immutable demand immediately before publication; SQL completion checks again.
+            if(access is not null)
+            {
+                var authorized=await scopedRepository!.GetDefinitionAsync(access.OrganizationId,access.ActorUserId,access.Required,cancellationToken);
+                if(authorized.TryGetError(out var revoked)) return Result<ExportFile>.Failure(revoked);
             }
 
             var completeResult = await fileWriter.CompleteAsync(cancellationToken);

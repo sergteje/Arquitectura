@@ -7,7 +7,7 @@ BEGIN
     SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
     BEGIN TRY
         BEGIN TRANSACTION;
-        DECLARE @Status INT=0, @Payload NVARCHAR(MAX)=NULL, @Active BIT;
+        DECLARE @Status INT=0, @Payload NVARCHAR(MAX)=NULL, @Active BIT, @AccessMask TINYINT=0;
         -- Same organizational serialization boundary as RBAC readers and mutations.
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
         IF @Active IS NULL OR @Active=0 OR NOT EXISTS (
@@ -15,37 +15,40 @@ BEGIN
             WHERE m.OrganizationId=@OrganizationId AND m.UserId=@ActorUserId AND m.IsActive=1 AND u.IsActive=1
         )
             SET @Status=1;
-        IF @Status=0 AND NOT EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@ActorUserId)
-            WHERE PermissionCode='requests.read') SET @Status=2;
+        IF @Status=0
+        BEGIN
+            SELECT @AccessMask=AccessMask FROM dbo.fn_LabRequestReadMask(@OrganizationId,@ActorUserId);
+            IF @AccessMask=0 SET @Status=2;
+        END;
         IF @Status=0 AND (@Page IS NULL OR @Page NOT BETWEEN 1 AND 1000000 OR @PageSize IS NULL OR @PageSize NOT BETWEEN 1 AND 100
             OR (@RequestId IS NOT NULL AND @RequestId<=0)) SET @Status=4;
 
         IF @Status=0 AND @RequestId IS NOT NULL
         BEGIN
-            IF NOT EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId)
+            IF NOT EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId AND ((@AccessMask & 2)=2 OR CreatedByUserId=@ActorUserId))
                 SET @Status=3;
             ELSE SET @Payload=(
                 SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
-                    CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, r.Notes AS notes,
+                    CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, CASE WHEN (@AccessMask & 4)=4 THEN r.Notes ELSE NULL END AS notes,
                     r.State AS state, CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
                     JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]
                         FROM dbo.LabRequestLines l WHERE l.OrganizationId=r.OrganizationId AND l.RequestId=r.RequestId
                         ORDER BY l.LineNumber FOR JSON PATH),N'[]')) AS lines
-                FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND r.RequestId=@RequestId
+                FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND r.RequestId=@RequestId AND ((@AccessMask & 2)=2 OR r.CreatedByUserId=@ActorUserId)
                 FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER);
         END
         ELSE IF @Status=0
         BEGIN
-            DECLARE @TotalCount BIGINT=(SELECT COUNT_BIG(*) FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId);
+            DECLARE @TotalCount BIGINT=(SELECT COUNT_BIG(*) FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND ((@AccessMask & 2)=2 OR CreatedByUserId=@ActorUserId));
             SET @Payload=(SELECT @TotalCount AS totalCount, @Page AS page, @PageSize AS pageSize,
                 JSON_QUERY(COALESCE((SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                     CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, r.State AS state,
                     CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc
-                    FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId
+                    FROM dbo.LabRequests r WHERE r.OrganizationId=@OrganizationId AND ((@AccessMask & 2)=2 OR r.CreatedByUserId=@ActorUserId)
                     ORDER BY r.RequestId DESC OFFSET (CONVERT(BIGINT,@Page)-1)*@PageSize ROWS FETCH NEXT @PageSize ROWS ONLY
                     FOR JSON PATH),N'[]')) AS items
                 FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);

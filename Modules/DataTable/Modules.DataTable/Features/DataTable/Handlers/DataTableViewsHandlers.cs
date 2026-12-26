@@ -4,6 +4,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
+using Modules.DataTable.Scoped;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -41,7 +42,7 @@ internal static class DataTableViewOwnership
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableViewsQueryHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<GetDataTableViewsQuery, List<DataTableViewDto>>
 {
     /// <inheritdoc />
@@ -49,6 +50,13 @@ public sealed class GetDataTableViewsQueryHandler(
         GetDataTableViewsQuery request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<List<DataTableViewDto>>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.List,null,null,cancellationToken)).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<List<DataTableViewDto>>
@@ -67,7 +75,7 @@ public sealed class GetDataTableViewsQueryHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableViewQueryHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<GetDataTableViewQuery, DataTableViewDto>
 {
     /// <inheritdoc />
@@ -75,6 +83,13 @@ public sealed class GetDataTableViewQueryHandler(
         GetDataTableViewQuery request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Get,request.Id,null,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTableViewDto>
@@ -98,7 +113,7 @@ public sealed class GetDataTableViewQueryHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class CreateDataTableViewCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<CreateDataTableViewCommand, DataTableViewDto>
 {
     /// <inheritdoc />
@@ -106,6 +121,13 @@ public sealed class CreateDataTableViewCommandHandler(
         CreateDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Create,null,request.Request,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTableViewDto>
@@ -167,7 +189,7 @@ public sealed class CreateDataTableViewCommandHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class UpdateDataTableViewCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<UpdateDataTableViewCommand, DataTableViewDto>
 {
     /// <inheritdoc />
@@ -175,6 +197,13 @@ public sealed class UpdateDataTableViewCommandHandler(
         UpdateDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Update,request.Id,request.Request,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTableViewDto>
@@ -243,7 +272,7 @@ public sealed class UpdateDataTableViewCommandHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class DeleteDataTableViewCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<DeleteDataTableViewCommand, Unit>
 {
     /// <inheritdoc />
@@ -251,6 +280,13 @@ public sealed class DeleteDataTableViewCommandHandler(
         DeleteDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<Unit>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Delete,request.Id,null,cancellationToken)).Map(_=>Unit.Value).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result.Failure(DataTableErrors.TableNotFound(request.TableKey)).ToUnitRequestResult();
@@ -281,7 +317,7 @@ public sealed class DeleteDataTableViewCommandHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class SetDefaultDataTableViewCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<SetDefaultDataTableViewCommand, DataTableViewDto>
 {
     /// <inheritdoc />
@@ -289,6 +325,13 @@ public sealed class SetDefaultDataTableViewCommandHandler(
         SetDefaultDataTableViewCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTableViewDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.ViewsAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridViewOperation.Default,request.Id,null,cancellationToken)).Bind(views=>views.Count==1 ? Result<DataTableViewDto>.Success(views[0]) : Result<DataTableViewDto>.Failure(DataTableErrors.ViewNotFound())).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTableViewDto>

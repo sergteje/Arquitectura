@@ -2,7 +2,7 @@ import { useUiLocale, t } from '@/lib/uiText'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
-import { gridQueryKeys } from '../../adapters/query/gridQueryKeys'
+import { gridQueryKeys, scopeGridKey } from '../../adapters/query/gridQueryKeys'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { useGridTableEngine } from '../../engine'
 import { useGridAdapter } from '../../hooks/gridHookOptions'
@@ -130,7 +130,7 @@ export function DataGridTable({
   const tableKey = grid.tableKey ?? ''
   const detailState = useQueries({
     queries: detailRequests.map((request) => ({
-      queryKey: gridQueryKeys.groupDetails(tableKey, request),
+      queryKey: scopeGridKey(adapter.organizationScope, gridQueryKeys.groupDetails(tableKey, request)),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         loadGroupDetailRows(adapter, tableKey, request, signal),
       enabled: tableKey.trim() !== '',

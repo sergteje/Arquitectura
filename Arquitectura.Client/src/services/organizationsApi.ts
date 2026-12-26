@@ -30,10 +30,14 @@ export function organizationFailure(kind: OrganizationFailure['error']['kind'], 
 function success<T>(value: T): OrganizationResult<T> { return { ok: true, value } }
 
 /** The server contract is a canonical, positive SQL BIGINT represented as decimal text. */
-export function parseOrganizationId(value: unknown): OrganizationId | null {
+export function parsePositiveBigintText(value: unknown): string | null {
   if (typeof value !== 'string' || !/^[1-9]\d{0,18}$/.test(value)
     || (value.length === 19 && value > '9223372036854775807')) return null
-  return value as OrganizationId
+  return value
+}
+
+export function parseOrganizationId(value: unknown): OrganizationId | null {
+  return parsePositiveBigintText(value) as OrganizationId | null
 }
 
 function record(value: unknown): Record<string, unknown> | null {
