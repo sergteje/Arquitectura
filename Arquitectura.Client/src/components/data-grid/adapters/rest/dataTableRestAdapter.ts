@@ -1,3 +1,4 @@
+import { runInOrganization, type OrganizationScope } from '@/components/organizations/organizationScope'
 import { t } from '@/lib/uiText'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
@@ -25,6 +26,7 @@ export interface DataTableRestAdapterOptions {
   baseUrl?: string
   getAccessToken?: () => string | null
   sessionEpoch?: number
+  organizationScope?: OrganizationScope
 }
 
 export interface GridApiErrorOptions {
@@ -59,14 +61,23 @@ export class DataTableRestAdapter {
   private readonly baseUrl: string
   private readonly getAccessToken?: () => string | null | Promise<string | null>
   private readonly sessionEpoch?: number
+  readonly organizationScope?: OrganizationScope
 
   constructor(options: DataTableRestAdapterOptions = {}) {
     this.baseUrl = (options.baseUrl ?? API_BASE).replace(/\/+$/, '')
     this.getAccessToken = options.getAccessToken
-    this.sessionEpoch = options.sessionEpoch
+    this.organizationScope = options.organizationScope
+    this.sessionEpoch = options.organizationScope?.sessionEpoch ?? options.sessionEpoch
   }
 
-  private async request<T>(
+  private request<T>(path: string, fallbackMessage: string, init: RequestInit = {}): Promise<T> {
+    const scope = this.organizationScope
+    return scope
+      ? runInOrganization(scope, signal => this.requestInternal<T>(path, fallbackMessage, { ...init, signal, cache: 'no-store' }), init.signal ?? undefined)
+      : this.requestInternal<T>(path, fallbackMessage, init)
+  }
+
+  private async requestInternal<T>(
     path: string,
     fallbackMessage: string,
     init: RequestInit = {},
@@ -79,6 +90,7 @@ export class DataTableRestAdapter {
     const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
     const accessToken = await (this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch))
     assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
     if (accessToken && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${accessToken}`)
     }
@@ -89,6 +101,7 @@ export class DataTableRestAdapter {
     })
 
     assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
     if (!response.ok) {
       let problem: ProblemDetails | null = null
       if (isJsonResponse(response)) {
@@ -96,6 +109,7 @@ export class DataTableRestAdapter {
       }
 
       assertCurrentSession(epoch)
+      init.signal?.throwIfAborted()
       throw new GridApiError(problemMessage(problem, fallbackMessage), {
         status: response.status,
         code: problem?.code ?? null,
@@ -110,10 +124,18 @@ export class DataTableRestAdapter {
 
     const result = await response.json() as T
     assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
     return result
   }
 
-  private async requestBlob(
+  private requestBlob(path: string, fallbackMessage: string, init: RequestInit = {}): Promise<Blob> {
+    const scope = this.organizationScope
+    return scope
+      ? runInOrganization(scope, signal => this.requestBlobInternal(path, fallbackMessage, { ...init, signal, cache: 'no-store' }), init.signal ?? undefined)
+      : this.requestBlobInternal(path, fallbackMessage, init)
+  }
+
+  private async requestBlobInternal(
     path: string,
     fallbackMessage: string,
     init: RequestInit = {},
@@ -122,6 +144,7 @@ export class DataTableRestAdapter {
     const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
     const accessToken = await (this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch))
     assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
     if (accessToken && !headers.has('Authorization')) {
       headers.set('Authorization', `Bearer ${accessToken}`)
     }
@@ -132,6 +155,7 @@ export class DataTableRestAdapter {
     })
 
     assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
     if (!response.ok) {
       let problem: ProblemDetails | null = null
       if (isJsonResponse(response)) {
@@ -139,6 +163,7 @@ export class DataTableRestAdapter {
       }
 
       assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
       throw new GridApiError(problemMessage(problem, fallbackMessage), {
         status: response.status,
         code: problem?.code ?? null,
@@ -149,16 +174,23 @@ export class DataTableRestAdapter {
 
     const blob = await response.blob()
     assertCurrentSession(epoch)
+    init.signal?.throwIfAborted()
     return blob
   }
 
+  private get dataTablePath() {
+    return this.organizationScope
+      ? `/api/organizations/${encodeURIComponent(this.organizationScope.organizationId)}/datatable`
+      : '/api/datatable'
+  }
+
   private tablePath(tableKey: string, suffix: string): string {
-    return `/api/datatable/${encodeURIComponent(tableKey)}${suffix}`
+    return `${this.dataTablePath}/${encodeURIComponent(tableKey)}${suffix}`
   }
 
   listDefinitions(options?: GridRequestOptions): Promise<GridDefinitionSummary[]> {
     return this.request<GridDefinitionSummary[]>(
-      '/api/datatable',
+      this.dataTablePath,
       t('api.gridDefinitions'),
       { method: 'GET', signal: options?.signal },
     )
@@ -303,7 +335,7 @@ export class DataTableRestAdapter {
 
   getExportStatus(requestId: string, options?: GridRequestOptions): Promise<GridExportStatus> {
     return this.request<GridExportStatus>(
-      `/api/datatable/exports/${encodeURIComponent(requestId)}`,
+      `${this.dataTablePath}/exports/${encodeURIComponent(requestId)}`,
       t('api.exportStatus'),
       { method: 'GET', signal: options?.signal },
     )
@@ -311,7 +343,7 @@ export class DataTableRestAdapter {
 
   downloadExport(requestId: string, options?: GridRequestOptions): Promise<Blob> {
     return this.requestBlob(
-      `/api/datatable/exports/${encodeURIComponent(requestId)}/download`,
+      `${this.dataTablePath}/exports/${encodeURIComponent(requestId)}/download`,
       t('api.downloadExport'),
       { method: 'GET', signal: options?.signal },
     )

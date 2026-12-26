@@ -7,6 +7,7 @@ using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using Modules.DataTable.Scoped;
 using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
@@ -18,7 +19,7 @@ namespace Modules.DataTable.Features.DataTable.Handlers;
 public sealed class CreateDataTableExportCommandHandler(
     IDataTableRepository repository,
     IGridDataProviderRegistry providerRegistry,
-    IExportJobQueue exportJobQueue)
+    IExportJobQueue exportJobQueue, ILabRequestGridRepository? scopedRepository = null)
     : IRequestHandler<CreateDataTableExportCommand, DataTableExportResponseDto>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -34,6 +35,28 @@ public sealed class CreateDataTableExportCommandHandler(
             return Result<DataTableExportResponseDto>
                 .Failure(DataTableErrors.InvalidTableRequest())
                 .ToRequestResult();
+        }
+
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scopedRepository is null || scope.OrganizationId<=0 || scope.ActorUserId!=request.UserId
+                || !string.Equals(exportRequest.TableKey,LabRequestGridPolicy.TableKey,StringComparison.OrdinalIgnoreCase))
+                return Result<DataTableExportResponseDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            var scopedResult=await scopedRepository.GetDefinitionAsync(scope.OrganizationId,scope.ActorUserId,null,cancellationToken)
+                .BindAsync(async (definition,ct) =>
+                {
+                    var payload=BuildPayload(exportRequest,definition.Definition,definition.Access);
+                    if(!payload.TryGetValue(out var value,out var error)||value is null)
+                        return Result<DataTableExportResponseDto>.Failure(error);
+                    var created=await scopedRepository.CreateExportAsync(definition.Access,value,ct);
+                    if(created.TryGetValue(out var response)&&response is not null)
+                    {
+                        try { exportJobQueue.Enqueue(response.RequestId,request.UserId); }
+                        catch(Exception exception) when(exception is not OperationCanceledException) { /* durable recovery */ }
+                    }
+                    return created;
+                },cancellationToken);
+            return scopedResult.ToRequestResult();
         }
 
         var result = await LoadDefinitionAsync(exportRequest.TableKey, cancellationToken)
@@ -97,9 +120,9 @@ public sealed class CreateDataTableExportCommandHandler(
         }
     }
 
-    private static Result<ExportRequestPayload> BuildPayload(
+    internal static Result<ExportRequestPayload> BuildPayload(
         DataTableExportRequestDto exportRequest,
-        DataTableDefinitionDto definition)
+        DataTableDefinitionDto definition, LabRequestGridAccess? access = null)
     {
         if (!definition.Capabilities.Export)
         {
@@ -224,7 +247,7 @@ public sealed class CreateDataTableExportCommandHandler(
             return Result<ExportRequestPayload>.Failure(DataTableErrors.InvalidTableRequest());
         }
 
-        if (DataTableQueryRules.Validate(query, definition) is Error error)
+        if ((access is null ? DataTableQueryRules.Validate(query, definition) : LabRequestGridQueryRules.Validate(query,definition,access)) is Error error)
         {
             return Result<ExportRequestPayload>.Failure(error);
         }

@@ -4,13 +4,14 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
 using ResulTus;
+using Modules.DataTable.Scoped;
 using ResulTus.Extensions;
 
 namespace Modules.DataTable.Features.DataTable.Handlers;
 
 /// <summary>Handles <see cref="GetDataTableExportStatusQuery"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository repository)
+public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository repository, ILabRequestGridRepository? scopedRepository = null)
     : IRequestHandler<GetDataTableExportStatusQuery, DataTableExportStatusDto>
 {
     /// <inheritdoc />
@@ -18,6 +19,22 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
         GetDataTableExportStatusQuery request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if(scopedRepository is null || scope.OrganizationId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTableExportStatusDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            var scoped = await scopedRepository.GetExportAsync(scope.OrganizationId,scope.ActorUserId,request.RequestId,cancellationToken);
+            return scoped.Map(record =>
+            {
+                var ready=record.Status=="Completed" && record.ExpiresAt>DateTime.UtcNow && record.FileName==ExpectedFileName(record);
+                return new DataTableExportStatusDto
+                {
+                    RequestId=record.RequestId,Status=record.Status,FileName=record.FileName,Error=record.ErrorMessage,
+                    DownloadUrl=ready ? $"/api/organizations/{scope.OrganizationId}/datatable/exports/{record.RequestId}/download" : null,
+                };
+            }).ToRequestResult();
+        }
+
         var result = await repository.GetExportRequestAsync(request.UserId, request.RequestId, cancellationToken);
 
         return result.Ensure(record => GridAccessPolicy.IsSharedTable(record.TableKey),
@@ -39,6 +56,9 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
             };
         }).ToRequestResult();
     }
+
+    internal static string? ExpectedFileName(ExportRequestRecord record) =>
+        DataTableExportFormats.IsSupported(record.Format) ? $"{LabRequestGridPolicy.TableKey}-{record.RequestId:N}.{record.Format}" : null;
 }
 
 /// <summary>Handles <see cref="GetDataTableExportDownloadQuery"/>.</summary>
@@ -46,7 +66,7 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
 /// <param name="fileStorage">The export file storage.</param>
 public sealed class GetDataTableExportDownloadQueryHandler(
     IDataTableRepository repository,
-    IExportFileStorage fileStorage)
+    IExportFileStorage fileStorage, ILabRequestGridRepository? scopedRepository = null)
     : IRequestHandler<GetDataTableExportDownloadQuery, DataTableExportDownload>
 {
     /// <inheritdoc />
@@ -54,6 +74,22 @@ public sealed class GetDataTableExportDownloadQueryHandler(
         GetDataTableExportDownloadQuery request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if(scopedRepository is null || scope.OrganizationId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTableExportDownload>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            var scoped=await scopedRepository.GetExportAsync(scope.OrganizationId,scope.ActorUserId,request.RequestId,cancellationToken)
+                .BindAsync(async (record,ct) =>
+                {
+                    if(record.Status!="Completed")return Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotReady());
+                    var expected=GetDataTableExportStatusQueryHandler.ExpectedFileName(record);
+                    if(record.ExpiresAt is null || record.ExpiresAt<=DateTime.UtcNow || expected is null || expected!=record.FileName)
+                        return Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound());
+                    return await fileStorage.OpenScopedReadAsync(expected,ct);
+                },cancellationToken);
+            return scoped.ToRequestResult();
+        }
+
         var result = await repository.GetExportRequestAsync(
                 request.UserId,
                 request.RequestId,

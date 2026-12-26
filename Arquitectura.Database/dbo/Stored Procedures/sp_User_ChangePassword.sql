@@ -7,36 +7,43 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @ActiveUserId INT,@SessionExpiry DATETIME2,@Now DATETIME2;
     BEGIN TRANSACTION;
 
-    -- Serialize with StartSession: never overwrite a password changed since verification.
+    -- Hold the verified account first, then the exact signed session. No
+    -- credential predicate samples time while the row acquisition may block.
+    SELECT @ActiveUserId=Id FROM dbo.Users WITH (XLOCK,HOLDLOCK)
+        WHERE Id=@UserId AND IsActive=1 AND PasswordHash COLLATE Latin1_General_100_BIN2=@ExpectedPasswordHash;
+    SELECT @SessionExpiry=ExpiresAt FROM dbo.UserSessions WITH (XLOCK,HOLDLOCK,INDEX(PK_UserSessions))
+        WHERE UserId=@ActiveUserId AND SessionId=@SessionId;
+    SET @Now=SYSUTCDATETIME();
+    IF @ActiveUserId IS NULL OR @SessionExpiry IS NULL OR @SessionExpiry<=@Now
+    BEGIN
+        ROLLBACK TRANSACTION;
+        SELECT 0;
+        RETURN;
+    END;
+
     UPDATE dbo.Users
-        SET PasswordHash = @PasswordHash, UpdatedAt = SYSUTCDATETIME(),
-            UpdatedBy = CONVERT(NVARCHAR(100), @UserId)
-        WHERE Id = @UserId AND IsActive = 1
-          AND PasswordHash COLLATE Latin1_General_100_BIN2 = @ExpectedPasswordHash;
-
-    IF @@ROWCOUNT = 0
+        SET PasswordHash=@PasswordHash,UpdatedAt=@Now,UpdatedBy=CONVERT(NVARCHAR(100),@UserId)
+        WHERE Id=@ActiveUserId AND IsActive=1 AND PasswordHash COLLATE Latin1_General_100_BIN2=@ExpectedPasswordHash;
+    IF @@ROWCOUNT<>1
     BEGIN
         ROLLBACK TRANSACTION;
         SELECT 0;
         RETURN;
     END;
 
-    -- The signed session must still be active. A concurrent logout wins or waits
-    -- for this transaction; a stale session must not commit an account change.
-    IF NOT EXISTS (
-        SELECT 1 FROM dbo.UserSessions WITH (UPDLOCK, HOLDLOCK)
-        WHERE UserId = @UserId AND SessionId = @SessionId AND ExpiresAt > SYSUTCDATETIME()
-    )
+    DELETE dbo.UserAccountTokens WHERE UserId=@ActiveUserId AND Purpose=1;
+    DELETE dbo.UserSessions WHERE UserId=@ActiveUserId;
+    -- A later index/target write may also wait. Do not commit if the
+    -- credential deadline elapsed during mutations covered by this transaction.
+    IF @SessionExpiry<=SYSUTCDATETIME()
     BEGIN
         ROLLBACK TRANSACTION;
         SELECT 0;
         RETURN;
     END;
-
-    DELETE dbo.UserAccountTokens WHERE UserId = @UserId AND Purpose = 1;
-    DELETE dbo.UserSessions WHERE UserId = @UserId;
     COMMIT TRANSACTION;
     SELECT 1;
 END

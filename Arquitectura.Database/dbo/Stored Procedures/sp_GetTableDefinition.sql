@@ -27,7 +27,7 @@ BEGIN
         IsActive,
         UpdatedAt
     FROM dbo.TableDefinitions
-    WHERE TableKey = @TableKey AND IsActive = 1;
+    WHERE TableKey = @TableKey AND TableKey<>N'LabRequests' AND IsActive = 1;
 
     SELECT
         ColumnKey,
@@ -56,7 +56,7 @@ BEGIN
         MetadataJson,
         IsActive
     FROM dbo.TableColumns
-    WHERE TableId = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND IsActive = 1)
+    WHERE TableId = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND TableKey<>N'LabRequests' AND IsActive = 1)
       AND IsActive = 1
     ORDER BY SortOrder, ColumnKey;
 END

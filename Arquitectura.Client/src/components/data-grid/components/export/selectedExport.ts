@@ -1,3 +1,5 @@
+import { parsePositiveBigintText } from '@/services/organizationsApi'
+import type { SelectedExportIdentity } from '../../engine/selectionEngine'
 import { t } from '@/lib/uiText'
 import type { GridExportRequest, GridFilterEntry, GridFilterGroup, GridQueryRequest } from '../../types/grid'
 import { maxFilterArrayLength, maxFilterDepth, maxFilterGroups, maxFilterRules, maxFilterValueBudget } from '../filters/filterValues'
@@ -7,6 +9,7 @@ interface SelectionContext {
   rowIds: readonly string[]
   allMatching: boolean
   identityKey: string | null
+  identityKind?: SelectedExportIdentity | null
   remote: boolean
   ready: boolean
 }
@@ -21,7 +24,7 @@ type SelectedExport =
  * All-matching selection is simply the existing remote all-filtered query.
  */
 export function buildSelectedExport({
-  query, rowIds, allMatching, identityKey, remote, ready,
+  query, rowIds, allMatching, identityKey, identityKind = 'safeInteger', remote, ready,
 }: SelectionContext): SelectedExport {
   if (!ready) return { request: null, reason: t('grid.waitFilters') }
   if (query.groupBy?.length || query.groupPath?.length) {
@@ -39,9 +42,10 @@ export function buildSelectedExport({
       return { request: null, reason: t('grid.selectionLimit', { max: maxFilterArrayLength }) }
     }
 
-    const ids = rowIds.map(Number)
-    if (ids.some((id, index) => !Number.isSafeInteger(id) || String(id) !== rowIds[index])
-      || new Set(ids).size !== ids.length) {
+    const ids = identityKind === 'int64String' ? rowIds : rowIds.map(Number)
+    const valid = identityKind === 'int64String' ? rowIds.every(id => parsePositiveBigintText(id) !== null)
+      : identityKind === 'safeInteger' && ids.every((id, index) => typeof id === 'number' && Number.isSafeInteger(id) && String(id) === rowIds[index])
+    if (!valid || new Set<string | number>(ids).size !== ids.length) {
       return { request: null, reason: t('grid.invalidSelection') }
     }
 

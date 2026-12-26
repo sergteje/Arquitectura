@@ -14,13 +14,33 @@ CREATE PROCEDURE [dbo].[sp_CreateExportRequest]
     @Page INT = NULL,
     @PageSize INT = NULL,
     @AllFiltered BIT = 0,
-    @Format NVARCHAR(4) = N'csv'
+    @Format NVARCHAR(4) = N'csv',
+    @OrganizationId BIGINT=NULL,@AccessMask TINYINT=0
 AS
 BEGIN
     SET NOCOUNT ON;
 
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
+    -- Scope is immutable. New jobs demand the actual access class when created.
+    IF @OrganizationId IS NULL
+    BEGIN
+        IF @AccessMask IS NULL OR @AccessMask<>0 OR @TableKey IS NULL OR @TableKey=N'LabRequests'
+        BEGIN COMMIT TRANSACTION; SELECT 'FORBIDDEN' AS Outcome; RETURN; END;
+    END
+    ELSE
+    BEGIN
+        DECLARE @Active BIT,@Mask TINYINT=0;
+        SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
+        IF @Active IS NULL OR @Active=0 OR NOT EXISTS(
+            SELECT 1 FROM dbo.OrganizationMemberships m JOIN dbo.Users u ON u.Id=m.UserId
+            WHERE m.OrganizationId=@OrganizationId AND m.UserId=@UserId AND m.IsActive=1 AND u.IsActive=1)
+        BEGIN COMMIT TRANSACTION; SELECT 'ORG_NOT_FOUND' AS Outcome; RETURN; END;
+        SELECT @Mask=AccessMask FROM dbo.fn_LabRequestReadMask(@OrganizationId,@UserId);
+        IF @TableKey<>N'LabRequests' OR @AccessMask IS NULL OR @AccessMask NOT IN (1,2,5,6) OR @Mask<>@AccessMask
+        BEGIN COMMIT TRANSACTION; SELECT 'FORBIDDEN' AS Outcome; RETURN; END;
+    END;
+
     DECLARE @LockResult INT;
     EXEC @LockResult = sys.sp_getapplock @Resource = 'DataTable.ExportQuota',
         @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
@@ -38,9 +58,9 @@ BEGIN
     END;
 
     INSERT INTO dbo.ExportRequests
-        (RequestId, UserId, TableKey, FiltersJson, SortColumn, SortDirection, Search, SortingJson, Page, PageSize, AllFiltered, Format, Status, CreatedAt)
+        (RequestId, UserId, OrganizationId, AccessMask, TableKey, FiltersJson, SortColumn, SortDirection, Search, SortingJson, Page, PageSize, AllFiltered, Format, Status, CreatedAt)
     VALUES
-        (@RequestId, @UserId, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Search, @SortingJson, @Page, @PageSize, @AllFiltered, @Format, 'Pending', GETUTCDATE());
+        (@RequestId, @UserId, @OrganizationId, @AccessMask, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Search, @SortingJson, @Page, @PageSize, @AllFiltered, @Format, 'Pending', GETUTCDATE());
 
     COMMIT TRANSACTION;
     SELECT 'CREATED' AS Outcome;
