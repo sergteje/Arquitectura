@@ -10,4 +10,18 @@ public static partial class OrganizationErrors
 
     [ErrorFactory("ORGANIZATION_NOT_FOUND", ErrorType.NotFound, "The organization is not available.")]
     public static partial Error NotAvailable();
+    [ErrorFactory("ORGANIZATION_FORBIDDEN", ErrorType.Forbidden, "The organization permission is required.")]
+    public static partial Error Forbidden();
+
+    [ErrorFactory("ORGANIZATION_RBAC_TARGET_NOT_FOUND", ErrorType.NotFound, "The organization role or member is not available.")]
+    public static partial Error RbacTargetNotFound();
+
+    [ErrorFactory("ORGANIZATION_RBAC_INVALID", ErrorType.Validation, "The organization membership or role request is invalid.")]
+    public static partial Error InvalidRbacRequest();
+
+    [ErrorFactory("ORGANIZATION_LAST_ADMIN", ErrorType.Conflict, "The organization must retain an active administrator.")]
+    public static partial Error LastAdministrator();
+
+    [ErrorFactory("ORGANIZATION_ROLE_NAME_CONFLICT", ErrorType.Conflict, "This role name already exists in the organization.")]
+    public static partial Error RoleNameConflict();
 }

@@ -54,3 +54,9 @@
 - ResulTus: registrar el caso concreto, paquete y versión afectados, reproducirlo de forma mínima y distinguir un defecto de consumidor de una limitación del paquete. Crear issue en ResulTus si la limitación está demostrada, corregir/publicar allí y actualizar NuGets de Arquitectura en PR independiente. No añadir APIs por intuición ni depender de versiones no publicadas.
 
 **Resultado esperado:** una plataforma de referencia con evidencia real de las siete capas, documentación, pruebas y componentes portables; Nexara aún no se implementa.
+
+### Subentregas y dependencias externas
+
+El núcleo de generación PDF verificable con QuestPDF se sigue en [#168](https://github.com/sergteje/Arquitectura/issues/168), antes de la integración con documentos/solicitudes de LAB-11; el núcleo de importación acotada CSV/XLSX se sigue en [#169](https://github.com/sergteje/Arquitectura/issues/169), antes de LAB-12. Tras RBAC y selector, [#175](https://github.com/sergteje/Arquitectura/issues/175) aborda la admisión explícita y segura y su administración React, sin exponer directorios globales ni conceder membresía al registrar. [#176](https://github.com/sergteje/Arquitectura/issues/176) sigue la administración de las propias sesiones tras LAB-04. Estas subentregas no amplían el alcance hacia ERP ni despliegue real.
+
+Antes de añadir una librería nueva, comunicar al mantenedor cuál es, por qué se necesita y el impacto de licencia/dependencias; reutilizar las librerías existentes cuando satisfagan el caso.

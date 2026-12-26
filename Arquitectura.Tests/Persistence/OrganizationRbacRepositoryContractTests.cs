@@ -1,0 +1,164 @@
+using System.Data;
+using System.Data.Common;
+using BuildingBlocks.Abstractions.Persistence;
+using FluentAssertions;
+using Microsoft.Data.SqlClient;
+using Modules.Organizations.Infrastructure.Persistence;
+using Moq;
+using Moq.Protected;
+using ResulTus.Testing;
+using Xunit;
+
+namespace Arquitectura.Tests.Persistence;
+
+// Exercise the actual Dapper command/result contract without claiming a live SQL authorization test.
+// AuthLive separately executes every stored procedure against SQL Server.
+public sealed class OrganizationRbacRepositoryContractTests
+{
+    [Theory]
+    [InlineData(1, "ORGANIZATION_NOT_FOUND")]
+    [InlineData(2, "ORGANIZATION_FORBIDDEN")]
+    [InlineData(3, "ORGANIZATION_RBAC_TARGET_NOT_FOUND")]
+    [InlineData(4, "ORGANIZATION_RBAC_INVALID")]
+    [InlineData(5, "ORGANIZATION_LAST_ADMIN")]
+    [InlineData(6, "ORGANIZATION_ROLE_NAME_CONFLICT")]
+    [InlineData(99, "DATABASE_ERROR")]
+    public async Task MapsDatabaseRejectionsWithoutAFalseGrant(int status, string code)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new RbacResponse(status, null);
+        var repository = fixture.Repository;
+        (await repository.PermissionsAsync(10, 42, token)).ShouldFail().Code.Should().Be(code);
+        fixture.AssertCommand("dbo.sp_Organization_GetRbac", 10, 42);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("null")]
+    [InlineData("not json")]
+    public async Task MalformedSuccessPayloadIsDatabaseFailure(string? payload)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new RbacResponse(0, payload);
+        (await fixture.Repository.PermissionsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+
+    [Fact]
+    public async Task DapperPassesExplicitActorAndOrganizationAndPreservesDecimalRoleIds()
+    {
+        const long org = 9007199254740993L;
+        const string role = "9223372036854775807";
+        var token = TestContext.Current.CancellationToken;
+        using (var fixture = new RbacResponse(0, """[{"code":"requests.read"}]"""))
+        {
+            (await fixture.Repository.PermissionsAsync(org, 42, token)).ShouldSucceed().Single().Code.Should().Be("requests.read");
+            fixture.AssertCommand("dbo.sp_Organization_GetRbac", org, 42);
+            fixture.Value("ReadKind").Should().Be("permissions");
+        }
+        using (var fixture = new RbacResponse(0, $$"""[{"roleId":"{{role}}","name":"Reader","permissions":[{"code":"requests.read"}]}]"""))
+        {
+            (await fixture.Repository.RolesAsync(org, 42, token)).ShouldSucceed().Single().RoleId.Should().Be(role);
+            fixture.AssertCommand("dbo.sp_Organization_GetRbac", org, 42);
+            fixture.Value("ReadKind").Should().Be("roles");
+        }
+        using (var fixture = new RbacResponse(0, $$"""[{"userId":43,"isActive":true,"roles":[{"roleId":"{{role}}"}]}]"""))
+        {
+            (await fixture.Repository.MembersAsync(org, 42, token)).ShouldSucceed().Single().Roles.Single().RoleId.Should().Be(role);
+            fixture.AssertCommand("dbo.sp_Organization_GetRbac", org, 42);
+            fixture.Value("ReadKind").Should().Be("members");
+        }
+        using (var fixture = new RbacResponse(0, $$"""{"roleId":"{{role}}"}"""))
+        {
+            (await fixture.Repository.SetRoleAsync(org, 42, long.MaxValue, "Reader", ["requests.read"], token))
+                .ShouldSucceed().RoleId.Should().Be(role);
+            fixture.AssertCommand("dbo.sp_Organization_SetRole", org, 42);
+            fixture.Value("RoleId").Should().Be(long.MaxValue);
+            fixture.Value("Name").Should().Be("Reader");
+            fixture.Value("PermissionCodes").Should().Be("""["requests.read"]""");
+        }
+        using (var fixture = new RbacResponse(0, "true"))
+        {
+            (await fixture.Repository.SetMemberAsync(org, 42, 43, true, [role], token)).ShouldSucceed().Should().BeTrue();
+            fixture.AssertCommand("dbo.sp_Organization_SetMember", org, 42);
+            fixture.Value("TargetUserId").Should().Be(43);
+            fixture.Value("IsActive").Should().Be(true);
+            fixture.Value("RoleIds").Should().Be($$"""["{{role}}"]""");
+        }
+    }
+
+    [Fact]
+    public async Task OriginalMembershipRepositoryAlsoExercisesSuccessfulDapperPath()
+    {
+        const long org = 9007199254740993L;
+        var token = TestContext.Current.CancellationToken;
+        using (var fixture = new RbacResponse([("Id", typeof(long), org), ("Name", typeof(string), "Fixture")]))
+        {
+            var value = (await fixture.MembershipRepository.ListAsync(42, token)).ShouldSucceed().Single();
+            value.OrganizationId.Should().Be(org.ToString());
+            value.Name.Should().Be("Fixture");
+            fixture.CommandText.Should().Be("dbo.sp_Organization_ListByUser");
+            fixture.Value("UserId").Should().Be(42);
+        }
+        foreach (var active in new[] { true, false })
+        {
+            using var fixture = new RbacResponse([("HasMembership", typeof(bool), active)]);
+            (await fixture.MembershipRepository.HasMembershipAsync(42, org, token)).ShouldSucceed().Should().Be(active);
+            fixture.CommandText.Should().Be("dbo.sp_Organization_HasMembership");
+            fixture.Value("UserId").Should().Be(42);
+            fixture.Value("OrganizationId").Should().Be(org);
+        }
+    }
+
+    private sealed class RbacResponse : IDisposable
+    {
+        private readonly DataTable _table = new();
+        private readonly SqlCommand _parameters = new();
+        private readonly Mock<DbCommand> _command = new();
+
+        public OrganizationRbacRepository Repository { get; }
+        public OrganizationRepository MembershipRepository { get; }
+        public string CommandText => _command.Object.CommandText;
+
+        public RbacResponse(int status, string? payload)
+            : this([("Status", typeof(int), status), ("Payload", typeof(string), (object?)payload ?? DBNull.Value)])
+        {
+        }
+
+        public RbacResponse((string Name, Type Type, object Value)[] columns)
+        {
+            foreach (var column in columns)
+                _table.Columns.Add(column.Name, column.Type);
+            _table.Rows.Add(columns.Select(x => x.Value).ToArray());
+            _command.SetupAllProperties();
+            _command.Protected().Setup<DbParameterCollection>("DbParameterCollection").Returns(_parameters.Parameters);
+            _command.Protected().Setup<DbParameter>("CreateDbParameter").Returns(() => new SqlParameter());
+            _command.Protected()
+                .Setup<Task<DbDataReader>>("ExecuteDbDataReaderAsync", ItExpr.IsAny<CommandBehavior>(), ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(() => _table.CreateDataReader());
+            var connection = new Mock<DbConnection>();
+            connection.SetupGet(x => x.State).Returns(ConnectionState.Open);
+            connection.Setup(x => x.OpenAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            connection.Protected().Setup<DbCommand>("CreateDbCommand").Returns(_command.Object);
+            var factory = new Mock<IDbConnectionFactory>(MockBehavior.Strict);
+            factory.Setup(x => x.CreateConnection()).Returns(connection.Object);
+            Repository = new OrganizationRbacRepository(factory.Object, new RecordingLogger<OrganizationRbacRepository>());
+            MembershipRepository = new OrganizationRepository(factory.Object, new RecordingLogger<OrganizationRepository>());
+        }
+
+        public object Value(string name) => _parameters.Parameters[name].Value!;
+
+        public void AssertCommand(string procedure, long organizationId, int actorUserId)
+        {
+            _command.Object.CommandText.Should().Be(procedure);
+            _command.Object.CommandType.Should().Be(CommandType.StoredProcedure);
+            Value("OrganizationId").Should().Be(organizationId);
+            Value("ActorUserId").Should().Be(actorUserId);
+        }
+
+        public void Dispose()
+        {
+            _parameters.Dispose();
+            _table.Dispose();
+        }
+    }
+}
