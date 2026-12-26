@@ -51,9 +51,11 @@ public sealed class DataTableExportJob(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var recordResult = await repository.GetExportRequestAsync(userId, requestId, cancellationToken);
-        if (scopedRepository is not null && recordResult.TryGetError(out var globalError) && globalError.Code=="EXPORT_NOT_FOUND")
-            recordResult=await scopedRepository.ResolveWorkerExportAsync(userId,requestId,cancellationToken);
+        // Preserve lookup precedence: the primary result is observed even if cancellation arrives after dispatch.
+        var recordResult = await repository.GetExportRequestAsync(userId, requestId, cancellationToken)
+            .RecoverResultAsync(async (error, _) => scopedRepository is not null && error.Code == "EXPORT_NOT_FOUND"
+                ? await scopedRepository.ResolveWorkerExportAsync(userId, requestId, cancellationToken)
+                : Result<ExportRequestRecord>.Failure(error));
         if (!recordResult.TryGetValue(out var record) || record is null)
         {
             if (recordResult.TryGetError(out var lookupError) && lookupError.Code == "EXPORT_NOT_FOUND")

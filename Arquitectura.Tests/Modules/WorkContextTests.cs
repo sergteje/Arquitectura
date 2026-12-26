@@ -38,6 +38,29 @@ public sealed class WorkContextTests
             DocumentDate:new DateOnly(2027,1,12),ExpectedVersion:"0000000000000001")).IsSuccess.Should().BeTrue();
     }
     [Fact]
+    public async Task SynchronousValidationKeepsPrecedenceOverCancellationAndPersistenceReceivesCallerToken()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        caller.Cancel();
+        var actor = new Mock<ICurrentUser>();
+        var repository = new Mock<IWorkContextRepository>(MockBehavior.Strict);
+        var service = new WorkContext(actor.Object, repository.Object);
+        (await service.MutateAsync(0, new("read"), caller.Token)).ShouldFail().Code.Should().Be("WORK_CONTEXT_INVALID");
+        (await service.ReadAsync(0, caller.Token)).ShouldFail().Code.Should().Be("AUTH_REQUIRED");
+        actor.SetupGet(x => x.IsAuthenticated).Returns(true);
+        actor.SetupGet(x => x.UserId).Returns(42);
+        (await service.ReadAsync(0, caller.Token)).ShouldFail().Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
+        (await service.MutateAsync(1, new("close", PeriodId: "1"), caller.Token)).ShouldFail().Code.Should().Be("WORK_CONTEXT_INVALID");
+        repository.VerifyNoOtherCalls();
+
+        repository.Setup(x => x.ExecuteAsync(1, 42, It.IsAny<WorkContextOperation>(), caller.Token))
+            .ThrowsAsync(new OperationCanceledException(caller.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ReadAsync(1, caller.Token));
+        repository.Verify(x => x.ExecuteAsync(1, 42, It.IsAny<WorkContextOperation>(), caller.Token), Times.Once);
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task CurrentActorAndCommandsUseTypedValidationBeforePersistence()
     {
         var token = TestContext.Current.CancellationToken;

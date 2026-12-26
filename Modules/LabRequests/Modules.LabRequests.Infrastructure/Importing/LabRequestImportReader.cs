@@ -35,18 +35,19 @@ public sealed class LabRequestImportReader(IAuthorizedDocumentReader? documents 
             return Result<LabRequestImportSnapshot>.Failure(LabRequestImportErrors.NotAvailable());
         var opened = await documents.OpenAsync(organizationId, documentId, token);
         return await opened.Ensure(source => source is not null, () => LabRequestImportErrors.InvalidSnapshot())
-            .Match(source => ReadSourceAsync(source, token), error => Task.FromResult(Result<LabRequestImportSnapshot>.Failure(error)));
+            .BindAsync(async (source, _) => await ReadSourceAsync(source, token));
     }
 
     private static async Task<Result<LabRequestImportSnapshot>> ReadSourceAsync(AuthorizedDocumentContent source, CancellationToken token)
     {
         await using var stream = source.Content;
         // The authorized document boundary verifies SHA over the actual immutable file before opening it.
+        // Keep validation/disposal first; only the underlying row reader observes the caller token.
         return await Result.Success()
             .Ensure(() => source.ContentType is CsvContentType or XlsxContentType, () => LabRequestImportErrors.UnsupportedFile())
             .Ensure(() => source.SizeBytes is > 0 and <= MaximumDocumentBytes && source.Sha256Hex is { Length: 64 }
                 && source.Sha256Hex.All(Uri.IsHexDigit), () => LabRequestImportErrors.InvalidSnapshot())
-            .Match(() => ReadRowsAsync(source, stream, token), error => Task.FromResult(Result<LabRequestImportSnapshot>.Failure(error)));
+            .BindAsync(async _ => await ReadRowsAsync(source, stream, token));
     }
 
     private static async Task<Result<LabRequestImportSnapshot>> ReadRowsAsync(AuthorizedDocumentContent source, Stream stream, CancellationToken token)
