@@ -119,7 +119,8 @@ public class VerifierNestedFilterProbes
     [Fact]
     public void GridProvider_SqlJson_UsesProgramEnvelopeForGroupedAndLegacyArrayForFlat()
     {
-        var method = typeof(WeatherForecastGridDataProvider)
+        var method = typeof(WeatherForecastGridDataProvider).Assembly
+            .GetType("Modules.DataTable.Infrastructure.Persistence.Providers.GridQueryPayload",throwOnError:true)!
             .GetMethod("SerializeFilters", BindingFlags.NonPublic | BindingFlags.Static)!;
         string Serialize(DataTableQueryRequestDto request) => (string)method.Invoke(null, [request])!;
 

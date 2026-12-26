@@ -4,6 +4,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
+using Modules.DataTable.Scoped;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -14,7 +15,7 @@ namespace Modules.DataTable.Features.DataTable.Handlers;
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTablePreferencesQueryHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<GetDataTablePreferencesQuery, DataTablePreferencesResponseDto>
 {
     /// <inheritdoc />
@@ -22,6 +23,13 @@ public sealed class GetDataTablePreferencesQueryHandler(
         GetDataTablePreferencesQuery request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTablePreferencesResponseDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.PreferencesAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridPreferenceOperation.Get,null,cancellationToken)).ToRequestResult();
+        }
+
         var result = providerRegistry.IsRegistered(request.TableKey)
             ? await repository.GetUserPreferencesAsync(request.UserId, request.TableKey, cancellationToken)
             : Result<DataTablePreferencesResponseDto>.Failure(DataTableErrors.TableNotFound(request.TableKey));
@@ -35,7 +43,7 @@ public sealed class GetDataTablePreferencesQueryHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class SaveDataTablePreferencesCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<SaveDataTablePreferencesCommand, DataTablePreferencesResponseDto>
 {
     /// <inheritdoc />
@@ -43,6 +51,13 @@ public sealed class SaveDataTablePreferencesCommandHandler(
         SaveDataTablePreferencesCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<DataTablePreferencesResponseDto>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.PreferencesAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridPreferenceOperation.Save,request.Request,cancellationToken)).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result<DataTablePreferencesResponseDto>
@@ -101,7 +116,7 @@ public sealed class SaveDataTablePreferencesCommandHandler(
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class DeleteDataTablePreferencesCommandHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<DeleteDataTablePreferencesCommand, Unit>
 {
     /// <inheritdoc />
@@ -109,6 +124,13 @@ public sealed class DeleteDataTablePreferencesCommandHandler(
         DeleteDataTablePreferencesCommand request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0 || scope.ActorUserId!=request.UserId)
+                return Result<Unit>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.PreferencesAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,GridPreferenceOperation.Delete,null,cancellationToken)).Map(_=>Unit.Value).ToRequestResult();
+        }
+
         if (!providerRegistry.IsRegistered(request.TableKey))
         {
             return Result.Failure(DataTableErrors.TableNotFound(request.TableKey)).ToUnitRequestResult();

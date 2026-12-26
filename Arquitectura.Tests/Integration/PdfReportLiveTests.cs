@@ -67,7 +67,7 @@ public sealed class PdfReportLiveTests
                 new {org},cancellationToken:token));
             await db.ExecuteAsync(new CommandDefinition("""
                 INSERT dbo.OrganizationRolePermissions VALUES(@org,@role,'documents.read'),(@org,@role,'documents.write'),
-                  (@org,@role,'requests.read'),(@org,@role,'requests.write');
+                  (@org,@role,'requests.read'),(@org,@role,'requests.write'),(@org,@role,'requests.notes.read');
                 INSERT dbo.OrganizationMemberships VALUES(@org,@userA,1),(@org,@userB,1);
                 INSERT dbo.OrganizationMembershipRoles VALUES(@org,@userA,@role),(@org,@userB,@role);
                 """, new {org,role,userA,userB},cancellationToken:token));
@@ -78,6 +78,16 @@ public sealed class PdfReportLiveTests
             var source=await sourceResponse.Content.ReadFromJsonAsync<LabRequestDto>(token);
             Assert.NotNull(source);
             var requestId=long.Parse(source.RequestId,CultureInfo.InvariantCulture);
+            Assert.Equal("NOTES_MUST_NOT_BE_PRINTED",source.Notes);
+            // Notes permission is required only by the fixture Save; PDF is a broad row-read
+            // projection that must still work when independent Notes permission is revoked.
+            await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org AND RoleId=@role AND PermissionCode='requests.notes.read'",new{org,role},cancellationToken:token));
+            using(var masked=await a.GetAsync($"{sourceRoute}/{requestId}",token))
+            {
+                Assert.Equal(HttpStatusCode.OK,masked.StatusCode);
+                var maskedSource=await masked.Content.ReadFromJsonAsync<LabRequestDto>(token);Assert.NotNull(maskedSource);
+                Assert.Null(maskedSource.Notes);Assert.Equal(source.Version,maskedSource.Version);
+            }
             var reportRoute=$"/api/documents/{org}/reports";
             using var accepted=await a.PostAsJsonAsync($"{reportRoute}/{requestId}",new CreatePdfReportBody("en-US"),token);
             Assert.Equal(HttpStatusCode.Accepted,accepted.StatusCode);
@@ -118,7 +128,7 @@ public sealed class PdfReportLiveTests
             await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org AND RoleId=@role AND PermissionCode='requests.read'",new{org,role},cancellationToken:token));
             using(var status=await a.GetAsync(jobRoute,token)) Assert.Equal(HttpStatusCode.Forbidden,status.StatusCode);
             using(var download=await a.GetAsync(downloadRoute,token)) Assert.Equal(HttpStatusCode.NotFound,download.StatusCode);
-            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@org,@role,'requests.read')",new{org,role},cancellationToken:token));
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@org,@role,'requests.read'),(@org,@role,'requests.notes.read')",new{org,role},cancellationToken:token));
 
             // Stop only this disposable dispatch loop, then exercise the actual SQL fencing paths
             // deterministically without racing the worker. A staged blob is never Ready on failure.

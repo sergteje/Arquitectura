@@ -1,6 +1,8 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "labRequests.title": "Laboratory requests",
+  "labRequests.description": "Fictitious requests in the verified organization scope.",
   "organization.title": "Organization context",
   "organization.description": "Select an organization to verify your membership and permissions. Permissions are checked on the server.",
   "organization.select": "Organization",

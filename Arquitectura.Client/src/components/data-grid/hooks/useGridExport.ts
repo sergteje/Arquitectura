@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { gridQueryKeys } from '../adapters/query/gridQueryKeys'
+import { gridQueryKeys, scopeGridKey } from '../adapters/query/gridQueryKeys'
 import type {
   GridExportRequest,
   GridExportResponse,
@@ -23,7 +23,7 @@ export function useGridExportStatus(
   const adapter = useGridAdapter(options)
 
   return useQuery<GridExportStatus>({
-    queryKey: gridQueryKeys.exportStatus(tableKey, requestId),
+    queryKey: scopeGridKey(adapter.organizationScope, gridQueryKeys.exportStatus(tableKey, requestId)),
     queryFn: ({ signal }) => adapter.getExportStatus(requestId, { signal }),
     enabled: (options?.enabled ?? true) && tableKey.trim() !== '' && requestId.trim() !== '',
     // Retry a failed GET, then pause polling and let the user retry the same request.

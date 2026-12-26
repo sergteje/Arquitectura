@@ -270,6 +270,7 @@ public static class DataTableEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        app.MapOrganizationDataTableEndpoints();
         return app;
     }
 }

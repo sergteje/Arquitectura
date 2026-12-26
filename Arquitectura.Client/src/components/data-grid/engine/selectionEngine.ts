@@ -1,16 +1,20 @@
+import { parsePositiveBigintText } from '@/services/organizationsApi'
 import type { GridDefinition, GridRow, GridRowSelectionState } from '../types/grid'
 import { asColumnMetadata, getCellValue } from '../utils/values'
 
+export type SelectedExportIdentity = 'safeInteger' | 'int64String'
+
 export function createRowIdGetter(
   rowIdKey = 'Id',
-  requireIntegerIdentity = false,
+  requireIntegerIdentity: boolean | SelectedExportIdentity = false,
 ): (row: GridRow, index: number) => string {
   return (row, index) => {
     const value = getCellValue(row, rowIdKey)
-    if (requireIntegerIdentity && (typeof value !== 'number' || !Number.isSafeInteger(value))) {
+    if ((requireIntegerIdentity === true || requireIntegerIdentity === 'safeInteger') && (typeof value !== 'number' || !Number.isSafeInteger(value))) {
       // A fallback index must never masquerade as an exportable database identity.
       return `__unexportable_row_${index}`
     }
+    if (requireIntegerIdentity === 'int64String' && parsePositiveBigintText(value) === null) return `__unexportable_row_${index}`
     if (value === null || value === undefined || value === '') {
       return String(index)
     }
@@ -19,7 +23,7 @@ export function createRowIdGetter(
   }
 }
 
-/** Only a remote definition declaring one unique, filterable integer key can export explicit IDs. */
+/** Only a remote definition declaring one unique, filterable explicit identity can export IDs. */
 export function resolveSelectedExportKey(
   definition: GridDefinition | null,
   rowIdKey: string,
@@ -29,12 +33,22 @@ export function resolveSelectedExportKey(
   const optedIn = definition.columns.filter(column => asColumnMetadata(column.metadata).selectedExportKey === true)
   if (optedIn.length !== 1) return null
   const column = optedIn[0]
+  const metadata = asColumnMetadata(column.metadata)
+  const identity = metadata.selectedExportIdentity
+  const supported = identity === 'int64String' ? column.dataType.toLowerCase() === 'string'
+    : (identity === undefined || identity === 'safeInteger') && column.dataType.toLowerCase() === 'integer'
   return column.key.toLowerCase() === rowIdKey.toLowerCase()
-    && column.dataType.toLowerCase() === 'integer'
+    && supported
     && column.filterable
     && column.allowedOperators.some(operator => operator.toLowerCase() === 'in')
     ? column.key
     : null
+}
+
+export function resolveSelectedExportIdentity(definition: GridDefinition | null, key: string | null): SelectedExportIdentity | null {
+  if (!key || !definition) return null
+  const column = definition.columns.find(item => item.key === key)
+  return asColumnMetadata(column?.metadata).selectedExportIdentity === 'int64String' ? 'int64String' : 'safeInteger'
 }
 
 export function getRowId(row: GridRow, index: number, rowIdKey = 'Id'): string {
