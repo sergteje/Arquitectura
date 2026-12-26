@@ -1,57 +1,9 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
-// Disposable CI-only SQL fixture. No application admission endpoint or static account credentials.
-// Disable failure traces/screenshots for this test so generated credentials cannot enter artifacts.
+// Disposable fixture: no failure traces/screenshots for generated accounts.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
-
-const fixtureEnabled = process.env.RUN_ORG_BROWSER_INTEGRATION === '1'
-
-interface Account {
-  id: number
-  email: string
-  password: string
-}
-
-async function register(): Promise<Account> {
-  const email = `org-browser-${randomUUID()}@example.invalid`
-  const password = `Fixture-${randomUUID()}!7a`
-  const res = await fetch('http://localhost:8080/api/auth/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, firstName: 'Organization', lastName: 'Fixture' }),
-  })
-  if (!res.ok) throw new Error('Disposable browser account registration failed: ' + res.status)
-  const data = await res.json() as { user?: { id?: number } }
-  const id = data.user?.id
-  if (!Number.isSafeInteger(id) || id === undefined || id <= 0 || id > 2147483647) throw new Error('Invalid fixture user ID')
-  return { id, email, password }
-}
-
-async function login(page: Page, account: Account) {
-  await page.goto('/login')
-  await page.getByLabel('Correo electrónico').fill(account.email)
-  await page.getByLabel('Contraseña').fill(account.password)
-  await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
-}
-
-function sql(command: string) {
-  const container = process.env.CI_SQL_CONTAINER
-  const password = process.env.ConnectionStrings__DefaultConnection?.match(/(?:^|;)Password=([^;]+)/i)?.[1]
-  if (!fixtureEnabled || process.env.CI !== 'true' || process.env.VITE_API_URL !== 'http://localhost:8080'
-    || !container || !/^[0-9a-f]{12,64}$/.test(container) || !password) {
-    throw new Error('Organization fixture requires the disposable Integration SQL service')
-  }
-  // SQLCMDPASSWORD is inherited via docker exec; never put the password in arguments or output.
-  execFileSync('docker', ['exec', '-e', 'SQLCMDPASSWORD', container, '/opt/mssql-tools18/bin/sqlcmd',
-    '-S', 'localhost', '-U', 'sa', '-C', '-d', 'Arquitectura', '-b', '-r1', '-Q', command], {
-    env: { ...process.env, SQLCMDPASSWORD: password },
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 15_000,
-  })
-}
 
 test('explicit organization selection verifies real BIGINT context and isolates tabs, grants and revocation', async ({ page, context }) => {
   test.skip(!fixtureEnabled, 'Requires the disposable SQL service configured by Integration CI')

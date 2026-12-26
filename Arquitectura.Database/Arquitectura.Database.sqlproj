@@ -401,6 +401,13 @@
     <Build Include="dbo\Stored Procedures\sp_Organization_GetRbac.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_SetRole.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_SetMember.sql" />
+    <Build Include="dbo\Tables\OrganizationInvitations.sql" />
+    <Build Include="dbo\Tables\OrganizationInvitationRoles.sql" />
+    <Build Include="dbo\Tables\OrganizationInvitationPermissions.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_IssueInvitation.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_AcceptInvitation.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_RevokeInvitation.sql" />
+    <Build Include="dbo\Stored Procedures\sp_Organization_ListInvitations.sql" />
     <Build Include="dbo\Tables\WeatherForecasts.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>

@@ -29,8 +29,8 @@ BEGIN
                     SET @Status=2;
                 ELSE
                     SET @Payload=(SELECT CONVERT(VARCHAR(20),r.RoleId) AS roleId, r.Name AS name,
-                        JSON_QUERY((SELECT rp.PermissionCode AS code FROM dbo.OrganizationRolePermissions rp
-                            WHERE rp.OrganizationId=r.OrganizationId AND rp.RoleId=r.RoleId ORDER BY rp.PermissionCode FOR JSON PATH)) AS permissions
+                        JSON_QUERY(COALESCE((SELECT rp.PermissionCode AS code FROM dbo.OrganizationRolePermissions rp
+                            WHERE rp.OrganizationId=r.OrganizationId AND rp.RoleId=r.RoleId ORDER BY rp.PermissionCode FOR JSON PATH),N'[]')) AS permissions
                         FROM dbo.OrganizationRoles r WHERE r.OrganizationId=@OrganizationId ORDER BY r.RoleId FOR JSON PATH);
             END
             ELSE IF @ReadKind='members'
@@ -40,8 +40,8 @@ BEGIN
                     SET @Status=2;
                 ELSE
                     SET @Payload=(SELECT m.UserId AS userId, m.IsActive AS isActive,
-                        JSON_QUERY((SELECT CONVERT(VARCHAR(20),mr.RoleId) AS roleId FROM dbo.OrganizationMembershipRoles mr
-                            WHERE mr.OrganizationId=m.OrganizationId AND mr.UserId=m.UserId ORDER BY mr.RoleId FOR JSON PATH)) AS roles
+                        JSON_QUERY(COALESCE((SELECT CONVERT(VARCHAR(20),mr.RoleId) AS roleId FROM dbo.OrganizationMembershipRoles mr
+                            WHERE mr.OrganizationId=m.OrganizationId AND mr.UserId=m.UserId ORDER BY mr.RoleId FOR JSON PATH),N'[]')) AS roles
                         FROM dbo.OrganizationMemberships m WHERE m.OrganizationId=@OrganizationId ORDER BY m.UserId FOR JSON PATH);
             END
             ELSE SET @Status=4;

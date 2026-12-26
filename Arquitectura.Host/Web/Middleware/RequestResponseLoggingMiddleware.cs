@@ -10,7 +10,7 @@ namespace Arquitectura.Host.Web.Middleware;
 /// </summary>
 /// <remarks>
 /// Bodies are a local debugging aid, never an audit record. Outside Development, and for
-/// authentication or machine traffic in any environment, no body is captured even at Debug.
+/// authentication, organizations or machine traffic in any environment, no body is captured even at Debug.
 /// Development body diagnostics omit raw query strings, mask recognized credential members and
 /// omit non-JSON bodies. The audit trail continues independently with method, path and outcome.
 /// </remarks>
@@ -30,9 +30,9 @@ public sealed class RequestResponseLoggingMiddleware(
         if (!logger.IsEnabled(LogLevel.Debug)
             || !environment.IsDevelopment()
             || context.Request.Path.StartsWithSegments("/api/auth")
+            || context.Request.Path.StartsWithSegments("/api/organizations")
             || context.Request.Path.StartsWithSegments("/api/jobs")
             || context.Request.Path.StartsWithSegments("/api/documents")
-            || context.Request.Path.StartsWithSegments("/api/organizations")
             || context.Request.Headers.ContainsKey("X-API-Key"))
         {
             await next(context);

@@ -31,6 +31,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/organizations/{organizationId:long}/roles` | bearer, explicit manage roles | `SetOrganizationRoleRequest` | 201 role ID |
 | PUT | `/api/organizations/{organizationId:long}/roles/{roleId}` | bearer, explicit manage roles | `SetOrganizationRoleRequest` | 200 role ID |
 | PUT | `/api/organizations/{organizationId:long}/members/{userId:int}` | bearer, explicit manage members | `SetOrganizationMemberRequest` | 204 |
+| GET | `/api/organizations/{organizationId:long}/invitations` | bearer, explicit manage members | — | 200 latest 100 scoped invitations; no token/hash |
+| POST | `/api/organizations/{organizationId:long}/invitations` | bearer, explicit manage members | `IssueOrganizationInvitationRequest` | 201 invitation ID, org ID, one-time token, expiry |
+| POST | `/api/organizations/{organizationId:long}/invitations/accept` | bearer, invitation target only | `AcceptOrganizationInvitationRequest` | 200 organization context; invalid/unavailable/replay 404 |
+| DELETE | `/api/organizations/{organizationId:long}/invitations/{invitationId}` | bearer, explicit manage members | — | 204 revoked; unavailable 404 |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |

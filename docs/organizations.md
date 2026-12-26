@@ -65,8 +65,7 @@ subset. An organization member without role administration cannot edit definitio
 member administration cannot edit memberships. This prevents self-escalation and changing higher
 privilege grants. Setting membership inactive requires an empty role list and revokes all of its
 assigned roles. Reactivation explicitly reassigns roles. A normal registration confers nothing.
-There is deliberately no account search, global user ID discovery, admission, or invitation API;
-the trusted laboratory fixture must create explicit memberships. No real emails are sent.
+There is deliberately no account search, global user ID discovery or implicit admission; LAB-02a below adds explicit invitations without querying global accounts. The trusted laboratory fixture provisions the first administrator only. No real emails are sent.
 
 Anonymous/invalid actor: 401. Missing/nonpositive scope: 400 (unmapped paths: 404).
 Unavailable organization, non-member, or inactive boundary: 404 `ORGANIZATION_NOT_FOUND`.
@@ -144,5 +143,71 @@ permissions; crossing IDs returns 404. To test role administration without chang
 permissions available to the actor, create a role containing only administration permission(s)
 already held by that actor. To test member administration, trusted fixture SQL may provision
 another existing fictitious user's explicit membership with no assigned role; then the admin
-assigns an existing role using the HTTP API. This is intentionally not an invitation/onboarding
-flow. Remove the disposable database/volumes at the end of the development experiment.
+assigns an existing role using the HTTP API. For subsequent admission, prefer the explicit invitation flow below. Remove the disposable database/volumes at the end of the development experiment.
+
+## LAB-02a — explicit invitations and admission
+
+The trusted laboratory fixture still provisions initial administrators; normal account
+registration gives no organization membership. An existing registered user voluntarily shares
+their own INT user ID with an administrator (from their signed session/user profile).
+No global account lookup/list/search API exists. Issuance deliberately does not confirm whether that
+ID belongs to an active, inactive or nonexistent account. Internally, SQL records a private
+boolean snapshot of exact-ID registration and active state while returning the same 201 receipt
+regardless of that bit. The bit is never included in the administrative list or audit. A target
+that did not yet exist or was inactive at issuance remains ineligible even if that ID later
+becomes active. An invitation target is a positive ID without a global Users foreign key, and
+the user must still exist, be active and be the same signed actor at acceptance.
+An existing organization membership, including inactive, is managed via the existing member API,
+never replaced by an invitation.
+
+| Method and suffix (under `/api/organizations/{orgId}`) | Authorization | Request / success |
+|---|---|---|
+| GET /invitations | Manage members | 200 most recent 100 `[{invitationId,targetUserId,issuerUserId,expiresAtUtc,state,roles:[{roleId}]}]`; no token/hash or global identity details |
+| POST /invitations | Manage members | `{targetUserId,roleIds:[string]}` → 201 `{invitationId,organizationId,token,expiresAtUtc}` |
+| POST /invitations/accept | Signed active target, matching one-time invitation | `{token}` → 200 `{organizationId}`; does not require existing membership |
+| DELETE /invitations/{invitationId} | Manage members, snapshot grant subset | 204; revokes pending invitation |
+
+The 256-bit random hexadecimal token is returned once after the issuance transaction commits.
+Share it manually with the intended user, together with the explicit organization ID, never by
+URL/query string or real email. It is not a JWT and carries no client-side role claim.
+The database stores only a 32-byte SHA-256 digest with a distinct invitation purpose and a fixed
+24-hour expiry computed by SQL. No token/hash is returned by listing, recorded in audit or
+intentionally logged/traced; organization request and response **body diagnostics are disabled
+even in Development Debug**. HTTP responses remain private/no-store. The UI must keep the secret
+ephemeral, masked, and present only at issuance/acceptance.
+
+All invitation operations use the existing organization lock and serializable SQL transaction.
+Issuance requires active issuer membership and manage members, all role IDs scoped to the
+organization and all role permissions contained in the issuer's effective grants. The current
+role catalogue has twelve explicit codes, including independent own-request and notes-read grants
+from LAB-07; the C# and SQL role-list limits allow the entire current catalogue without widening
+any actor grant. Administration displays localized labels and preserves exact codes. The exact
+role permission snapshot is saved. On acceptance, SQL checks the same organization lock,
+expiry using fresh database time after the lock and all blocking authority reads, matching
+token hash, active signed target, pending state,
+issuer still active with manage members and exact current role snapshot and issuer permission
+subset. An invite cannot replace existing membership, silently grant changed privileges, or
+survive explicit revocation. Membership, assignments, consumption timestamp and minimal audit
+are one atomic write. Concurrent acceptances of the same invitation can produce only one
+success. Role changes or issuer grant revocation are evaluated at consumption, even if an HTTP
+request had to wait for the organization lock.
+
+Malformed invitation inputs return 400 `ORGANIZATION_INVITATION_INVALID`. Manage-member
+denials return the normal 403/404 scoped authorization codes; a target already in the
+organization returns 409 `ORGANIZATION_MEMBER_ALREADY_EXISTS` at issuance. Missing, expired,
+wrong actor, consumed, revoked or invalidated invitation acceptance returns the same
+404 `ORGANIZATION_INVITATION_NOT_FOUND`, never an indication of global account status.
+A final expiry recheck before commit rolls back membership, consumption and audit together if
+a database wait crossed the deadline. Revocation likewise requires fresh pending state and expiry
+after blocking authority reads, and rolls back if the deadline passes during the write.
+All nested role/permission collections serialize explicit empty arrays, never null or omitted; malformed
+persistence payloads fail closed. The listed invitation state is consumed/revoked/expired/pending;
+pending still requires live authorization and an unchanged role permission snapshot before admission.
+
+In Development/CI, register a fresh fictitious recipient, copy their self-disclosed ID, sign in
+as the fixture admin, issue a role containing only permissions that admin currently holds,
+and securely provide the one-time token/org ID to the recipient. The recipient signs in to their
+existing account and accepts through the explicit route. No additional administrator bootstrap
+or email service is needed. If role permissions or issuer rights change, issue a fresh
+authorized invitation rather than relying on a stale one. All business denials are Result/ROP
+values; SQL THROW only propagates unexpected infrastructure failures after rollback.

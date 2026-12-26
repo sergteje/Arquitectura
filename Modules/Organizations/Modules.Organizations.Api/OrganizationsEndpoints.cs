@@ -57,6 +57,23 @@ public static class OrganizationsEndpoints
             .RequireRateLimiting("write")
             .Produces(StatusCodes.Status204NoContent);
 
+        scoped.MapGet("/invitations", async (long organizationId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new ListOrganizationInvitationsQuery(organizationId), token)).ToHttpResult())
+            .Produces<List<OrganizationInvitationDto>>();
+        scoped.MapPost("/invitations", async (long organizationId, IssueOrganizationInvitationRequest request, ISender sender, CancellationToken token) =>
+                (await sender.Send(new IssueOrganizationInvitationCommand(organizationId, request), token)).ToCreatedHttpResult(
+                    invitation => $"/api/organizations/{organizationId}/invitations/{invitation.InvitationId}"))
+            .RequireRateLimiting("write")
+            .Produces<OrganizationInvitationIssuedDto>(StatusCodes.Status201Created);
+        scoped.MapPost("/invitations/accept", async (long organizationId, AcceptOrganizationInvitationRequest request, ISender sender, CancellationToken token) =>
+                (await sender.Send(new AcceptOrganizationInvitationCommand(organizationId, request), token)).ToHttpResult())
+            .RequireRateLimiting("write")
+            .Produces<OrganizationContextDto>();
+        scoped.MapDelete("/invitations/{invitationId}", async (long organizationId, string invitationId, ISender sender, CancellationToken token) =>
+                (await sender.Send(new RevokeOrganizationInvitationCommand(organizationId, invitationId), token)).ToNoContentHttpResult())
+            .RequireRateLimiting("write")
+            .Produces(StatusCodes.Status204NoContent);
+
         return app;
     }
 }
