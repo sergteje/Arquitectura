@@ -1,15 +1,18 @@
 import { LanguageSelect } from '@/components/LanguageSelect'
 import { t, useUiLocale } from '@/lib/uiText'
 import { useState } from 'react'
-import { Cloud, KeyRound, LogOut, Menu, X } from 'lucide-react'
+import { Cloud, KeyRound, LogOut, MailCheck, Menu, X } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
 import { ChangePasswordDialog } from './auth/ChangePasswordDialog'
-import { APP_NAME } from '@/lib/constants'
+import { APP_NAME, API_BASE } from '@/lib/constants'
+import { getValidAccessToken, isCurrentSession, useAuthStore } from '@/stores/authStore'
+import { toast } from 'sonner'
+import { problemMessage, type ProblemDetails } from '@/lib/problem'
 
 interface HeaderProps {
-  user?: { firstName: string; lastName: string } | null
+  user?: { firstName: string; lastName: string; emailConfirmed?: boolean } | null
   onLogout: () => void
 }
 
@@ -19,6 +22,31 @@ export function Header({ user, onLogout }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
   const isDark = resolvedTheme === 'dark'
+  const [verificationPending, setVerificationPending] = useState(false)
+
+  async function requestVerification() {
+    if (verificationPending) return
+    setVerificationPending(true)
+    const epoch = useAuthStore.getState().sessionEpoch
+    try {
+      const token = await getValidAccessToken(epoch)
+      if (!token || !isCurrentSession(epoch)) return
+      const response = await fetch(`${API_BASE}/api/auth/request-email-verification`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      })
+      if (isCurrentSession(epoch)) {
+        if (response.status === 202) toast.success(t('auth.verificationAccepted'))
+        else {
+          const problem = await response.json().catch(() => null) as ProblemDetails | null
+          if (isCurrentSession(epoch)) toast.error(problemMessage(problem ?? { status: response.status }, t('auth.recoveryFailed')))
+        }
+      }
+    } catch {
+      if (isCurrentSession(epoch)) toast.error(t('auth.recoveryFailed'))
+    } finally {
+      setVerificationPending(false)
+    }
+  }
 
   return (
     <>
@@ -45,6 +73,12 @@ export function Header({ user, onLogout }: HeaderProps) {
               <span className="text-sm font-medium">
                 {user.firstName} {user.lastName}
               </span>
+            )}
+            {user && !user.emailConfirmed && (
+              <Button variant="ghost" size="icon" title={t('auth.requestVerification')} aria-label={t('auth.requestVerification')}
+                disabled={verificationPending} onClick={() => void requestVerification()}>
+                <MailCheck className="h-4 w-4" />
+              </Button>
             )}
             {user && (
               <Button variant="ghost" size="icon" title={t('auth.changePassword')} aria-label={t('auth.changePassword')}
@@ -88,6 +122,14 @@ export function Header({ user, onLogout }: HeaderProps) {
                 <div className={`text-sm px-3 py-2 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                   {user.firstName} {user.lastName}
                 </div>
+              )}
+              {user && !user.emailConfirmed && (
+                <Button variant="ghost" className="w-full justify-start" disabled={verificationPending} onClick={() => {
+                  setMenuOpen(false)
+                  void requestVerification()
+                }}>
+                  <MailCheck className="h-4 w-4 mr-2" />{t('auth.requestVerification')}
+                </Button>
               )}
               {user && (
                 <Button variant="ghost" className="w-full justify-start" onClick={() => {
