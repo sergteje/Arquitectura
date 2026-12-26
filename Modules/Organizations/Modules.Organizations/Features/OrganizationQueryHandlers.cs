@@ -3,6 +3,7 @@ using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Abstractions.Mediator;
 using Modules.Organizations.Contracts;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Features;
 
@@ -21,8 +22,6 @@ public sealed class ResolveOrganizationContextQueryHandler(IOrganizationAccess a
         ResolveOrganizationContextQuery request, CancellationToken cancellationToken)
     {
         var scope = await access.ResolveAsync(request.OrganizationId, cancellationToken);
-        return scope.Match(
-            id => Result<OrganizationContextDto>.Success(new(id.ToString(CultureInfo.InvariantCulture))),
-            error => Result<OrganizationContextDto>.Failure(error)).ToRequestResult();
+        return scope.Map(id => new OrganizationContextDto(id.ToString(CultureInfo.InvariantCulture))).ToRequestResult();
     }
 }

@@ -55,9 +55,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
             LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation,
             ExpectedCustomSchemaVersion = body.CustomFields is { } custom ? Convert.FromHexString(custom.SchemaVersion!) : null,
             CustomValuesJson = body.CustomFields is { } values ? JsonSerializer.Serialize(values.Values, JsonOptions) : null }, value => ValidDetail(value, organizationId, requestId), token);
-        if (result.IsSuccess)
-            LabRequestCorrelation.SetEffective(correlation);
-        return result;
+        return result.Tap(_ => LabRequestCorrelation.SetEffective(correlation));
     }
 
     public Task<Result<LabCustomFieldSchemaDto>> GetCustomFieldsAsync(int actorUserId, long organizationId, bool includeInactive,

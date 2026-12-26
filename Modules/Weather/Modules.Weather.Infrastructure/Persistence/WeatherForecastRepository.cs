@@ -70,11 +70,8 @@ public sealed class WeatherForecastRepository(
             },
             cancellationToken);
 
-        return loaded.Match(
-            item => item is null
-                ? Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastNotFound(id))
-                : Result<WeatherForecastDto>.Success(item),
-            error => Result<WeatherForecastDto>.Failure(error));
+        return loaded.Ensure(item => item is not null, () => WeatherErrors.ForecastNotFound(id))
+            .Map(item => (WeatherForecastDto)item!);
     }
 
     /// <inheritdoc />
@@ -127,17 +124,14 @@ public sealed class WeatherForecastRepository(
                 cancellationToken: token)),
             cancellationToken);
 
-        return updated.Match(
-            rows => rows == 1
-                ? Result<WeatherForecastDto>.Success(new WeatherForecastDto
-                {
-                    Id = id,
-                    Date = entity.Date,
-                    TemperatureC = entity.TemperatureC,
-                    Summary = entity.Summary
-                })
-                : Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastNotFound(id)),
-            error => Result<WeatherForecastDto>.Failure(error));
+        return updated.Ensure(rows => rows == 1, () => WeatherErrors.ForecastNotFound(id))
+            .Map(_ => new WeatherForecastDto
+            {
+                Id = id,
+                Date = entity.Date,
+                TemperatureC = entity.TemperatureC,
+                Summary = entity.Summary
+            });
     }
 
     /// <inheritdoc />
@@ -151,9 +145,7 @@ public sealed class WeatherForecastRepository(
                 cancellationToken: token)),
             cancellationToken);
 
-        return deleted.Match(
-            rows => rows == 1 ? Result.Success() : Result.Failure(WeatherErrors.ForecastNotFound(id)),
-            error => Result.Failure(error));
+        return deleted.Ensure(rows => rows == 1, () => WeatherErrors.ForecastNotFound(id)).ToUnitResult();
     }
 
     private static WeatherForecastDto ToDto(dynamic raw) => new()

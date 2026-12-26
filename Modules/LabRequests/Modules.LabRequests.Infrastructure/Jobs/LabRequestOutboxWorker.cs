@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Modules.LabRequests.Errors;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Jobs;
 
@@ -20,7 +21,7 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
             while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken))
             {
                 var attempted = await Result.TryAsync(ct => DispatchAsync(ct), _ => LabRequestOutboxErrors.ConsumerFailed(), stoppingToken);
-                var result = attempted.Match(value => value, Result.Failure);
+                var result = attempted.Bind(static value => value);
                 if (result.TryGetError(out var error))
                     logger.LogWarning("Outbox dispatch returned {ErrorCode}; the next bounded pass will recover eligible events.", error.Code);
             }
@@ -47,10 +48,9 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
 
         var repository = provider.GetRequiredService<ILabRequestOutboxRepository>();
         var claimed = await repository.ClaimAsync(20, 120, token);
-        return await claimed.Match(batch => batch is null
-                ? Task.FromResult(Result.Failure(LabRequestOutboxErrors.ConsumerFailed()))
-                : DispatchBatchAsync(batch, consumers, repository, token),
-            error => Task.FromResult(Result.Failure(error)));
+        return await claimed.Ensure(batch => batch is not null, () => LabRequestOutboxErrors.ConsumerFailed())
+            .Match(batch => DispatchBatchAsync(batch, consumers, repository, token),
+                error => Task.FromResult(Result.Failure(error)));
     }
 
     private async Task<Result> DispatchBatchAsync(List<LabRequestOutboxEvent> batch, ILabRequestOutboxConsumer[] consumers,
@@ -80,14 +80,12 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
         {
             var attempted = await Result.TryAsync(ct => consumer.ConsumeAsync(source, ct),
                 _ => LabRequestOutboxErrors.ConsumerFailed(), token);
-            var result = attempted.Match(value => value, Result.Failure);
+            // Log only a stable event identity, never receiver error payloads or sensitive context.
+            var result = attempted.Bind(static value => value)
+                .OnFailure(_ => logger.LogWarning("Outbox receiver did not complete event {EventId}.", source.EventId))
+                .MapError(_ => LabRequestOutboxErrors.ConsumerFailed());
             if (result.IsFailure)
-            {
-                // A receiver can return an error containing sensitive context. Log only the stable
-                // worker error/event identity, never receiver values, exception text or event content.
-                logger.LogWarning("Outbox receiver did not complete event {EventId}.", source.EventId);
-                return Result.Failure(LabRequestOutboxErrors.ConsumerFailed());
-            }
+                return result;
         }
         return Result.Success();
     }

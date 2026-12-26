@@ -100,7 +100,7 @@ docker compose up -d --build   # configure .env and build DACPAC first (see DEPL
 5. **No circular dependencies**: modules never reference each other; communication is through contracts
    or `BuildingBlocks` abstractions.
 6. **BuildingBlocks is business-free**: `Abstractions` has no package dependencies beyond the ResulTus
-   suite (core, validation and mediator);
+   suite (core, pure Result extensions, validation and mediator);
    `Infrastructure` never references a module.
 7. **Results**: use the full ResulTus suite. Errors come from generated `[ResultErrors]` factories, not
    inline `Error.X("CODE", ...)`. HTTP bodies are RFC 9457 ProblemDetails (`detail`, `code`, validation

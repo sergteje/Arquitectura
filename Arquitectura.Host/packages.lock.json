@@ -356,6 +356,7 @@
         "type": "Project",
         "dependencies": {
           "ResulTus": "[1.8.0, )",
+          "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
           "ResulTus.SourceGenerators": "[1.9.2, )",
           "ResulTus.Validation": "[1.8.0, )"

@@ -44,7 +44,8 @@ public sealed class ProjectReferenceBoundaryTests
 
     private static readonly string[] AbstractionsPackages =
     [
-        "ResulTus", "ResulTus.Mediator", "ResulTus.Validation",
+        // Extensions 1.8.0 is pure core composition; its published net11 graph references only ResulTus.
+        "ResulTus", "ResulTus.Extensions", "ResulTus.Mediator", "ResulTus.Validation",
         "ResulTus.SourceGenerators", "ResulTus.Analyzers"
     ];
 
@@ -95,6 +96,7 @@ public sealed class ProjectReferenceBoundaryTests
 
     [Theory]
     [InlineData("PackageReference", "ResulTus", true)]
+    [InlineData("PackageReference", "ResulTus.Extensions", true)]
     [InlineData("PackageReference", "ResulTus.Mediator", true)]
     [InlineData("PackageReference", "ResulTus.Validation", true)]
     [InlineData("PackageReference", "ResulTus.SourceGenerators", true)]
@@ -102,6 +104,7 @@ public sealed class ProjectReferenceBoundaryTests
     [InlineData("PackageReference", "Dapper", false)]
     [InlineData("PackageReference", "StackExchange.Redis", false)]
     [InlineData("PackageReference", "ResulTus.AspNetCore", false)]
+    [InlineData("PackageReference", "ResulTus.Resilience", false)]
     [InlineData("FrameworkReference", "Microsoft.AspNetCore.App", false)]
     public void AbstractionsDependencyRuleDetectsForbiddenReferences(string elementName, string name, bool allowed)
     {

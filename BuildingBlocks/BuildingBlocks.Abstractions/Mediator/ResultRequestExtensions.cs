@@ -1,4 +1,5 @@
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace BuildingBlocks.Abstractions.Mediator;
 
@@ -18,15 +19,11 @@ public static class ResultRequestExtensions
     /// <param name="result">The domain result.</param>
     /// <returns>The same outcome expressed as a request result.</returns>
     public static Result<TSuccess, RequestError> ToRequestResult<TSuccess>(this Result<TSuccess> result) =>
-        result.Match(
-            value => Result<TSuccess, RequestError>.Success(value),
-            error => Result<TSuccess, RequestError>.Failure(RequestError.From(error)));
+        result.ToGenericResult(RequestError.From);
 
     /// <summary>Projects a unit domain result into a request result.</summary>
     /// <param name="result">The unit domain result.</param>
     /// <returns>The same outcome expressed as a request result with an <see cref="Unit"/> payload.</returns>
     public static Result<Unit, RequestError> ToUnitRequestResult(this Result result) =>
-        result.Match(
-            () => Result<Unit, RequestError>.Success(Unit.Value),
-            error => Result<Unit, RequestError>.Failure(RequestError.From(error)));
+        result.Map(static () => Unit.Value).ToGenericResult(RequestError.From);
 }

@@ -58,13 +58,10 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
             var stored = await RenderAndStoreAsync(execution, deadline.Token);
             // Ready document and Completed job commit together with a fresh actor, source version and lease check.
             // A failed/ambiguous completion is not overwritten; durable recovery owns that case.
-            return await stored.Ensure(file => file is not null, () => PdfReportJobErrors.Failed())
-                .Match(file => repository.CompleteAsync(id, executionId, execution.DocumentId, file, deadline.Token),
-                    async error =>
-                    {
-                        await PersistFailureAsync(id, executionId, retry: false, error);
-                        return Result.Failure(error);
-                    });
+            var validated = await ValueTask.FromResult(stored.Ensure(file => file is not null, () => PdfReportJobErrors.Failed()))
+                .OnFailureAsync(async (error, _) => await PersistFailureAsync(id, executionId, retry: false, error));
+            return await validated.Match(file => repository.CompleteAsync(id, executionId, execution.DocumentId, file, deadline.Token),
+                error => Task.FromResult(Result.Failure(error)));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -132,6 +132,33 @@ public class QueryCachingExtensionsTests
     }
 
     [Fact]
+    public async Task GetOrSetAsync_NullSuccessIsNotCached()
+    {
+        var cache = new InMemoryCache();
+        var result = await cache.GetOrSetAsync<Payload>(new CacheableQuery("null"),
+            _ => Task.FromResult(Result<Payload>.Success(null!)), TestContext.Current.CancellationToken);
+        result.TryGetValue(out var value).Should().BeTrue();
+        value.Should().BeNull();
+        cache.SetCalls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetOrSetAsync_FailedFactoryCancellingCallerPreservesFailureAndSkipsCacheWrite()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var cache = new InMemoryCache();
+        var error = Error.NotFound("MISSING", "nope");
+        var result = await cache.GetOrSetAsync<Payload>(new CacheableQuery("cancelled-failure"), _ =>
+        {
+            caller.Cancel();
+            return Task.FromResult(Result<Payload>.Failure(error));
+        }, caller.Token);
+        result.TryGetError(out var observed).Should().BeTrue();
+        observed.Should().Be(error);
+        cache.SetCalls.Should().Be(0);
+    }
+
+    [Fact]
     public async Task GetOrSetAsync_CapturedGenerationCannotOverwriteAfterInvalidation()
     {
         var cache = new InMemoryCache();

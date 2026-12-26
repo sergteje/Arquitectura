@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Jobs;
 using Modules.LabRequests.Errors;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Jobs;
 
@@ -15,6 +16,6 @@ public sealed class LabRequestLocalReceiptConsumer(ILabRequestOutboxRepository r
     public async Task<Result> ConsumeAsync(LabRequestOutboxEvent source, CancellationToken cancellationToken)
     {
         var recorded = await repository.RecordReceiptAsync(source.EventId, source.LeaseId, cancellationToken);
-        return recorded.Match(valid => valid ? Result.Success() : Result.Failure(LabRequestOutboxErrors.LeaseLost()), Result.Failure);
+        return recorded.Ensure(valid => valid, () => LabRequestOutboxErrors.LeaseLost()).ToUnitResult();
     }
 }

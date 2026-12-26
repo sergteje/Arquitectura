@@ -28,3 +28,29 @@ Mantener `Result` y `Result<T>` de ResulTus como vía de errores esperables, sin
 - Los estados SQL imposibles o proyecciones corruptas se siguen clasificando como fallos de infraestructura; no se convierten en reglas de negocio silenciosas. No se introducen nuevos `throw` para datos inválidos.
 
 La revisión no establece una cuota de eliminación de `if`. El objetivo es que cada error esperado pueda seguir el carril de Result sin repetir lógica de propagación, y que un fallo no ejecute el paso siguiente. Las pruebas ordinarias incluyen casos con errores simultáneos, token cancelado tras fallo y antes de escribir, metadata PDF inválida sin enumerar filas, y exportación no soportada con formato también inválido. SQL/Redis, Hangfire y Playwright se verifican en CI exacta con las coberturas existentes.
+
+## Revisión por operación de ResulTus.Extensions 1.8.0
+
+Contrastado contra `ResulTus.Extensions.xml` incluido en el **paquete publicado** 1.8.0 para net11.0 (no una API de la rama de desarrollo). Revisión transversal de las llamadas y patrones manuales en los 283 C# productivos. Los números son llamadas léxicas, no objetivos de uso; excluyen `Path.Combine` y distinguen `Match` del núcleo Result.
+
+| Familia publicada | Uso / decisión en el candidato final |
+| --- | --- |
+| `Ensure` / `EnsureAsync` | 101 + 12. Predicados y fábricas diferidos, tier unit/value/typed según contrato. Conserva primer error y orden de permisos. |
+| `Bind` / `BindAsync` | 41 + 28. Encadenamiento dependiente, aplanado de `Result<Result<T>>` y efectos SQL; los tokens se pasan en los pasos que los observaban previamente. |
+| `Map` / `MapAsync` | 35 + 0. Proyecciones puras en sync, incluido Weather y contexto de organización. No hay necesidad de convertir una proyección pura en async; las operaciones async que devuelven Result requieren Bind. |
+| `MapError` / `MapErrorAsync` | 5 + 2. Mapeo deliberado de autenticación/export/worker, sin ocultar permisos o fallos de infraestructura. |
+| `Tap` / `TapAsync` | 4 + 2. Dispatch duradero, correlación de auditoría después del éxito, cache de valor sólo en éxito, invalidación después de commit incluso si el cliente se desconecta. |
+| `OnSuccess` / `OnSuccessAsync` | Alias de Tap, no se duplica su uso por estilo. |
+| `OnFailure` / `OnFailureAsync` | 2 + 1. Log sin payload del outbox y fallo de hint opcional; persistencia asíncrona de un fallo definitivo de render PDF, antes de completar la publicación. No convertir ambiguo resultado de commit en Failed. |
+| `Match` (núcleo) / `MatchAsync` | 132 + 0. Match selecciona fronteras asíncronas HTTP/SQL sin fabricar callbacks ni añadir un punto de cancelación antes del error existente. |
+| `Recover` / `RecoverAsync` | 2 + 0. Sólo revocación del receptor en una señal opcional (NOT_FOUND/FORBIDDEN de organización) y fallo del hint **posterior al commit**. No recuperar fallos SQL, permisos ajenos ni cancelación. `RecoverAsync<T>` del tier no tipado publicado acepta recuperación que devuelve T, no Result<T>; no permite sustituir de forma segura el fallback global→scoped de export (un error distinto debe propagarse y el fallback también puede fallar). El tier tipado sí tiene overload de Result, pero no se cambia tier artificialmente. |
+| `Combine` | 0. Combina dos Results ya calculados y devuelve el primer error. Las validaciones y permisos aquí son ordenados, con etapas dependientes o efectos; evaluar ambas operaciones de forma anticipada cambiaría semántica. Las reglas independientes de campo usan ContractValidator. |
+| `Switch` / `SwitchAsync` | 0. En logging terminal con sólo acción de fallo o error tipado posiblemente nulo, el `if` es más claro que una acción de éxito vacía. En los casos que conservan Result y continúan se usa Tap/OnFailure. |
+| `Finally` / `FinallyAsync` | 0. Finaliza un Result ya obtenido, no implica garantía si la operación anterior lanza o se cancela. Las garantías de disposal, limpieza, rollback y liberación de leases requieren `using`/`finally` de C#. |
+| `ToUnitResult` | 9. Cuando interesa únicamente el outcome y no el valor (auth, recibos, autorización de publicación, Weather). |
+| `ToGenericResult` | 2. Puente de dominio hacia el error tipado RequestError, conserva valor/error, sin fabricar infraestructura auxiliar. |
+| `ToResult` / `ToNullable` / `ToErrorResult` / `ToException` | 0. Success explícito conserva tipos/intent; convertir fallo a null perdería código, convertir RequestError a Error perdería validación estructurada, convertir errores esperables en excepciones contradice ROP. |
+
+`TapError` no existe en el paquete publicado; el equivalente es `OnFailure`. Los operadores LINQ `Select`/`SelectMany` de la rama de desarrollo no están presentes en 1.8.0 publicado, por lo que no se adoptan. Se conserva el paquete central y su hash, sólo se explicita una referencia adicional en BuildingBlocks.Abstractions para consumir sus operaciones nativas en cache y puente de mediador. Pruebas específicas demuestran recuperación selectiva (errores de BD y NOTIFICATION_NOT_FOUND no se recuperan), éxito nulo no cacheado, fallo concurrente con cancelación sin escritura, invalidación de todas las generaciones tras commit aunque una falle, y conversión tipada fiel del valor/error.
+
+La lista explícita de dependencias permitidas de Abstractions incluye ahora sólo `ResulTus.Extensions` como composición pura adicional. El `.nuspec` publicado de 1.8.0 declara como única dependencia `ResulTus` 1.8.0 en net11.0 (también net8/9/10), sin FrameworkReference ni capa de infraestructura; la versión y hash ya estaban en el lock. La prueba de frontera conserva todos los casos prohibidos y añade un positivo para Extensions y un negativo para Resilience. No se permite todo el prefijo ResulTus ni se relaja ninguna otra frontera.
