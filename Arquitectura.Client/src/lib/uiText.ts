@@ -34,6 +34,25 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "workspace.overview": "Resumen",
+  "workspace.navigation": "Menú de módulos",
+  "workspace.modules": "Módulos",
+  "workspace.favorites": "Favoritos",
+  "workspace.favorite": "Marcar favorito: {name}",
+  "workspace.tabs": "Pestañas de trabajo",
+  "workspace.closeTab": "Cerrar pestaña: {name}",
+  "workspace.search": "Búsqueda global de solicitudes",
+  "workspace.searchHint": "Buscar en solicitudes autorizadas (Ctrl+K)",
+  "workspace.searchButton": "Buscar solicitudes",
+  "workspace.clear": "Limpiar búsqueda",
+  "workspace.searching": "Buscando solicitudes…",
+  "workspace.searchFailed": "No se pudo completar la búsqueda.",
+  "workspace.results": "Resultados de búsqueda",
+  "workspace.noResults": "No hay coincidencias autorizadas.",
+  "workspace.recordTabs": "Documentos abiertos",
+  "workspace.recordTab": "Solicitud #{id}",
+  "workspace.closeRecord": "Cerrar documento #{id}",
+
   "labRequests.approved": "Aprobada",
   "labRequests.rejected": "Rechazada",
   "labRequests.executed": "Ejecutada",
