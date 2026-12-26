@@ -60,6 +60,10 @@ public sealed class LabRequestLiveTests
             first.OrganizationId.Should().Be(orgA.ToString(CultureInfo.InvariantCulture));
             first.State.Should().Be("draft");
             first.Version.Should().MatchRegex("^[A-F0-9]{16}$");
+            var storedVersion=await db.QuerySingleAsync<byte[]>(new CommandDefinition(
+                "SELECT CONVERT(BINARY(8),Version) FROM dbo.LabRequests WHERE OrganizationId=@orgA AND RequestId=@idA",
+                new{orgA,idA},cancellationToken:token));
+            first.Version.Should().Be(Convert.ToHexString(storedVersion));
             first.Lines.Select(x=>x.Text).Should().Equal("First","Second");
             (await List(a,orgA,token)).Items.Select(x=>x.RequestId).Should().Equal(first.RequestId);
             (await List(b,orgB,token)).Items.Select(x=>x.RequestId).Should().Equal(second.RequestId);

@@ -9,6 +9,7 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/register` | anonymous | `RegisterRequest` | 201 `AuthResponse` |
 | POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
+| POST | `/api/auth/change-password` | bearer with active signed session | `ChangePasswordRequest` | 204; refresh sessions revoked |
 | GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read | `?page&pageSize` | 200 scoped page |
 | GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read | — | 200 detail; 404 unavailable |
 | POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write | `SaveLabRequestBody` without version | 201 detail |

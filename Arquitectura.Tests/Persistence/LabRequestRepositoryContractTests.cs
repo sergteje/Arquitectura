@@ -55,6 +55,32 @@ public sealed class LabRequestRepositoryContractTests
         (await repository.ListAsync(42,Org,1,20,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
     }
 
+    [Theory]
+    [InlineData("9007199254740994","9007199254741001","AABBCCDDEEFF0011")]
+    [InlineData("9007199254740993","9007199254741002","AABBCCDDEEFF0011")]
+    [InlineData("9007199254740993","9007199254741001","not-hex")]
+    public async Task UnexpectedScopeIdentityOrVersionCannotEscapeDatabaseProtocol(string organizationId,string requestId,string version)
+    {
+        var token=TestContext.Current.CancellationToken;
+        var payload=Detail.Replace("9007199254740993",organizationId)
+            .Replace("9007199254741001",requestId)
+            .Replace("AABBCCDDEEFF0011",version);
+        using var fixture=new LabRequestSqlFixture(0,payload);
+        var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
+        (await repository.GetAsync(42,Org,Request,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+
+    [Fact]
+    public async Task ListCannotReturnAnUnexpectedOrganization()
+    {
+        var token=TestContext.Current.CancellationToken;
+        using var fixture=new LabRequestSqlFixture(0,"""
+            {"items":[{"organizationId":"9007199254740994","requestId":"9007199254741001","subject":"fixture","state":"draft","version":"AABBCCDDEEFF0011","createdAtUtc":"2026-12-26T00:00:00Z","updatedAtUtc":"2026-12-26T00:00:00Z"}],"totalCount":1,"page":1,"pageSize":20}
+            """);
+        var repository=new LabRequestRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestRepository>());
+        (await repository.ListAsync(42,Org,1,20,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+
     [Fact]
     public async Task DapperPassesExplicitActorScopeCompositeIdentityAndExactVersionAndLinePayload()
     {

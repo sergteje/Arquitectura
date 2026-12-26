@@ -49,3 +49,51 @@ test('refreshes in memory and revokes only the logged-out browser session', asyn
   await page.reload()
   await expect(page.getByLabel('Correo electrónico')).toBeVisible()
 })
+
+test('changes password from account toolbar and revokes refresh sessions', async ({ page, request }) => {
+  const api = process.env.VITE_API_URL ?? 'http://localhost:8080'
+  const email = `password-browser-${randomUUID()}@example.invalid`
+  const current = randomUUID()
+  const next = randomUUID()
+
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Registrarse' }).click()
+  await page.getByLabel('Nombre').fill('Browser')
+  await page.getByLabel('Apellidos').fill('Fixture')
+  await page.getByLabel('Correo electrónico').fill(email)
+  await page.getByLabel('Contraseña').fill(current)
+  await page.getByRole('button', { name: 'Crear cuenta' }).click()
+  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+
+  const other = await request.post(`${api}/api/auth/login`, { data: { email, password: current } })
+  expect(other.status()).toBe(200)
+  const session = await other.json()
+
+  await page.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Cambiar contraseña' })
+  const fill = async (password: string, confirmation = next) => {
+    await dialog.getByLabel('Contraseña actual', { exact: true }).fill(password)
+    await dialog.getByLabel('Nueva contraseña', { exact: true }).fill(next)
+    await dialog.getByLabel('Confirmar nueva contraseña', { exact: true }).fill(confirmation)
+  }
+  await fill(current, randomUUID())
+  await dialog.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Las contraseñas nuevas no coinciden.')
+  await fill(randomUUID())
+  await dialog.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('La contraseña actual no es correcta.')
+  await fill(current)
+  const changed = page.waitForResponse(response => response.url().endsWith('/api/auth/change-password'))
+  await dialog.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click()
+  expect((await changed).status()).toBe(204)
+  await expect(page).toHaveURL(/\/login$/)
+
+  const revoked = await request.post(`${api}/api/auth/refresh`, { data: { refreshToken: session.refreshToken } })
+  expect(revoked.status()).toBe(401)
+  const rejected = await request.post(`${api}/api/auth/login`, { data: { email, password: current } })
+  expect(rejected.status()).toBe(401)
+  await page.getByLabel('Correo electrónico').fill(email)
+  await page.getByLabel('Contraseña').fill(next)
+  await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
+  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+})

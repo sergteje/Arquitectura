@@ -70,7 +70,7 @@ BEGIN
                 SET @Payload=(
                 SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                     CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, r.Notes AS notes,
-                    r.State AS state, CONVERT(VARCHAR(16),r.Version,2) AS version,
+                    r.State AS state, CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
                     CONVERT(VARCHAR(33),r.CreatedAtUtc,126)+'Z' AS createdAtUtc,
                     CONVERT(VARCHAR(33),r.UpdatedAtUtc,126)+'Z' AS updatedAtUtc,
                     JSON_QUERY(COALESCE((SELECT l.LineNumber AS lineNumber, l.[Text] AS [text]

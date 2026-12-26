@@ -30,7 +30,7 @@ public sealed class RegisterCommandValidator : ContractValidator<RegisterCommand
 
         RuleFor(x => x.Request.Password)
             .NotEmpty().WithMessage("Password is required")
-            .MinimumLength(8).WithMessage("Password must be at least 8 characters");
+            .MinimumLength(PasswordPolicy.MinimumLength).WithMessage(PasswordPolicy.MinimumLengthMessage);
 
         RuleFor(x => x.Request.FirstName)
             .NotEmpty().WithMessage("First name is required")
@@ -50,5 +50,26 @@ public sealed class RefreshTokenCommandValidator : ContractValidator<RefreshToke
     {
         RuleFor(x => x.Request.RefreshToken)
             .NotEmpty().WithMessage("Refresh token is required");
+    }
+}
+
+internal static class PasswordPolicy
+{
+    internal const int MinimumLength = 8;
+    internal const string MinimumLengthMessage = "Password must be at least 8 characters";
+}
+
+/// <summary>Validates an authenticated password change using the registration password policy.</summary>
+public sealed class ChangePasswordCommandValidator : ContractValidator<ChangePasswordCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public ChangePasswordCommandValidator()
+    {
+        RuleFor(x => x.Request.CurrentPassword)
+            .NotEmpty().WithMessage("Current password is required");
+
+        RuleFor(x => x.Request.NewPassword)
+            .NotEmpty().WithMessage("New password is required")
+            .MinimumLength(PasswordPolicy.MinimumLength).WithMessage(PasswordPolicy.MinimumLengthMessage);
     }
 }

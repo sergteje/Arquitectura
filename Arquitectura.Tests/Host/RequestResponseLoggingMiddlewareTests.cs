@@ -18,6 +18,7 @@ public sealed class RequestResponseLoggingMiddlewareTests
     [InlineData("Production", "/api/weatherforecast", false, true)]
     [InlineData("Staging", "/api/weatherforecast", false, true)]
     [InlineData("Development", "/api/auth/login", false, true)]
+    [InlineData("Development", "/api/auth/change-password", false, true)]
     [InlineData("Development", "/API/AUTH/refresh", false, true)]
     [InlineData("Development", "/api/jobs/stats", false, true)]
     [InlineData("Development", "/api/machine-test", true, true)]

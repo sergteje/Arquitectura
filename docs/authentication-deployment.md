@@ -10,3 +10,26 @@ The maintainer confirmed that Arquitectura currently runs only in development an
 - Only if a real credential was exposed or an old example value was reused, rotate the affected key through the deployment secret manager and invalidate affected sessions as appropriate. Do not rotate credentials merely because a historical placeholder was flagged.
 
 Local and CI regression probes demonstrate application behavior, not the contents of any future deployed log sink.
+
+## Authenticated password changes
+
+The account toolbar calls `POST /api/auth/change-password` with the signed bearer
+and the current/new password, under the existing auth rate limiter and password
+policy (minimum eight characters). The current verifier is loaded only from an
+active account and active signed session. The stored procedure compares the
+verified hash under an exclusive user-row lock, rechecks the signed session,
+updates the hash and deletes every refresh session in one transaction. Login,
+refresh rotation and logout share the user-before-session lock order. Rotation
+first uses an advisory nonlocking owner lookup only to avoid index/cluster
+lock inversion; the active owner, exact hash and expiry are checked again
+inside the locked transaction. A missing advisory owner is rejected; a login verified
+against the old hash cannot create a session after the change commits. An
+already-existing refresh credential, including one rotated concurrently, is
+revoked. The browser clears its local session on success.
+
+Existing access JWTs are not globally checked against SQL on ordinary requests;
+they remain valid until their configured expiration. Password change itself
+requires a live signed session, so an old bearer cannot make another credential
+change. The screen does not promise immediate global access-token invalidation.
+The existing auth diagnostics exclusion applies to the password change route;
+never add submitted credentials, hashes, or tokens to telemetry.
