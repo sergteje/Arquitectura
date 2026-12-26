@@ -10,6 +10,8 @@ CREATE TABLE dbo.OrganizationDocumentSeries (
     CONSTRAINT CK_OrganizationDocumentSeries_Type CHECK(DocumentType='lab-request'),
     CONSTRAINT CK_OrganizationDocumentSeries_LastIssued CHECK(LastIssued BETWEEN 0 AND 999999),
     CONSTRAINT CK_OrganizationDocumentSeries_Prefix CHECK(LEN(Prefix) BETWEEN 1 AND 12
-        AND DATALENGTH(Prefix)=LEN(Prefix) AND Prefix COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^A-Z0-9-]%'
-        AND LEFT(Prefix,1) COLLATE Latin1_General_100_BIN2 LIKE '[A-Z0-9]')
+        AND DATALENGTH(Prefix)=LEN(Prefix)
+        AND CONVERT(VARBINARY(12),TRANSLATE(Prefix COLLATE Latin1_General_100_BIN2,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',REPLICATE('x',37)))
+            =CONVERT(VARBINARY(12),REPLICATE('x',LEN(Prefix)))
+        AND (ASCII(LEFT(Prefix,1)) BETWEEN 65 AND 90 OR ASCII(LEFT(Prefix,1)) BETWEEN 48 AND 57))
 );

@@ -1,6 +1,6 @@
 CREATE PROCEDURE dbo.sp_Organization_DocumentSeries
     @OrganizationId BIGINT,@ActorUserId INT,@FiscalYearId BIGINT,
-    @Write BIT=0,@Prefix VARCHAR(MAX)=NULL,@ExpectedVersion VARBINARY(MAX)=NULL
+    @Write BIT=0,@Prefix NVARCHAR(MAX)=NULL,@ExpectedVersion VARBINARY(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -19,9 +19,10 @@ BEGIN
             WHERE PermissionCode='organizations.roles.manage') SET @Status=2;
         IF @Status=0 AND NOT EXISTS(SELECT 1 FROM dbo.OrganizationFiscalYears WHERE OrganizationId=@OrganizationId AND FiscalYearId=@FiscalYearId)
             SET @Status=3;
-        IF @Status=0 AND @Write=1 AND (@Prefix IS NULL OR LEN(@Prefix) NOT BETWEEN 1 AND 12 OR DATALENGTH(@Prefix)<>LEN(@Prefix)
-            OR @Prefix COLLATE Latin1_General_100_BIN2 LIKE '%[^A-Z0-9-]%'
-            OR LEFT(@Prefix,1) COLLATE Latin1_General_100_BIN2 NOT LIKE '[A-Z0-9]'
+        IF @Status=0 AND @Write=1 AND (@Prefix IS NULL OR LEN(@Prefix) NOT BETWEEN 1 AND 12 OR DATALENGTH(@Prefix)<>2*LEN(@Prefix)
+            OR CONVERT(VARBINARY(MAX),TRANSLATE(@Prefix COLLATE Latin1_General_100_BIN2,N'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-',REPLICATE(N'x',37)))
+                <>CONVERT(VARBINARY(MAX),REPLICATE(N'x',LEN(@Prefix)))
+            OR NOT (UNICODE(LEFT(@Prefix,1)) BETWEEN 65 AND 90 OR UNICODE(LEFT(@Prefix,1)) BETWEEN 48 AND 57)
             OR @ExpectedVersion IS NULL OR DATALENGTH(@ExpectedVersion)<>8)
             SET @Status=4;
         IF @Status=0

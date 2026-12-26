@@ -201,6 +201,14 @@ public sealed class WorkContextLiveTests
             initial.Prefix.Should().BeNull(); initial.Version.Should().Be("0000000000000000");
             await Status(b.GetAsync(seriesPath,token),HttpStatusCode.Forbidden);
             await Status(a.PutAsJsonAsync(seriesPath,new SetDocumentSeriesRequest("bad",initial.Version),token),HttpStatusCode.BadRequest,"DOCUMENT_SERIES_INVALID");
+            // Direct SQL contracts cannot rely on collation-sensitive LIKE to reject NUL/non-ASCII.
+            foreach (var invalidPrefix in new[] { "A\0B", "Aé", "A B", "AB " })
+            {
+                var status=await db.QuerySingleAsync<int>(new CommandDefinition("dbo.sp_Organization_DocumentSeries",
+                    new { OrganizationId=org, ActorUserId=aId, FiscalYearId=year, Write=true, Prefix=invalidPrefix, ExpectedVersion=new byte[8] },
+                    commandType:System.Data.CommandType.StoredProcedure,cancellationToken:token));
+                status.Should().Be(4);
+            }
             using(var configured=await a.PutAsJsonAsync(seriesPath,new SetDocumentSeriesRequest("LAB",initial.Version),token))
                 configured.StatusCode.Should().Be(HttpStatusCode.OK);
             var receipts=await Task.WhenAll(Receipt(a,first,"first-series"),Receipt(b,second,"second-series"));
