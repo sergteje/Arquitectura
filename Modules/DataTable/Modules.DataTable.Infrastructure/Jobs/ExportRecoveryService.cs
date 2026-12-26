@@ -1,9 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Modules.DataTable.Errors;
 using Modules.DataTable.Infrastructure.Persistence;
 using Modules.DataTable.Jobs;
 using Modules.DataTable.Persistence;
+using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.DataTable.Infrastructure.Jobs;
 
@@ -19,7 +22,9 @@ public sealed class ExportRecoveryService(
         {
             try
             {
-                await RecoverAsync(stoppingToken);
+                var result = await RecoverAsync(stoppingToken);
+                if (result.TryGetError(out var error))
+                    logger.LogWarning("Export recovery pass returned {ErrorCode}; retrying on the next pass.", error.Code);
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
             {
@@ -30,15 +35,21 @@ public sealed class ExportRecoveryService(
     }
 
     /// <summary>Reserves one bounded batch; failed enqueues become eligible again after reservation expiry.</summary>
-    public async Task RecoverAsync(CancellationToken cancellationToken)
+    public async Task<Result> RecoverAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         await using var scope = scopes.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IDataTableRepository>();
         var queue = scope.ServiceProvider.GetRequiredService<IExportJobQueue>();
         var result = await repository.GetExportDispatchBatchAsync(cancellationToken);
-        if (!result.TryGetValue(out var batch) || batch is null)
-            throw new InvalidOperationException("Export dispatch reservation failed.");
+        cancellationToken.ThrowIfCancellationRequested();
+        return result.RequireValue(() => DataTableErrors.ExportError())
+            .Bind(batch => RecoverBatch(batch, queue, scope.ServiceProvider, cancellationToken));
+    }
 
+    private Result RecoverBatch(List<ExportDispatch> batch, IExportJobQueue queue,
+        IServiceProvider services, CancellationToken cancellationToken)
+    {
         foreach (var dispatch in batch)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -52,6 +63,8 @@ public sealed class ExportRecoveryService(
             }
         }
 
-        scope.ServiceProvider.GetRequiredService<ExportFileStorage>().CleanupExpiredFiles(DateTime.UtcNow);
+        cancellationToken.ThrowIfCancellationRequested();
+        services.GetRequiredService<ExportFileStorage>().CleanupExpiredFiles(DateTime.UtcNow);
+        return Result.Success();
     }
 }
