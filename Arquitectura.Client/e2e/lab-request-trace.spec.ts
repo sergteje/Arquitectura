@@ -42,8 +42,15 @@ test('links reveal only authorized requests and download a privately attached fi
     await trace.getByRole('button',{name:new RegExp(target)}).click()
     await expect(trace.getByRole('button',{name:new RegExp(source)})).toBeVisible()
     await trace.getByRole('button',{name:'Volver a la solicitud original'}).click()
-    await trace.getByLabel('Elegir archivo PDF, CSV o XLSX').setInputFiles({name:'trace-fixture.csv',mimeType:'text/csv',buffer:Buffer.from('Item,Value\nAlpha,1')})
-    await trace.getByRole('button',{name:'Adjuntar archivo'}).click()
+    await expect(trace.getByRole('heading',{name:new RegExp(source)})).toBeVisible()
+    // setInputFiles can inject a file into a disabled fieldset. Real users must
+    // wait for the fresh authorized request and trace to finish loading first.
+    const input=trace.getByLabel('Elegir archivo PDF, CSV o XLSX')
+    await expect(input).toBeEnabled()
+    await input.setInputFiles({name:'trace-fixture.csv',mimeType:'text/csv',buffer:Buffer.from('Item,Value\nAlpha,1')})
+    const attachButton=trace.getByRole('button',{name:'Adjuntar archivo'})
+    await expect(attachButton).toBeEnabled()
+    await attachButton.click()
     const attachment=trace.getByRole('button',{name:'trace-fixture.csv'});await expect(attachment).toBeVisible()
     const downloadPromise=page.waitForEvent('download');await attachment.click();const download=await downloadPromise
     const stream=await download.createReadStream();const chunks:Buffer[]=[];for await(const chunk of stream)chunks.push(Buffer.from(chunk))
