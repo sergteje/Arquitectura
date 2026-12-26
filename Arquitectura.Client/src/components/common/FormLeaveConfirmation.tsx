@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { useFormLeaveGuard } from './useFormLeaveGuard'
 
@@ -6,6 +6,7 @@ export function FormLeaveConfirmation({ guard, isDark }: {
   guard: ReturnType<typeof useFormLeaveGuard>
   isDark: boolean
 }) {
+  useUiLocale()
   return <ConfirmDialog
     isOpen={guard.confirmationOpen}
     isDark={isDark}

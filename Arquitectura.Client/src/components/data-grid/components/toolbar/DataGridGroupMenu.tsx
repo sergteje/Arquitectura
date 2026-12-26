@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -12,6 +12,7 @@ const selectClass =
   'h-9 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 export function DataGridGroupMenu({ label = t('grid.groupBy'), className }: DataGridGroupMenuProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const columns = grid.definition?.columns ?? []
 

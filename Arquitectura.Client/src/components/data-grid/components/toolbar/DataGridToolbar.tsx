@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
@@ -41,6 +41,7 @@ export function DataGridToolbar({
   showExport = true,
   bulkActions,
 }: DataGridToolbarProps) {
+  useUiLocale()
   const grid = useDataGridContext()
 
   const hasSelection = grid.selectedRowCount > 0

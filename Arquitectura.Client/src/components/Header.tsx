@@ -1,11 +1,12 @@
-import { t } from '@/lib/uiText'
+import { LanguageSelect } from '@/components/LanguageSelect'
+import { t, useUiLocale } from '@/lib/uiText'
 import { useState } from 'react'
 import { Cloud, KeyRound, LogOut, MailCheck, Menu, X } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from './ThemeToggle'
 import { ChangePasswordDialog } from './auth/ChangePasswordDialog'
-import { APP_NAME, APP_TAGLINE, API_BASE } from '@/lib/constants'
+import { APP_NAME, API_BASE } from '@/lib/constants'
 import { getValidAccessToken, isCurrentSession, useAuthStore } from '@/stores/authStore'
 import { toast } from 'sonner'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
@@ -16,6 +17,7 @@ interface HeaderProps {
 }
 
 export function Header({ user, onLogout }: HeaderProps) {
+  useUiLocale()
   const { resolvedTheme } = useTheme()
   const [menuOpen, setMenuOpen] = useState(false)
   const [passwordOpen, setPasswordOpen] = useState(false)
@@ -60,7 +62,7 @@ export function Header({ user, onLogout }: HeaderProps) {
                 {APP_NAME}
               </h1>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
-                {APP_TAGLINE}
+                {t('app.tagline')}
               </p>
             </div>
           </div>
@@ -93,11 +95,13 @@ export function Header({ user, onLogout }: HeaderProps) {
             >
               <LogOut className="h-4 w-4" />
             </Button>
+            <LanguageSelect />
             <ThemeToggle />
           </div>
 
           {/* Mobile Menu Button */}
           <div className="md:hidden flex items-center gap-2">
+            <LanguageSelect />
             <ThemeToggle />
             <Button
               variant="ghost"

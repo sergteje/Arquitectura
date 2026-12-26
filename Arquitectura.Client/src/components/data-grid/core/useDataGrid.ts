@@ -1,3 +1,5 @@
+import { useUiLocale } from '@/lib/uiText'
+import { localizeGridDefinition } from '../utils/localizeDefinition'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   GridDataResponse,
@@ -166,6 +168,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     enabled = true,
   } = options
 
+  const locale = useUiLocale()
   const adapter = useGridAdapter({ adapter: providedAdapter })
   const shouldLoadDefinition = Boolean(tableKey) && !definition && enabled
   const definitionQuery = useGridDefinition(tableKey ?? '', {
@@ -185,8 +188,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     enabled: shouldLoadPreferences,
   })
 
-  const resolvedDefinition =
-    definition ?? definitionQuery.data ?? persistence.cachedDefinition ?? null
+  const rawDefinition = definition ?? definitionQuery.data ?? persistence.cachedDefinition ?? null
+  const resolvedDefinition = useMemo(() => localizeGridDefinition(rawDefinition, locale), [rawDefinition, locale])
   const definitionKey = resolvedDefinition
     ? `${resolvedDefinition.tableKey}:${resolvedDefinition.definitionVersion}`
     : null

@@ -281,8 +281,9 @@ describe('grid export semantics and polling', () => {
     await user.click(screen.getByRole('button', { name: 'Exportar' }))
     await user.click(screen.getByRole('menuitem', { name: 'Exportar página actual' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Exportando'))
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No se pudo consultar el estado de la exportación: Status unavailable'), { timeout: 2500 })
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('No se pudo consultar el estado de la exportación: Se ha producido un error.'), { timeout: 2500 })
     expect(adapter.getExportStatus).toHaveBeenCalledTimes(4)
+    expect(screen.getByText('Status unavailable')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Descargar CSV' })).not.toBeInTheDocument()
 
     await new Promise((resolve) => setTimeout(resolve, 1200))

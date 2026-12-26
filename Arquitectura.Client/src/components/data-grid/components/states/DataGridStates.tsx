@@ -1,4 +1,5 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
+import { localizedError, technicalErrorDetail } from '@/lib/problem'
 import type { ReactNode } from 'react'
 import { AlertTriangle, Inbox, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ export function DataGridLoadingState({
   columns = 4,
   className,
 }: DataGridLoadingStateProps) {
+  useUiLocale()
   return (
     <div
       role="status"
@@ -52,6 +54,7 @@ export function DataGridEmptyState({
   action,
   className,
 }: DataGridEmptyStateProps) {
+  useUiLocale()
   return (
     <div
       role="status"
@@ -81,8 +84,11 @@ export function DataGridErrorState({
   onRetry,
   className,
 }: DataGridErrorStateProps) {
+  useUiLocale()
   const grid = useDataGridContext()
-  const message = error?.message ?? grid.error?.message ?? t('common.error')
+  const failure = error ?? grid.error
+  const message = localizedError(failure, t('common.error'))
+  const detail = technicalErrorDetail(failure)
   const retry = onRetry ?? grid.refetch
 
   return (
@@ -96,6 +102,9 @@ export function DataGridErrorState({
       <AlertTriangle className="h-8 w-8 text-red-600 dark:text-red-400" aria-hidden="true" />
       <p className="text-base font-medium text-red-700 dark:text-red-300">{title}</p>
       <p className="text-sm text-muted-foreground">{message}</p>
+      {detail && detail !== message && <details className="text-sm text-muted-foreground">
+        <summary>{t('common.technicalDetail')}</summary><span>{detail}</span>
+      </details>}
       <Button type="button" variant="outline" size="sm" onClick={retry}>
         <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />{t('common.retry')}
       </Button>

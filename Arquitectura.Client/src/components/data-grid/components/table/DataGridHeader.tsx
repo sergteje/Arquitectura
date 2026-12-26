@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
@@ -20,6 +20,7 @@ export function DataGridHeader({
   actionsLabel = t('grid.actions'),
   className,
 }: DataGridHeaderProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const table = useGridTableInstance()
   const visibleColumns = table.getVisibleLeafColumns()

@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ const pinSelectClass =
   'h-7 rounded-sm border border-input bg-transparent px-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
 
 export function DataGridColumnMenu({ label = t('grid.columns'), className }: DataGridColumnMenuProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)

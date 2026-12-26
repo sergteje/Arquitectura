@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { createElement } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,7 @@ export interface DataGridCellProps {
 }
 
 export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const groupContext = useGridGroupContext()
   const table = useGridTableInstance()

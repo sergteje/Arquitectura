@@ -1,3 +1,4 @@
+import { uiLocale, useUiLocale, type UiLocale } from '@/lib/uiText'
 import { createContext, useContext } from 'react'
 import { useQuery, type QueryKey } from '@tanstack/react-query'
 import type { OrganizationId } from '@/services/organizationsApi'
@@ -27,8 +28,8 @@ export function useOrganizationScope(): OrganizationScope {
   return scope
 }
 
-export function organizationQueryKey(scope: OrganizationScope, key: QueryKey) {
-  return ['organization', scope.sessionEpoch, scope.userId, scope.organizationId, scope.revision, scope.permissions, ...key] as const
+export function organizationQueryKey(scope: OrganizationScope, key: QueryKey, locale: UiLocale = uiLocale) {
+  return ['organization', scope.sessionEpoch, scope.userId, scope.organizationId, scope.revision, scope.permissions, locale, ...key] as const
 }
 
 function isAccessFailure(error: unknown): error is { status?: number; code?: string } {
@@ -69,8 +70,9 @@ export async function runInOrganization<T>(
 
 export function useOrganizationQuery<T>(key: QueryKey, load: (scope: OrganizationScope, signal: AbortSignal) => Promise<T>) {
   const scope = useOrganizationScope()
+  const locale = useUiLocale()
   return useQuery({
-    queryKey: organizationQueryKey(scope, key),
+    queryKey: organizationQueryKey(scope, key, locale),
     queryFn: ({ signal }) => runInOrganization(scope, combined => load(scope, combined), signal),
     retry: false,
   })

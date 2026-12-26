@@ -1,3 +1,6 @@
+import { LanguageSelect } from '@/components/LanguageSelect'
+import { setUiLocale } from '@/lib/uiText'
+import { localizeGridDefinition } from '@/components/data-grid/utils/localizeDefinition'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -436,4 +439,40 @@ describe('DataGrid components', () => {
 
     expect(screen.getByRole('status', { name: 'Cargando tabla' })).toBeInTheDocument()
   })
+})
+
+it('switches visible grid chrome and repository metadata without resetting query state or editing domain values', async () => {
+  const raw: GridDefinition = {
+    ...definition,
+    title: 'Pronósticos del tiempo',
+    description: 'Pronósticos registrados',
+    columns: definition.columns.map(column => column.key === 'Summary'
+      ? { ...column, title: 'Resumen', metadata: { options: [{ value: 'Warm', label: 'Templado' }, { value: 'Custom', label: 'Etiqueta del usuario' }] } }
+      : column.key === 'Date' ? { ...column, title: 'Fecha' } : column),
+  }
+  const english = localizeGridDefinition(raw, 'en-US')
+  expect(english?.title).toBe('Weather forecasts')
+  expect(english?.columns.find(column => column.key === 'Summary')?.metadata).toMatchObject({
+    options: [{ value: 'Warm', label: 'Warm' }, { value: 'Custom', label: 'Etiqueta del usuario' }],
+  })
+  expect(raw.columns.find(column => column.key === 'Summary')?.title).toBe('Resumen')
+
+  const user = userEvent.setup()
+  try {
+    renderWithClient(<><LanguageSelect /><DataGrid definition={raw} data={data}>
+      <QueryProbe /><DataGridToolbar /><DataGridTable /><DataGridPagination />
+    </DataGrid></>)
+    expect(screen.getByRole('columnheader', { name: /Resumen/ })).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'Warm' } })
+    expect(screen.getByTestId('probe')).toHaveTextContent('"search":"Warm"')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Idioma' }), 'en-US')
+    expect(screen.getByRole('columnheader', { name: /Summary/ })).toBeVisible()
+    expect(screen.getByLabelText('Rows per page')).toBeVisible()
+    expect(screen.getByLabelText('Search', { exact: true })).toHaveValue('Warm')
+    expect(screen.getByTestId('probe')).toHaveTextContent('"search":"Warm"')
+    expect(screen.getByText('Warm', { exact: true })).toBeVisible()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'es-ES')
+    expect(screen.getByRole('columnheader', { name: /Resumen/ })).toBeVisible()
+    expect(screen.getByLabelText('Buscar')).toHaveValue('Warm')
+  } finally { setUiLocale('es-ES') }
 })

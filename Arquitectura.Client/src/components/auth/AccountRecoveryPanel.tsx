@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
-import { t } from '@/lib/uiText'
+import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 
 import type { RecoveryMode } from '@/lib/accountRecoveryLink'
 
@@ -14,9 +14,12 @@ interface Props {
 }
 
 export function AccountRecoveryPanel({ mode, onBack }: Props) {
+  useUiLocale()
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ key: UiTextKey; problem?: ProblemDetails } | null>(null)
   const [done, setDone] = useState(false)
+  const activeRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => activeRequest.current?.abort(), [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -28,41 +31,47 @@ export function AccountRecoveryPanel({ mode, onBack }: Props) {
     if (mode.kind === 'forgot') {
       const field = form.elements.namedItem('email') as HTMLInputElement
       if (!email || email.length > 255 || field.validity.typeMismatch) {
-        setError(t('auth.recoveryEmailInvalid'))
+        setError({ key: 'auth.recoveryEmailInvalid' })
         return
       }
     } else if (!/^[0-9a-f]{64}$/i.test(mode.token)) {
-      setError(t('auth.recoveryInvalidLink'))
+      setError({ key: 'auth.recoveryInvalidLink' })
       return
     }
     if (mode.kind === 'reset' && (newPassword.length < 8 || newPassword !== fields.get('confirmPassword'))) {
-      setError(t(newPassword.length < 8 ? 'auth.recoveryPasswordMinimum' : 'auth.passwordMismatch'))
+      setError({ key: newPassword.length < 8 ? 'auth.recoveryPasswordMinimum' : 'auth.passwordMismatch' })
       return
     }
 
     const endpoint = mode.kind === 'forgot' ? 'request-password-reset' : mode.kind === 'reset' ? 'reset-password' : 'verify-email'
     const body = mode.kind === 'forgot' ? { email }
       : mode.kind === 'reset' ? { token: mode.token, newPassword } : { token: mode.token }
+    const controller = new AbortController()
+    activeRequest.current = controller
     setPending(true)
-    setError('')
+    setError(null)
     try {
       const response = await fetch(`${API_BASE}/api/auth/${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         referrerPolicy: 'no-referrer',
+        signal: controller.signal,
       })
+      if (controller.signal.aborted) return
       if (response.status === (mode.kind === 'forgot' ? 202 : 204)) {
         form.reset()
         setDone(true)
         return
       }
       const problem = await response.json().catch(() => null) as ProblemDetails | null
-      setError(problemMessage(problem ?? { status: response.status }, t('auth.recoveryFailed')))
+      if (controller.signal.aborted) return
+      setError({ key: 'auth.recoveryFailed', problem: problem ?? { status: response.status } })
     } catch {
-      setError(t('auth.recoveryFailed'))
+      if (!controller.signal.aborted) setError({ key: 'auth.recoveryFailed' })
     } finally {
-      setPending(false)
+      if (activeRequest.current === controller) activeRequest.current = null
+      if (!controller.signal.aborted) setPending(false)
     }
   }
 
@@ -90,7 +99,7 @@ export function AccountRecoveryPanel({ mode, onBack }: Props) {
               </div>
             </fieldset>
           )}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
           <Button type="submit" className="w-full" disabled={pending}>{t(mode.kind === 'forgot'
             ? 'auth.sendResetLink' : mode.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail')}</Button>
         </form>

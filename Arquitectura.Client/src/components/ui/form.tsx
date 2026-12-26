@@ -1,4 +1,5 @@
 "use client"
+import { isUiTextKey, t, useUiLocale } from '@/lib/uiText'
 
 import * as React from "react"
 import * as LabelPrimitive from "@radix-ui/react-label"
@@ -147,7 +148,10 @@ const FormMessage = React.forwardRef<
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : children
+  useUiLocale()
+  const message = String(error?.message ?? "")
+  const key = message.startsWith('i18n:') ? message.slice(5) : ''
+  const body = error ? (isUiTextKey(key) ? t(key) : message) : children
 
   if (!body) {
     return null

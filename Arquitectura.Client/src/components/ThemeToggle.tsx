@@ -1,9 +1,10 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { Moon, Sun } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
 
 export function ThemeToggle() {
+  useUiLocale()
   const { setTheme, resolvedTheme } = useTheme()
 
   const toggleTheme = () => {

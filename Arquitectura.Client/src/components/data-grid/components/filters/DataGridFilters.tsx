@@ -1,4 +1,4 @@
-import { t, operatorLabel } from '@/lib/uiText'
+import { useUiLocale, t, operatorLabel } from '@/lib/uiText'
 import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,7 @@ export function DataGridFilters({
   showActive = true,
   showEditor = true,
 }: DataGridFiltersProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const [draft, setDraft] = useState<GridFilterEntry | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)

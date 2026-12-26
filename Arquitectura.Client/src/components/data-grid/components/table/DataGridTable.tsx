@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
@@ -80,6 +80,7 @@ export function DataGridTable({
   virtualizeThreshold = 200,
   virtualRowHeight = 44,
 }: DataGridTableProps) {
+  useUiLocale()
   const grid = useDataGridContext()
   const scrollRef = useRef<HTMLDivElement>(null)
   const groupBy = grid.query.groupBy

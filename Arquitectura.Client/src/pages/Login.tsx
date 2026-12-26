@@ -1,4 +1,5 @@
-import { t } from '@/lib/uiText'
+import { LanguageSelect } from '@/components/LanguageSelect'
+import { t, useUiLocale } from '@/lib/uiText'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,7 +14,7 @@ import { LogIn, UserPlus, ArrowRight } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Background } from '@/components/Background'
 import { ThemeToggle } from '@/components/ThemeToggle'
-import { APP_NAME, APP_TAGLINE, API_BASE } from '@/lib/constants'
+import { APP_NAME, API_BASE } from '@/lib/constants'
 import { problemMessage } from '@/lib/problem'
 import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 
@@ -27,13 +28,26 @@ interface LoginResponse {
 type AuthMode = 'login' | 'register'
 
 export default function Login() {
+  useUiLocale()
   const [mode, setMode] = useState<AuthMode>('login')
   const [recovery, setRecovery] = useState<RecoveryMode | null>(readRecoveryLink)
+  const [recoveryVersion, setRecoveryVersion] = useState(0)
   useEffect(() => {
-    if (readRecoveryLink()) {
+    function clearLink() {
       // The token stays in React memory only; never in storage or a request URL.
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
     }
+    function onHashChange() {
+      const link = readRecoveryLink()
+      if (!link) return
+      setRecovery(link)
+      setRecoveryVersion(version => version + 1)
+      clearLink()
+    }
+    // Deep links on initial load and links opened within the same login page.
+    if (readRecoveryLink()) clearLink()
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
   const [loading, setLoading] = useState(false)
   const { resolvedTheme } = useTheme()
@@ -146,11 +160,11 @@ export default function Login() {
                 {APP_NAME}
               </h1>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
-                {APP_TAGLINE}
+                {t('app.tagline')}
               </p>
             </div>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2"><LanguageSelect /><ThemeToggle /></div>
         </div>
       </header>
 
@@ -195,7 +209,7 @@ export default function Login() {
 
         <CardContent>
           {recovery ? (
-            <AccountRecoveryPanel mode={recovery} onBack={() => { setRecovery(null); setMode('login') }} />
+            <AccountRecoveryPanel key={recoveryVersion} mode={recovery} onBack={() => { setRecovery(null); setMode('login') }} />
           ) : mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">

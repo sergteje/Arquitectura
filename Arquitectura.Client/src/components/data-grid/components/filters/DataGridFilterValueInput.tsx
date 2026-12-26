@@ -1,4 +1,4 @@
-import { t } from '@/lib/uiText'
+import { useUiLocale, t } from '@/lib/uiText'
 import { getColumnMetadataOptions } from '../../utils/values'
 import type { GridColumnDefinition } from '../../types/grid'
 import { isValuelessOperator } from './filterValues'
@@ -47,6 +47,7 @@ export function DataGridFilterValueInput({
   value,
   onChange,
 }: DataGridFilterValueInputProps) {
+  useUiLocale()
   if (isValuelessOperator(operator)) {
     return null
   }
