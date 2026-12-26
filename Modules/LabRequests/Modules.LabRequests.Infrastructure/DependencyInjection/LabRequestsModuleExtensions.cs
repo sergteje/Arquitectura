@@ -19,6 +19,7 @@ public static class LabRequestsModuleExtensions
     public static IServiceCollection AddLabRequestsModule(this IServiceCollection services, IConfiguration configuration,bool importEnabled=false)
     {
         services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(new ListLabRequestsValidator())
+            .AddContractRequestValidation<ListLabRequestAuditQuery, LabRequestAuditPage>(new ListLabRequestAuditValidator())
             .AddContractRequestValidation<GetLabRequestQuery, LabRequestDto>(new GetLabRequestValidator())
             .AddContractRequestValidation<GetLabRequestHistoryQuery, LabRequestHistoryPage>(new GetLabRequestHistoryValidator())
             .AddContractRequestValidation<CreateLabRequestCommand, LabRequestDto>(new CreateLabRequestValidator())

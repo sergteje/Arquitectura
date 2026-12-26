@@ -98,6 +98,22 @@ public sealed class LabRequestLiveTests
             current.Version.Should().NotBe(first.Version);
             (await Read(b,orgB,idB,token)).Should().BeEquivalentTo(second);
 
+            var auditRoute=Route(orgA)+"/audit";
+            await Status(a.GetAsync(auditRoute,token),HttpStatusCode.Forbidden,token);
+            await db.ExecuteAsync(new CommandDefinition(
+                "INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) VALUES(@orgA,@roleA,'requests.audit.read')",
+                new{orgA,roleA},cancellationToken:token));
+            var audit=await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+"?pageSize=1",token);
+            audit!.TotalCount.Should().Be(2);
+            audit.Items.Single().Action.Should().Be("updated");
+            audit.Items.Single().PreviousLineCount.Should().Be(2);
+            audit.Items.Single().LineCount.Should().Be(1);
+            audit.Items.Single().ActorUserId.Should().Be(userA);
+            (await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+"?action=created",token))!.Items.Single().PreviousState.Should().BeNull();
+            (await a.GetFromJsonAsync<LabRequestAuditPage>(auditRoute+$"?requestId={idB}",token))!.Items.Should().BeEmpty();
+            await Status(a.GetAsync(Route(orgB)+"/audit",token),HttpStatusCode.NotFound,token);
+            await Status(a.GetAsync(auditRoute+"?action=unknown",token),HttpStatusCode.BadRequest,token);
+
             // Two concurrent HTTP writers use exactly the same prior version.
             var changes=await Task.WhenAll(
                 a.PutAsJsonAsync(Route(orgA,idA),new SaveLabRequestBody("Race one",null,["One"],current.Version),token),

@@ -20,6 +20,11 @@ public static class LabRequestsEndpoints
             (await sender.Send(new ListLabRequestsQuery(organizationId, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
             .Produces<LabRequestPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
 
+        group.MapGet("/audit", async (long organizationId, [FromQuery] long? requestId, [FromQuery] int? actorUserId,
+            [FromQuery] string? action, [FromQuery] int? page, [FromQuery] int? pageSize, ISender sender, CancellationToken token) =>
+            (await sender.Send(new ListLabRequestAuditQuery(organizationId, requestId, actorUserId, action, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
+            .Produces<LabRequestAuditPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
         group.MapGet("/{requestId:long}", async (long organizationId, long requestId, ISender sender, CancellationToken token) =>
             (await sender.Send(new GetLabRequestQuery(organizationId, requestId), token)).ToHttpResult())
             .Produces<LabRequestDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);

@@ -5,6 +5,7 @@ import { useOrganizationScope } from '@/components/organizations/organizationSco
 import { t,useUiLocale } from '@/lib/uiText'
 import type { FormStatus } from '@/components/common'
 import { canManageCustomFields,canWriteRequests } from '@/services/labRequestsApi'
+import { OrganizationAuditPanel } from './OrganizationAuditPanel'
 import { LabRequestsGrid } from './LabRequestsGrid'
 import { LabRequestEditor } from './LabRequestEditor'
 import { CustomSchemaEditor } from './CustomSchemaEditor'
@@ -27,6 +28,7 @@ export function LabRequestsWorkspace({onStatusChange,requestLeave,clearLeave}:Pr
       {canManageCustomFields(scope.permissions)&&<Button type="button" variant="outline" onClick={()=>open({kind:'schema'})}>{t('customFields.manage')}</Button>}
     </div>
     <LabRequestsGrid onRowActivate={id=>open({kind:'request',id})}/>
+    <OrganizationAuditPanel/>
     {editor&&<Dialog open onOpenChange={opened=>{if(!opened)cancel()}}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader><DialogTitle>{t(editor.kind==='schema'?'customFields.manage':editor.id===null?'labRequests.new':'labRequests.detail')}</DialogTitle><DialogDescription>{t(editor.kind==='schema'?'customFields.description':'labRequests.detailDescription')}</DialogDescription></DialogHeader>
