@@ -20,6 +20,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string
   cancelLabel?: string
   variant?: 'default' | 'danger'
+  closeOnConfirm?: boolean
   onOpenChange: (open: boolean) => void
   onConfirm: () => void
 }
@@ -33,6 +34,7 @@ export function ConfirmDialog({
   confirmLabel = t('common.confirm'),
   cancelLabel = t('common.cancel'),
   variant = 'danger',
+  closeOnConfirm = true,
   onOpenChange, 
   onConfirm
 }: ConfirmDialogProps) {
@@ -56,7 +58,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction 
-            onClick={onConfirm} 
+            onClick={event => { if (!closeOnConfirm) event.preventDefault(); onConfirm() }} 
             className={confirmClass}
           >
             {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
