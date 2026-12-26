@@ -1,3 +1,4 @@
+using System.Globalization;
 using BuildingBlocks.Abstractions.Numerics;
 using ResulTus.Testing;
 using Xunit;
@@ -109,6 +110,27 @@ public class ScaledNumberTests
         Assert.Equal(-1L, maxMoney.Add(minMoney).ShouldSucceed().MinorUnits);
         Assert.Equal("SCALED_NUMBER_OVERFLOW", maxMoney.Multiply(maxQuantity).ShouldFail().Code);
         Assert.Equal("SCALED_NUMBER_OVERFLOW", minMoney.Multiply(Quantity.FromMilliUnits(-1000)).ShouldFail().Code);
+    }
+
+    [Theory]
+    [InlineData("es-ES")]
+    [InlineData("en-US")]
+    [InlineData("ar-SA")]
+    public void WireContractIsCultureInvariant(string culture)
+    {
+        var original = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+            Assert.Equal("-1234567", ScaledInteger.Format(-1234567));
+            Assert.Equal(-1234567L, ScaledInteger.Parse("-1234567").ShouldSucceed());
+            Assert.Equal("SCALED_INTEGER_INVALID", ScaledInteger.Parse("1,234").ShouldFail().Code);
+            Assert.Equal("SCALED_INTEGER_INVALID", ScaledInteger.Parse("1.234").ShouldFail().Code);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]
