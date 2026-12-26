@@ -2,6 +2,8 @@ import { useUiLocale, t } from '@/lib/uiText'
 import { useRef, useState } from 'react'
 import { createBrowserRouter, RouterProvider, Navigate } from 'react-router-dom'
 import { LabRequestsWorkspace, type LabRequestsWorkspaceHandle } from '@/components/requests/LabRequestsWorkspace'
+import { OrganizationDashboardPanel } from '@/components/requests/OrganizationDashboardPanel'
+import { canReadDashboard } from '@/services/labRequestDashboardApi'
 import { OrganizationAuditPanel } from '@/components/requests/OrganizationAuditPanel'
 import { canReadRequestAudit } from '@/services/labRequestAuditApi'
 import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
@@ -12,7 +14,7 @@ import { canReadJobs } from '@/services/organizationJobsApi'
 import { canReadInbox } from '@/services/organizationNotificationsApi'
 import { canImportRequests } from '@/services/requestImportsApi'
 import { canManageCustomFields } from '@/services/labRequestsApi'
-import { WorkspaceShell, type WorkspaceSection } from '@/components/workspace/WorkspaceShell'
+import { WorkspaceShell, type WorkspaceSection, type WorkspaceShellHandle } from '@/components/workspace/WorkspaceShell'
 import { RequestSearch } from '@/components/workspace/RequestSearch'
 import { OrganizationInbox } from '@/components/notifications/OrganizationInbox'
 import { signalRInboxWakeTransport } from '@/components/notifications/signalRInboxWakeTransport'
@@ -53,16 +55,18 @@ function ScopedModules({onStatusChange, requestLeave, clearLeave}: {
 }) {
   const scope=useOrganizationScope()
   const requests=useRef<LabRequestsWorkspaceHandle>(null)
+  const shell=useRef<WorkspaceShellHandle>(null)
   const grants=scope.permissions
   const canReadRequests=grants.includes('requests.read')||grants.includes('requests.read.own')
   const sections:WorkspaceSection[]=[]
   if(canReadInbox(grants))sections.push({id:'inbox',label:'inbox.activity',content:<OrganizationInbox transport={signalRInboxWakeTransport}/>})
   if(canReadRequests||canManageCustomFields(grants))sections.push({id:'requests',label:'labRequests.title',content:<LabRequestsWorkspace ref={requests} onStatusChange={onStatusChange} requestLeave={requestLeave} clearLeave={clearLeave}/>})
+  if(canReadDashboard(grants))sections.push({id:'dashboard',label:'dashboard.title',content:<OrganizationDashboardPanel onOpenRequest={id=>shell.current?.navigate('requests',()=>requests.current?.openRequest(id))}/>})
   if(canReadRequestAudit(grants))sections.push({id:'audit',label:'audit.title',content:<OrganizationAuditPanel/>})
   if(canImportRequests(grants))sections.push({id:'imports',label:'import.title',content:<ImportRequestsPanel/>})
   if(canReadJobs(grants))sections.push({id:'jobs',label:'jobs.title',content:<OrganizationJobsPanel/>})
   if(!sections.length)return null
-  return <WorkspaceShell compact sections={sections} storageKey={`arquitectura-workspace-favorites:${scope.userId}:${scope.organizationId}`}
+  return <WorkspaceShell ref={shell} compact sections={sections} storageKey={`arquitectura-workspace-favorites:${scope.userId}:${scope.organizationId}`}
     requestLeave={requestLeave} toolbar={canReadRequests?navigate=><RequestSearch onOpen={id=>navigate('requests',()=>requests.current?.openRequest(id))}/>:undefined}/>
 }
 
