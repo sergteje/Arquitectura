@@ -429,6 +429,9 @@
     <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Preferences.sql" />
     <Build Include="dbo\Stored Procedures\sp_LabRequestGrid_Definition.sql" />
     <Build Include="dbo\Functions\fn_LabRequestReadMask.sql" />
+    <Build Include="dbo\Tables\LabRequestImportPreviews.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestImport_StorePreview.sql" />
+    <Build Include="dbo\Stored Procedures\sp_LabRequestImport_Commit.sql" />
     <Build Include="dbo\Functions\fn_OrganizationHasAdministrator.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_GetRbac.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_SetRole.sql" />

@@ -23,6 +23,8 @@ status must not change without updating this document and the frontend.
 | POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` without version | 201 detail |
 | POST | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}/submit` | bearer + requests.read/write | `Idempotency-Key` + version | 200 exact submitted receipt/replay; 409 mismatch/stale |
 | PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write + requests.notes.read | `SaveLabRequestBody` with version | 200 detail; 409 stale or non-draft |
+| POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{documentId:guid}/preview` | bearer + requests.read/write/notes.read + documents.read | — | 200 immutable scoped preview, row errors; 400 malformed file; 403/404 |
+| POST | `/api/organizations/{organizationId:long}/lab-requests/imports/{previewId:guid}/commit` | bearer + requests.read/write/notes.read + documents.read | — | 200 exact scoped receipt/replay; 409 invalid preview |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |

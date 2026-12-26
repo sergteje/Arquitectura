@@ -11,7 +11,7 @@ namespace Modules.LabRequests.Api;
 
 public static class LabRequestsEndpoints
 {
-    public static IEndpointRouteBuilder MapLabRequestsEndpoints(this IEndpointRouteBuilder app)
+    public static IEndpointRouteBuilder MapLabRequestsEndpoints(this IEndpointRouteBuilder app,bool importEnabled=false)
     {
         var group = app.MapGroup("/api/organizations/{organizationId:long}/lab-requests")
             .WithTags("Laboratory requests").RequireAuthorization().RequireRateLimiting("read");
@@ -43,6 +43,22 @@ public static class LabRequestsEndpoints
             (await sender.Send(new SubmitLabRequestCommand(organizationId, requestId, key, body), token)).ToHttpResult())
             .RequireRateLimiting("write").Produces<LabRequestSubmissionDto>()
             .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
+        if (importEnabled)
+        {
+            group.MapPost("/imports/{documentId:guid}/preview",
+                async (long organizationId, Guid documentId, ISender sender, CancellationToken token) =>
+                    (await sender.Send(new PreviewLabRequestImportCommand(organizationId, documentId), token)).ToHttpResult())
+                .RequireRateLimiting("write").Produces<LabRequestImportPreview>()
+                .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+            group.MapPost("/imports/{previewId:guid}/commit",
+                async (long organizationId, Guid previewId, ISender sender, CancellationToken token) =>
+                    (await sender.Send(new CommitLabRequestImportCommand(organizationId, previewId), token)).ToHttpResult())
+                .RequireRateLimiting("write").Produces<LabRequestImportReceipt>()
+                .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
+        }
 
         return app;
     }
