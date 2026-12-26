@@ -16,7 +16,7 @@ using ResulTus.Extensions;
 
 namespace Modules.LabRequests.Infrastructure.Persistence;
 
-public sealed class LabRequestTraceRepository(IDbConnectionFactory connectionFactory,IEnumerable<IPrivateDocumentFileStore> files,
+public sealed class LabRequestTraceRepository(IDbConnectionFactory connectionFactory,IEnumerable<IDocumentTraceScope> scopes,
     ILogger<LabRequestTraceRepository> logger):ILabRequestTraceRepository
 {
     private static readonly JsonSerializerOptions JsonOptions=new(JsonSerializerDefaults.Web)
@@ -26,7 +26,7 @@ public sealed class LabRequestTraceRepository(IDbConnectionFactory connectionFac
         string? kind,byte[]? version,byte[]? otherVersion,Guid? documentId,CancellationToken token)
     {
         Guid? scope=null;
-        if(files.SingleOrDefault() is { } store)
+        if(scopes.SingleOrDefault() is { } store)
         {
             var resolved=store.ScopeId;
             if(resolved.TryGetValue(out var value,out var error)) scope=value;

@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Documents;
 using BuildingBlocks.Abstractions.Errors;
 using FluentAssertions;
 using Modules.LabRequests.Infrastructure.Persistence;
+using Modules.Documents.Infrastructure.Persistence;
 using Moq;
 using ResulTus;
 using ResulTus.Testing;
@@ -22,11 +23,12 @@ public sealed class LabRequestTraceRepositoryTests
     {
         var token=TestContext.Current.CancellationToken;
         var store=new Mock<IPrivateDocumentFileStore>();
+        var scope=new DocumentTraceScope(store.Object);
         var id=Guid.NewGuid();
         store.SetupGet(x=>x.ScopeId).Returns(Result<Guid>.Success(id));
         using(var fixture=new LabRequestSqlFixture(0,Payload))
         {
-            var repository=new LabRequestTraceRepository(fixture.ConnectionFactory,[store.Object],new RecordingLogger<LabRequestTraceRepository>());
+            var repository=new LabRequestTraceRepository(fixture.ConnectionFactory,[scope],new RecordingLogger<LabRequestTraceRepository>());
             var trace=(await repository.ExecuteAsync(42,2,3,"read",null,null,null,null,null,token)).ShouldSucceed();
             trace.Links.Single().RequestId.Should().Be("4");
             trace.Attachments.Single().FileName.Should().Be("fixture.csv");
@@ -42,7 +44,7 @@ public sealed class LabRequestTraceRepositoryTests
         store.SetupGet(x=>x.ScopeId).Returns(Result<Guid>.Failure(DocumentFileErrors.StorageFailed()));
         using(var fixture=new LabRequestSqlFixture(0,Payload))
         {
-            var repository=new LabRequestTraceRepository(fixture.ConnectionFactory,[store.Object],new RecordingLogger<LabRequestTraceRepository>());
+            var repository=new LabRequestTraceRepository(fixture.ConnectionFactory,[scope],new RecordingLogger<LabRequestTraceRepository>());
             (await repository.ExecuteAsync(42,2,3,"attach",null,null,null,null,id,token)).ShouldFail().Code.Should().Be("DOCUMENT_STORAGE_FAILED");
         }
     }
