@@ -133,7 +133,10 @@ Notes:
   user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; completed
   non-expired exports expose `downloadUrl` pointing to the owner-only download endpoint, which streams the
   requested CSV/XLSX file from the configured export directory. Incomplete requests answer 409 `EXPORT_NOT_READY`; missing,
-  foreign, expired or unavailable files answer 404 `EXPORT_NOT_FOUND`.
+  foreign, expired or unavailable files answer 404 `EXPORT_NOT_FOUND`. Selected-row exports use the
+  same all-filtered S11 shape with an additional typed `in` filter on an explicitly enabled
+  unique identity column (WeatherForecasts Id); regular flat/nested validation and budgets also
+  apply to this filter. No separate privileged selection endpoint exists.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`
 reads `detail`, then the field `errors`, then `title`. Both are satisfied by this contract.

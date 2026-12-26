@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Data;
 using BuildingBlocks.Infrastructure.Caching;
 using FluentAssertions;
@@ -37,9 +38,84 @@ public sealed class LiveServiceContractTests
         var columns = new List<string>();
         while (await reader.ReadAsync(token))
         {
-            columns.Add(reader.GetString(reader.GetOrdinal("ColumnKey")));
+            var key = reader.GetString(reader.GetOrdinal("ColumnKey"));
+            columns.Add(key);
+            if (key == "Id")
+            {
+                reader.GetBoolean(reader.GetOrdinal("IsFilterable")).Should().BeTrue();
+                reader.GetString(reader.GetOrdinal("AllowedOperatorsJson")).Should().Contain("\"in\"");
+                reader.GetString(reader.GetOrdinal("MetadataJson")).Should().Contain("\"selectedExportKey\":true");
+            }
         }
         columns.Should().Contain(["Id", "Date", "TemperatureC", "Summary"]);
+    }
+
+    [Fact(Skip = "Requires the isolated live integration services.", SkipUnless = nameof(LiveServicesEnabled))]
+    [Trait("Category", "LiveIntegration")]
+    public async Task SelectedExportIdentityMigration_PreservesExistingMetadataAndIsIdempotent()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        await using var connection = new SqlConnection(connectionString);
+        await connection.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token);
+
+        SqlCommand Command(string sql)
+        {
+            var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            return command;
+        }
+
+        async Task<(int Version, bool Filterable, string Operators, string Metadata)> State()
+        {
+            await using var command = Command("""
+                SELECT td.DefinitionVersion, tc.IsFilterable, tc.AllowedOperatorsJson, tc.MetadataJson
+                FROM dbo.TableColumns tc INNER JOIN dbo.TableDefinitions td ON td.Id = tc.TableId
+                WHERE td.TableKey = 'WeatherForecasts' AND tc.ColumnKey = 'Id'
+                """);
+            await using var reader = await command.ExecuteReaderAsync(token);
+            Assert.True(await reader.ReadAsync(token));
+            return (reader.GetInt32(0), reader.GetBoolean(1), reader.GetString(2), reader.GetString(3));
+        }
+
+        // Recreate a pre-upgrade metadata row inside a rolled-back transaction. Other live
+        // tests never observe the temporary state.
+        await using (var reset = Command("""
+            UPDATE tc SET IsFilterable = 0, AllowedOperatorsJson = '["equals","greaterThan"]',
+                MetadataJson = '{"existing":"preserve"}'
+            FROM dbo.TableColumns tc INNER JOIN dbo.TableDefinitions td ON td.Id = tc.TableId
+            WHERE td.TableKey = 'WeatherForecasts' AND tc.ColumnKey = 'Id'
+            """))
+            Assert.Equal(1, await reset.ExecuteNonQueryAsync(token));
+
+        var before = await State();
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "Arquitectura.Database")))
+            root = root.Parent;
+        Assert.NotNull(root);
+        var scriptPath = Path.Combine(root!.FullName, "Arquitectura.Database", "Migrations", "20261226_WeatherForecast_SelectedExportIdentity.sql");
+        var script = await File.ReadAllTextAsync(scriptPath, token);
+        var batch = string.Join("\n", script.Split('\n').Where(line => line.Trim() != "GO"));
+        await using (var migration = Command(batch))
+            await migration.ExecuteNonQueryAsync(token);
+
+        var upgraded = await State();
+        upgraded.Version.Should().Be(before.Version + 1);
+        upgraded.Filterable.Should().BeTrue();
+        JsonSerializer.Deserialize<string[]>(upgraded.Operators).Should().Equal("equals", "greaterThan", "in");
+        using (var metadata = JsonDocument.Parse(upgraded.Metadata))
+        {
+            metadata.RootElement.GetProperty("existing").GetString().Should().Be("preserve");
+            metadata.RootElement.GetProperty("selectedExportKey").GetBoolean().Should().BeTrue();
+        }
+
+        await using (var migration = Command(batch))
+            await migration.ExecuteNonQueryAsync(token);
+        (await State()).Should().Be(upgraded);
+        await transaction.RollbackAsync(token);
     }
 
     [Fact(Skip = "Requires the isolated live integration services.", SkipUnless = nameof(LiveServicesEnabled))]

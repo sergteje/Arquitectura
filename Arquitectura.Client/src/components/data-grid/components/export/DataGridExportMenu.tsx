@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { DataTableRestAdapter } from '../../adapters/rest/dataTableRestAdapter'
 import { useDataGridContext } from '../../core/DataGridContext'
 import { useCreateGridExport, useGridExportStatus, useGridAdapter } from '../../hooks'
+import type { GridExportRequest } from '../../types/grid'
+import { buildSelectedExport } from './selectedExport'
 
 export interface DataGridExportMenuProps {
   adapter?: DataTableRestAdapter
@@ -29,16 +31,26 @@ export function DataGridExportMenu({
   const [createError, setCreateError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
   const statusQuery = useGridExportStatus(tableKey, requestId, { adapter })
+  const selectionReasonId = useId()
+  const hasSelection = grid.selectedRowCount > 0
+  const selectedExport = buildSelectedExport({
+    query: grid.queryRequest,
+    rowIds: grid.selectedRowIds,
+    allMatching: grid.allMatchingSelected,
+    identityKey: grid.selectedExportKey,
+    remote: grid.isRemoteData,
+    ready: !grid.isFetching && !grid.error && grid.query.search.trim() === (grid.queryRequest.search ?? ''),
+  })
 
   if (!grid.definition?.capabilities.export) {
     return null
   }
 
-  const startExport = (allFiltered: boolean, format: 'csv' | 'xlsx') => {
-    if (grouped && !allFiltered) return
+  const startExport = (request: GridExportRequest | null, format: 'csv' | 'xlsx') => {
+    if (!request || createExport.isPending) return
     setCreateError(null)
     createExport.mutate(
-      { ...exportQuery, allFiltered, format },
+      { ...request, format },
       {
         onSuccess: (response) => {
           setRequestedFormat(format)
@@ -50,6 +62,11 @@ export function DataGridExportMenu({
         },
       },
     )
+  }
+
+  const startRegularExport = (allFiltered: boolean, format: 'csv' | 'xlsx') => {
+    if (grouped && !allFiltered) return
+    startExport({ ...exportQuery, allFiltered }, format)
   }
 
   const downloadFile = () => {
@@ -109,14 +126,45 @@ export function DataGridExportMenu({
         <div
           role="menu"
           aria-label="Export options"
-          className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className={cn(
+            'absolute top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md',
+            hasSelection ? 'left-0' : 'right-0',
+          )}
         >
+          {hasSelection && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+                disabled={!selectedExport.request || createExport.isPending}
+                aria-describedby={selectedExport.reason ? selectionReasonId : undefined}
+                onClick={() => startExport(selectedExport.request, 'csv')}
+              >
+                {grid.allMatchingSelected ? 'Export selected matches (CSV)' : 'Export selected rows (CSV)'}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+                disabled={!selectedExport.request || createExport.isPending}
+                aria-describedby={selectedExport.reason ? selectionReasonId : undefined}
+                onClick={() => startExport(selectedExport.request, 'xlsx')}
+              >
+                {grid.allMatchingSelected ? 'Export selected matches (Excel)' : 'Export selected rows (Excel)'}
+              </button>
+              {selectedExport.reason && (
+                <p id={selectionReasonId} className="px-2 py-1 text-xs text-muted-foreground">{selectedExport.reason}</p>
+              )}
+              <div className="my-1 border-t border-border" role="separator" />
+            </>
+          )}
           <button
             type="button"
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
             disabled={grouped || createExport.isPending}
-            onClick={() => startExport(false, 'csv')}
+            onClick={() => startRegularExport(false, 'csv')}
           >
             {grouped ? 'Export current page (ungroup first)' : 'Export current page'}
           </button>
@@ -125,7 +173,7 @@ export function DataGridExportMenu({
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
             disabled={createExport.isPending}
-            onClick={() => startExport(true, 'csv')}
+            onClick={() => startRegularExport(true, 'csv')}
           >
             {grouped ? 'Export all filtered rows (ungrouped)' : 'Export all filtered'}
           </button>
@@ -135,7 +183,7 @@ export function DataGridExportMenu({
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
             disabled={grouped || createExport.isPending}
-            onClick={() => startExport(false, 'xlsx')}
+            onClick={() => startRegularExport(false, 'xlsx')}
           >
             {grouped ? 'Export current page (Excel, ungroup first)' : 'Export current page (Excel)'}
           </button>
@@ -144,7 +192,7 @@ export function DataGridExportMenu({
             role="menuitem"
             className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
             disabled={createExport.isPending}
-            onClick={() => startExport(true, 'xlsx')}
+            onClick={() => startRegularExport(true, 'xlsx')}
           >
             {grouped ? 'Export all filtered rows (Excel, ungrouped)' : 'Export all filtered (Excel)'}
           </button>

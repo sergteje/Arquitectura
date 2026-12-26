@@ -29,6 +29,7 @@ import {
   type ToggleSortOptions,
 } from '../engine'
 import { useDebouncedValue } from '../utils'
+import { resolveSelectedExportKey } from '../engine/selectionEngine'
 import {
   arePreferencesEqual,
   preferencesFromState,
@@ -85,6 +86,8 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   resetPreferences: () => Promise<void>
   selectedRowIds: string[]
   selectedRowCount: number
+  isRemoteData: boolean
+  selectedExportKey: string | null
   allMatchingSelected: boolean
   selectAllMatching: () => void
   setPage: (page: number) => void
@@ -276,7 +279,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   const query = internalState.query
   const visual = internalState.visual
   // The page is intentionally excluded: explicit identities survive paging, not changed criteria.
-  const scope = JSON.stringify([tableKey, definitionKey, query.search, query.filters,
+  const scope = JSON.stringify([tableKey, definitionKey, rowIdKey, data === undefined, enabled, query.search, query.filters,
     query.filterGroup ?? null, query.groupBy, query.sorting, query.pageSize])
   const scopeChanged = selectionScope !== scope
   const selection = scopeChanged ? { rowSelection: {} } : storedSelection
@@ -345,7 +348,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     [resolvedDefinition],
   )
 
-  const getRowId = useMemo(() => createRowIdGetter(rowIdKey), [rowIdKey])
+  const selectedExportKey = resolveSelectedExportKey(resolvedDefinition, rowIdKey, shouldLoadData)
+  const getRowId = useMemo(() => createRowIdGetter(rowIdKey, selectedExportKey !== null), [rowIdKey, selectedExportKey])
 
   const setPage = useCallback((page: number) => {
     setQuery((previous) => ({ ...previous, page: Math.max(1, Math.trunc(page)) }))
@@ -826,6 +830,8 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     resetPreferences: persistence.resetPreferences,
     selectedRowIds,
     selectedRowCount,
+    isRemoteData: shouldLoadData,
+    selectedExportKey,
     allMatchingSelected,
     selectAllMatching,
     setPage,
