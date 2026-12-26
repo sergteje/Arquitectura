@@ -1,0 +1,42 @@
+using BuildingBlocks.Abstractions.Mediator;
+using BuildingBlocks.AspNetCore;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Routing;
+using Modules.LabRequests.Contracts;
+
+namespace Modules.LabRequests.Api;
+
+public static class LabRequestsEndpoints
+{
+    public static IEndpointRouteBuilder MapLabRequestsEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/organizations/{organizationId:long}/lab-requests")
+            .WithTags("Laboratory requests").RequireAuthorization().RequireRateLimiting("read");
+
+        group.MapGet("/", async (long organizationId, [FromQuery] int? page, [FromQuery] int? pageSize, ISender sender, CancellationToken token) =>
+            (await sender.Send(new ListLabRequestsQuery(organizationId, page ?? 1, pageSize ?? 20), token)).ToHttpResult())
+            .Produces<LabRequestPage>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        group.MapGet("/{requestId:long}", async (long organizationId, long requestId, ISender sender, CancellationToken token) =>
+            (await sender.Send(new GetLabRequestQuery(organizationId, requestId), token)).ToHttpResult())
+            .Produces<LabRequestDto>().ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        group.MapPost("/", async (long organizationId, SaveLabRequestBody body, ISender sender, CancellationToken token) =>
+        {
+            var result = await sender.Send(new CreateLabRequestCommand(organizationId, body), token);
+            return result.Match<IResult>(value => Results.Created($"/api/organizations/{value.OrganizationId}/lab-requests/{value.RequestId}", value),
+                error => error.ToProblemHttpResult());
+        }).RequireRateLimiting("write").Produces<LabRequestDto>(201)
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        group.MapPut("/{requestId:long}", async (long organizationId, long requestId, SaveLabRequestBody body, ISender sender, CancellationToken token) =>
+            (await sender.Send(new UpdateLabRequestCommand(organizationId, requestId, body), token)).ToHttpResult())
+            .RequireRateLimiting("write").Produces<LabRequestDto>()
+            .ProducesProblem(400).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+
+        return app;
+    }
+}

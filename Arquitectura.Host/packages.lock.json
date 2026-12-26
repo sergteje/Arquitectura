@@ -478,6 +478,34 @@
           "Modules.Documents": "[1.0.0, )"
         }
       },
+      "modules.labrequests": {
+        "type": "Project",
+        "dependencies": {
+          "BuildingBlocks.Abstractions": "[1.0.0, )",
+          "ResulTus": "[1.8.0, )",
+          "ResulTus.Contracts": "[1.1.1, )",
+          "ResulTus.Mediator": "[1.9.0, )",
+          "ResulTus.SourceGenerators": "[1.9.2, )"
+        }
+      },
+      "modules.labrequests.api": {
+        "type": "Project",
+        "dependencies": {
+          "BuildingBlocks.Abstractions": "[1.0.0, )",
+          "BuildingBlocks.AspNetCore": "[1.0.0, )",
+          "Modules.LabRequests": "[1.0.0, )"
+        }
+      },
+      "modules.labrequests.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "BuildingBlocks.Abstractions": "[1.0.0, )",
+          "BuildingBlocks.Infrastructure": "[1.0.0, )",
+          "Dapper": "[2.1.100, )",
+          "Microsoft.Data.SqlClient": "[8.0.0, )",
+          "Modules.LabRequests": "[1.0.0, )"
+        }
+      },
       "modules.organizations": {
         "type": "Project",
         "dependencies": {

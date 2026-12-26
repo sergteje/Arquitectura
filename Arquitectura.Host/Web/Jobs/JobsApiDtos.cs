@@ -38,7 +38,7 @@ public sealed record JobQueueDto(string Name, long Length);
 /// <param name="LastExecution">The last execution time, if any.</param>
 /// <param name="LastJobId">The identifier of the last run, if any.</param>
 /// <param name="LastJobState">The state of the last run, if any.</param>
-/// <param name="Error">A load error message when the job could not be loaded.</param>
+/// <param name="Error">A fixed safe indication of a load or scheduling error, otherwise null. Internal details are not returned.</param>
 /// <param name="TimeZoneId">The time zone used to evaluate the cron expression.</param>
 /// <param name="Removed">Whether the recurring job is marked as removed.</param>
 public sealed record RecurringJobSummaryDto(

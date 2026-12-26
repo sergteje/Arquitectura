@@ -10,6 +10,10 @@ status must not change without updating this document and the frontend.
 | POST | `/api/auth/refresh` | anonymous (opaque refresh credential) | `RefreshTokenRequest` | 200 `RefreshTokenResponse` |
 | POST | `/api/auth/logout` | bearer | — | 204 |
 | POST | `/api/auth/change-password` | bearer with active signed session | `ChangePasswordRequest` | 204; refresh sessions revoked |
+| GET | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read | `?page&pageSize` | 200 scoped page |
+| GET | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read | — | 200 detail; 404 unavailable |
+| POST | `/api/organizations/{organizationId:long}/lab-requests` | bearer + requests.read/write | `SaveLabRequestBody` without version | 201 detail |
+| PUT | `/api/organizations/{organizationId:long}/lab-requests/{requestId:long}` | bearer + requests.read/write | `SaveLabRequestBody` with version | 200 detail; 409 stale or non-draft |
 | GET | `/api/organizations` | bearer | — | 200 active memberships (decimal-string organization IDs); 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/context` | bearer | explicit positive organization ID | 200 context; 400 nonpositive; 404 unavailable; 401 anonymous |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |
@@ -81,6 +85,7 @@ Notes:
   route answers 503 `JOBS_UNAVAILABLE`; unknown recurring/job ids answer 404 `JOB_NOT_FOUND`.
   `GET /api/jobs/failed` accepts `from >= 0` and `count` between 1 and 200 (defaults 0 and 20).
   DTOs never include job arguments, invocation data, exception messages/details or state data.
+  Recurring summaries retain a nullable `error` field that signals a load/scheduling error using fixed safe text; underlying exception/stack text is not returned.
 - Rate limiting uses separate fixed-window budgets for auth, read, write, export and jobs (no queue), partitioned by signed user ID or trusted client IP. Configure `RateLimiting:<policy>:PermitLimit` and `RateLimiting:WindowSeconds`; see [rate limiting](docs/rate-limiting.md).
 - A 429 response uses the historical ProblemDetails-like body with `retryAfter`.
 - DataTable endpoints accept only explicitly approved and registered table keys (currently `WeatherForecasts`); any other key

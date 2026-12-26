@@ -103,6 +103,70 @@ public class HangfireJobsStoreTests
     }
 
     [Fact]
+    public void GetRecurringJobs_ProjectsScheduleAndRemovedStateWithoutStoredErrorOrInvocationData()
+    {
+        var connection = new Mock<IStorageConnection>(MockBehavior.Strict);
+        connection.Setup(x => x.Dispose());
+        connection.Setup(x => x.GetAllItemsFromSet("recurring-jobs"))
+            .Returns(new HashSet<string> { "healthy", "failed", "removed", "unloadable" });
+
+        var last = new DateTime(2026, 12, 26, 2, 0, 0, DateTimeKind.Utc);
+        var next = last.AddDays(1);
+        var payload = InvocationData.SerializeJob(CreateJob(argument: 987654)).SerializePayload();
+        var schedule = new Dictionary<string, string>
+        {
+            ["Job"] = payload,
+            ["Cron"] = "0 2 * * *",
+            ["Queue"] = "default",
+            ["TimeZoneId"] = "UTC",
+            ["LastJobId"] = "42",
+            ["LastExecution"] = JobHelper.SerializeDateTime(last),
+            ["NextExecution"] = JobHelper.SerializeDateTime(next)
+        };
+        connection.Setup(x => x.GetAllEntriesFromHash("recurring-job:healthy")).Returns(schedule);
+        connection.Setup(x => x.GetAllEntriesFromHash("recurring-job:failed"))
+            .Returns(new Dictionary<string, string>(schedule)
+            {
+                ["Error"] = "fixture-internal-message\n at Fixture.Internal.Method()"
+            });
+        connection.Setup(x => x.GetAllEntriesFromHash("recurring-job:removed"))
+            .Returns((Dictionary<string, string>)null!);
+        connection.Setup(x => x.GetAllEntriesFromHash("recurring-job:unloadable"))
+            .Returns(new Dictionary<string, string> { ["Job"] = payload.Replace(typeof(JobsApiTestJobs).FullName!, "Fixture.Missing.Type", StringComparison.Ordinal) });
+        connection.Setup(x => x.GetStateData("42")).Returns(new StateData { Name = SucceededState.StateName });
+
+        var store = new HangfireJobsStore(new FakeJobStorage(Mock.Of<IMonitoringApi>(), connection.Object));
+        var summaries = store.GetRecurringJobs();
+        summaries.Select(x => x.Id).Should().BeEquivalentTo(["healthy", "failed", "removed", "unloadable"]);
+        var healthy = summaries.Single(x => x.Id == "healthy");
+        healthy.JobType.Should().Be(typeof(JobsApiTestJobs).FullName);
+        healthy.Method.Should().Be(nameof(JobsApiTestJobs.SampleJob));
+        healthy.Cron.Should().Be("0 2 * * *");
+        healthy.Queue.Should().Be("default");
+        healthy.TimeZoneId.Should().Be("UTC");
+        healthy.LastJobId.Should().Be("42");
+        healthy.LastJobState.Should().Be(SucceededState.StateName);
+        healthy.LastExecution.Should().Be(last);
+        healthy.NextExecution.Should().Be(next);
+        healthy.Error.Should().BeNull();
+        healthy.Removed.Should().BeFalse();
+        var failed = summaries.Single(x => x.Id == "failed");
+        failed.Error.Should().Be("Recurring job could not be loaded or scheduled.");
+        failed.LastJobState.Should().Be(SucceededState.StateName);
+        failed.Removed.Should().BeFalse();
+        var removed = summaries.Single(x => x.Id == "removed");
+        removed.Removed.Should().BeTrue();
+        removed.Error.Should().BeNull();
+        var unloadable = summaries.Single(x => x.Id == "unloadable");
+        unloadable.JobType.Should().BeNull();
+        unloadable.Error.Should().Be("Recurring job could not be loaded or scheduled.");
+        var json = JsonSerializer.Serialize(summaries, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        json.Should().NotContain("fixture-internal-message").And.NotContain("Fixture.Internal.Method").And.NotContain("987654")
+            .And.NotContain("Fixture.Missing.Type").And.NotContain("InvocationData");
+        connection.Verify(x => x.Dispose(), Times.Once);
+    }
+
+    [Fact]
     public void GetFailedJobs_MapsSummariesWithoutPayloadOrExceptionText()
     {
         var (store, monitoring) = CreateStore();
