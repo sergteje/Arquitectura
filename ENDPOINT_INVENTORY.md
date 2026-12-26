@@ -37,6 +37,9 @@ status must not change without updating this document and the frontend.
 | POST | `/api/organizations/{organizationId:long}/invitations` | bearer, explicit manage members | `IssueOrganizationInvitationRequest` | 201 invitation ID, org ID, one-time token, expiry |
 | POST | `/api/organizations/{organizationId:long}/invitations/accept` | bearer, invitation target only | `AcceptOrganizationInvitationRequest` | 200 organization context; invalid/unavailable/replay 404 |
 | DELETE | `/api/organizations/{organizationId:long}/invitations/{invitationId}` | bearer, explicit manage members | — | 204 revoked; unavailable 404 |
+| GET | `/api/organizations/{organizationId:long}/notifications` | bearer, own notification + request read grant | optional `beforeId`, `limit` | 200 own inbox page, decimal ids/count |
+| PUT | `/api/organizations/{organizationId:long}/notifications/{notificationId}/read` | bearer, current own visible notification | — | 204 idempotent |
+| POST/GET/DELETE | `/api/organizations/notifications-hub` (SignalR negotiation and LongPolling) | bearer header, fresh signed scope on Subscribe | protocol only, no query bearer | generic InboxChanged wake without payload |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
 | GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |

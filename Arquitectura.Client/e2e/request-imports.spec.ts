@@ -98,6 +98,9 @@ test('organization import previews invalid/literal rows, discards old scope and 
       // Only generated fixture rows in the disposable SQL database. The private document
       // source files live in the disposable job storage; preview rows cascade with source.
       sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+        -- Match the consumer's first lock so no receipt can be inserted during fixture cleanup.
+        DECLARE @fixtureOrganization BIGINT;
+        SELECT @fixtureOrganization=Id FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id IN (${ids}) ORDER BY Id;
         IF OBJECT_ID(N'dbo.OrganizationNotifications',N'U') IS NOT NULL DELETE dbo.OrganizationNotifications WHERE OrganizationId IN (${ids});
         IF OBJECT_ID(N'dbo.OrganizationNotificationReceipts',N'U') IS NOT NULL DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId IN (${ids});
         IF OBJECT_ID(N'dbo.LabRequestOutboxReceipts',N'U') IS NOT NULL DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId IN (${ids});

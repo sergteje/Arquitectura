@@ -23,6 +23,11 @@
     <Project Path="Modules/LabRequests/Modules.LabRequests.Api/Modules.LabRequests.Api.csproj" />
     <Project Path="Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Backend/Modules/Notifications/">
+    <Project Path="Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj" />
+    <Project Path="Modules/Notifications/Modules.Notifications.Api/Modules.Notifications.Api.csproj" />
+    <Project Path="Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/Backend/Modules/Organizations/">
     <Project Path="Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj" />
     <Project Path="Modules/Organizations/Modules.Organizations.Api/Modules.Organizations.Api.csproj" />

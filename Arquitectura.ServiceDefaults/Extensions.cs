@@ -77,6 +77,8 @@ public static class Extensions
                             !context.Request.Path.StartsWithSegments(HealthEndpointPath)
                             && !context.Request.Path.StartsWithSegments(AlivenessEndpointPath)
                             && !context.Request.Path.StartsWithSegments("/metrics")
+                            // LongPolling protocol id is a connection credential, not trace data.
+                            && !context.Request.Path.StartsWithSegments("/api/organizations/notifications-hub")
                     )
                     .AddHttpClientInstrumentation();
             });

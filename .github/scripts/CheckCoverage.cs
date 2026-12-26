@@ -30,6 +30,12 @@ var floors = new Dictionary<string, (int Ordinary, int Combined)>(StringComparer
     ["Modules.LabRequests"] = (100, 100),
     ["Modules.LabRequests.Api"] = (100, 100),
     ["Modules.LabRequests.Infrastructure"] = (100, 100),
+    // LAB-13 local ordinary Coverlet diagnostics: Notifications 48/48,
+    // Api 81/81 and Infrastructure 77/77. Exact PR CI revalidates the
+    // ordinary and combined live line union; existing floors are unchanged.
+    ["Modules.Notifications"] = (100, 100),
+    ["Modules.Notifications.Api"] = (100, 100),
+    ["Modules.Notifications.Infrastructure"] = (100, 100),
     ["Modules.Organizations"] = (100, 100),
     ["Modules.Organizations.Api"] = (100, 100),
     ["Modules.Organizations.Infrastructure"] = (100, 100),

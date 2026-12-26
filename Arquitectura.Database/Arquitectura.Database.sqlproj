@@ -443,6 +443,30 @@
     <Build Include="dbo\Stored Procedures\sp_Organization_AcceptInvitation.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_RevokeInvitation.sql" />
     <Build Include="dbo\Stored Procedures\sp_Organization_ListInvitations.sql" />
+    <Build Include="dbo\Stored Procedures\sp_OrganizationNotifications_CheckScope.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_OrganizationNotifications_ConsumeRequestEvent.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_OrganizationNotifications_MarkRead.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Stored Procedures\sp_OrganizationNotifications_Read.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Tables\OrganizationNotificationReceipts.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
+    <Build Include="dbo\Tables\OrganizationNotifications.sql">
+      <AnsiNulls>On</AnsiNulls>
+      <QuotedIdentifier>On</QuotedIdentifier>
+    </Build>
     <Build Include="dbo\Tables\WeatherForecasts.sql">
       <AnsiNulls>On</AnsiNulls>
       <QuotedIdentifier>On</QuotedIdentifier>

@@ -9,6 +9,7 @@ CREATE TABLE dbo.LabRequestOutbox (
     CompletedAtUtc DATETIME2(7) NULL,
     LastErrorCode VARCHAR(32) COLLATE Latin1_General_100_BIN2 NULL,
     CONSTRAINT PK_LabRequestOutbox PRIMARY KEY CLUSTERED(EventId),
+    CONSTRAINT UQ_LabRequestOutbox_EventRecipient UNIQUE(EventId,RecipientUserId),
     CONSTRAINT FK_LabRequestOutbox_Audit FOREIGN KEY(EventId) REFERENCES dbo.LabRequestAudit(EventId),
     CONSTRAINT FK_LabRequestOutbox_Recipient FOREIGN KEY(RecipientUserId) REFERENCES dbo.Users(Id),
     CONSTRAINT CK_LabRequestOutbox_Attempts CHECK(AttemptCount BETWEEN 0 AND 5),

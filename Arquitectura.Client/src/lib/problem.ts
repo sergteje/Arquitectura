@@ -32,6 +32,10 @@ const problemLabelsEs = {
   LAB_IMPORT_FILE_UNSUPPORTED: 'El formato del archivo no es compatible.',
   LAB_IMPORT_NOT_COMMITTABLE: 'La vista previa no permite confirmar la importación.',
 
+  NOTIFICATION_NOT_FOUND: "La notificación no está disponible.",
+  NOTIFICATION_INVALID: "La solicitud de notificaciones no es válida.",
+  NOTIFICATION_SOURCE_INVALID: "No se pudo consultar la actividad.",
+  NOTIFICATION_WAKE_FAILED: "No se pudo activar el aviso en tiempo real.",
   DATABASE_ERROR: 'No se pudo completar la operación de base de datos.',
   DATABASE_PROCEDURE_MISSING: 'Falta un procedimiento de base de datos necesario.',
   DATABASE_COLUMN_MISSING: 'Falta una columna de base de datos necesaria.',
@@ -127,6 +131,10 @@ const problemLabelsEn = {
   LAB_IMPORT_FILE_UNSUPPORTED: 'The file format is not supported.',
   LAB_IMPORT_NOT_COMMITTABLE: 'The preview cannot be committed.',
 
+  NOTIFICATION_NOT_FOUND: "The notification is unavailable.",
+  NOTIFICATION_INVALID: "The notification request is invalid.",
+  NOTIFICATION_SOURCE_INVALID: "Could not read the activity.",
+  NOTIFICATION_WAKE_FAILED: "Could not activate the real-time hint.",
   DATABASE_ERROR: 'Could not complete the database operation.',
   DATABASE_PROCEDURE_MISSING: 'A required database procedure is missing.',
   DATABASE_COLUMN_MISSING: 'A required database column is missing.',
