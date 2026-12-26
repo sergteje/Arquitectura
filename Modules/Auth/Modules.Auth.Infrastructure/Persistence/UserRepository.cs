@@ -79,6 +79,38 @@ public sealed class UserRepository(
             cancellationToken);
 
     /// <inheritdoc />
+    public async Task<Result<string>> GetActiveSessionPasswordHashAsync(int userId, Guid sessionId,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await ExecuteAsync(
+            (connection, token) => connection.QuerySingleOrDefaultAsync<string>(
+                new CommandDefinition("sp_User_GetActiveSessionPasswordHash", new
+                {
+                    UserId = userId,
+                    SessionId = sessionId
+                }, commandType: CommandType.StoredProcedure, cancellationToken: token)),
+            cancellationToken);
+
+        return result.Bind(hash => hash is null
+            ? Result<string>.Failure(AuthErrors.SessionStale())
+            : Result<string>.Success(hash));
+    }
+
+    /// <inheritdoc />
+    public Task<Result<bool>> ChangePasswordAsync(int userId, Guid sessionId, string expectedPasswordHash,
+        string newPasswordHash, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async (connection, token) =>
+            await connection.ExecuteScalarAsync<int>(
+                new CommandDefinition("sp_User_ChangePassword", new
+                {
+                    UserId = userId,
+                    SessionId = sessionId,
+                    ExpectedPasswordHash = expectedPasswordHash,
+                    PasswordHash = newPasswordHash
+                }, commandType: CommandType.StoredProcedure, cancellationToken: token)) == 1,
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task<Result<User>> CreateAsync(User user, Guid sessionId, string refreshHash, DateTime expiresAt,
         CancellationToken cancellationToken = default) =>
         ExecuteAsync(

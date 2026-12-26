@@ -75,6 +75,28 @@ public static class AuthEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        group.MapPost("/change-password", async (
+                ChangePasswordRequest request,
+                ICurrentUser currentUser,
+                ClaimsPrincipal principal,
+                ISender sender,
+                CancellationToken cancellationToken) =>
+            {
+                if (!Guid.TryParse(principal.FindFirst(AuthTokenClaims.SessionId)?.Value, out var sessionId)
+                    || sessionId == Guid.Empty)
+                    return CommonErrors.AuthRequired().ToProblemHttpResult();
+
+                return await currentUser.UserIdResult.Match(
+                    async userId => (await sender.Send(new ChangePasswordCommand(userId, sessionId, request), cancellationToken))
+                        .ToNoContentHttpResult(),
+                    error => Task.FromResult(error.ToProblemHttpResult()));
+            })
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
         return app;
     }
 }
