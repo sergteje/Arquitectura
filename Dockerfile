@@ -23,7 +23,7 @@ RUN groupadd -r arquitectura && useradd -r -g arquitectura arquitectura
 COPY --from=build /app/publish .
 
 # Set ownership
-RUN mkdir -p /app/exports && chown -R arquitectura:arquitectura /app
+RUN mkdir -p /app/exports /app/private-documents && chmod 700 /app/private-documents && chown -R arquitectura:arquitectura /app
 
 # Switch to non-root user
 USER arquitectura

@@ -28,6 +28,11 @@
     <Project Path="Modules/Weather/Modules.Weather.Api/Modules.Weather.Api.csproj" />
     <Project Path="Modules/Weather/Modules.Weather.Infrastructure/Modules.Weather.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Backend/Modules/Documents/">
+    <Project Path="Modules/Documents/Modules.Documents/Modules.Documents.csproj" />
+    <Project Path="Modules/Documents/Modules.Documents.Api/Modules.Documents.Api.csproj" />
+    <Project Path="Modules/Documents/Modules.Documents.Infrastructure/Modules.Documents.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/Backend/Modules/DataTable/">
     <Project Path="Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj" />
     <Project Path="Modules/DataTable/Modules.DataTable.Api/Modules.DataTable.Api.csproj" />

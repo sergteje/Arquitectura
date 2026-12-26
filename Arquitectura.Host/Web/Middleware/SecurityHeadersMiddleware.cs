@@ -53,6 +53,7 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, ILogger<Secu
         path.StartsWithSegments("/api/auth")
         || path.StartsWithSegments("/api/organizations")
         || path.StartsWithSegments("/api/admin")
+        || path.StartsWithSegments("/api/documents")
         || path.StartsWithSegments("/api/user/profile");
 }
 
