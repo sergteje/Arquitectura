@@ -1,4 +1,4 @@
-import { useEffect,useId,useRef,useState } from 'react'
+import { useEffect,useLayoutEffect,useId,useRef,useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FormStatusMessage,type FormStatus } from '@/components/common'
@@ -34,7 +34,7 @@ function SchemaDraft({schema,definition,onCancel,onSuccess,onStatusChange}:{sche
   const [label,setLabel]=useState(initial.label);const [type,setType]=useState(initial.type);const [required,setRequired]=useState(initial.required);const [isActive,setActive]=useState(initial.isActive);const [options,setOptions]=useState<CustomFieldOption[]>(initial.options)
   const [saving,setSaving]=useState(false);const [validate,setValidate]=useState(false);const [uncertain,setUncertain]=useState(false);const [failure,setFailure]=useState<EditorError|null>(null)
   const dirty=label!==initial.label||type!==initial.type||required!==initial.required||isActive!==initial.isActive||JSON.stringify(options)!==JSON.stringify(initial.options)
-  useEffect(()=>{onStatusChange({dirty,saving})},[dirty,saving,onStatusChange]);useEffect(()=>()=>{operation.current?.abort()},[])
+  useLayoutEffect(()=>{onStatusChange({dirty,saving})},[dirty,saving,onStatusChange]);useEffect(()=>()=>{operation.current?.abort()},[])
   const validLabel=label.trim().length>0&&label.length<=120
   const validOptions=type!=='enum'||(options.length>=1&&options.length<=20&&new Set(options.map(option=>option.code.toLowerCase())).size===options.length&&options.every(option=>/^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(option.code)&&option.label.trim().length>0&&option.label.length<=120))
   const limit=!definition&&schema.fields.length>=32

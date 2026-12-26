@@ -234,6 +234,42 @@ public sealed class OrganizationRbacRepositoryContractTests
     [Theory]
     [InlineData(1,"ORGANIZATION_NOT_FOUND")]
     [InlineData(2,"ORGANIZATION_FORBIDDEN")]
+    [InlineData(3,"ORGANIZATION_SETTINGS_BRANCH_UNAVAILABLE")]
+    [InlineData(4,"ORGANIZATION_SETTINGS_INVALID")]
+    [InlineData(5,"ORGANIZATION_SETTINGS_CONFLICT")]
+    [InlineData(99,"DATABASE_ERROR")]
+    public async Task SettingsStatusMapsExpectedErrors(int status,string code)
+    {
+        using var fixture = new RbacResponse(status,null);
+        (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be(code);
+    }
+    [Theory]
+    [InlineData("null")]
+    [InlineData("bad json")]
+    [InlineData("""{"branchId":"12","importEnabled":null,"defaultPageSize":null,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"0000000000000000"}""")]
+    [InlineData("""{"branchId":null,"importEnabled":true,"defaultPageSize":20,"effectiveImportEnabled":false,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
+    [InlineData("""{"branchId":null,"importEnabled":true,"defaultPageSize":50,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
+    public async Task SettingsMalformedPayloadFails(string payload)
+    {
+        using var fixture = new RbacResponse(0,payload);
+        (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+    [Fact]
+    public async Task SettingsDapperContractPreservesBranchAndTypedValues()
+    {
+        var token=TestContext.Current.CancellationToken;
+        using(var absent=new RbacResponse(0,"""{"branchId":null,"importEnabled":null,"defaultPageSize":null,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"0000000000000000"}"""))
+            (await absent.SettingsRepository.ReadAsync(10,42,null,token)).ShouldSucceed().ImportEnabled.Should().BeNull();
+        using var fixture=new RbacResponse(0,"""{"branchId":"11","importEnabled":false,"defaultPageSize":50,"effectiveImportEnabled":false,"effectiveDefaultPageSize":50,"version":"1122334455667788"}""");
+        (await fixture.SettingsRepository.WriteAsync(10,42,11,new byte[8],false,50,token)).ShouldSucceed().EffectiveDefaultPageSize.Should().Be(50);
+        fixture.AssertCommand("dbo.sp_Organization_Settings",10,42);
+        fixture.Value("BranchId").Should().Be(11L);
+        fixture.Value("ImportEnabled").Should().Be(false);
+    }
+
+    [Theory]
+    [InlineData(1,"ORGANIZATION_NOT_FOUND")]
+    [InlineData(2,"ORGANIZATION_FORBIDDEN")]
     [InlineData(3,"DOCUMENT_SERIES_YEAR_UNAVAILABLE")]
     [InlineData(4,"DOCUMENT_SERIES_INVALID")]
     [InlineData(5,"DOCUMENT_SERIES_CONFLICT")]
@@ -277,6 +313,7 @@ public sealed class OrganizationRbacRepositoryContractTests
         public OrganizationRbacRepository Repository { get; }
         public OrganizationRepository MembershipRepository { get; }
         public WorkContextRepository ContextRepository { get; }
+        public OrganizationSettingsRepository SettingsRepository { get; }
         public DocumentSeriesRepository SeriesRepository { get; }
         public string CommandText => _command.Object.CommandText;
 
@@ -305,6 +342,7 @@ public sealed class OrganizationRbacRepositoryContractTests
             Repository = new OrganizationRbacRepository(factory.Object, new RecordingLogger<OrganizationRbacRepository>());
             MembershipRepository = new OrganizationRepository(factory.Object, new RecordingLogger<OrganizationRepository>());
             ContextRepository = new WorkContextRepository(factory.Object,new RecordingLogger<WorkContextRepository>());
+            SettingsRepository = new OrganizationSettingsRepository(factory.Object,new RecordingLogger<OrganizationSettingsRepository>());
             SeriesRepository = new DocumentSeriesRepository(factory.Object,new RecordingLogger<DocumentSeriesRepository>());
         }
 

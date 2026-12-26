@@ -29,6 +29,7 @@ public sealed class LabRequestImportRepositoryTests
     [InlineData(4,"LAB_IMPORT_SNAPSHOT_INVALID")]
     [InlineData(5,"LAB_IMPORT_NOT_COMMITTABLE")]
     [InlineData(20,"LAB_IMPORT_CUSTOM_FIELDS_REQUIRED")]
+    [InlineData(21,"LAB_IMPORT_DISABLED")]
     [InlineData(9,"DATABASE_ERROR")]
     [InlineData(999,"LAB_IMPORT_SNAPSHOT_INVALID")]
     public async Task ExpectedSqlFailuresMapToStableResult(int status,string code)
@@ -38,6 +39,25 @@ public sealed class LabRequestImportRepositoryTests
         (await repository.CommitAsync(Actor,Org,Id,Token)).ShouldFail().Code.Should().Be(code);
         fixture.AssertCommand("dbo.sp_LabRequestImport_Commit",Org,Actor);
         fixture.Value("PreviewId").Should().Be(Id);
+    }
+
+    [Fact]
+    public async Task PreflightHasScopedAuthorizationAndRejectsFalsePayload()
+    {
+        using(var allowed=new LabRequestSqlFixture(0,"true"))
+        {
+            var repository=new LabRequestImportRepository(allowed.ConnectionFactory,NullLogger<LabRequestImportRepository>.Instance);
+            (await repository.CheckEnabledAsync(Actor,Org,Token)).ShouldSucceed().Should().BeTrue();
+            allowed.AssertCommand("dbo.sp_LabRequestImport_CheckEnabled",Org,Actor);
+        }
+        using(var rejected=new LabRequestSqlFixture(21,null))
+        {
+            var repository=new LabRequestImportRepository(rejected.ConnectionFactory,NullLogger<LabRequestImportRepository>.Instance);
+            (await repository.CheckEnabledAsync(Actor,Org,Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_DISABLED");
+        }
+        using var malformed=new LabRequestSqlFixture(0,"false");
+        var bad=new LabRequestImportRepository(malformed.ConnectionFactory,NullLogger<LabRequestImportRepository>.Instance);
+        (await bad.CheckEnabledAsync(Actor,Org,Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_SNAPSHOT_INVALID");
     }
 
     [Fact]

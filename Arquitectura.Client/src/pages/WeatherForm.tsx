@@ -1,6 +1,6 @@
 import { useUiLocale, t } from '@/lib/uiText'
 import { localizedError } from '@/lib/problem'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { FormStatusMessage, type FormStatus } from '@/components/common'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -56,7 +56,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   })
 
   const { isDirty } = form.formState
-  useEffect(() => {
+  useLayoutEffect(() => {
     onStatusChange({ dirty: isDirty, saving: isPending })
   }, [isDirty, isPending, onStatusChange])
 

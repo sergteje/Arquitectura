@@ -38,6 +38,8 @@ status must not change without updating this document and the frontend.
 | DELETE | `/api/organizations/{organizationId:long}/jobs/pdf-report/{id:guid}` | bearer, jobs.read/manage + requests.read + documents.read/write, owner | — | 204 scoped cancellation |
 | GET | `/api/organizations/{organizationId:long}/work-context` | bearer, active membership | — | 200 authorized work context |
 | POST | `/api/organizations/{organizationId:long}/work-context` | bearer, manage roles or request write+read and explicit branch grant | typed action/scope/dates | 200 work context, typed 400/403/404/409 |
+| GET | `/api/organizations/{organizationId:long}/settings` | bearer + active membership + branch grant if selected | optional `?branchId` canonical positive BIGINT | 200 typed settings effective; override/version only for roles.manage |
+| PUT | `/api/organizations/{organizationId:long}/settings` | bearer + roles.manage + current branch grant if selected | optional branchId, `SetOrganizationSettingsRequest` with rowversion | 200 settings; 409 stale |
 | GET | `/api/organizations/{organizationId:long}/document-series/{fiscalYearId}` | bearer + roles.manage | canonical positive fiscal year | 200 series prefix/lastIssued/version |
 | PUT | `/api/organizations/{organizationId:long}/document-series/{fiscalYearId}` | bearer + roles.manage | prefix and version (CAS) | 200 series, 409 after first issue or stale |
 | GET | `/api/organizations/{organizationId:long}/permissions` | bearer, active membership | — | 200 effective permissions |

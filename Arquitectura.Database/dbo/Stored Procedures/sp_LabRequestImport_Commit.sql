@@ -53,7 +53,9 @@ BEGIN
             -- A fixed CSV/XLSX template cannot populate active required
             -- custom definitions. Recheck under the same org lock; an
             -- authorized already-committed replay still returns its receipt.
-            IF EXISTS(SELECT 1 FROM dbo.LabRequestCustomFields WHERE OrganizationId=@OrganizationId AND IsActive=1 AND IsRequired=1)
+            IF EXISTS(SELECT 1 FROM dbo.OrganizationSettings WHERE OrganizationId=@OrganizationId AND BranchId IS NULL AND ImportEnabled=0)
+                SET @Status=21;
+            IF @Status=0 AND EXISTS(SELECT 1 FROM dbo.LabRequestCustomFields WHERE OrganizationId=@OrganizationId AND IsActive=1 AND IsRequired=1)
                 SET @Status=20;
             DECLARE @Rows TABLE (RowNumber INT NOT NULL PRIMARY KEY, Subject NVARCHAR(200) NOT NULL,
                 Notes NVARCHAR(1000) NULL, LineText NVARCHAR(200) NOT NULL);

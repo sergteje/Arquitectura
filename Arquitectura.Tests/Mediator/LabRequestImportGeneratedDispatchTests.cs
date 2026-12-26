@@ -84,6 +84,7 @@ public sealed class LabRequestImportGeneratedDispatchTests
         var reader = new Mock<ILabRequestImportReader>(MockBehavior.Strict);
         reader.Setup(x => x.ReadAsync(organization, id, token)).ReturnsAsync(Result<LabRequestImportSnapshot>.Success(snapshot));
         var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        repository.Setup(x=>x.CheckEnabledAsync(42,organization,token)).ReturnsAsync(Result<bool>.Success(true));
         repository.Setup(x => x.StorePreviewAsync(42, organization, id, snapshot, token))
             .ReturnsAsync(Result<LabRequestImportPreview>.Success(preview));
         repository.SetupSequence(x => x.CommitAsync(42, organization, id, token))

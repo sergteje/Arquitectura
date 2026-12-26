@@ -25,6 +25,8 @@ public sealed class LabRequestImportService(ICurrentUser currentUser, IOrganizat
         var snapshot = await permissions.RequireAsync(command.OrganizationId, OrganizationPermissionCodes.ReadRequests, token)
             .BindAsync(async (_, _) => await permissions.RequireAsync(command.OrganizationId, OrganizationPermissionCodes.WriteRequests, token))
             .BindAsync(async (_, _) => await permissions.RequireAsync(command.OrganizationId, OrganizationPermissionCodes.ReadRequestNotes, token))
+            .BindAsync(async (_, _) => (await repository.CheckEnabledAsync(actor, command.OrganizationId, token))
+                .Ensure(enabled => enabled, () => LabRequestImportErrors.Disabled()))
             .BindAsync(async (_, _) => await reader.ReadAsync(command.OrganizationId, command.DocumentId, token));
 
         return await snapshot.Ensure(parsed => parsed is not null, () => LabRequestImportErrors.InvalidSnapshot())

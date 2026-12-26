@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useBeforeUnload, useBlocker } from 'react-router-dom'
 
 export interface FormStatus {
@@ -11,11 +11,19 @@ export function useFormLeaveGuard(
   { dirty, saving }: FormStatus,
   isActive: () => boolean = () => true,
 ) {
+  // A dialog's native listener may invoke a callback from an earlier render.
+  // Read the latest committed form status, and never expose an uncommitted render.
+  const current = useRef({ dirty, saving, isActive })
+  useLayoutEffect(() => { current.current = { dirty, saving, isActive } }, [dirty, saving, isActive])
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
-  const blocker = useBlocker(() => (dirty || saving) && isActive())
+  const blocker = useBlocker(() => {
+    const status = current.current
+    return (status.dirty || status.saving) && status.isActive()
+  })
 
   useBeforeUnload((event) => {
-    if ((dirty || saving) && isActive()) {
+    const status = current.current
+    if ((status.dirty || status.saving) && status.isActive()) {
       event.preventDefault()
       event.returnValue = true
     }
@@ -27,8 +35,9 @@ export function useFormLeaveGuard(
   }, [blocker, saving])
 
   function requestLeave(action: () => void) {
-    if (saving) return
-    if (dirty && isActive()) setPendingAction(() => action)
+    const status = current.current
+    if (status.saving) return
+    if (status.dirty && status.isActive()) setPendingAction(() => action)
     else action()
   }
 
@@ -38,7 +47,8 @@ export function useFormLeaveGuard(
   }
 
   function confirmLeave() {
-    if (saving || !isActive()) {
+    const status = current.current
+    if (status.saving || !status.isActive()) {
       cancelLeave()
       return
     }
