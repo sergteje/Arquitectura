@@ -62,13 +62,13 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // Compose the modules. Each module owns its own registrations.
 builder.Services.AddAuthModule(builder.Configuration);
-builder.Services.AddLabRequestsModule(builder.Configuration);
+var documentsEnabled = builder.Configuration.GetValue("Documents:Enabled", builder.Environment.IsDevelopment());
+builder.Services.AddLabRequestsModule(builder.Configuration,documentsEnabled);
 builder.Services.AddOrganizationsModule();
 builder.Services.AddOrganizationNotifications();
 builder.Services.AddOrganizationNotificationTransport();
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);
-var documentsEnabled = builder.Configuration.GetValue("Documents:Enabled", builder.Environment.IsDevelopment());
 var reportLicense = builder.Configuration["Documents:Reports:License"] ?? (builder.Environment.IsDevelopment() ? "Community" : null);
 var reportsEnabled = documentsEnabled && builder.Configuration.GetValue("Documents:Reports:Enabled", builder.Environment.IsDevelopment())
     && string.Equals(reportLicense, "Community", StringComparison.Ordinal);
@@ -297,7 +297,7 @@ app.UseRequestResponseLogging();
 app.UseExceptionHandler();
 
 app.MapAuthEndpoints();
-app.MapLabRequestsEndpoints();
+app.MapLabRequestsEndpoints(documentsEnabled);
 app.MapOrganizationsEndpoints();
 app.MapOrganizationNotificationEndpoints();
 app.MapOrganizationNotificationTransport();

@@ -63,6 +63,9 @@ test('real inbox wakes from durable outbox, marks read, reconnects and isolates 
   }finally{
     rejectHub=false
     sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+        -- Match the consumer's first lock so no receipt can be inserted during fixture cleanup.
+        DECLARE @fixtureOrganization BIGINT;
+        SELECT @fixtureOrganization=Id FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id IN (${ids}) ORDER BY Id;
       DELETE dbo.OrganizationNotifications WHERE OrganizationId IN (${ids});
       DELETE dbo.OrganizationNotificationReceipts WHERE OrganizationId IN (${ids});
       DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId IN (${ids});

@@ -29,6 +29,7 @@ public sealed class RequestResponseLoggingMiddlewareTests
     [InlineData("Development", "/api/organizations/1/members", false, true)]
     [InlineData("Development", "/api/jobs/stats", false, true)]
     [InlineData("Development", "/api/documents/1", false, true)]
+    [InlineData("Development", "/api/organizations/1/lab-requests/imports/opaque/preview", false, true)]
     [InlineData("Development", "/api/organizations/1/datatable/LabRequests/data", false, true)]
     [InlineData("Development", "/api/organizations/1/datatable/LabRequests/views", false, true)]
     [InlineData("Development", "/api/documents/1/opaque/content", false, true)]
