@@ -26,6 +26,9 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
+    // The ResulTus wrapper strips only library-owned error messages; other entries remain unchanged.
+    private readonly ILogger _logger = logger.WithoutResultErrorMessages();
+
     /// <inheritdoc />
     public async ValueTask<Result<TResponse, RequestError>> Handle(
         TRequest request,
@@ -35,7 +38,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
         var requestName = typeof(TRequest).Name;
         var stopwatch = Stopwatch.StartNew();
 
-        logger.LogDebug("Handling {RequestName}", requestName);
+        _logger.LogDebug("Handling {RequestName}", requestName);
 
         try
         {
@@ -47,7 +50,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
                 // ResulTus.Logging 1.8.0 logs the typed mediator tier directly; the validation
                 // payload stays in the original result and is reported by ValidationBehavior.
                 _ = response.LogAll(
-                    logger,
+                    _logger,
                     static requestError => requestError.Error,
                     static error => error.Type is ErrorType.Unauthorized
                         or ErrorType.Forbidden
@@ -75,7 +78,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
             }
             else
             {
-                logger.LogDebug(
+                _logger.LogDebug(
                     "Handled {RequestName} in {ElapsedMilliseconds}ms",
                     requestName,
                     stopwatch.ElapsedMilliseconds);
@@ -85,13 +88,13 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            logger.LogInformation("Cancelled {RequestName}", requestName);
+            _logger.LogInformation("Cancelled {RequestName}", requestName);
             throw;
         }
         catch (Exception exception)
         {
             stopwatch.Stop();
-            logger.LogError(
+            _logger.LogError(
                 exception,
                 "Failed {RequestName} after {ElapsedMilliseconds}ms",
                 requestName,
