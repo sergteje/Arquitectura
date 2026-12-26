@@ -24,6 +24,8 @@ public sealed class RequestResponseLoggingMiddlewareTests
     [InlineData("Development", "/api/auth/verify-email", false, true)]
     [InlineData("Development", "/API/AUTH/refresh", false, true)]
     [InlineData("Development", "/api/jobs/stats", false, true)]
+    [InlineData("Development", "/api/documents/1", false, true)]
+    [InlineData("Development", "/api/documents/1/opaque/content", false, true)]
     [InlineData("Development", "/api/machine-test", true, true)]
     [InlineData("Development", "/api/weatherforecast", false, false)]
     public async Task BodyDiagnostics_SkipSensitiveOrNonDevelopmentRequests(

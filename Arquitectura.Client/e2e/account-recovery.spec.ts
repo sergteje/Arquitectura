@@ -29,11 +29,11 @@ function issueFixtureToken(email: string, userId: number, sessionId: string, pur
   return token
 }
 
-test.describe('account recovery', () => {
-  // Synthetic tokens are still credentials for these temporary accounts; keep
-  // them out of replayable browser trace attachments and screenshots.
-  test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+// Synthetic tokens are still credentials for these temporary accounts; keep
+// them out of replayable browser trace attachments and screenshots.
+test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
+test.describe('account recovery', () => {
   test('requests a recovery link, verifies an email and resets password through the actual UI', async ({ page, request }) => {
     test.skip(!container, 'Requires the explicit disposable CI SQL fixture.')
     const api = process.env.VITE_API_URL ?? 'http://localhost:8080'

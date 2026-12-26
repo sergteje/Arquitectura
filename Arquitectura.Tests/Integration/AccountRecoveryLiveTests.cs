@@ -171,6 +171,10 @@ public sealed partial class AuthLifecycleLiveTests
         using var changed = await changeTask;
         using var recovered = await recoveryTask;
         new[] { changed.StatusCode, recovered.StatusCode }.Count(status => status == HttpStatusCode.NoContent).Should().Be(1);
+        if (changed.StatusCode == HttpStatusCode.NoContent)
+            await AssertProblem(recovered, HttpStatusCode.BadRequest, "AUTH_ACCOUNT_TOKEN_INVALID", ct);
+        else
+            await AssertProblem(changed, HttpStatusCode.Unauthorized, "AUTH_SESSION_STALE", ct);
         using var finalLogin = await client.PostAsJsonAsync("/api/auth/login",
             new LoginRequest(email, changed.StatusCode == HttpStatusCode.NoContent ? byChange : byReset), ct);
         finalLogin.StatusCode.Should().Be(HttpStatusCode.OK);

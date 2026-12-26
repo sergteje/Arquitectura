@@ -31,6 +31,7 @@ public sealed class RequestResponseLoggingMiddleware(
             || !environment.IsDevelopment()
             || context.Request.Path.StartsWithSegments("/api/auth")
             || context.Request.Path.StartsWithSegments("/api/jobs")
+            || context.Request.Path.StartsWithSegments("/api/documents")
             || context.Request.Headers.ContainsKey("X-API-Key"))
         {
             await next(context);

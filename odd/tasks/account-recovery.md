@@ -29,3 +29,5 @@
   the real issuance stored procedure seeded with a hash in disposable CI only,
   validation, new sign-in, and session revocation. No real email, external
   SMTP, production deployment or new dependencies.
+
+- Exact generated ResulTus consumer registration tested in isolated ServiceCollection with Transient mediator, scoped repository isolation across two scopes, real validation and handler dispatch; Host retains default Scoped. Secure startup configuration and existing IEmailSender/shared-dedup registration also verified without any network transport.

@@ -1,9 +1,14 @@
+import type { OrganizationPersistencePartition } from '@/components/data-grid/persistence/keys'
+import type { OrganizationScope } from '@/components/organizations/organizationScope'
+import { parseOrganizationId, type OrganizationId } from '@/services/organizationsApi'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GridDefinitionCache,
   GridPersistenceManager,
   GridPreferencesCache,
   createDefaultPreferences,
+  createOrganizationGridPersistence,
+  organizationGrantFingerprint,
   createPreferencesCacheRecord,
 } from '@/components/data-grid/persistence'
 import { DataTableRestAdapter, GridApiError } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
@@ -105,6 +110,10 @@ function createRemoteMock() {
 }
 
 function createManager(overrides: {
+  organizationId?: OrganizationId
+  organizationPartition?: OrganizationPersistencePartition
+  userId?: number
+  broadcastChannelName?: string
   remoteProvider?: GridRemotePreferencesProvider | null
   debounceMs?: number
   maxRetries?: number
@@ -124,7 +133,10 @@ function createManager(overrides: {
   const externalEvents: string[] = []
   const manager = new GridPersistenceManager({
     tableKey: 'WeatherForecasts',
-    userId: 7,
+    userId: overrides.userId ?? 7,
+    organizationId: overrides.organizationId,
+    organizationPartition: overrides.organizationPartition,
+    broadcastChannelName: overrides.broadcastChannelName,
     definitionCache: new GridDefinitionCache(definitionProvider),
     preferencesCache: new GridPreferencesCache(preferencesProvider),
     debounceMs: overrides.debounceMs ?? 0,
@@ -386,6 +398,78 @@ describe('GridPersistenceManager', () => {
     first.manager.dispose()
     second.manager.dispose()
     expect(bus.channels.every((channel) => channel.closed)).toBe(true)
+  })
+
+  it('scopes preference synchronization by organization and user, even on a shared channel', async () => {
+    const bus = createFakeBroadcastBus()
+    const north = parseOrganizationId('9007199254740993')!
+    const south = parseOrganizationId('9007199254740994')!
+    let active = true
+    const partition = { sessionEpoch: 1, grantFingerprint: await organizationGrantFingerprint(['requests.read']) }
+    const base = { createBroadcastChannel: bus.factory, isSessionCurrent: () => active, organizationPartition: partition }
+    const a = createManager({ ...base, organizationId: north })
+    const same = createManager({ ...base, organizationId: north })
+    const b = createManager({ ...base, organizationId: south })
+    const otherUser = createManager({ ...base, organizationId: north, userId: 8 })
+    const global = createManager({ ...base, organizationPartition: undefined })
+    const otherGrants = createManager({ ...base, organizationId: north, organizationPartition: { ...partition, grantFingerprint: await organizationGrantFingerprint(['documents.read']) } })
+    const otherSession = createManager({ ...base, organizationId: north, organizationPartition: { ...partition, sessionEpoch: 2 } })
+    expect(new Set(bus.channels.map(channel => channel.name)).size).toBe(6)
+    await a.manager.savePreferences(preferences({ density: 'compact' }))
+    expect(same.preferencesProvider.value?.preferences.density).toBe('compact')
+    expect(b.preferencesProvider.value).toBeNull()
+    expect(otherUser.preferencesProvider.value).toBeNull()
+    expect(global.preferencesProvider.value).toBeNull()
+    expect(otherGrants.preferencesProvider.value).toBeNull()
+    expect(otherSession.preferencesProvider.value).toBeNull()
+
+    const sharedA = createManager({ ...base, organizationId: north, broadcastChannelName: 'shared-fixture' })
+    const sharedB = createManager({ ...base, organizationId: south, broadcastChannelName: 'shared-fixture' })
+    const sharedGrants = createManager({ ...base, organizationId: north, organizationPartition: { ...partition, grantFingerprint: await organizationGrantFingerprint(['documents.read']) }, broadcastChannelName: 'shared-fixture' })
+    const sharedSession = createManager({ ...base, organizationId: north, organizationPartition: { ...partition, sessionEpoch: 2 }, broadcastChannelName: 'shared-fixture' })
+    await sharedA.manager.savePreferences(preferences({ density: 'spacious' }))
+    expect(sharedB.preferencesProvider.value).toBeNull()
+    expect(sharedGrants.preferencesProvider.value).toBeNull()
+    expect(sharedSession.preferencesProvider.value).toBeNull()
+    active = false
+    expect(a.manager.getCachedRecord()).toBeNull()
+    await expect(a.manager.loadCached()).resolves.toEqual({ definition: null, preferencesRecord: null })
+    await expect(a.manager.savePreferences(preferences())).rejects.toMatchObject({ name: 'AbortError' })
+    for (const entry of [a, same, b, otherUser, global, otherGrants, otherSession, sharedA, sharedB, sharedGrants, sharedSession]) entry.manager.dispose()
+  })
+
+  it('fingerprints sorted effective permissions without storing raw permission text', async () => {
+    const first = await organizationGrantFingerprint(['requests.read', 'documents.read', 'requests.read'])
+    expect(first).toMatch(/^[a-f0-9]{64}$/)
+    expect(await organizationGrantFingerprint(['documents.read', 'requests.read'])).toBe(first)
+    expect(await organizationGrantFingerprint(['requests.read'])).not.toBe(first)
+  })
+
+  it('scoped remote persistence passes the exact scope/signal and rejects a late response after revocation', async () => {
+    const controller = new AbortController()
+    const scope: OrganizationScope = {
+      organizationId: parseOrganizationId('9007199254740993')!,
+      userId: 7, sessionEpoch: 1, revision: 1, permissions: ['requests.read'],
+      signal: controller.signal,
+      isCurrent: () => !controller.signal.aborted,
+      assertCurrent: () => controller.signal.throwIfAborted(),
+      invalidateAccess: () => controller.abort(),
+    }
+    const pending = Promise.withResolvers<GridPreferencesEnvelope>()
+    const load = vi.fn((_scope: OrganizationScope, _signal: AbortSignal) => pending.promise)
+    const { manager, dispose } = await createOrganizationGridPersistence(scope, 'ScopedFixture', {
+      load,
+      save: vi.fn(),
+      reset: vi.fn(),
+    })
+    const promise = manager.loadRemote()
+    expect(load).toHaveBeenCalledWith(scope, expect.any(AbortSignal))
+    controller.abort()
+    pending.resolve({ schemaVersion: 1, revision: 3, updatedAt: null, preferences: preferences() })
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+    expect(load.mock.calls[0][1].aborted).toBe(true)
+    expect(manager.getCachedRecord()).toBeNull()
+    dispose()
   })
 
   it('resets local and remote preferences', async () => {

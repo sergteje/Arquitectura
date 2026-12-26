@@ -158,6 +158,8 @@ jobs:
         working-directory: Arquitectura.Client
         env:
           AUTH_RECOVERY_E2E_SQL_CONTAINER: ${{ job.services.sql.id }}
+          RUN_ORG_BROWSER_INTEGRATION: "1"
+          CI_SQL_CONTAINER: ${{ job.services.sql.id }}
         run: |
           npm ci
           npx playwright install --with-deps chromium

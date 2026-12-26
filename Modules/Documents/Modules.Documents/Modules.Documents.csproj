@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Modules.Documents</RootNamespace>
+    <Description>Private organization document lifecycle and authorization.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Extensions" />
+    <PackageReference Include="ResulTus.SourceGenerators" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Abstractions\BuildingBlocks.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

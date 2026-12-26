@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useOptionalOrganizationScope } from '@/components/organizations/organizationScope'
 import { useAuthStore } from '@/stores/authStore'
 import {
   dataTableRestAdapter,
@@ -17,8 +18,11 @@ export function resolveGridAdapter(options?: GridHookOptions): DataTableRestAdap
 }
 
 export function useGridAdapter(options?: GridHookOptions): DataTableRestAdapter {
+  const organizationScope = useOptionalOrganizationScope()
   const sessionEpoch = useAuthStore((state) => state.sessionEpoch)
   const sessionAdapter = useMemo(() => new DataTableRestAdapter({ sessionEpoch }), [sessionEpoch])
+  // Existing DataTable routes are global, never infer an organization from the UI.
+  if (organizationScope) throw new Error('Organization-scoped DataTable endpoints are not implemented')
   return options?.adapter ?? sessionAdapter
 }
 
