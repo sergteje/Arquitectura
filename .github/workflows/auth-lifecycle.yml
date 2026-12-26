@@ -1,7 +1,7 @@
 name: Auth lifecycle
 on:
   push:
-    branches: [master]
+    branches: [master, diagnostic/auth-expiry-locks]
   pull_request:
     branches: [master]
   workflow_dispatch:
