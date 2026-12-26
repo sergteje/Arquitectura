@@ -28,9 +28,9 @@ remove the organization fixtures. No production rollout or tenant migration is i
 Roles belong to an organization. Membership/role and role/permission foreign keys include
 the organization identifier, so SQL rejects a cross-organization assignment. The finite
 permission catalog is enforced in SQL and `OrganizationPermissionCodes`:
-`organizations.roles.manage`, `organizations.members.manage`, `requests.read`,
-`requests.write`, `requests.approve`, `documents.read`, `documents.write`,
-`documents.delete`, `jobs.read`, and `jobs.manage`. Future actions must add an explicit known code where
+`organizations.roles.manage`, `organizations.members.manage`, `requests.read`, `requests.read.own`,
+`requests.notes.read`, `requests.write`, `requests.approve`, `documents.read`, `documents.write`,
+`documents.delete`, `jobs.read`, `jobs.manage`, and `notifications.read.own`. Future actions must add an explicit known code where
 needed; these names alone do not enable any future module or endpoint.
 
 Every query checks active user + organization + membership against SQL, and effective
@@ -179,8 +179,8 @@ ephemeral, masked, and present only at issuance/acceptance.
 All invitation operations use the existing organization lock and serializable SQL transaction.
 Issuance requires active issuer membership and manage members, all role IDs scoped to the
 organization and all role permissions contained in the issuer's effective grants. The current
-role catalogue has twelve explicit codes, including independent own-request and notes-read grants
-from LAB-07; the C# and SQL role-list limits allow the entire current catalogue without widening
+role catalogue has thirteen explicit codes, including independent own-request and notes-read grants
+from LAB-07 and the own notification grant from LAB-13; the C# and SQL role-list limits allow the entire current catalogue without widening
 any actor grant. Administration displays localized labels and preserves exact codes. The exact
 role permission snapshot is saved. On acceptance, SQL checks the same organization lock,
 expiry using fresh database time after the lock and all blocking authority reads, matching

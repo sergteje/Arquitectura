@@ -25,7 +25,8 @@ public static class OrganizationPermissionCodes
     public const string DeleteDocuments = "documents.delete";
     public const string ReadJobs = "jobs.read";
     public const string ManageJobs = "jobs.manage";
+    public const string ReadOwnNotifications = "notifications.read.own";
 
     public static bool IsKnown(string? code) => code is ManageRoles or ManageMembers or ReadRequests
-        or ReadOwnRequests or ReadRequestNotes or WriteRequests or ApproveRequests or ReadDocuments or WriteDocuments or DeleteDocuments or ReadJobs or ManageJobs;
+        or ReadOwnRequests or ReadRequestNotes or WriteRequests or ApproveRequests or ReadDocuments or WriteDocuments or DeleteDocuments or ReadJobs or ManageJobs or ReadOwnNotifications;
 }

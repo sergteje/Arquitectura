@@ -25,6 +25,8 @@ using Modules.DataTable.Api;
 using Modules.DataTable.Infrastructure.DependencyInjection;
 using Modules.LabRequests.Api;
 using Modules.LabRequests.Infrastructure.DependencyInjection;
+using Modules.Notifications.Api;
+using Modules.Notifications.Infrastructure.DependencyInjection;
 using Modules.Organizations.Api;
 using Modules.Organizations.Infrastructure.DependencyInjection;
 using Modules.Weather.Api;
@@ -44,6 +46,11 @@ if (builder.Configuration.GetValue<bool>("Deployment:RequireSecureSettings"))
 }
 
 builder.AddServiceDefaults();
+// SignalR protocol ids must not enter verbose framework request/connection diagnostics.
+// Keep existing app audit method/path/status (no query) and ordinary error reporting.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.AspNetCore.SignalR", LogLevel.Warning);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Http.Connections", LogLevel.Warning);
 
 // Shared technical infrastructure: mediator, Dapper, unit of work and Redis.
 builder.Services.AddBuildingBlocksInfrastructure(builder.Configuration);
@@ -57,6 +64,8 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddAuthModule(builder.Configuration);
 builder.Services.AddLabRequestsModule(builder.Configuration);
 builder.Services.AddOrganizationsModule();
+builder.Services.AddOrganizationNotifications();
+builder.Services.AddOrganizationNotificationTransport();
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);
 var documentsEnabled = builder.Configuration.GetValue("Documents:Enabled", builder.Environment.IsDevelopment());
@@ -275,6 +284,7 @@ app.UseSecurityHeaders();
 // remain inside the security gates and are separate from audit logging.
 app.UseCorrelationId();
 app.UseAuditTrail();
+app.UseNoOrganizationNotificationQueryBearer();
 
 app.UseApiKey();
 app.UseAuthentication();
@@ -286,6 +296,8 @@ app.UseExceptionHandler();
 app.MapAuthEndpoints();
 app.MapLabRequestsEndpoints();
 app.MapOrganizationsEndpoints();
+app.MapOrganizationNotificationEndpoints();
+app.MapOrganizationNotificationTransport();
 app.MapWeatherEndpoints();
 app.MapDataTableEndpoints();
 if (documentsEnabled)

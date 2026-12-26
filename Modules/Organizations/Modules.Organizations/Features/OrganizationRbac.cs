@@ -45,7 +45,7 @@ public sealed class OrganizationRbac(ICurrentUser currentUser, IOrganizationRbac
                 roleId = parsed;
             }
             if (request.Name is not { Length: > 0 and <= 100 } name || string.IsNullOrWhiteSpace(name)
-                || request.PermissionCodes is not { Count: <= 12 } codes
+                || request.PermissionCodes is not { Count: <= 13 } codes
                 || codes.Any(code => !OrganizationPermissionCodes.IsKnown(code))
                 || codes.Distinct(StringComparer.Ordinal).Count() != codes.Count)
                 return Invalid<OrganizationRoleRefDto>();
