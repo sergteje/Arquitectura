@@ -8,18 +8,26 @@ using Modules.LabRequests.Features;
 using Modules.LabRequests.Infrastructure.Persistence;
 using Modules.LabRequests.Infrastructure.Jobs;
 using Modules.LabRequests.Persistence;
+using Modules.LabRequests.Importing;
+using Modules.LabRequests.Infrastructure.Importing;
 
 namespace Modules.LabRequests.Infrastructure.DependencyInjection;
 
 public static class LabRequestsModuleExtensions
 {
-    public static IServiceCollection AddLabRequestsModule(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddLabRequestsModule(this IServiceCollection services, IConfiguration configuration,bool importEnabled=false)
     {
         services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(new ListLabRequestsValidator())
             .AddContractRequestValidation<GetLabRequestQuery, LabRequestDto>(new GetLabRequestValidator())
             .AddContractRequestValidation<CreateLabRequestCommand, LabRequestDto>(new CreateLabRequestValidator())
             .AddContractRequestValidation<UpdateLabRequestCommand, LabRequestDto>(new UpdateLabRequestValidator())
             .AddContractRequestValidation<SubmitLabRequestCommand, LabRequestSubmissionDto>(new SubmitLabRequestValidator());
+        services.AddContractRequestValidation<PreviewLabRequestImportCommand,LabRequestImportPreview>(new PreviewLabRequestImportValidator())
+            .AddContractRequestValidation<CommitLabRequestImportCommand,LabRequestImportReceipt>(new CommitLabRequestImportValidator());
+        services.AddSingleton(new LabRequestImportAvailability(importEnabled));
+        services.AddScoped<ILabRequestImportReader,LabRequestImportReader>();
+        services.AddScoped<ILabRequestImportRepository,LabRequestImportRepository>();
+        services.AddScoped<LabRequestImportService>();
         services.AddScoped<ILabRequestRepository, LabRequestRepository>();
         services.AddScoped<ILabRequestSubmissionRepository, LabRequestSubmissionRepository>();
         services.AddScoped<LabRequestService>();

@@ -12,6 +12,26 @@ export interface ProblemDetails {
 
 // Stable server codes, never translated or inferred by matching English error text.
 const problemLabelsEs = {
+  LAB_IMPORT_NOT_AVAILABLE: 'El archivo o la vista previa no está disponible.',
+  LAB_IMPORT_SNAPSHOT_INVALID: 'La vista previa de importación no es válida.',
+  IMPORT_INPUT_INVALID: 'El archivo de importación no es válido.',
+  IMPORT_LIMITS_INVALID: 'La configuración de límites de importación no es válida.',
+  IMPORT_LIMIT_EXCEEDED: 'El archivo supera los límites de importación.',
+  IMPORT_CSV_MALFORMED: 'El archivo CSV no tiene un formato válido.',
+  IMPORT_XLSX_MALFORMED: 'El archivo XLSX no tiene un formato válido.',
+  IMPORT_XLSX_UNSUPPORTED: 'El archivo XLSX contiene características no compatibles.',
+  IMPORT_XLSX_FORMULA: 'No se admiten fórmulas en la importación XLSX.',
+  IMPORT_XLSX_CELL_ERROR: 'El archivo XLSX contiene una celda con error.',
+  DOCUMENT_INVALID: 'El nombre, tipo, contenido o tamaño del documento no es válido.',
+  DOCUMENT_NOT_AVAILABLE: 'El documento no está disponible.',
+  DOCUMENT_STORAGE_CONFLICT: 'El identificador de almacenamiento ya está en uso.',
+  DOCUMENT_STORAGE_FAILED: 'No se pudo completar la operación de almacenamiento.',
+  DOCUMENT_QUOTA: 'Se ha alcanzado el límite de almacenamiento de documentos.',
+  LAB_IMPORT_TEMPLATE_INVALID: 'La plantilla de importación no es válida.',
+  LAB_IMPORT_EMPTY: 'El archivo no contiene solicitudes.',
+  LAB_IMPORT_FILE_UNSUPPORTED: 'El formato del archivo no es compatible.',
+  LAB_IMPORT_NOT_COMMITTABLE: 'La vista previa no permite confirmar la importación.',
+
   DATABASE_ERROR: 'No se pudo completar la operación de base de datos.',
   DATABASE_PROCEDURE_MISSING: 'Falta un procedimiento de base de datos necesario.',
   DATABASE_COLUMN_MISSING: 'Falta una columna de base de datos necesaria.',
@@ -87,6 +107,26 @@ const problemLabelsEs = {
 } as const
 
 const problemLabelsEn = {
+  LAB_IMPORT_NOT_AVAILABLE: 'The file or preview is unavailable.',
+  LAB_IMPORT_SNAPSHOT_INVALID: 'The import preview is invalid.',
+  IMPORT_INPUT_INVALID: 'The import file is invalid.',
+  IMPORT_LIMITS_INVALID: 'The import limit configuration is invalid.',
+  IMPORT_LIMIT_EXCEEDED: 'The file exceeds the import limits.',
+  IMPORT_CSV_MALFORMED: 'The CSV file is malformed.',
+  IMPORT_XLSX_MALFORMED: 'The XLSX file is malformed.',
+  IMPORT_XLSX_UNSUPPORTED: 'The XLSX file contains unsupported features.',
+  IMPORT_XLSX_FORMULA: 'XLSX formulas are not allowed in imports.',
+  IMPORT_XLSX_CELL_ERROR: 'The XLSX file contains a cell error.',
+  DOCUMENT_INVALID: 'The document filename, type, content or size is invalid.',
+  DOCUMENT_NOT_AVAILABLE: 'The document is unavailable.',
+  DOCUMENT_STORAGE_CONFLICT: 'The storage identifier is already in use.',
+  DOCUMENT_STORAGE_FAILED: 'Could not complete the storage operation.',
+  DOCUMENT_QUOTA: 'The document storage limit has been reached.',
+  LAB_IMPORT_TEMPLATE_INVALID: 'The import template is invalid.',
+  LAB_IMPORT_EMPTY: 'The file contains no requests.',
+  LAB_IMPORT_FILE_UNSUPPORTED: 'The file format is not supported.',
+  LAB_IMPORT_NOT_COMMITTABLE: 'The preview cannot be committed.',
+
   DATABASE_ERROR: 'Could not complete the database operation.',
   DATABASE_PROCEDURE_MISSING: 'A required database procedure is missing.',
   DATABASE_COLUMN_MISSING: 'A required database column is missing.',
