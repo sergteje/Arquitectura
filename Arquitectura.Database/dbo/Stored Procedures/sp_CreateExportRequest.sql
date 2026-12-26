@@ -13,7 +13,8 @@ CREATE PROCEDURE [dbo].[sp_CreateExportRequest]
     @SortingJson NVARCHAR(MAX) = NULL,
     @Page INT = NULL,
     @PageSize INT = NULL,
-    @AllFiltered BIT = 0
+    @AllFiltered BIT = 0,
+    @Format NVARCHAR(4) = N'csv'
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -37,9 +38,9 @@ BEGIN
     END;
 
     INSERT INTO dbo.ExportRequests
-        (RequestId, UserId, TableKey, FiltersJson, SortColumn, SortDirection, Search, SortingJson, Page, PageSize, AllFiltered, Status, CreatedAt)
+        (RequestId, UserId, TableKey, FiltersJson, SortColumn, SortDirection, Search, SortingJson, Page, PageSize, AllFiltered, Format, Status, CreatedAt)
     VALUES
-        (@RequestId, @UserId, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Search, @SortingJson, @Page, @PageSize, @AllFiltered, 'Pending', GETUTCDATE());
+        (@RequestId, @UserId, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Search, @SortingJson, @Page, @PageSize, @AllFiltered, @Format, 'Pending', GETUTCDATE());
 
     COMMIT TRANSACTION;
     SELECT 'CREATED' AS Outcome;

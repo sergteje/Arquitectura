@@ -8,7 +8,7 @@ using ResulTus;
 
 namespace Modules.DataTable.Infrastructure.Persistence;
 
-/// <summary>Local filesystem storage for CSV export files.</summary>
+/// <summary>Local filesystem storage for CSV and XLSX export files.</summary>
 /// <param name="options">The export options.</param>
 /// <param name="logger">The logger.</param>
 public sealed class ExportFileStorage(
@@ -85,7 +85,19 @@ public sealed class ExportFileStorage(
                 return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
             }
 
+            var extension = Path.GetExtension(fullPath);
+            var contentType = extension.ToLowerInvariant() switch
+            {
+                ".csv" => "text/csv",
+                ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                _ => null
+            };
+            if (contentType is null)
+                return Task.FromResult(Result<DataTableExportDownload>.Failure(DataTableErrors.ExportNotFound()));
+
             var safeName = SanitizeFileName(fileName, Path.GetFileName(fullPath));
+            if (!string.Equals(Path.GetExtension(safeName), extension, StringComparison.OrdinalIgnoreCase))
+                safeName = Path.GetFileName(fullPath);
             var stream = new FileStream(
                 fullPath,
                 FileMode.Open,
@@ -95,7 +107,7 @@ public sealed class ExportFileStorage(
                 useAsync: true);
             return Task.FromResult<Result<DataTableExportDownload>>(
                 Result<DataTableExportDownload>.Success(
-                    new DataTableExportDownload(stream, safeName, "text/csv")));
+                    new DataTableExportDownload(stream, safeName, contentType)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -115,11 +127,12 @@ public sealed class ExportFileStorage(
         {
             var name = Path.GetFileName(path);
             var partial = name.EndsWith(".part", StringComparison.OrdinalIgnoreCase);
-            var csvName = partial && name.Length > 38 ? name[..^38] : name;
-            if (!csvName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)
-                || csvName.Length < 38
-                || csvName[^37] != '-'
-                || !Guid.TryParseExact(csvName.AsSpan(csvName.Length - 36, 32), "N", out _))
+            var exportName = partial && name.Length > 38 ? name[..^38] : name;
+            if (Path.GetExtension(exportName).ToLowerInvariant() is not (".csv" or ".xlsx"))
+                continue;
+            var stem = Path.GetFileNameWithoutExtension(exportName);
+            if (stem.Length < 34 || stem[^33] != '-'
+                || !Guid.TryParseExact(stem.AsSpan(stem.Length - 32), "N", out _))
                 continue;
             try
             {

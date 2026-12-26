@@ -452,7 +452,8 @@ public sealed class DataTableRepository(
                         payload.SortingJson,
                         payload.Page,
                         payload.PageSize,
-                        payload.AllFiltered
+                        payload.AllFiltered,
+                        payload.Format
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
@@ -573,7 +574,8 @@ public sealed class DataTableRepository(
             ErrorMessage: (string?)row.ErrorMessage,
             CreatedAt: (DateTime?)row.CreatedAt,
             CompletedAt: (DateTime?)row.CompletedAt,
-            ExpiresAt: (DateTime?)row.ExpiresAt);
+            ExpiresAt: (DateTime?)row.ExpiresAt,
+            Format: (string)row.Format);
 
     private static DataTableViewDto MapView(dynamic row)
     {

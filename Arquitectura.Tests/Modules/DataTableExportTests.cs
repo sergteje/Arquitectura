@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Xml.Linq;
 using System.Linq.Expressions;
 using System.Text.Json;
 using Arquitectura.Tests.Persistence;
@@ -156,6 +159,7 @@ public class DataTableExportTests
         result.ShouldSucceed().RequestId.Should().Be(requestId);
         captured.Should().NotBeNull();
         captured!.AllFiltered.Should().BeTrue();
+        captured.Format.Should().Be(DataTableExportFormats.Csv);
         captured.Page.Should().Be(1);
         captured.PageSize.Should().Be(20);
         captured.Search.Should().BeNull();
@@ -167,11 +171,13 @@ public class DataTableExportTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task NewExportRequest_PassesQueryShapeThrough(bool nested, bool allFiltered)
+    [InlineData(false, false, "csv")]
+    [InlineData(true, false, "csv")]
+    [InlineData(false, true, "csv")]
+    [InlineData(true, true, "csv")]
+    [InlineData(false, false, "xlsx")]
+    [InlineData(true, true, "xlsx")]
+    public async Task NewExportRequest_PassesQueryShapeThrough(bool nested, bool allFiltered, string format)
     {
         var (repository, registry, queue) = ExportMocks();
         var requestId = Guid.NewGuid();
@@ -194,7 +200,7 @@ public class DataTableExportTests
             : "";
         var request = JsonSerializer.Deserialize<DataTableExportRequestDto>(
             $$"""
-                {"tableKey":"WeatherForecasts","page":2,"pageSize":10,"search":"sun",
+                {"tableKey":"WeatherForecasts","format":"{{format}}","page":2,"pageSize":10,"search":"sun",
                  "sorting":[{"id":"Date","desc":true}],"allFiltered":{{(allFiltered ? "true" : "false")}},
                  "filters":[{"id":"Summary","operator":"contains","value":"sun"}]{{group}}}
                 """,
@@ -204,6 +210,7 @@ public class DataTableExportTests
         result.ShouldSucceed();
         captured.Should().NotBeNull();
         captured!.Page.Should().Be(2);
+        captured.Format.Should().Be(format);
         captured.PageSize.Should().Be(10);
         captured.Search.Should().Be("sun");
         captured.AllFiltered.Should().Be(allFiltered);
@@ -904,9 +911,11 @@ public class DataTableExportTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExportJob_AllFiltered_IteratesPagesAndCompletes(bool nested)
+    [InlineData(false, "csv")]
+    [InlineData(true, "csv")]
+    [InlineData(false, "xlsx")]
+    [InlineData(true, "xlsx")]
+    public async Task ExportJob_AllFiltered_IteratesPagesAndCompletes(bool nested, string format)
     {
         var requestId = Guid.NewGuid();
         var tempDir = Path.Combine(Path.GetTempPath(), "opencode-tests", "export-" + Guid.NewGuid().ToString("N"));
@@ -917,7 +926,7 @@ public class DataTableExportTests
         var provider = new Mock<IGridDataProvider>();
         try
         {
-            var record = Record(requestId, allFiltered: true, page: 1, pageSize: 2);
+            var record = Record(requestId, allFiltered: true, page: 1, pageSize: 2) with { Format = format };
             if (nested)
             {
                 record = record with
@@ -980,10 +989,16 @@ public class DataTableExportTests
                 }
             }
             completedPath.Should().NotBeNull();
-            File.ReadAllLines(completedPath!).Should().Equal(
-                "ID,Fecha,Resumen",
-                "1,,row1",
-                "2,,row2");
+            if (format == "csv")
+                File.ReadAllLines(completedPath!).Should().Equal("ID,Fecha,Resumen", "1,,row1", "2,,row2");
+            else
+            {
+                using var zip = ZipFile.OpenRead(completedPath!);
+                var sheet = ReadWorkbookXml(zip, "xl/worksheets/sheet1.xml");
+                var ns = sheet.Root!.Name.Namespace;
+                sheet.Descendants(ns + "row").Should().HaveCount(3);
+                sheet.Descendants(ns + "t").Select(cell => cell.Value).Should().Equal("ID", "Fecha", "Resumen", "row1", "row2");
+            }
         }
         finally
         {
@@ -991,6 +1006,121 @@ public class DataTableExportTests
             {
                 Directory.Delete(tempDir, recursive: true);
             }
+        }
+    }
+
+    private static XDocument ReadWorkbookXml(ZipArchive zip, string path)
+    {
+        using var entry = zip.GetEntry(path)!.Open();
+        return XDocument.Load(entry, LoadOptions.PreserveWhitespace);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportJob_XlsxWritesTypedCellsAndSafeTextOrRejectsOversizedCell(bool oversized)
+    {
+        var requestId = Guid.NewGuid();
+        var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));
+        var record = Record(requestId, page: 2, pageSize: 2) with { Format = "xlsx" };
+        var definition = Definition() with
+        {
+            Columns =
+            [
+                .. Definition().Columns,
+                Column("Amount", "Amount", "decimal", 4, true, true, []),
+                Column("Enabled", "Enabled", "boolean", 5, true, true, []),
+                Column("Precise", "Precise", "decimal", 6, true, true, []),
+                Column("Datetime", "Datetime", "datetime", 7, true, true, [])
+            ]
+        };
+        var formulaText = "  =1+1 & <value> ";
+        var precise = 123456789012345.6789m;
+        var date = new DateTime(2026, 12, 20);
+        var timestamp = new DateTimeOffset(2026, 12, 20, 12, 30, 0, TimeSpan.FromHours(1));
+        var (repository, registry, _) = ExportMocks();
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(definition));
+        repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(record));
+        repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<bool>.Success(true));
+        var provider = new Mock<IGridDataProvider>();
+        provider.Setup(x => x.ExecuteAsync(It.Is<DataTableQueryRequestDto>(q => q.Page == 2 && q.PageSize == 2),
+                It.IsAny<DataTableDefinitionDto>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(
+                PaginatedResponse<Dictionary<string, object>>.Create(
+                    [
+                        new Dictionary<string, object>
+                        {
+                            ["Id"] = -42, ["Date"] = date, ["Summary"] = oversized ? new string('x', 32_768) : formulaText,
+                            ["Amount"] = 1234.56m, ["Enabled"] = true, ["Precise"] = precise, ["Datetime"] = timestamp
+                        },
+                        new Dictionary<string, object>
+                        {
+                            ["Id"] = 1234567890123456L, ["Date"] = DBNull.Value, ["Summary"] = "control\u0001\r_x0001_ 😀",
+                            ["Amount"] = -12.25d, ["Enabled"] = false, ["Precise"] = 0.12345678901234567d
+                        }
+                    ], 2, 2, 4)));
+        registry.Setup(x => x.Resolve("WeatherForecasts")).Returns(provider.Object);
+        repository.Setup(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), It.IsAny<string>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(Result.Success());
+
+        var name = $"WeatherForecasts-{requestId:N}.xlsx";
+        var path = Path.Combine(directory, name);
+        var storage = LocalStorage(directory);
+        var job = new DataTableExportJob(repository.Object, registry.Object, storage, new RecordingLogger<DataTableExportJob>());
+        try
+        {
+            if (oversized)
+            {
+                await FluentActions.Awaiting(() => job.ExecuteAsync(requestId, 7, Token))
+                    .Should().ThrowAsync<InvalidOperationException>();
+                repository.Verify(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), "Failed", null, null,
+                    DataTableErrors.ExportLimitExceeded().Message, It.IsAny<CancellationToken>()), Times.Once);
+                Directory.GetFiles(directory).Should().BeEmpty();
+                return;
+            }
+
+            await job.ExecuteAsync(requestId, 7, Token);
+            repository.Verify(x => x.CompleteExportRequestAsync(requestId, It.IsAny<Guid>(), "Completed", path, name, null,
+                It.IsAny<CancellationToken>()), Times.Once);
+            var download = (await storage.OpenReadAsync(path, name, Token)).ShouldSucceed();
+            download.ContentType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            download.FileName.Should().Be(name);
+            await using (download.Content)
+            using (var zip = new ZipArchive(download.Content, ZipArchiveMode.Read, leaveOpen: true))
+            {
+                var sheet = ReadWorkbookXml(zip, "xl/worksheets/sheet1.xml");
+                var ns = sheet.Root!.Name.Namespace;
+                sheet.Descendants(ns + "row").Should().HaveCount(3);
+                sheet.Descendants(ns + "f").Should().BeEmpty();
+                XElement CellAt(string reference) => sheet.Descendants(ns + "c").Single(cell => (string?)cell.Attribute("r") == reference);
+                string? Text(string reference) => CellAt(reference).Descendants(ns + "t").SingleOrDefault()?.Value;
+                string? ValueAt(string reference) => CellAt(reference).Element(ns + "v")?.Value;
+                Text("A1").Should().Be("ID");
+                ValueAt("A2").Should().Be("-42");
+                double.Parse(ValueAt("B2")!, CultureInfo.InvariantCulture).Should().Be(date.ToOADate());
+                CellAt("B2").Attribute("s").Should().NotBeNull();
+                Text("C2").Should().Be(formulaText);
+                ((string?)CellAt("C2").Attribute("t")).Should().Be("inlineStr");
+                ValueAt("D2").Should().Be("1234.56");
+                ValueAt("E2").Should().Be("1");
+                ((string?)CellAt("E2").Attribute("t")).Should().Be("b");
+                Text("F2").Should().Be(precise.ToString(CultureInfo.InvariantCulture));
+                Text("G2").Should().Be(timestamp.ToString("O", CultureInfo.InvariantCulture));
+                Text("A3").Should().Be("1234567890123456");
+                Text("C3").Should().Be("control_x0001__x000D__x005F_x0001_ 😀");
+                ValueAt("D3").Should().Be("-12.25");
+                ValueAt("E3").Should().Be("0");
+                Text("F3").Should().Be(0.12345678901234567d.ToString(CultureInfo.InvariantCulture));
+                var styles = ReadWorkbookXml(zip, "xl/styles.xml");
+                styles.Descendants(ns + "numFmt").Select(x => (string?)x.Attribute("formatCode")).Should().Contain("yyyy-mm-dd");
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
     }
 
@@ -1199,14 +1329,16 @@ public class DataTableExportTests
         }
     }
 
-    [Fact]
-    public async Task ExportJob_AllFilteredOverRowBudgetFailsBeforePublishing()
+    [Theory]
+    [InlineData("csv")]
+    [InlineData("xlsx")]
+    public async Task ExportJob_AllFilteredOverRowBudgetFailsBeforePublishing(string format)
     {
         var requestId = Guid.NewGuid();
         var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));
         var repository = new Mock<IDataTableRepository>();
         repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, allFiltered: true)));
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, allFiltered: true) with { Format = format }));
         repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<bool>.Success(true));
         repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", It.IsAny<CancellationToken>()))
@@ -1299,11 +1431,13 @@ public class DataTableExportTests
         }
     }
 
-    [Fact]
-    public async Task ExportFileStorage_DuplicatePublicationAndExpiryAreSafe()
+    [Theory]
+    [InlineData("csv")]
+    [InlineData("xlsx")]
+    public async Task ExportFileStorage_DuplicatePublicationAndExpiryAreSafe(string format)
     {
         var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));
-        var name = $"WeatherForecasts-{Guid.NewGuid():N}.csv";
+        var name = $"WeatherForecasts-{Guid.NewGuid():N}.{format}";
         var storage = LocalStorage(directory);
         try
         {
@@ -1449,16 +1583,18 @@ public class DataTableExportTests
         storage.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task ExportJob_CompletionPersistenceFailure_PreservesPublicationAndRetriesWithNewLease()
+    [Theory]
+    [InlineData("csv")]
+    [InlineData("xlsx")]
+    public async Task ExportJob_CompletionPersistenceFailure_PreservesPublicationAndRetriesWithNewLease(string format)
     {
         var requestId = Guid.NewGuid();
         var directory = Path.Combine(Path.GetTempPath(), "export-" + Guid.NewGuid().ToString("N"));
-        var name = $"WeatherForecasts-{requestId:N}.csv";
+        var name = $"WeatherForecasts-{requestId:N}.{format}";
         var path = Path.Combine(directory, name);
         var repository = new Mock<IDataTableRepository>();
         repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Processing")));
+            .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Processing") with { Format = format }));
         var leases = new List<Guid>();
         repository.Setup(x => x.ClaimExportRequestAsync(7, requestId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .Callback<int, Guid, Guid, CancellationToken>((_, _, lease, _) => leases.Add(lease))
@@ -1487,7 +1623,14 @@ public class DataTableExportTests
                 .WithMessage("Export state persistence failed.");
 
             Directory.GetFiles(directory).Should().Equal(path);
-            File.ReadAllLines(path).Should().Equal("ID,Fecha,Resumen", "1,,original");
+            if (format == "csv")
+                File.ReadAllLines(path).Should().Equal("ID,Fecha,Resumen", "1,,original");
+            else
+            {
+                using var zip = ZipFile.OpenRead(path);
+                var sheet = ReadWorkbookXml(zip, "xl/worksheets/sheet1.xml");
+                sheet.Descendants(sheet.Root!.Name.Namespace + "t").Last().Value.Should().Be("original");
+            }
             var firstPublication = await File.ReadAllBytesAsync(path, Token);
             completions.Should().ContainSingle();
 

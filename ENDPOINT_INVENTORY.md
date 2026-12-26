@@ -28,7 +28,7 @@ status must not change without updating this document and the frontend.
 | POST | `/api/datatable/{tableKey}/data` | bearer | `DataTableQueryRequestDto` | 200 `PaginatedResponse<Dictionary<string,object>>` |
 | POST | `/api/datatable/{tableKey}/export` | bearer | `DataTableExportRequestDto` | 202 `DataTableExportResponseDto` (409 `EXPORT_QUOTA_EXCEEDED` when quota reached) |
 | GET | `/api/datatable/exports/{requestId:guid}` | bearer | — | 200 `DataTableExportStatusDto` |
-| GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` file |
+| GET | `/api/datatable/exports/{requestId:guid}/download` | bearer | — | 200 `text/csv` or `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` file |
 | GET | `/api/jobs/stats` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `{ servers, recurring, enqueued, queues, scheduled, processing, succeeded, failed, deleted, queueDetails }` |
 | GET | `/api/jobs/recurring` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 200 `[{ id, cron, queue, jobType, method, nextExecution, lastExecution, lastJobId, lastJobState, error, timeZoneId, removed }]` |
 | POST | `/api/jobs/recurring/{id}/trigger` | dedicated jobs API key (Production) / loopback (non-Production); `Jobs:Api:Enabled` | — | 202 `{ id, state }` |
@@ -123,15 +123,16 @@ Notes:
   `isShared: true` shares the view with all authenticated users of the table; only the owner can toggle
   it on `PUT`.
 - Export accepts the legacy request shape (object `filters`, `sortColumn`, `sortDirection`) or the S11 query
-  shape (`filters` array, `search`, `sorting`, `page`, `pageSize`) plus `allFiltered`. It requires the
+  shape (`filters` array, `search`, `sorting`, `page`, `pageSize`) plus `allFiltered` and optional
+  `format` (`csv` by default, or `xlsx`; anything else returns 400). It requires the
   definition `allowExport` capability (400 `EXPORT_NOT_SUPPORTED`), validates columns, operators and page
   size with the same rules as grid data, persists the request only through stored procedures and queues a
-  Hangfire CSV job that streams the selected page or the whole filtered set. The legacy shape maps the
+  Hangfire export job that streams the selected page or the whole filtered set. The legacy shape maps the
   object filters with the same operator rules as the legacy data shape (`contains` for string columns,
   `equals` otherwise) and exports the whole filtered set using the table's default page size. The status endpoint is
   user-scoped from the JWT and reads `{ requestId, status, fileName, downloadUrl, error }`; completed
   non-expired exports expose `downloadUrl` pointing to the owner-only download endpoint, which streams the
-  CSV from the configured export directory. Incomplete requests answer 409 `EXPORT_NOT_READY`; missing,
+  requested CSV/XLSX file from the configured export directory. Incomplete requests answer 409 `EXPORT_NOT_READY`; missing,
   foreign, expired or unavailable files answer 404 `EXPORT_NOT_FOUND`.
 
 Frontend coupling: `Arquitectura.Client/src/lib/constants.ts` sets `API_BASE`; `src/lib/problem.ts`

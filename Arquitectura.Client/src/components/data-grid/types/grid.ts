@@ -164,6 +164,7 @@ export interface SaveGridViewRequest {
 
 export interface GridExportRequest extends Omit<GridQueryRequest, 'groupBy' | 'groupPath'> {
   allFiltered: boolean
+  format?: 'csv' | 'xlsx'
 }
 
 export interface GridExportResponse {

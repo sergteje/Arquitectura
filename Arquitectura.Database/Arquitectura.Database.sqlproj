@@ -135,6 +135,7 @@
     <None Include="Migrations\20261221_ExportRequests_ExtendedColumns.sql" />
     <None Include="Migrations\20261224_WeatherForecast_TemperatureC_AggregateMetadata.sql" />
     <None Include="Migrations\20261225_ExportRequests_DurableDispatch.sql" />
+    <None Include="Migrations\20261226_ExportRequests_Format.sql" />
     <None Include="Maintenance\20261221_AuditLegacyPasswordHashes.sql" />
     <None Include="dbo\Seed\DataTable_Metadata_Seed.sql" />
     <None Include="Benchmarks\Fixture.sql" />

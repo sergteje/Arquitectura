@@ -3,6 +3,18 @@ using System.Text.Json.Serialization;
 
 namespace Modules.DataTable.Contracts;
 
+/// <summary>Supported grid export file formats.</summary>
+public static class DataTableExportFormats
+{
+    /// <summary>Comma-separated values; the compatibility default.</summary>
+    public const string Csv = "csv";
+    /// <summary>Excel Open XML workbook.</summary>
+    public const string Xlsx = "xlsx";
+
+    /// <summary>Checks an explicit format without silently falling back to CSV.</summary>
+    public static bool IsSupported(string? format) => format is Csv or Xlsx;
+}
+
 /// <summary>Export request (legacy object filters or S11 query shape plus <see cref="AllFiltered"/>).</summary>
 public class DataTableExportRequestDto
 {
@@ -16,6 +28,9 @@ public class DataTableExportRequestDto
 
     /// <summary>Gets or sets the table key.</summary>
     public string TableKey { get; init; } = string.Empty;
+
+    /// <summary>Gets the requested file format: csv (default) or xlsx.</summary>
+    public string Format { get; init; } = DataTableExportFormats.Csv;
 
     /// <summary>Gets or sets the filters: a legacy object map or an S11 filter array.</summary>
     public JsonElement? Filters
@@ -136,7 +151,7 @@ public class DataTableExportStatusDto
     public string? Error { get; init; }
 }
 
-/// <summary>Downloadable CSV produced by a completed export request.</summary>
+/// <summary>Downloadable file produced by a completed export request.</summary>
 /// <param name="Content">The file content stream.</param>
 /// <param name="FileName">The download file name.</param>
 /// <param name="ContentType">The response content type.</param>

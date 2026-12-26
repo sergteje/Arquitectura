@@ -90,6 +90,11 @@ public sealed class CreateDataTableExportCommandValidator : ContractValidator<Cr
 
         When(x => x.Request is not null, () =>
         {
+            RuleFor(x => x.Request.Format)
+                .NotEmpty().WithMessage("Export format must be csv or xlsx")
+                .Must(format => DataTableExportFormats.IsSupported(format))
+                .WithMessage("Export format must be csv or xlsx");
+
             RuleFor(x => x.Request.Search)
                 .MaximumLength(DataTableLimits.MaxSearchLength)
                 .WithMessage($"Search must be at most {DataTableLimits.MaxSearchLength} characters");

@@ -139,6 +139,16 @@ public class DataTableExportEndpointProbeTests : IClassFixture<DataTableExportEn
         body.Should().Contain(expectedFragment);
     }
 
+    [Theory]
+    [InlineData("""{"format":"pdf"}""")]
+    [InlineData("""{"format":""}""")]
+    [InlineData("""{"format":null}""")]
+    [InlineData("""{"format":"XLSX"}""")]
+    public async Task PostExport_InvalidFormat_Returns400WithoutFallingBack(string json)
+    {
+        await AssertBadShapeRequest(json, "Export format must be csv or xlsx");
+    }
+
     [Fact]
     public async Task PostExport_OversizedSearch_Returns400ProblemDetailsWithErrors()
     {

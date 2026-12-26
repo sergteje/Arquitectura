@@ -9,9 +9,11 @@ public sealed class LiveExportDispatchTests
 {
     public static bool LiveServicesEnabled => Environment.GetEnvironmentVariable("RUN_LIVE_INTEGRATION") == "1";
 
-    [Fact(Skip = "Requires the isolated live integration service.", SkipUnless = nameof(LiveServicesEnabled))]
+    [Theory(Skip = "Requires the isolated live integration service.", SkipUnless = nameof(LiveServicesEnabled))]
+    [InlineData(null)]
+    [InlineData("xlsx")]
     [Trait("Category", "LiveIntegration")]
-    public async Task DurableIntentRecoversAfterEnqueueAndWorkerFailureAndFencesDuplicateCompletion()
+    public async Task DurableIntentRecoversAfterEnqueueAndWorkerFailureAndFencesDuplicateCompletion(string? format)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -20,6 +22,7 @@ public sealed class LiveExportDispatchTests
         await connection.OpenAsync(token);
         var requestId = Guid.NewGuid();
         var userId = Random.Shared.Next(1_000_000, int.MaxValue);
+        var fileName = $"test.{format ?? "csv"}";
         var firstLease = Guid.NewGuid();
         var recoveredLease = Guid.NewGuid();
 
@@ -56,7 +59,7 @@ public sealed class LiveExportDispatchTests
 
         Task<object?> Complete(Guid lease) => Scalar("dbo.sp_CompleteExportRequest",
             ("@RequestId", requestId), ("@ExecutionId", lease), ("@Status", "Completed"),
-            ("@FilePath", "test.csv"), ("@FileName", "test.csv"));
+            ("@FilePath", fileName), ("@FileName", fileName));
 
         async Task ExpireReservationAndLease()
         {
@@ -73,8 +76,13 @@ public sealed class LiveExportDispatchTests
 
         try
         {
-            Assert.Equal("CREATED", await Scalar("dbo.sp_CreateExportRequest",
-                ("@RequestId", requestId), ("@UserId", userId), ("@TableKey", "WeatherForecasts")));
+            var parameters = new List<(string, object)>
+            {
+                ("@RequestId", requestId), ("@UserId", userId), ("@TableKey", "WeatherForecasts")
+            };
+            if (format is not null)
+                parameters.Add(("@Format", format));
+            Assert.Equal("CREATED", await Scalar("dbo.sp_CreateExportRequest", parameters.ToArray()));
             // Simulated API enqueue failure: only the DB intent has been persisted.
             Assert.True(await Reserved());
             Assert.False(await Reserved());
@@ -97,7 +105,8 @@ public sealed class LiveExportDispatchTests
             await using var record = await get.ExecuteReaderAsync(token);
             Assert.True(await record.ReadAsync(token));
             Assert.Equal("Completed", record.GetString(record.GetOrdinal("Status")));
-            Assert.Equal("test.csv", record.GetString(record.GetOrdinal("FileName")));
+            Assert.Equal(fileName, record.GetString(record.GetOrdinal("FileName")));
+            Assert.Equal(format ?? "csv", record.GetString(record.GetOrdinal("Format")));
             Assert.True(record.GetDateTime(record.GetOrdinal("ExpiresAt")) > DateTime.UtcNow);
         }
         finally
