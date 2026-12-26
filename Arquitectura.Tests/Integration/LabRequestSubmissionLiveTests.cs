@@ -53,7 +53,7 @@ public sealed class LabRequestSubmissionLiveTests
             var id=long.Parse(first.RequestId,CultureInfo.InvariantCulture);
             var otherId=long.Parse(other.RequestId,CultureInfo.InvariantCulture);
             var foreignId=long.Parse(foreign.RequestId,CultureInfo.InvariantCulture);
-            const string key="Exact.Key-1";
+            const string key="Exact._:-Key-1";
 
             // The procedure must fail closed if called without the required outer transaction.
             var noTx=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Submit",
@@ -69,6 +69,13 @@ public sealed class LabRequestSubmissionLiveTests
                     new{OrganizationId=orgA,ActorUserId=userA,RequestId=id,IdempotencyKey=key+" ",
                         ExpectedVersion=Convert.FromHexString(first.Version)},invalidTx,commandType:CommandType.StoredProcedure,cancellationToken:token));
                 invalid.Status.Should().Be(4);
+                foreach(var malformedKey in new[]{"bad/key","badé","",new string('x',129)})
+                {
+                    var malformed=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Submit",
+                        new{OrganizationId=orgA,ActorUserId=userA,RequestId=id,IdempotencyKey=malformedKey,
+                            ExpectedVersion=Convert.FromHexString(first.Version)},invalidTx,commandType:CommandType.StoredProcedure,cancellationToken:token));
+                    malformed.Status.Should().Be(4);
+                }
                 await invalidTx.RollbackAsync(token);
             }
             await Status(Submit(a,orgA,long.MaxValue,"Unknown",first.Version,token),HttpStatusCode.NotFound,token,"LAB_REQUEST_NOT_FOUND");
@@ -95,6 +102,12 @@ public sealed class LabRequestSubmissionLiveTests
             receipt.State.Should().Be("submitted");
             receipt.Version.Should().NotBe(first.Version);
             (await CountReceipts(db,orgA,userA,key,token)).Should().Be(1);
+            var invalidReceipt=()=>db.ExecuteAsync(new CommandDefinition("""
+                INSERT dbo.LabRequestCommandReceipts(OrganizationId,ActorUserId,Operation,IdempotencyKey,RequestId,PayloadHash,ResponseJson,CreatedAtUtc)
+                VALUES(@orgA,@userA,'submit','bad/key',@id,@hash,@receipt,SYSUTCDATETIME());
+                """,new{orgA,userA,id,hash=new byte[32],receipt=exact},cancellationToken:token));
+            (await invalidReceipt.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(547);
+
             var read=await Read(a,orgA,id,token);
             read.State.Should().Be("submitted");
             read.Version.Should().Be(receipt.Version);

@@ -12,6 +12,7 @@ CREATE TABLE dbo.LabRequestCommandReceipts (
     CONSTRAINT FK_LabRequestCommandReceipts_Actor FOREIGN KEY (ActorUserId) REFERENCES dbo.Users(Id),
     CONSTRAINT CK_LabRequestCommandReceipts_Operation CHECK (Operation='submit' AND DATALENGTH(Operation)=6),
     CONSTRAINT CK_LabRequestCommandReceipts_Key CHECK (DATALENGTH(IdempotencyKey) BETWEEN 1 AND 128 AND DATALENGTH(IdempotencyKey)=LEN(IdempotencyKey)
-        AND IdempotencyKey NOT LIKE '%[^A-Za-z0-9._:-]%'),
+        AND TRANSLATE(IdempotencyKey,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:-',
+            REPLICATE('x',66)) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^x]%'),
     CONSTRAINT CK_LabRequestCommandReceipts_Response CHECK (ISJSON(ResponseJson,OBJECT)=1)
 );

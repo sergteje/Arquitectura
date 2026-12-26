@@ -27,7 +27,9 @@ BEGIN
     IF @Status=0 AND (@RequestId IS NULL OR @RequestId<=0 OR @ExpectedVersion IS NULL OR DATALENGTH(@ExpectedVersion)<>8
         OR @IdempotencyKey IS NULL OR DATALENGTH(@IdempotencyKey) NOT BETWEEN 2 AND 256
         OR DATALENGTH(@IdempotencyKey)<>2*LEN(@IdempotencyKey)
-        OR @IdempotencyKey COLLATE Latin1_General_100_BIN2 LIKE '%[^A-Za-z0-9._:-]%') SET @Status=4;
+        OR TRANSLATE(@IdempotencyKey COLLATE Latin1_General_100_BIN2,
+            N'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:-', REPLICATE(N'x',66))
+            COLLATE Latin1_General_100_BIN2 LIKE N'%[^x]%') SET @Status=4;
 
     IF @Status=0
     BEGIN
