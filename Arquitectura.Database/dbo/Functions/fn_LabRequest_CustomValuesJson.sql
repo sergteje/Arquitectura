@@ -15,8 +15,8 @@ BEGIN
                 WHEN 'text' THEN v.TextValue
                 WHEN 'decimal' THEN CONVERT(NVARCHAR(32),v.DecimalValue)
                 WHEN 'date' THEN CONVERT(NVARCHAR(10),v.DateValue,23)
-                WHEN 'enum' THEN CONVERT(NVARCHAR(32),v.EnumValue) END,'json')+N'"'
-        END+N'}'),N',') WITHIN GROUP (ORDER BY v.FieldId)
+                WHEN 'enum' THEN CONVERT(NVARCHAR(32),v.EnumValue) COLLATE DATABASE_DEFAULT END,'json')+N'"'
+        END+N'}') COLLATE DATABASE_DEFAULT,N',') WITHIN GROUP (ORDER BY v.FieldId)
     FROM dbo.LabRequestCustomValues v JOIN dbo.LabRequestCustomFields f
         ON f.OrganizationId=v.OrganizationId AND f.FieldId=v.FieldId AND f.IsActive=1
     WHERE v.OrganizationId=@OrganizationId AND v.RequestId=@RequestId;
