@@ -1,0 +1,11 @@
+# LAB-12a — Bounded import readers (#169)
+
+Generic infrastructure only, without ERP, database, HTTP or business mapping. The subsequent scoped import flow (#160) will authorize, validate, stage and commit; it must never commit a partially enumerated file.
+
+- Readers: Sylvan.Data.Csv 1.4.4 and Sylvan.Data.Excel 0.5.8, centrally pinned MIT packages, with no package dependencies on their selected target frameworks.
+- CSV: sequential strict UTF-8 (optional UTF-8 BOM), RFC4180 quoted/escaped/multiline fields, comma/semicolon/tab delimiter, logical 1-based record numbers, jagged rows, strings preserved without inference. No header assumption.
+- XLSX: real ZIP/XML workbook, seekable stream positioned at zero and stable during enumeration; preflight bounds and checks every archive part before streaming worksheets (includes hidden sheets/rows). XLSX only; macros, external links, formula cells, XML DTDs and error cells rejected. Literal text beginning with '=' is data, never evaluated. Numeric cells remain double; dates and times use Excel formatting; booleans and blank nulls preserved. Sylvan caches shared strings and workbook metadata, bounded by archive limits, but does not materialize all worksheet rows.
+- Defaults: input 16 MiB, expanded ZIP 64 MiB, 256 archive entries, 16 MiB per archive entry, 2 MiB metadata entries, 100,000 rows total, 256 columns, 1,000,000 cells, 32,767 characters per cell, 1 Mi characters per row/parser buffer. Callers may impose tighter limits. No ZIP extraction or network access.
+- Caller owns the stream on success, failure and cancellation. Enumeration exceptions are intentional; the next flow maps invalid input/parser exceptions to controlled domain results, never exposing raw errors. Cancellation is cooperative; CSV reads asynchronously, XLSX SDK operations are synchronous internally with cancellation checks at stream/row boundaries. Consumers should process each row without retaining the entire workbook.
+- Formula-like strings are not sanitized by readers; downstream spreadsheet exports must retain their existing formula-injection defense.
+- Tests exercise actual reader entry points using CSV streams and XLSX generated with existing SpreadCheetah, including malformed content, active content, budgets and caller ownership.
