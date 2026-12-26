@@ -45,7 +45,9 @@ BEGIN
             WHERE OrganizationId=@OrganizationId AND ActorUserId=@ActorUserId
               AND Operation='submit' AND IdempotencyKey=@Key;
 
-        IF @SavedHash IS NOT NULL
+        IF dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId)=2 SET @Status=2;
+        IF @Status<>0 SET @Payload=NULL
+        ELSE IF @SavedHash IS NOT NULL
         BEGIN
             -- Authorization was checked above, before disclosure of any previous result.
             IF @SavedHash<>@Hash
@@ -56,7 +58,9 @@ BEGIN
         END
         ELSE
         BEGIN
-            IF NOT EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId)
+            SET @Status=dbo.fn_LabRequestWorkContextStatus(@OrganizationId,@ActorUserId,@RequestId);
+            IF @Status<>0 SET @Payload=NULL
+            ELSE IF NOT EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId)
                 SET @Status=3;
             -- Do not disclose sensitive field/schema details to a transition
             -- actor without Notes. First execution must preserve the invariant;

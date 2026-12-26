@@ -32,4 +32,10 @@ public static partial class OrganizationErrors
 
     [ErrorFactory("ORGANIZATION_MEMBER_ALREADY_EXISTS", ErrorType.Conflict, "The organization membership already exists.")]
     public static partial Error MembershipAlreadyExists();
+    [ErrorFactory("WORK_CONTEXT_INVALID", ErrorType.Validation, "The work context request is invalid.")]
+    public static partial Error InvalidWorkContext();
+    [ErrorFactory("WORK_CONTEXT_NOT_FOUND", ErrorType.NotFound, "The work context is not available.")]
+    public static partial Error WorkContextNotFound();
+    [ErrorFactory("WORK_CONTEXT_CONFLICT", ErrorType.Conflict, "The work context is closed, overlapping or has changed.")]
+    public static partial Error WorkContextConflict();
 }

@@ -6,6 +6,7 @@ import { isCurrentSession, useAuthStore } from '@/stores/authStore'
 import { organizationsApi, organizationFailure, type OrganizationId } from '@/services/organizationsApi'
 import { OrganizationScopeBoundary } from './OrganizationScopeBoundary'
 import { OrganizationInvitationAcceptance } from './OrganizationInvitationAcceptance'
+import { WorkContextPanel } from './WorkContextPanel'
 import { OrganizationAdmin } from './OrganizationAdmin'
 import { useOrganizationScope } from './organizationScope'
 
@@ -41,9 +42,10 @@ function VerifiedSummary() {
 interface WorkspaceProps {
   /** Optional future organization-scoped content, mounted only in a verified scope boundary. */
   children?: ReactNode
+  requestLeave?: (action:()=>void)=>void
 }
 
-function OrganizationSessionWorkspace({ epoch, userId, children }: WorkspaceProps & { epoch: number; userId: number }) {
+function OrganizationSessionWorkspace({ epoch, userId, children, requestLeave }: WorkspaceProps & { epoch: number; userId: number }) {
   useUiLocale()
   const id = useId()
   const generation = useRef(0)
@@ -116,7 +118,7 @@ function OrganizationSessionWorkspace({ epoch, userId, children }: WorkspaceProp
         <label htmlFor={id} className="text-sm font-medium">{t('organization.select')}</label>
         <select id={id} className="rounded-md border bg-background px-3 py-2 text-sm text-foreground"
           value={rejected || selection?.cancel.signal.aborted ? '' : membership?.organizationId ?? ''} disabled={memberships.isPending || membershipFailed}
-          onChange={event => select(event.target.value)}>
+          onChange={event => {const value=event.target.value; if(requestLeave)requestLeave(()=>select(value));else select(value)}}>
           <option value="">{t('organization.noneSelected')}</option>
           {!membershipFailed && membershipList.map(item =>
             <option key={item.organizationId} value={item.organizationId}>{item.name}</option>)}
@@ -136,6 +138,7 @@ function OrganizationSessionWorkspace({ epoch, userId, children }: WorkspaceProp
       epoch={epoch} userId={userId} revision={selection.revision} selectionSignal={selection.cancel.signal} onAccessDenied={invalidateAccess}>
       <VerifiedSummary />
       <OrganizationAdmin onAccessChanged={refresh} />
+      <WorkContextPanel />
       {children}
     </OrganizationScopeBoundary>}
     <OrganizationInvitationAcceptance epoch={epoch} userId={userId} onRefreshMemberships={() => {

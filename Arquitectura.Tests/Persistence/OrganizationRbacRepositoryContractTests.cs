@@ -4,6 +4,7 @@ using BuildingBlocks.Abstractions.Persistence;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Modules.Organizations.Infrastructure.Persistence;
+using Modules.Organizations.Persistence;
 using Moq;
 using Moq.Protected;
 using ResulTus.Testing;
@@ -196,6 +197,40 @@ public sealed class OrganizationRbacRepositoryContractTests
         }
     }
 
+    [Theory]
+    [InlineData(1,"ORGANIZATION_NOT_FOUND")]
+    [InlineData(2,"ORGANIZATION_FORBIDDEN")]
+    [InlineData(3,"WORK_CONTEXT_NOT_FOUND")]
+    [InlineData(4,"WORK_CONTEXT_INVALID")]
+    [InlineData(6,"WORK_CONTEXT_CONFLICT")]
+    [InlineData(99,"DATABASE_ERROR")]
+    public async Task WorkContextStatusMapsExpectedErrors(int status,string code)
+    {
+        using var fixture=new RbacResponse(status,null);
+        var token=TestContext.Current.CancellationToken;
+        (await fixture.ContextRepository.ExecuteAsync(10,42,new("read",null,null,null,null,null,null,null,null,null,null,null),token)).ShouldFail().Code.Should().Be(code);
+    }
+    [Theory]
+    [InlineData("null")]
+    [InlineData("bad json")]
+    public async Task WorkContextMalformedPayloadFails(string payload)
+    {
+        using var fixture=new RbacResponse(0,payload);
+        (await fixture.ContextRepository.ExecuteAsync(10,42,new("read",null,null,null,null,null,null,null,null,null,null,null),
+            TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+    }
+    [Fact]
+    public async Task WorkContextPassesExplicitActorAndDateParameters()
+    {
+        using var fixture=new RbacResponse(0,"""{"branches":[],"centers":[],"years":[],"periods":[],"drafts":[],"assignments":[]}""");
+        var token=TestContext.Current.CancellationToken;
+        (await fixture.ContextRepository.ExecuteAsync(10,42,new("year","FY",null,null,null,null,new DateOnly(2027,1,1),new DateOnly(2027,12,31),null,null,null,null),token))
+            .ShouldSucceed().Years.Should().BeEmpty();
+        fixture.AssertCommand("dbo.sp_Organization_WorkContext",10,42);
+        fixture.Value("Action").Should().Be("year");
+        fixture.Value("StartsOn").Should().Be(new DateTime(2027,1,1));
+    }
+
     private sealed class RbacResponse : IDisposable
     {
         private readonly DataTable _table = new();
@@ -204,6 +239,7 @@ public sealed class OrganizationRbacRepositoryContractTests
 
         public OrganizationRbacRepository Repository { get; }
         public OrganizationRepository MembershipRepository { get; }
+        public WorkContextRepository ContextRepository { get; }
         public string CommandText => _command.Object.CommandText;
 
         public RbacResponse(int status, string? payload)
@@ -230,6 +266,7 @@ public sealed class OrganizationRbacRepositoryContractTests
             factory.Setup(x => x.CreateConnection()).Returns(connection.Object);
             Repository = new OrganizationRbacRepository(factory.Object, new RecordingLogger<OrganizationRbacRepository>());
             MembershipRepository = new OrganizationRepository(factory.Object, new RecordingLogger<OrganizationRepository>());
+            ContextRepository = new WorkContextRepository(factory.Object,new RecordingLogger<WorkContextRepository>());
         }
 
         public object Value(string name) => _parameters.Parameters[name].Value!;
