@@ -40,7 +40,7 @@ public sealed class LabRequestEndpointTests
             .ReturnsAsync(Result<LabRequestDto>.Failure(LabRequestErrors.Conflict()));
 
         var traceRepository=new Mock<ILabRequestTraceRepository>(MockBehavior.Strict);
-        var trace=new LabRequestTraceDto(value.Version,true,true,[],[]);
+        var trace=new LabRequestTraceDto(value.Version,true,true,[],[],[]);
         traceRepository.Setup(x=>x.ExecuteAsync(42,org,id,"read",null,null,null,null,null,It.IsAny<CancellationToken>())).ReturnsAsync(Result<LabRequestTraceDto>.Success(trace));
         traceRepository.Setup(x=>x.ExecuteAsync(42,org,id,"link",id+1,"related",It.IsAny<byte[]>(),It.IsAny<byte[]>(),null,It.IsAny<CancellationToken>())).ReturnsAsync(Result<LabRequestTraceDto>.Success(trace));
         var docId=Guid.NewGuid();

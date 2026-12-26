@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Errors;
 using Modules.LabRequests.Features;
+using Modules.LabRequests.Persistence;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -49,11 +50,13 @@ public sealed class LabRequestTraceRepository(IDbConnectionFactory connectionFac
         return result.Bind(static value=>value);
     }
     private static bool Valid(LabRequestTraceDto value,long requestId) =>
-        LabRequestRules.IsVersion(value.Version) && value.Links is {Count:<=50} && value.Attachments is {Count:<=50}
+        LabRequestRules.IsVersion(value.Version) && value.Links is {Count:<=50} && value.Attachments is {Count:<=50} && value.Versions is {Count:<=50}
         && value.Links.All(link=>link is not null && long.TryParse(link.RequestId,NumberStyles.None,CultureInfo.InvariantCulture,out var id)
             && id>0 && id!=requestId && link.RequestId==id.ToString(CultureInfo.InvariantCulture) && link.IsEarlier==(requestId<id)
             && link.Kind is "related" or "predecessor" or "replacement" && LabRequestRules.IsVersion(link.LinkedVersion)
             && LabRequestRules.IsVersion(link.OtherLinkedVersion) && LabRequestRules.IsVersion(link.CurrentVersion))
+        && value.Versions.All(snapshot=>snapshot is not null && LabRequestRules.IsVersion(snapshot.Version)
+            && LabRequestTransitionRules.IsState(snapshot.State) && snapshot.LineCount is >=1 and <=50)
         && value.Attachments.All(doc=>doc is not null && doc.Id!=Guid.Empty && doc.SizeBytes is >0 and <=DocumentFilePolicy.MaxBytes
             && LabRequestRules.IsVersion(doc.SourceVersion) && DocumentFilePolicy.ValidateMetadata(doc.FileName,doc.ContentType).IsSuccess);
     private sealed record SqlResponse(int Status,string? Payload);

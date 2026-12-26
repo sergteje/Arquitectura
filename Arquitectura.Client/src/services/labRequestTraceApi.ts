@@ -1,25 +1,29 @@
+import type { LabRequestState } from './labRequestsApi'
 import type { OrganizationScope } from '@/components/organizations/organizationScope'
 import { runInOrganization } from '@/components/organizations/organizationScope'
 import { organizationFailure, organizationRequest, organizationSuccess, parsePositiveBigintText, requestSessionBlob, requestSessionResult, type OrganizationResult } from './organizationsApi'
 
 export type LinkKind='related'|'predecessor'|'replacement'
-export interface RequestLink {requestId:string;subject:string;state:string;kind:LinkKind;isEarlier:boolean;linkedVersion:string;otherLinkedVersion:string;currentVersion:string;linkedAtUtc:string}
+export interface RequestLink {requestId:string;subject:string;state:LabRequestState;kind:LinkKind;isEarlier:boolean;linkedVersion:string;otherLinkedVersion:string;currentVersion:string;linkedAtUtc:string}
 export interface Attachment {id:string;fileName:string;contentType:string;sizeBytes:number;sourceVersion:string;expiresAt:string}
-export interface RequestTrace {version:string;canLink:boolean;canAttach:boolean;links:RequestLink[];attachments:Attachment[]}
+export interface RequestVersion {version:string;state:LabRequestState;lineCount:number;occurredAtUtc:string}
+export interface RequestTrace {version:string;canLink:boolean;canAttach:boolean;links:RequestLink[];attachments:Attachment[];versions:RequestVersion[]}
 
 const types=['application/pdf','text/csv','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
 const record=(v:unknown):Record<string,unknown>|null=>typeof v==='object'&&v!==null&&!Array.isArray(v)?v as Record<string,unknown>:null
 const version=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{16}$/i.test(v)
 const guid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
 const date=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v))
+const state=(v:unknown):v is LabRequestState=>v==='draft'||v==='submitted'||v==='approved'||v==='rejected'||v==='executed'
 const kind=(v:unknown):v is LinkKind=>v==='related'||v==='predecessor'||v==='replacement'
 export function parseTrace(value:unknown,requestId:string):RequestTrace|null{
+  if(!parsePositiveBigintText(requestId))return null
   const row=record(value)
-  if(!row||!version(row.version)||typeof row.canLink!=='boolean'||typeof row.canAttach!=='boolean'||(row.canAttach&&!row.canLink)||!Array.isArray(row.links)||!Array.isArray(row.attachments)||row.links.length>50||row.attachments.length>50)return null
+  if(!row||!version(row.version)||typeof row.canLink!=='boolean'||typeof row.canAttach!=='boolean'||(row.canAttach&&!row.canLink)||!Array.isArray(row.links)||!Array.isArray(row.attachments)||!Array.isArray(row.versions)||row.versions.length>50||row.links.length>50||row.attachments.length>50)return null
   const links:RequestLink[]=[];const attachments:Attachment[]=[];const ids=new Set<string>()
   for(const raw of row.links){
     const l=record(raw);const id=parsePositiveBigintText(l?.requestId)
-    if(!l||!id||id===requestId||typeof l.subject!=='string'||typeof l.state!=='string'||!kind(l.kind)||typeof l.isEarlier!=='boolean'||l.isEarlier!==(BigInt(requestId)<BigInt(id))||!version(l.linkedVersion)||!version(l.otherLinkedVersion)||!version(l.currentVersion)||!date(l.linkedAtUtc)||ids.has(id+':'+l.kind))return null
+    if(!l||!id||id===requestId||typeof l.subject!=='string'||!state(l.state)||!kind(l.kind)||typeof l.isEarlier!=='boolean'||l.isEarlier!==(BigInt(requestId)<BigInt(id))||!version(l.linkedVersion)||!version(l.otherLinkedVersion)||!version(l.currentVersion)||!date(l.linkedAtUtc)||ids.has(id+':'+l.kind))return null
     ids.add(id+':'+l.kind);links.push({requestId:id,subject:l.subject,state:l.state,kind:l.kind,isEarlier:l.isEarlier,linkedVersion:l.linkedVersion,otherLinkedVersion:l.otherLinkedVersion,currentVersion:l.currentVersion,linkedAtUtc:l.linkedAtUtc})
   }
   for(const raw of row.attachments){
@@ -27,7 +31,13 @@ export function parseTrace(value:unknown,requestId:string):RequestTrace|null{
     if(!a||!guid(a.id)||typeof a.fileName!=='string'||typeof a.contentType!=='string'||!types.includes(a.contentType)||typeof a.sizeBytes!=='number'||!Number.isSafeInteger(a.sizeBytes)||a.sizeBytes<1||a.sizeBytes>10*1024*1024||!version(a.sourceVersion)||!date(a.expiresAt)||ids.has(a.id))return null
     ids.add(a.id);attachments.push({id:a.id,fileName:a.fileName,contentType:a.contentType,sizeBytes:a.sizeBytes,sourceVersion:a.sourceVersion,expiresAt:a.expiresAt})
   }
-  return {version:row.version,canLink:row.canLink,canAttach:row.canAttach,links,attachments}
+  const versions:RequestVersion[]=[]
+  for(const raw of row.versions){
+    const v=record(raw)
+    if(!v||!version(v.version)||!state(v.state)||typeof v.lineCount!=='number'||!Number.isInteger(v.lineCount)||v.lineCount<1||v.lineCount>50||!date(v.occurredAtUtc))return null
+    versions.push({version:v.version,state:v.state,lineCount:v.lineCount,occurredAtUtc:v.occurredAtUtc})
+  }
+  return {version:row.version,canLink:row.canLink,canAttach:row.canAttach,links,attachments,versions}
 }
 const path=(scope:OrganizationScope,id:string)=>`/${scope.organizationId}/lab-requests/${id}`
 async function decode(result:OrganizationResult<unknown>,id:string):Promise<OrganizationResult<RequestTrace>>{

@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Identity;
 using FluentAssertions;
 using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Features;
+using Modules.LabRequests.Persistence;
 using Moq;
 using ResulTus;
 using ResulTus.Testing;
@@ -18,7 +19,7 @@ public sealed class LabRequestTraceTests
         var current=new Mock<ICurrentUser>();current.SetupGet(x=>x.IsAuthenticated).Returns(true);current.SetupGet(x=>x.UserId).Returns(42);
         var repo=new Mock<ILabRequestTraceRepository>(MockBehavior.Strict);
         const string version="AABBCCDDEEFF0011";
-        var value=new LabRequestTraceDto(version,true,true,[],[]);
+        var value=new LabRequestTraceDto(version,true,true,[],[],[]);
         var id=Guid.NewGuid();
         repo.Setup(x=>x.ExecuteAsync(42,2,3,"read",null,null,null,null,null,token)).ReturnsAsync(Result<LabRequestTraceDto>.Success(value));
         repo.Setup(x=>x.ExecuteAsync(42,2,3,"link",4,"related",It.Is<byte[]>(b=>b.SequenceEqual(Convert.FromHexString(version))),It.Is<byte[]>(b=>b.SequenceEqual(Convert.FromHexString(version))),null,token)).ReturnsAsync(Result<LabRequestTraceDto>.Success(value));

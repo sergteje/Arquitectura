@@ -81,6 +81,8 @@ export const es = {
   "labRequests.description": "Solicitudes ficticias del ámbito de empresa verificado.",
   "labRequests.new": "Nueva solicitud",
   "labRequests.detail": "Detalle de solicitud",
+  "trace.versions": "Últimas versiones registradas",
+  "trace.lineCount": "Número de líneas",
   "trace.title": "Trazabilidad y adjuntos",
   "trace.failed": "No se pudo completar la operación. Actualiza la información antes de reintentar.",
   "trace.back": "Volver a la solicitud original",

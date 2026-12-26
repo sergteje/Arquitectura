@@ -14,6 +14,7 @@ public sealed class LabRequestTraceRepositoryTests
     private const string Payload="""
       {"version":"0011223344556677","canLink":true,"canAttach":true,
        "links":[{"requestId":"4","subject":"Related","state":"draft","kind":"related","isEarlier":true,"linkedVersion":"0011223344556677","otherLinkedVersion":"0011223344556678","currentVersion":"0011223344556679","linkedAtUtc":"2026-12-26T01:00:00Z"}],
+       "versions":[{"version":"0011223344556677","state":"draft","lineCount":1,"occurredAtUtc":"2026-12-26T01:00:00Z"}],
        "attachments":[{"id":"b4ea8106-3080-4696-9c24-b260d8fd0001","fileName":"fixture.csv","contentType":"text/csv","sizeBytes":7,"sourceVersion":"0011223344556677","expiresAt":"2026-12-27T01:00:00Z"}]}
       """;
     [Fact]

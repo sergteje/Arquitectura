@@ -9,7 +9,7 @@ import {parsePositiveBigintText} from '@/services/organizationsApi'
 
 /** Explicit expansion avoids fetching additional private records until requested. */
 export function LabRequestTracePanel({record}:{record:LabRequest}){
-  useUiLocale()
+  const locale=useUiLocale()
   const scope=useOrganizationScope()
   const [open,setOpen]=useState(false)
   const [focus,setFocus]=useState(record)
@@ -67,6 +67,9 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
         {focus.requestId!==record.requestId&&<Button type="button" variant="outline" disabled={busy} onClick={()=>void run(signal=>load(record.requestId,signal))}>{t('trace.back')}</Button>}
         <p>{t('trace.version')}: {trace.version}</p>
         <Button type="button" variant="outline" disabled={busy} onClick={()=>void run(signal=>load(focus.requestId,signal))}>{t('labRequests.reload')}</Button>
+        <h5 className="font-medium">{t('trace.versions')}</h5>
+        {trace.versions.length===0&&<p>{t('trace.empty')}</p>}
+        <ol className="space-y-1 text-sm">{trace.versions.map(v=><li key={v.version}>{v.version} · {t(`labRequests.${v.state}`)} · {t('trace.lineCount')}: {v.lineCount} · {new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(v.occurredAtUtc))}</li>)}</ol>
         <h5 className="font-medium">{t('trace.links')}</h5>
         {trace.links.length===0&&<p>{t('trace.empty')}</p>}
         <ul className="space-y-2">{trace.links.map(l=><li key={l.requestId+':'+l.kind} className="border rounded p-2 text-sm"><Button type="button" variant="link" disabled={busy} onClick={()=>void run(signal=>load(l.requestId,signal))}>{l.subject} · #{l.requestId}</Button><p>{t(`trace.${l.kind}`)}{l.kind!=='related'&&' · '+t(l.isEarlier?'trace.forward':'trace.backward')}</p><p>{t('trace.linkedVersion')}: {l.otherLinkedVersion} · {t('trace.version')}: {l.currentVersion}</p></li>)}</ul>

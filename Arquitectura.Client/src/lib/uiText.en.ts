@@ -48,6 +48,8 @@ export const en = {
   "labRequests.description": "Fictitious requests in the verified organization scope.",
   "labRequests.new": "New request",
   "labRequests.detail": "Request detail",
+  "trace.versions": "Latest recorded versions",
+  "trace.lineCount": "Line count",
   "trace.title": "Traceability and attachments",
   "trace.failed": "The operation could not be completed. Refresh before retrying.",
   "trace.back": "Back to original request",
