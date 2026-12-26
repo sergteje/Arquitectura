@@ -1,6 +1,6 @@
 CREATE PROCEDURE dbo.sp_LabRequest_Save
     @OrganizationId BIGINT, @ActorUserId INT, @RequestId BIGINT=NULL, @ExpectedVersion VARBINARY(MAX)=NULL,
-    @Subject NVARCHAR(MAX), @Notes NVARCHAR(MAX)=NULL, @LinesJson NVARCHAR(MAX)
+    @Subject NVARCHAR(MAX), @Notes NVARCHAR(MAX)=NULL, @LinesJson NVARCHAR(MAX), @CorrelationId VARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -29,7 +29,8 @@ BEGIN
             +NCHAR(8232)+NCHAR(8233)+NCHAR(8239)+NCHAR(8287)+NCHAR(12288);
         IF @Status=0 AND (@Subject IS NULL OR LEN(TRIM(@Whitespace FROM @Subject))=0 OR DATALENGTH(@Subject)>400
             OR DATALENGTH(@Notes)>2000 OR @LinesJson IS NULL OR DATALENGTH(@LinesJson)>160000
-            OR ISJSON(@LinesJson, ARRAY)<>1
+            OR ISJSON(@LinesJson, ARRAY)<>1 OR (@CorrelationId IS NOT NULL AND
+                (DATALENGTH(@CorrelationId)<>32 OR @CorrelationId COLLATE Latin1_General_100_BIN2 LIKE '%[^a-fA-F0-9]%'))
             OR (@RequestId IS NULL AND @ExpectedVersion IS NOT NULL)
             OR (@RequestId IS NOT NULL AND (@RequestId<=0 OR @ExpectedVersion IS NULL OR DATALENGTH(@ExpectedVersion)<>8)))
             SET @Status=4;
@@ -49,7 +50,14 @@ BEGIN
             SET @Status=3;
         IF @Status=0
         BEGIN
-            DECLARE @Now DATETIME2(7)=SYSUTCDATETIME();
+            DECLARE @Now DATETIME2(7)=SYSUTCDATETIME(),@BeforeState VARCHAR(16)=NULL,@BeforeVersion BINARY(8)=NULL,
+                @BeforeCount INT=0,@ChangeType VARCHAR(16)=CASE WHEN @RequestId IS NULL THEN 'created' ELSE 'updated' END;
+            IF @RequestId IS NOT NULL
+            BEGIN
+                SELECT @BeforeState=State,@BeforeVersion=Version FROM dbo.LabRequests
+                    WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId;
+                SELECT @BeforeCount=COUNT(*) FROM dbo.LabRequestLines WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId;
+            END;
             IF @RequestId IS NULL
             BEGIN
                 INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
@@ -67,7 +75,11 @@ BEGIN
                 DELETE dbo.LabRequestLines WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId;
                 INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text])
                     SELECT @OrganizationId,@RequestId,LineNumber,LineText FROM @InputLines;
-                SET @Payload=(
+                DECLARE @Recorded BIT;
+                EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,@ChangeType,
+                    @BeforeState,@BeforeVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT;
+                IF ISNULL(@Recorded,0)<>1 SET @Status=9;
+                ELSE SET @Payload=(
                 SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                     CONVERT(VARCHAR(20),r.RequestId) AS requestId, r.Subject AS subject, r.Notes AS notes,
                     r.State AS state, CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,

@@ -15,6 +15,7 @@ using Xunit;
 
 namespace Arquitectura.Tests.Integration;
 
+[Collection("LabRequestOutboxIsolation")]
 public sealed class LabRequestSubmissionLiveTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
@@ -28,6 +29,7 @@ public sealed class LabRequestSubmissionLiveTests
         using var factory=root.WithWebHostBuilder(builder=>
         {
             builder.UseEnvironment("Production");
+            builder.UseSetting("LabRequests:Outbox:Enabled", "false");
             builder.UseSetting("ApiKey:Key",Guid.NewGuid().ToString("N"));
             builder.UseSetting("RateLimiting:read:PermitLimit","1000");
             builder.UseSetting("RateLimiting:write:PermitLimit","1000");
@@ -195,6 +197,9 @@ public sealed class LabRequestSubmissionLiveTests
             foreach(var org in new[]{orgA,orgB}.Where(x=>x>0))
                 await db.ExecuteAsync(new CommandDefinition("""
                     DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId=@org;
+                    DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId=@org;
+                    DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@org;
+                    DELETE dbo.LabRequestAudit WHERE OrganizationId=@org;
                     DELETE dbo.LabRequestLines WHERE OrganizationId=@org;
                     DELETE dbo.LabRequests WHERE OrganizationId=@org;
                     DELETE dbo.OrganizationRbacAudit WHERE OrganizationId=@org;

@@ -1,10 +1,11 @@
 CREATE PROCEDURE dbo.sp_LabRequest_Submit
     @OrganizationId BIGINT, @ActorUserId INT, @RequestId BIGINT, @IdempotencyKey NVARCHAR(MAX),
-    @ExpectedVersion VARBINARY(MAX)
+    @ExpectedVersion VARBINARY(MAX), @CorrelationId VARCHAR(MAX)=NULL, @EffectiveCorrelationId VARCHAR(32)=NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    SET @EffectiveCorrelationId=NULL;
     -- The caller owns exactly one transaction via IUnitOfWorkFactory.
     -- Fail closed before any writes if a caller violates the infrastructure contract.
     IF @@TRANCOUNT<>1 OR XACT_STATE()<>1
@@ -29,7 +30,9 @@ BEGIN
         OR DATALENGTH(@IdempotencyKey)<>2*LEN(@IdempotencyKey)
         OR TRANSLATE(@IdempotencyKey COLLATE Latin1_General_100_BIN2,
             N'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:-', REPLICATE(N'x',66))
-            COLLATE Latin1_General_100_BIN2 LIKE N'%[^x]%') SET @Status=4;
+            COLLATE Latin1_General_100_BIN2 LIKE N'%[^x]%'
+        OR (@CorrelationId IS NOT NULL AND (DATALENGTH(@CorrelationId)<>32
+            OR @CorrelationId COLLATE Latin1_General_100_BIN2 LIKE '%[^a-fA-F0-9]%'))) SET @Status=4;
 
     IF @Status=0
     BEGIN
@@ -63,6 +66,13 @@ BEGIN
                 IF @@ROWCOUNT<>1 SET @Status=6;
                 ELSE
                 BEGIN
+                    DECLARE @BeforeCount INT=(SELECT COUNT(*) FROM dbo.LabRequestLines
+                        WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId),@Recorded BIT;
+                    EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,'submitted',
+                        'draft',@ExpectedVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT;
+                    IF ISNULL(@Recorded,0)<>1 SET @Status=9;
+                    ELSE
+                    BEGIN
                     SET @Payload=(SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
                         CONVERT(VARCHAR(20),r.RequestId) AS requestId,r.State AS state,
                         CONVERT(VARCHAR(16),CONVERT(BINARY(8),r.Version),2) AS version,
@@ -71,10 +81,16 @@ BEGIN
                         FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
                     INSERT dbo.LabRequestCommandReceipts(OrganizationId,ActorUserId,Operation,IdempotencyKey,RequestId,PayloadHash,ResponseJson,CreatedAtUtc)
                         VALUES(@OrganizationId,@ActorUserId,'submit',@Key,@RequestId,@Hash,@Payload,@Now);
+                    END;
                 END;
             END;
         END;
     END;
+    -- Resolve the committed event correlation inside the same authorized transaction, even
+    -- for a replay. Receipts predating LAB-09 have no audit row and intentionally return NULL.
+    IF @Status=0
+        SELECT @EffectiveCorrelationId=CorrelationId FROM dbo.LabRequestAudit
+        WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId AND ChangeType='submitted';
     -- No nested transaction control here. Unexpected SQL failures reach Result.TryAsync;
     -- expected failures are rolled back by the outer unit of work.
     SELECT @Status AS Status, @Payload AS Payload;

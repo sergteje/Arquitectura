@@ -16,15 +16,26 @@ internal sealed class LabRequestSqlFixture : IDisposable
     private readonly SqlCommand _parameters = new();
     private readonly Mock<DbCommand> _command = new();
 
+    private string? _effectiveCorrelation;
+    private bool _useInputCorrelation;
+
+    public void ReturnEffectiveCorrelation(string? value) => _effectiveCorrelation=value;
+    public void ReturnPersistedInputCorrelation() => _useInputCorrelation=true;
+
     public DbConnection Connection { get; }
     public IDbConnectionFactory ConnectionFactory { get; }
     public DbTransaction? AssignedTransaction { get; private set; }
 
     public LabRequestSqlFixture(int status, string? payload)
+        : this([("Status", typeof(int), status), ("Payload", typeof(string), (object?)payload ?? DBNull.Value)])
     {
-        _table.Columns.Add("Status", typeof(int));
-        _table.Columns.Add("Payload", typeof(string));
-        _table.Rows.Add(status, (object?)payload ?? DBNull.Value);
+    }
+
+    public LabRequestSqlFixture((string Name, Type Type, object Value)[] columns)
+    {
+        foreach (var column in columns)
+            _table.Columns.Add(column.Name, column.Type);
+        _table.Rows.Add(columns.Select(x => x.Value).ToArray());
         _command.SetupAllProperties();
         _command.Protected().Setup<DbParameterCollection>("DbParameterCollection").Returns(_parameters.Parameters);
         _command.Protected().Setup<DbParameter>("CreateDbParameter").Returns(() => new SqlParameter());
@@ -32,7 +43,13 @@ internal sealed class LabRequestSqlFixture : IDisposable
             .Callback((DbTransaction transaction) => AssignedTransaction = transaction);
         _command.Protected().SetupGet<DbTransaction?>("DbTransaction").Returns(() => AssignedTransaction);
         _command.Protected().Setup<Task<DbDataReader>>("ExecuteDbDataReaderAsync",
-            ItExpr.IsAny<CommandBehavior>(), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() => _table.CreateDataReader());
+            ItExpr.IsAny<CommandBehavior>(), ItExpr.IsAny<CancellationToken>()).ReturnsAsync(() =>
+        {
+            if (_parameters.Parameters.Contains("EffectiveCorrelationId"))
+                _parameters.Parameters["EffectiveCorrelationId"].Value = _useInputCorrelation
+                    ? _parameters.Parameters["CorrelationId"].Value : (object?)_effectiveCorrelation ?? DBNull.Value;
+            return _table.CreateDataReader();
+        });
         var connection = new Mock<DbConnection>();
         connection.SetupGet(x => x.State).Returns(ConnectionState.Open);
         connection.Setup(x => x.OpenAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
