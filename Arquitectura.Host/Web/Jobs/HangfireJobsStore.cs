@@ -47,7 +47,9 @@ public sealed class HangfireJobsStore(JobStorage storage) : IHangfireJobsStore
                 job.LastExecution,
                 job.LastJobId,
                 job.LastJobState,
-                job.Error,
+                !string.IsNullOrEmpty(job.Error) || job.LoadException is not null
+                    ? "Recurring job could not be loaded or scheduled."
+                    : null,
                 job.TimeZoneId,
                 job.Removed))
             .ToList();

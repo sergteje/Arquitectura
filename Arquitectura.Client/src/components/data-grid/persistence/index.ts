@@ -35,3 +35,4 @@ export type {
   GridRemotePreferencesProvider,
   GridRemoteViewsProvider,
 } from './types'
+export { createOrganizationGridPersistence, organizationGrantFingerprint, type OrganizationGridRemotePreferences } from './organizationPersistence'

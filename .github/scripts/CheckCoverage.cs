@@ -18,8 +18,18 @@ var floors = new Dictionary<string, (int Ordinary, int Combined)>(StringComparer
     ["Modules.DataTable"] = (96, 96),
     ["Modules.DataTable.Api"] = (100, 100),
     ["Modules.DataTable.Infrastructure"] = (69, 70),
+    // LAB-10 ordinary diagnostics: Documents/Api 100%, Infrastructure 78.75%;
+    // combined floor incorporates the independent live SQL/JWT/files lifecycle suite.
+    ["Modules.Documents"] = (100, 100),
+    ["Modules.Documents.Api"] = (100, 100),
+    ["Modules.Documents.Infrastructure"] = (78, 85),
     // LAB-01: integration-diagnostics artifact 17887416524, run 51884807632,
     // ordinary + actual SQL/Redis/auth line union: 21/21, 17/17 and 28/28.
+    // LAB-06: integration-diagnostics artifact 17889653804, run 51891060678
+    // ordinary and combined live line union: 66/66, 20/20 and 56/56.
+    ["Modules.LabRequests"] = (100, 100),
+    ["Modules.LabRequests.Api"] = (100, 100),
+    ["Modules.LabRequests.Infrastructure"] = (100, 100),
     ["Modules.Organizations"] = (100, 100),
     ["Modules.Organizations.Api"] = (100, 100),
     ["Modules.Organizations.Infrastructure"] = (100, 100),

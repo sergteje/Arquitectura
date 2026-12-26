@@ -19,6 +19,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Modules.Auth.Api;
 using Modules.Auth.Infrastructure.DependencyInjection;
+using Modules.Documents.Api;
+using Modules.Documents.Infrastructure.DependencyInjection;
 using Modules.DataTable.Api;
 using Modules.DataTable.Infrastructure.DependencyInjection;
 using Modules.LabRequests.Api;
@@ -57,6 +59,9 @@ builder.Services.AddLabRequestsModule();
 builder.Services.AddOrganizationsModule();
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);
+var documentsEnabled = builder.Configuration.GetValue("Documents:Enabled", builder.Environment.IsDevelopment());
+if (documentsEnabled)
+    builder.Services.AddDocumentsModule(builder.Configuration);
 
 // The ResulTus.Mediator source generator emits the closed dispatcher, handlers and behaviors here.
 builder.Services.AddResulTusMediator();
@@ -283,6 +288,8 @@ app.MapLabRequestsEndpoints();
 app.MapOrganizationsEndpoints();
 app.MapWeatherEndpoints();
 app.MapDataTableEndpoints();
+if (documentsEnabled)
+    app.MapDocumentsEndpoints();
 app.MapOpenApi();
 app.MapScalarApiReference();
 app.MapDefaultEndpoints();

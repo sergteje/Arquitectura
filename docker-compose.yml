@@ -17,11 +17,13 @@ services:
       - Jwt__Issuer=${JWT_ISSUER:-Arquitectura}
       - Jwt__Audience=${JWT_AUDIENCE:-ArquitecturaClients}
       - DataTable__Export__OutputDirectory=/app/exports
+      - Documents__Storage__RootDirectory=/app/private-documents
       - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_TRACES_ENDPOINT:-http://jaeger:4317}
       # Logs go to Seq's CLEF ingest; traces/metrics remain OTLP.
       - Seq__Url=${SEQ_URL:-http://seq:5341}
     volumes:
       - export-data:/app/exports
+      - document-data:/app/private-documents
     depends_on:
       database-seed:
         condition: service_completed_successfully
@@ -197,6 +199,7 @@ services:
 
 volumes:
   export-data:
+  document-data:
   frontend-node-modules:
   sqlserver-data:
   redis-data:

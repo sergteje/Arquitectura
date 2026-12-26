@@ -1,3 +1,5 @@
+import type { OrganizationId } from '@/services/organizationsApi'
+import { gridPersistencePrefix, organizationPartitionKey, type OrganizationPersistencePartition } from './keys'
 import type { GridSyncState } from '../core/state'
 import type { GridDefinition, GridPreferences, GridPreferencesEnvelope } from '../types/grid'
 import { GridDefinitionCache, GridPreferencesCache, createPreferencesCacheRecord } from './caches'
@@ -13,6 +15,8 @@ import type {
 export interface GridPersistenceManagerOptions {
   tableKey: string
   userId: number | string
+  organizationId?: OrganizationId
+  organizationPartition?: OrganizationPersistencePartition
   definitionCache: GridDefinitionCache
   preferencesCache: GridPreferencesCache
   remoteProvider?: GridRemotePreferencesProvider | null
@@ -36,6 +40,8 @@ interface BroadcastMessage {
   sourceId: string
   tableKey: string
   userId: string
+  organizationId?: OrganizationId
+  organizationPartition?: string
   record: GridPreferencesCacheRecord | null
 }
 
@@ -49,6 +55,8 @@ function createDefaultChannel(name: string): BroadcastChannelLike | null {
 export class GridPersistenceManager {
   private readonly tableKey: string
   private readonly userId: string
+  private readonly organizationId?: OrganizationId
+  private readonly organizationPartition?: string
   private readonly definitionCache: GridDefinitionCache
   private readonly preferencesCache: GridPreferencesCache
   private readonly remoteProvider: GridRemotePreferencesProvider | null
@@ -81,6 +89,9 @@ export class GridPersistenceManager {
   constructor(options: GridPersistenceManagerOptions) {
     this.tableKey = options.tableKey
     this.userId = String(options.userId)
+    this.organizationId = options.organizationId
+    this.organizationPartition = this.organizationId && options.organizationPartition ? organizationPartitionKey(options.organizationPartition) : undefined
+    if (this.organizationId && (!options.isSessionCurrent || !options.organizationPartition)) throw new Error('Organization persistence requires a verified scope lease and partition')
     this.definitionCache = options.definitionCache
     this.preferencesCache = options.preferencesCache
     this.remoteProvider = options.remoteProvider ?? null
@@ -94,7 +105,7 @@ export class GridPersistenceManager {
     this.isSessionCurrent = options.isSessionCurrent ?? (() => true)
     this.channelName =
       options.broadcastChannelName
-      ?? `datagrid:v1:${this.userId}:${this.tableKey}`
+      ?? gridPersistencePrefix(this.userId, this.tableKey, this.organizationId, options.organizationPartition)
     this.channelFactory = options.createBroadcastChannel ?? createDefaultChannel
     if (!options.deferChannel) this.openChannel()
   }
@@ -122,7 +133,7 @@ export class GridPersistenceManager {
   }
 
   getCachedRecord(): GridPreferencesCacheRecord | null {
-    return this.cachedRecord
+    return this.isActive() ? this.cachedRecord : null
   }
 
   getRevision(): number {
@@ -150,6 +161,7 @@ export class GridPersistenceManager {
     preferencesRecord: GridPreferencesCacheRecord | null
   }> {
     const generation = this.generation
+    if (!this.isActive(generation)) return { definition: null, preferencesRecord: null }
     this.openChannel()
     const [definitionRecord, preferencesRecord] = await Promise.all([
       this.definitionCache.load(),
@@ -256,6 +268,7 @@ export class GridPersistenceManager {
     })
     this.cachedRecord = record
     await this.writeCache(record, generation)
+    if (this.organizationId && !this.isActive(generation)) throw new DOMException('Organization preferences inactive', 'AbortError')
     if (!this.isActive(generation) || this.resetPromise) return record
     this.broadcast(record)
     if (hasRemote) {
@@ -423,6 +436,7 @@ export class GridPersistenceManager {
       sourceId: this.instanceId,
       tableKey: this.tableKey,
       userId: this.userId,
+      ...(this.organizationId ? { organizationId: this.organizationId, organizationPartition: this.organizationPartition } : {}),
       record,
     }
     try {
@@ -442,6 +456,8 @@ export class GridPersistenceManager {
       message.sourceId === this.instanceId
       || message.tableKey !== this.tableKey
       || String(message.userId) !== this.userId
+      || message.organizationId !== this.organizationId
+      || message.organizationPartition !== this.organizationPartition
     ) {
       return
     }
@@ -471,6 +487,7 @@ export class GridPersistenceManager {
 
   dispose(): void {
     this.disposed = true
+    if (this.organizationId) this.cachedRecord = null
     this.generation += 1
     this.clearTimer()
     try {

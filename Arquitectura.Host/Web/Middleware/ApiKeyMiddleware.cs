@@ -85,6 +85,7 @@ public sealed class ApiKeyMiddleware(
         path.StartsWithSegments("/api/auth")
         || path.StartsWithSegments("/api/weatherforecast")
         || path.StartsWithSegments("/api/datatable")
+        || (configuration.GetValue<bool>("Documents:Enabled") && path.StartsWithSegments("/api/documents"))
         || path.StartsWithSegments("/api/organizations")
         || path.StartsWithSegments("/swagger")
         || path.StartsWithSegments("/scalar")
