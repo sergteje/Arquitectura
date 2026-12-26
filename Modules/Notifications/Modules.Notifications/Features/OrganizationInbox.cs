@@ -4,6 +4,7 @@ using Modules.Notifications.Contracts;
 using Modules.Notifications.Errors;
 using Modules.Notifications.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Notifications.Features;
 
@@ -31,13 +32,10 @@ public sealed class OrganizationInbox(ICurrentUser currentUser, IOrganizationNot
                 ? repository.MarkReadAsync(org, actor, id, token)
                 : Task.FromResult(Result<bool>.Failure(OrganizationNotificationErrors.Invalid())));
 
-    private Task<Result<T>> WithActor<T>(long organizationId, Func<long, int, Task<Result<T>>> operation)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId || userId <= 0)
-            return Task.FromResult(Result<T>.Failure(CommonErrors.AuthRequired()));
-        if (organizationId <= 0)
-            return Task.FromResult(Result<T>.Failure(OrganizationNotificationErrors.ScopeRequired()));
-        return operation(organizationId, userId);
-    }
+    private Task<Result<T>> WithActor<T>(long organizationId, Func<long, int, Task<Result<T>>> operation) =>
+        (currentUser.IsAuthenticated && currentUser.UserId is { } userId && userId > 0
+            ? Result<int>.Success(userId) : Result<int>.Failure(CommonErrors.AuthRequired()))
+        .Ensure(_ => organizationId > 0, () => OrganizationNotificationErrors.ScopeRequired())
+        .Match(actor => operation(organizationId, actor), error => Task.FromResult(Result<T>.Failure(error)));
 
 }

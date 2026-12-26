@@ -5,6 +5,7 @@ using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Errors;
 using Modules.LabRequests.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 using ResulTus.Contracts;
 
 namespace Modules.LabRequests.Features;
@@ -38,16 +39,15 @@ public sealed class SubmitLabRequestHandler(ICurrentUser currentUser, ILabReques
     public async ValueTask<Result<LabRequestSubmissionDto, RequestError>> Handle(
         SubmitLabRequestCommand request, CancellationToken cancellationToken)
     {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId || userId <= 0)
-            return Result<LabRequestSubmissionDto>.Failure(CommonErrors.AuthRequired()).ToRequestResult();
-        if (request.OrganizationId <= 0)
-            return Result<LabRequestSubmissionDto>.Failure(LabRequestErrors.ScopeRequired()).ToRequestResult();
-        if (request.RequestId <= 0 || !LabRequestSubmissionRules.IsKey(request.IdempotencyKey)
-            || !LabRequestRules.IsVersion(request.Body?.Version))
-            return Result<LabRequestSubmissionDto>.Failure(LabRequestErrors.Invalid()).ToRequestResult();
+        var actor = (currentUser.IsAuthenticated && currentUser.UserId is { } userId && userId > 0
+                ? Result<int>.Success(userId) : Result<int>.Failure(CommonErrors.AuthRequired()))
+            .Ensure(_ => request.OrganizationId > 0, () => LabRequestErrors.ScopeRequired())
+            .Ensure(_ => request.RequestId > 0 && LabRequestSubmissionRules.IsKey(request.IdempotencyKey)
+                && LabRequestRules.IsVersion(request.Body?.Version), () => LabRequestErrors.Invalid());
 
-        var outcome = await repository.SubmitAsync(userId, request.OrganizationId, request.RequestId,
-            request.IdempotencyKey!, Convert.FromHexString(request.Body!.Version!), cancellationToken);
+        var outcome = await actor.Match(owner => repository.SubmitAsync(owner, request.OrganizationId, request.RequestId,
+            request.IdempotencyKey!, Convert.FromHexString(request.Body!.Version!), cancellationToken),
+            error => Task.FromResult(Result<LabRequestSubmissionDto>.Failure(error)));
         return outcome.ToRequestResult();
     }
 }

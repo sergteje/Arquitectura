@@ -4,6 +4,7 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Features;
 
@@ -11,24 +12,16 @@ namespace Modules.Organizations.Features;
 public sealed class OrganizationAccess(ICurrentUser currentUser, IOrganizationRepository repository)
     : IOrganizationAccess
 {
-    public Task<Result<List<OrganizationMembershipDto>>> ListAsync(CancellationToken cancellationToken)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId || userId <= 0)
-            return Task.FromResult(Result<List<OrganizationMembershipDto>>.Failure(CommonErrors.AuthRequired()));
+    public Task<Result<List<OrganizationMembershipDto>>> ListAsync(CancellationToken cancellationToken) =>
+        Actor().Match(user => repository.ListAsync(user, cancellationToken),
+            error => Task.FromResult(Result<List<OrganizationMembershipDto>>.Failure(error)));
 
-        return repository.ListAsync(userId, cancellationToken);
-    }
+    public Task<Result<long>> ResolveAsync(long? organizationId, CancellationToken cancellationToken) =>
+        Actor().Ensure(_ => organizationId is > 0, () => OrganizationErrors.ScopeRequired())
+            .Match(async user => (await repository.HasMembershipAsync(user, organizationId!.Value, cancellationToken))
+                .Ensure(active => active, () => OrganizationErrors.NotAvailable())
+                .Map(_ => organizationId.Value), error => Task.FromResult(Result<long>.Failure(error)));
 
-    public async Task<Result<long>> ResolveAsync(long? organizationId, CancellationToken cancellationToken)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId || userId <= 0)
-            return Result<long>.Failure(CommonErrors.AuthRequired());
-        if (organizationId is not > 0)
-            return Result<long>.Failure(OrganizationErrors.ScopeRequired());
-
-        var membership = await repository.HasMembershipAsync(userId, organizationId.Value, cancellationToken);
-        return membership.Match(
-            active => active ? Result<long>.Success(organizationId.Value) : Result<long>.Failure(OrganizationErrors.NotAvailable()),
-            error => Result<long>.Failure(error));
-    }
+    private Result<int> Actor() => currentUser.IsAuthenticated && currentUser.UserId is { } userId && userId > 0
+        ? Result<int>.Success(userId) : Result<int>.Failure(CommonErrors.AuthRequired());
 }

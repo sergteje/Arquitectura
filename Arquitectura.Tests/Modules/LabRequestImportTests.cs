@@ -317,6 +317,53 @@ public sealed class LabRequestImportTests
         repository.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task EarlierPermissionFailureRemainsTheResultEvenWhenCallerCancelsDuringIt()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var access = new Mock<IOrganizationPermissionAccess>(MockBehavior.Strict);
+        access.Setup(x => x.RequireAsync(Organization, OrganizationPermissionCodes.ReadRequests, caller.Token))
+            .Returns(() =>
+            {
+                caller.Cancel();
+                return Task.FromResult(Result<long>.Failure(LabRequestErrors.Forbidden()));
+            });
+        var reader = new Mock<ILabRequestImportReader>(MockBehavior.Strict);
+        var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        var service = new LabRequestImportService(User(true, ActorId), access.Object, reader.Object, repository.Object, new(true));
+
+        (await service.PreviewAsync(new(Organization, Document), caller.Token)).ShouldFail().Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        access.VerifyAll();
+        access.VerifyNoOtherCalls();
+        reader.VerifyNoOtherCalls();
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CancellationAfterValidSnapshotDoesNotWritePreview()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var access = new Mock<IOrganizationPermissionAccess>(MockBehavior.Strict);
+        foreach (var permission in new[] { OrganizationPermissionCodes.ReadRequests, OrganizationPermissionCodes.WriteRequests,
+            OrganizationPermissionCodes.ReadRequestNotes })
+            access.Setup(x => x.RequireAsync(Organization, permission, caller.Token)).ReturnsAsync(Result<long>.Success(Organization));
+        var reader = new Mock<ILabRequestImportReader>(MockBehavior.Strict);
+        var snapshot = new LabRequestImportSnapshot(new string('A', 64), [new(2, null, "Subject", null, "Line", [])]);
+        reader.Setup(x => x.ReadAsync(Organization, Document, caller.Token)).Returns(() =>
+        {
+            caller.Cancel();
+            return Task.FromResult(Result<LabRequestImportSnapshot>.Success(snapshot));
+        });
+        var repository = new Mock<ILabRequestImportRepository>(MockBehavior.Strict);
+        var service = new LabRequestImportService(User(true, ActorId), access.Object, reader.Object, repository.Object, new(true));
+
+        Func<Task> act = () => service.PreviewAsync(new(Organization, Document), caller.Token);
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        access.VerifyAll();
+        reader.VerifyAll();
+        repository.VerifyNoOtherCalls();
+    }
+
     private static Mock<IOrganizationPermissionAccess> Allowed()
     {
         var access = new Mock<IOrganizationPermissionAccess>(MockBehavior.Strict);

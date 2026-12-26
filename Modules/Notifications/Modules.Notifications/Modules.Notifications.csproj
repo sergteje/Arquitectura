@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Extensions" />
     <PackageReference Include="ResulTus.Mediator" />
     <PackageReference Include="ResulTus.SourceGenerators" />
   </ItemGroup>

@@ -4,6 +4,7 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Features;
 
@@ -36,15 +37,12 @@ public sealed class OrganizationJobPanel(ICurrentUser currentUser, IOrganization
                 error => Task.FromResult(Result.Failure(error)));
     }
 
-    private async Task<Result<int>> AuthorizeAsync(long organizationId, CancellationToken token, params string[] required)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } owner || owner <= 0)
-            return Result<int>.Failure(CommonErrors.AuthRequired());
-        if (organizationId <= 0)
-            return Result<int>.Failure(OrganizationErrors.ScopeRequired());
-        // A single current grant read for the preflight; SQL still rechecks atomically.
-        var grants = await permissions.PermissionsAsync(organizationId, owner, token);
-        return grants.Match(codes => codes is not null && required.All(permission => codes.Any(code => code.Code == permission))
-            ? Result<int>.Success(owner) : Result<int>.Failure(OrganizationErrors.Forbidden()), Result<int>.Failure);
-    }
+    private Task<Result<int>> AuthorizeAsync(long organizationId, CancellationToken token, params string[] required) =>
+        (currentUser.IsAuthenticated && currentUser.UserId is { } owner && owner > 0
+            ? Result<int>.Success(owner) : Result<int>.Failure(CommonErrors.AuthRequired()))
+        .Ensure(_ => organizationId > 0, () => OrganizationErrors.ScopeRequired())
+        .Match(async actor => (await permissions.PermissionsAsync(organizationId, actor, token))
+            .Ensure(codes => codes is not null && required.All(permission => codes.Any(code => code.Code == permission)),
+                () => OrganizationErrors.Forbidden())
+            .Map(_ => actor), error => Task.FromResult(Result<int>.Failure(error)));
 }

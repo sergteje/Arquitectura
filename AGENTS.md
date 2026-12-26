@@ -120,7 +120,11 @@ docker compose up -d --build   # configure .env and build DACPAC first (see DEPL
     from `ResulTus.Contracts.ContractValidator<T>` and are registered explicitly via
     `AddContractRequestValidation`; the contract validation behavior short-circuits with
     `ValidationErrors`. Do not reintroduce FluentValidation. `CurrentUser` exposes
-    `Result<int> UserIdResult`.
+    `Result<int> UserIdResult`. Use native `Ensure` (lazy predicates/error factories), `Bind` and
+    `Map` for sequential validation and result propagation. Checking authentication and positive actor
+    remains explicit where required; preserve the first failure, cancellation and authorization order.
+    `if` is appropriate for real branches and resource/stream/job lifecycle decisions.
+    See `odd/tasks/rop-review.md` for the cross-cutting audit and rationale.
 
 ## Persistence
 

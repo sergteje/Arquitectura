@@ -6,6 +6,7 @@ using Modules.LabRequests.Errors;
 using Modules.LabRequests.Persistence;
 using ResulTus;
 using ResulTus.Contracts;
+using ResulTus.Extensions;
 using ResulTus.Workflow;
 
 namespace Modules.LabRequests.Features;
@@ -82,51 +83,35 @@ public sealed class TransitionLabRequestHandler : IRequestHandler<TransitionLabR
             failure => Result<LabRequestTransitionDto>.Failure(failure.Error).ToRequestResult());
     }
 
-    private static Result<TransitionState> Validate(TransitionState state)
-    {
-        if (state.Actor is null or <= 0)
-            return Result<TransitionState>.Failure(CommonErrors.AuthRequired());
-        var request = state.Request;
-        if (request.OrganizationId <= 0)
-            return Result<TransitionState>.Failure(LabRequestErrors.ScopeRequired());
-        if (request.RequestId <= 0 || !LabRequestSubmissionRules.IsKey(request.IdempotencyKey)
-            || !LabRequestRules.IsVersion(request.Body?.Version))
-            return Result<TransitionState>.Failure(LabRequestErrors.Invalid());
-        return LabRequestTransitionRules.Plan(request.Action).Match(
-            plan => Result<TransitionState>.Success(state with { Plan = plan }),
-            Result<TransitionState>.Failure);
-    }
+    private static Result<TransitionState> Validate(TransitionState state) =>
+        Result<TransitionState>.Success(state)
+            .Ensure(value => value.Actor is > 0, () => CommonErrors.AuthRequired())
+            .Ensure(value => value.Request.OrganizationId > 0, () => LabRequestErrors.ScopeRequired())
+            .Ensure(value => value.Request.RequestId > 0 && LabRequestSubmissionRules.IsKey(value.Request.IdempotencyKey)
+                && LabRequestRules.IsVersion(value.Request.Body?.Version), () => LabRequestErrors.Invalid())
+            .Bind(value => LabRequestTransitionRules.Plan(value.Request.Action).Map(plan => value with { Plan = plan }));
 
     private async Task<Result<TransitionState>> LoadSnapshotAsync(TransitionState state, CancellationToken token)
     {
         var request = state.Request;
         var loaded = await _repository.LoadAsync(state.Actor!.Value, request.OrganizationId, request.RequestId,
             state.Plan!.Operation, token);
-        return loaded.Match(snapshot => snapshot is null
-                ? Result<TransitionState>.Failure(CommonErrors.DatabaseError())
-                : Result<TransitionState>.Success(state with { Snapshot = snapshot }),
-            Result<TransitionState>.Failure);
+        return loaded.Ensure(snapshot => snapshot is not null, () => CommonErrors.DatabaseError())
+            .Map(snapshot => state with { Snapshot = snapshot });
     }
 
-    private static Result<TransitionState> RequireSeparation(TransitionState state)
-    {
-        var snapshot = state.Snapshot!;
-        if (snapshot.CreatedByUserId == state.Actor || snapshot.SubmittedByUserId == state.Actor)
-            return Result<TransitionState>.Failure(LabRequestErrors.SeparationRequired());
-
-        // The observed state/version can already have changed after a successful operation.
-        // Do not reject it here: the transaction must check the idempotent receipt before CAS.
-        // The plan determines the only allowed source/target pair for a *new* mutation.
-        return Result<TransitionState>.Success(state);
-    }
+    private static Result<TransitionState> RequireSeparation(TransitionState state) =>
+        // Do not reject an observed state/version here: transaction checks idempotent receipt before CAS.
+        Result<TransitionState>.Success(state)
+            .Ensure(value => value.Snapshot!.CreatedByUserId != value.Actor && value.Snapshot.SubmittedByUserId != value.Actor,
+                () => LabRequestErrors.SeparationRequired());
 
     private async Task<Result<TransitionState>> CommitTransitionAsync(TransitionState state, CancellationToken token)
     {
         var request = state.Request;
         var outcome = await _repository.TransitionAsync(state.Actor!.Value, request.OrganizationId, request.RequestId,
             state.Plan!, request.IdempotencyKey!, Convert.FromHexString(request.Body!.Version!), token);
-        return outcome.Match(receipt => Result<TransitionState>.Success(state with { Receipt = receipt }),
-            Result<TransitionState>.Failure);
+        return outcome.Map(receipt => state with { Receipt = receipt });
     }
 
     private sealed record TransitionState(int? Actor, TransitionLabRequestCommand Request,

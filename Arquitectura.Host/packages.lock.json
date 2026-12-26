@@ -484,6 +484,7 @@
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.8.0, )",
           "ResulTus.Contracts": "[1.1.1, )",
+          "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
           "ResulTus.SourceGenerators": "[1.9.2, )",
           "ResulTus.Workflow": "[0.3.1, )"
@@ -512,6 +513,7 @@
         "dependencies": {
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.8.0, )",
+          "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
           "ResulTus.SourceGenerators": "[1.9.2, )"
         }
@@ -539,6 +541,7 @@
         "dependencies": {
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.8.0, )",
+          "ResulTus.Extensions": "[1.8.0, )",
           "ResulTus.Mediator": "[1.9.0, )",
           "ResulTus.SourceGenerators": "[1.9.2, )"
         }

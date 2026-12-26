@@ -5,24 +5,18 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Features;
 
 public sealed class OrganizationRbac(ICurrentUser currentUser, IOrganizationRbacRepository repository)
     : IOrganizationPermissionAccess
 {
-    public async Task<Result<long>> RequireAsync(long? organizationId, string permissionCode, CancellationToken cancellationToken)
-    {
-        if (!OrganizationPermissionCodes.IsKnown(permissionCode))
-            return Result<long>.Failure(OrganizationErrors.Forbidden());
-
-        var scope = await WithActor(organizationId, (org, actor) => repository.PermissionsAsync(org, actor, cancellationToken));
-        return scope.Match(
-            codes => codes.Any(x => x.Code == permissionCode)
-                ? Result<long>.Success(organizationId!.Value)
-                : Result<long>.Failure(OrganizationErrors.Forbidden()),
-            error => Result<long>.Failure(error));
-    }
+    public Task<Result<long>> RequireAsync(long? organizationId, string permissionCode, CancellationToken cancellationToken) =>
+        Result.Success().Ensure(() => OrganizationPermissionCodes.IsKnown(permissionCode), () => OrganizationErrors.Forbidden())
+            .Match(async () => (await WithActor(organizationId, (org, actor) => repository.PermissionsAsync(org, actor, cancellationToken)))
+                .Ensure(codes => codes.Any(x => x.Code == permissionCode), () => OrganizationErrors.Forbidden())
+                .Map(_ => organizationId!.Value), error => Task.FromResult(Result<long>.Failure(error)));
 
     public Task<Result<List<OrganizationPermissionDto>>> PermissionsAsync(long organizationId, CancellationToken token) =>
         WithActor(organizationId, (org, actor) => repository.PermissionsAsync(org, actor, token));
@@ -67,14 +61,11 @@ public sealed class OrganizationRbac(ICurrentUser currentUser, IOrganizationRbac
             return repository.SetMemberAsync(org, actor, command.TargetUserId, active, ids, token);
         });
 
-    private Task<Result<T>> WithActor<T>(long? organizationId, Func<long, int, Task<Result<T>>> operation)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId || userId <= 0)
-            return Task.FromResult(Result<T>.Failure(CommonErrors.AuthRequired()));
-        if (organizationId is not > 0)
-            return Task.FromResult(Result<T>.Failure(OrganizationErrors.ScopeRequired()));
-        return operation(organizationId.Value, userId);
-    }
+    private Task<Result<T>> WithActor<T>(long? organizationId, Func<long, int, Task<Result<T>>> operation) =>
+        (currentUser.IsAuthenticated && currentUser.UserId is { } userId && userId > 0
+            ? Result<int>.Success(userId) : Result<int>.Failure(CommonErrors.AuthRequired()))
+        .Ensure(_ => organizationId is > 0, () => OrganizationErrors.ScopeRequired())
+        .Match(actor => operation(organizationId!.Value, actor), error => Task.FromResult(Result<T>.Failure(error)));
 
     private static Task<Result<T>> Invalid<T>() => Task.FromResult(Result<T>.Failure(OrganizationErrors.InvalidRbacRequest()));
 
