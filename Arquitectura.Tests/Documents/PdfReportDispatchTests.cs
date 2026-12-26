@@ -45,4 +45,24 @@ public sealed class PdfReportDispatchTests
         Assert.True((await dispatch.DispatchAsync(token)).IsFailure);
         queue.Verify(x => x.Enqueue(It.IsAny<Expression<Func<PdfReportJob, Task>>>()), Times.Exactly(2));
     }
+    [Fact]
+    public async Task HostedDispatcherStopsGracefullyWithoutFaultingHostOrTouchingQueue()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var tick = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var repository = new Mock<IPdfReportJobRepository>(MockBehavior.Strict);
+        var queue = new Mock<IBackgroundJobQueue>(MockBehavior.Strict);
+        repository.Setup(x => x.ClaimDispatchAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => tick.TrySetResult()).ReturnsAsync(Result<List<Guid>>.Success([]));
+        await using var provider = new ServiceCollection().AddSingleton(repository.Object).AddSingleton(queue.Object).BuildServiceProvider();
+        using var dispatch = new PdfReportDispatchService(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<PdfReportDispatchService>.Instance);
+        await dispatch.StartAsync(token);
+        await tick.Task.WaitAsync(TimeSpan.FromSeconds(15), token); // actual periodic loop entered, not a timing guess
+        await dispatch.StopAsync(token);
+        await dispatch.StopAsync(token);
+        Assert.NotNull(dispatch.ExecuteTask);
+        await dispatch.ExecuteTask;
+        Assert.True(dispatch.ExecuteTask.IsCompletedSuccessfully);
+        Assert.Empty(queue.Invocations);
+    }
 }

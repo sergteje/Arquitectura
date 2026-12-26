@@ -6,6 +6,7 @@ using Dapper;
 using Microsoft.Extensions.Logging;
 using Modules.Auth.Domain;
 using Modules.Auth.Persistence;
+using Modules.Auth.Services;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -108,6 +109,37 @@ public sealed class UserRepository(
                     ExpectedPasswordHash = expectedPasswordHash,
                     PasswordHash = newPasswordHash
                 }, commandType: CommandType.StoredProcedure, cancellationToken: token)) == 1,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<string?>> IssueAccountTokenAsync(AccountTokenPurpose purpose, string tokenHash, string? email,
+        int? userId, Guid? sessionId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            (connection, token) => connection.QuerySingleOrDefaultAsync<string>(
+                new CommandDefinition("sp_User_IssueAccountToken", new
+                {
+                    Purpose = (byte)purpose,
+                    TokenHash = tokenHash,
+                    Email = email,
+                    UserId = userId,
+                    SessionId = sessionId
+                }, commandType: CommandType.StoredProcedure, cancellationToken: token)),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<bool>> ResetPasswordAsync(string tokenHash, string newPasswordHash, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async (connection, token) =>
+            await connection.ExecuteScalarAsync<int>(
+                new CommandDefinition("sp_User_ResetPassword", new { TokenHash = tokenHash, PasswordHash = newPasswordHash },
+                    commandType: CommandType.StoredProcedure, cancellationToken: token)) == 1,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<Result<bool>> VerifyEmailAsync(string tokenHash, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async (connection, token) =>
+            await connection.ExecuteScalarAsync<int>(
+                new CommandDefinition("sp_User_VerifyEmail", new { TokenHash = tokenHash },
+                    commandType: CommandType.StoredProcedure, cancellationToken: token)) == 1,
             cancellationToken);
 
     /// <inheritdoc />

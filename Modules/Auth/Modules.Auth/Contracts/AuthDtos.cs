@@ -36,7 +36,11 @@ public record AuthResponse(
 /// <param name="FirstName">The first name.</param>
 /// <param name="LastName">The last name.</param>
 /// <param name="PhoneNumber">The optional phone number.</param>
-public record UserDto(int Id, string Email, string FirstName, string LastName, string? PhoneNumber);
+public record UserDto(int Id, string Email, string FirstName, string LastName, string? PhoneNumber)
+{
+    /// <summary>Whether the account email has been verified; informational, not an authentication gate.</summary>
+    public bool EmailConfirmed { get; init; }
+}
 
 /// <summary>Rotated token pair returned by the refresh endpoint.</summary>
 /// <param name="AccessToken">The new signed JWT access token.</param>

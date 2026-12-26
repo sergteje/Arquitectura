@@ -14,11 +14,18 @@ public sealed class PdfReportDispatchService(IServiceScopeFactory scopes, ILogge
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        try
         {
-            var result = await DispatchAsync(stoppingToken);
-            if (result.TryGetError(out var error))
-                logger.LogWarning("PDF report dispatch returned {ErrorCode}; durable reservation will retry.", error.Code);
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                var result = await DispatchAsync(stoppingToken);
+                if (result.TryGetError(out var error))
+                    logger.LogWarning("PDF report dispatch returned {ErrorCode}; durable reservation will retry.", error.Code);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal hosted-service shutdown, even if stopped independently of the Host.
         }
     }
 

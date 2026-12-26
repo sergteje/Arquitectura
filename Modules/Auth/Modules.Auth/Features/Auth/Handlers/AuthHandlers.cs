@@ -70,7 +70,7 @@ public sealed class LoginCommandHandler(
     }
 
     internal static UserDto ToDto(User user) =>
-        new(user.Id, user.Email, user.FirstName, user.LastName, user.PhoneNumber);
+        new(user.Id, user.Email, user.FirstName, user.LastName, user.PhoneNumber) { EmailConfirmed = user.EmailConfirmed };
 }
 
 /// <summary>Handles <see cref="RegisterCommand"/>.</summary>

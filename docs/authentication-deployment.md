@@ -33,3 +33,39 @@ requires a live signed session, so an old bearer cannot make another credential
 change. The screen does not promise immediate global access-token invalidation.
 The existing auth diagnostics exclusion applies to the password change route;
 never add submitted credentials, hashes, or tokens to telemetry.
+
+## Account recovery and email verification (lab only)
+
+The account recovery routes are under the existing Auth rate limiter. Configure
+`Auth__AccountRecovery__Enabled=true` only in Development, with a trusted
+`Auth__AccountRecovery__FrontendOrigin` (HTTPS or HTTP loopback; no path,
+query, fragment or user information). The default is disabled. User requests
+receive the same 202 acknowledgement for an unknown/disabled account, a
+disabled capability, a full queue, or a request that later fails delivery.
+A syntactically invalid email still receives normal validation problems.
+
+The existing `IEmailSender` is reused. CI uses an in-process fake mailbox
+and real SQL; the concrete MailKit sender is accepted only with loopback SMTP
+and synthetic `.invalid` recipients for this lab. Do not configure production
+delivery, forward these messages, or send account links to real users.
+No mail is sent in the normal disabled configuration.
+
+A bounded in-process queue decouples account lookup and delivery from the
+anonymous request. It is intentionally ephemeral: a crash, saturation or
+SMTP failure can discard a request. The user can retry after the one-minute
+per-account/purpose cooldown. The queue is not Hangfire and never puts raw
+account tokens in durable jobs or SQL. A random 256-bit token is emitted
+only in the test/local email and link fragment. The database stores a SHA-256
+verifier, purpose, exact email fingerprint and expiry (15 minutes for reset,
+24 hours for verification), not the raw token. Tokens of the same purpose
+replace earlier links. Password change invalidates pending reset links;
+a successful reset atomically consumes its token, updates the password and
+revokes all refresh sessions. Verification atomically consumes its own token
+and only changes `EmailConfirmed`; existing accounts are not forced to verify
+before signing in. The public user projection adds the informational
+`emailConfirmed` property without modifying login requirements.
+
+The browser removes the token fragment immediately and uses it only in memory
+for the POST. Links are constructed from the configured origin, not Host or
+Forwarded-Host headers. An already-issued access JWT retains its existing
+expiration; refresh and sensitive password changes reject the revoked session.
