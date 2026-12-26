@@ -43,6 +43,8 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
       (${south},${first},N'${own}',N'South hidden ${tag}','draft',${member.id},${member.id},SYSUTCDATETIME(),SYSUTCDATETIME()),
       (${south},${second},N'${other}',NULL,'draft',${admin.id},${admin.id},SYSUTCDATETIME(),SYSUTCDATETIME());
       SET IDENTITY_INSERT dbo.LabRequests OFF;
+      INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text])
+      SELECT OrganizationId,RequestId,1,N'Disposable detail line' FROM dbo.LabRequests WHERE OrganizationId IN (${ids});
       COMMIT TRANSACTION;`)
     await login(page, member)
     const select = page.getByRole('combobox', { name: 'Empresa', exact: true })
@@ -85,7 +87,7 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
     await detail.getByRole('row').filter({hasText:a}).getByRole('button',{name:/Abrir solicitud /}).click()
     const original=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true})
     await expect(original.getByLabel('Asunto')).toHaveValue(a)
-    await original.getByRole('button',{name:'Cerrar',exact:true}).click()
+    await original.locator('form').getByRole('button',{name:'Cerrar',exact:true}).click()
     await expect(original).toHaveCount(0)
     await expect(page.getByRole('tab',{name:'Solicitudes de laboratorio'})).toHaveAttribute('aria-selected','true')
     await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
