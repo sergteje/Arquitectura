@@ -1,4 +1,6 @@
 import { t } from '@/lib/uiText'
+import { useEffect } from 'react'
+import { FormStatusMessage, type FormStatus } from '@/components/common'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -30,9 +32,10 @@ interface WeatherFormProps {
   forecast?: WeatherForecast | null
   onCancel: () => void
   onSuccess: () => void
+  onStatusChange: (status: FormStatus) => void
 }
 
-export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps) {
+export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: WeatherFormProps) {
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
   const isEditing = !!forecast
@@ -49,6 +52,11 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
       summary: forecast?.summary ?? '',
     },
   })
+
+  const { isDirty } = form.formState
+  useEffect(() => {
+    onStatusChange({ dirty: isDirty, saving: isPending })
+  }, [isDirty, isPending, onStatusChange])
 
   const onSubmit = form.handleSubmit(async (data) => {
     const requestData: CreateForecastRequest = {
@@ -92,6 +100,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
   return (
     <Form {...form}>
       <form onSubmit={onSubmit} className="space-y-5">
+        <fieldset disabled={isPending} className="space-y-5">
         <FormField
           control={form.control}
           name="date"
@@ -166,6 +175,8 @@ export function WeatherForm({ forecast, onCancel, onSuccess }: WeatherFormProps)
           )}
         />
 
+        </fieldset>
+        <FormStatusMessage dirty={isDirty} saving={isPending} />
         <div className="flex gap-3 pt-3">
           <Button 
             type="submit" 

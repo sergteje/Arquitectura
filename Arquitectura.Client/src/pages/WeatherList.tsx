@@ -1,11 +1,11 @@
 import { t } from '@/lib/uiText'
-import { formatNumberValue } from '@/components/data-grid/utils/format'
+import { formatDateValue, formatNumberValue } from '@/components/data-grid/utils/format'
 import { useState } from 'react'
 import { Edit2, Trash2, Thermometer, Cloud, Wind, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTheme } from '@/lib/theme'
 import { Button } from '@/components/ui/button'
-import { DeleteDialog, PageHeader, StatsGrid } from '@/components/common'
+import { DeleteDialog, PageHeader, StatsGrid, RemoteRecordLookup } from '@/components/common'
 import {
   DataGrid,
   DataGridFilters,
@@ -15,8 +15,10 @@ import {
   useDataGridContext,
 } from '@/components/data-grid'
 import type { GridRow } from '@/components/data-grid'
+import { useGridAdapter } from '@/components/data-grid/hooks'
 import { useDeleteForecast } from '@/services/weatherApi'
 import type { WeatherForecast } from '@/services/weatherApi'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { weatherRendererRegistry } from '@/components/weather/weatherRendererRegistry'
 
 interface WeatherListProps {
@@ -46,6 +48,8 @@ interface WeatherGridContentProps {
 
 function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridContentProps) {
   const grid = useDataGridContext()
+  const lookupAdapter = useGridAdapter({ adapter: grid.adapter })
+  const [lookupOpen, setLookupOpen] = useState(false)
   const items = grid.data?.items ?? []
   const temperatures = items
     .map((row) => Number(row.TemperatureC))
@@ -95,7 +99,9 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
             <Button type="button" variant="outline" size="sm" onClick={() => onEdit(toWeatherForecast(selected))}>{t('weather.openSelected')}
             </Button>
           ) : null
-        }} />
+        }}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setLookupOpen(true)}>{t('weather.lookup')}</Button>
+        </DataGridToolbar>
         <DataGridFilters />
         <DataGridTable
           onRowActivate={(row) => onEdit(toWeatherForecast(row))}
@@ -138,6 +144,34 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
           )}
         />
         <DataGridPagination />
+        <Dialog open={lookupOpen} onOpenChange={setLookupOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('weather.lookup')}</DialogTitle>
+              <DialogDescription>{t('weather.lookupDescription')}</DialogDescription>
+            </DialogHeader>
+            {lookupOpen && <RemoteRecordLookup
+              sourceKey="WeatherForecasts"
+              scopeKey="global-weather"
+              loadPage={async ({ search, page, signal }) => {
+                const result = await lookupAdapter.getData('WeatherForecasts', {
+                  search: search || null, page, pageSize: 10, sorting: [{ id: 'Id', desc: false }], filters: [],
+                }, { signal })
+                return { items: result.items.map(toWeatherForecast), hasNextPage: result.hasNextPage }
+              }}
+              getId={forecast => Number.isSafeInteger(forecast.id) && forecast.id > 0 ? String(forecast.id) : ''}
+              getLabel={forecast => t('weather.lookupLabel', {
+                id: String(forecast.id),
+                date: formatDateValue(forecast.date),
+                summary: forecast.summary || t('weather.noSummary'),
+              })}
+              onSelect={forecast => {
+                setLookupOpen(false)
+                onEdit(forecast)
+              }}
+            />}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   )
