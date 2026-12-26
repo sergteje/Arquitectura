@@ -43,7 +43,7 @@ public sealed class DataTableSqlModelTests
     }
 
     [Fact]
-    public void UserTableViewsHasUserIdTableIdIndex()
+    public void UserTableViewsHasUserIdTableIdOrganizationAccessIndex()
     {
         var sql = File.ReadAllText(Path.Combine(
             RepoRoot(),
@@ -53,7 +53,7 @@ public sealed class DataTableSqlModelTests
             "UserTableViews.sql"));
 
         sql.Should().MatchRegex(
-            @"INDEX\s+\[?\w+\]?\s+ON\s+\[?dbo\]?\.\[?UserTableViews\]?\s*\(\s*\[?UserId\]?(?:\s+ASC)?\s*,\s*\[?TableId\]?(?:\s+ASC)?\s*\)");
+            @"INDEX\s+\[?\w+\]?\s+ON\s+\[?dbo\]?\.\[?UserTableViews\]?\s*\(\s*\[?UserId\]?(?:\s+ASC)?\s*,\s*\[?TableId\]?(?:\s+ASC)?\s*,\s*\[?OrganizationId\]?(?:\s+ASC)?\s*,\s*\[?AccessMask\]?(?:\s+ASC)?\s*\)");
     }
 
     [Fact]
@@ -63,21 +63,23 @@ public sealed class DataTableSqlModelTests
         string Read(string name) => File.ReadAllText(Path.Combine(folder, name));
 
         Read("sp_GetUserTableViews.sql").Should()
-            .Contain("v.UserId = @UserId OR v.IsShared = 1")
+            .Contain("v.OrganizationId IS NULL AND v.AccessMask=0")
+            .And.Contain("v.UserId = @UserId OR v.IsShared = 1")
             .And.Contain("AS IsOwner")
             .And.Contain("THEN v.IsDefault ELSE 0");
         Read("sp_GetUserTableViewById.sql").Should()
-            .Contain("v.UserId = @UserId OR v.IsShared = 1")
+            .Contain("v.OrganizationId IS NULL AND v.AccessMask=0")
+            .And.Contain("v.UserId = @UserId OR v.IsShared = 1")
             .And.Contain("CASE WHEN v.UserId = @UserId THEN v.IsDefault ELSE 0 END")
             .And.Contain("AS IsOwner");
-        Read("sp_SetDefaultUserTableView.sql").Should().Contain("WHERE Id = @Id AND UserId = @UserId");
+        Read("sp_SetDefaultUserTableView.sql").Should().Contain("WHERE OrganizationId IS NULL AND AccessMask=0 AND Id = @Id AND UserId = @UserId");
         Read("sp_CreateUserTableView.sql").Should()
             .Contain("@IsShared BIT = 0")
             .And.Contain("@IsShared, @Now");
         Read("sp_UpdateUserTableView.sql").Should()
             .Contain("@IsShared BIT = 0")
             .And.Contain("IsShared = @IsShared");
-        Read("sp_DeleteUserTableView.sql").Should().Contain("WHERE Id = @Id AND UserId = @UserId");
+        Read("sp_DeleteUserTableView.sql").Should().Contain("WHERE OrganizationId IS NULL AND AccessMask=0 AND Id = @Id AND UserId = @UserId");
     }
 
     [Fact]

@@ -16,7 +16,7 @@ BEGIN
         p.UpdatedAt
     FROM dbo.UserTablePreferences AS p
     INNER JOIN dbo.TableDefinitions AS t ON t.Id = p.TableId
-    WHERE p.UserId = @UserId
+    WHERE p.OrganizationId IS NULL AND p.AccessMask=0 AND p.UserId = @UserId
       AND t.TableKey = @TableKey
       AND t.IsActive = 1;
 END

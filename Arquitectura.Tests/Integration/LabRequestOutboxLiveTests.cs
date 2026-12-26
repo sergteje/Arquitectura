@@ -345,7 +345,7 @@ public sealed class LabRequestOutboxLiveTests
             INSERT dbo.OrganizationMemberships VALUES(@org,@owner,1),(@org,@actor,1);
             INSERT dbo.OrganizationMembershipRoles VALUES(@org,@owner,@role),(@org,@actor,@role);
             INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
-            VALUES(@org,@role,'requests.read'),(@org,@role,'requests.write');
+            VALUES(@org,@role,'requests.read'),(@org,@role,'requests.write'),(@org,@role,'requests.notes.read');
             """,new{org,owner,actor,role},cancellationToken:token));
         return org;
     }

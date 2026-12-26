@@ -20,7 +20,7 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @TableId INT = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND IsActive = 1);
+    DECLARE @TableId INT = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND TableKey<>N'LabRequests' AND IsActive = 1);
     IF @TableId IS NULL
     BEGIN
         RAISERROR('TableKey not found: %s', 16, 1, @TableKey);
@@ -30,7 +30,7 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM dbo.UserTableViews
-        WHERE UserId = @UserId AND TableId = @TableId AND Name = @Name
+        WHERE OrganizationId IS NULL AND AccessMask=0 AND UserId = @UserId AND TableId = @TableId AND Name = @Name
     )
     BEGIN
         SELECT 'NAME_CONFLICT' AS Outcome, CAST(NULL AS INT) AS Id;
@@ -46,7 +46,7 @@ BEGIN
         BEGIN
             UPDATE dbo.UserTableViews
             SET IsDefault = 0, UpdatedAt = @Now
-            WHERE UserId = @UserId AND TableId = @TableId AND IsDefault = 1;
+            WHERE OrganizationId IS NULL AND AccessMask=0 AND UserId = @UserId AND TableId = @TableId AND IsDefault = 1;
         END
 
         INSERT INTO dbo.UserTableViews

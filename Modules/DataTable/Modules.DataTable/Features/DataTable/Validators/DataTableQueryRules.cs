@@ -3,6 +3,7 @@ using System.Text.Json;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
 using Modules.DataTable.Providers;
+using Modules.DataTable.Scoped;
 using ResulTus;
 
 namespace Modules.DataTable.Features.DataTable.Validators;
@@ -17,8 +18,12 @@ public static class DataTableQueryRules
     /// <param name="request">The grid request to validate.</param>
     /// <param name="definition">The resolved table definition.</param>
     /// <returns>A validation error, or <c>null</c> when the request is valid.</returns>
-    public static Error? Validate(DataTableQueryRequestDto request, DataTableDefinitionDto definition)
+    public static Error? Validate(DataTableQueryRequestDto request, DataTableDefinitionDto definition, LabRequestGridAccessMask? scopedAccess = null)
     {
+        if (string.Equals(definition.TableKey, LabRequestGridPolicy.TableKey, StringComparison.OrdinalIgnoreCase)
+            && (scopedAccess is not { } mask || !LabRequestGridPolicy.IsValid(mask)
+                || definition.Columns.Any(column => !LabRequestGridPolicy.IsColumnAllowed(mask, column.Key))))
+            return DataTableErrors.TableNotFound(definition.TableKey);
         if (request.Sorting is null || request.Filters is null)
         {
             return DataTableErrors.InvalidTableRequest();
@@ -51,11 +56,11 @@ public static class DataTableQueryRules
             return sortFailure;
         }
 
-        return ValidateGroupPath(request, definition)
+        return ValidateGroupPath(request, definition, scopedAccess)
             ?? ValidateFilters(request.Filters, definition, request.FilterGroup);
     }
 
-    private static Error? ValidateGroupPath(DataTableQueryRequestDto request, DataTableDefinitionDto definition)
+    private static Error? ValidateGroupPath(DataTableQueryRequestDto request, DataTableDefinitionDto definition, LabRequestGridAccessMask? scopedAccess)
     {
         if (request.GroupPath is null)
         {
@@ -73,7 +78,9 @@ public static class DataTableQueryRules
         {
             if (key is null || string.IsNullOrWhiteSpace(key.Id)
                 || !seen.Add(key.Id)
-                || !GridAccessPolicy.IsSharedColumn(definition.TableKey, key.Id))
+                || !(scopedAccess is { } mask && string.Equals(definition.TableKey, LabRequestGridPolicy.TableKey, StringComparison.OrdinalIgnoreCase)
+                    ? LabRequestGridPolicy.IsColumnAllowed(mask, key.Id)
+                    : GridAccessPolicy.IsSharedColumn(definition.TableKey, key.Id)))
             {
                 return DataTableErrors.InvalidTableRequest();
             }

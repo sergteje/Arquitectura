@@ -22,6 +22,9 @@ BEGIN
         -- to an actor who could not read this aggregate through the GET route.
         IF @Status=0 AND NOT EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@ActorUserId)
             WHERE PermissionCode='requests.read') SET @Status=2;
+        -- A caller who cannot read Notes must not overwrite or receive the protected field.
+        IF @Status=0 AND NOT EXISTS(SELECT 1 FROM dbo.fn_OrganizationPermissions(@OrganizationId,@ActorUserId)
+            WHERE PermissionCode='requests.notes.read') SET @Status=2;
         -- Unicode whitespace set used by .NET string.IsNullOrWhiteSpace.
         DECLARE @Whitespace NVARCHAR(32)=NCHAR(9)+NCHAR(10)+NCHAR(11)+NCHAR(12)+NCHAR(13)+NCHAR(32)
             +NCHAR(133)+NCHAR(160)+NCHAR(5760)+NCHAR(8192)+NCHAR(8193)+NCHAR(8194)+NCHAR(8195)

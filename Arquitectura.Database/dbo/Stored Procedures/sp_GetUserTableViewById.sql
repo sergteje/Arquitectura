@@ -22,7 +22,7 @@ BEGIN
         v.UpdatedAt
     FROM dbo.UserTableViews AS v
     INNER JOIN dbo.TableDefinitions AS t ON t.Id = v.TableId
-    WHERE (v.UserId = @UserId OR v.IsShared = 1)
+    WHERE v.OrganizationId IS NULL AND v.AccessMask=0 AND (v.UserId = @UserId OR v.IsShared = 1)
       AND v.Id = @Id
       AND t.IsActive = 1;
 END

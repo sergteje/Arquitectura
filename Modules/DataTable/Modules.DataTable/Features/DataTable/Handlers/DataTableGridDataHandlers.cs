@@ -5,6 +5,7 @@ using Modules.DataTable.Errors;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
+using Modules.DataTable.Scoped;
 using ResulTus;
 using ResulTus.Extensions;
 
@@ -15,7 +16,7 @@ namespace Modules.DataTable.Features.DataTable.Handlers;
 /// <param name="providerRegistry">The registered grid data providers.</param>
 public sealed class GetDataTableGridDataQueryHandler(
     IDataTableRepository repository,
-    IGridDataProviderRegistry providerRegistry)
+    IGridDataProviderRegistry providerRegistry, LabRequestGridService? scoped = null)
     : IRequestHandler<GetDataTableGridDataQuery, PaginatedResponse<Dictionary<string, object>>>
 {
     /// <inheritdoc />
@@ -23,6 +24,13 @@ public sealed class GetDataTableGridDataQueryHandler(
         GetDataTableGridDataQuery request,
         CancellationToken cancellationToken)
     {
+        if (request.OrganizationScope is { } scope)
+        {
+            if (scoped is null || scope.OrganizationId<=0 || scope.ActorUserId<=0)
+                return Result<PaginatedResponse<Dictionary<string, object>>>.Failure(LabRequestGridErrors.Forbidden()).ToRequestResult();
+            return (await scoped.DataAsync(scope.OrganizationId,scope.ActorUserId,request.TableKey,request.Request,cancellationToken)).ToRequestResult();
+        }
+
         var result = await DataTableGridQueryExecutor.ExecuteAsync(
             repository,
             providerRegistry,

@@ -83,6 +83,12 @@ public sealed class LabRequestSubmissionLiveTests
             await Status(Submit(a,orgA,long.MaxValue,"Unknown",first.Version,token),HttpStatusCode.NotFound,token,"LAB_REQUEST_NOT_FOUND");
             (await CountReceipts(db,orgA,userA,"Unknown",token)).Should().Be(0);
 
+            // The compact submission receipt does not read or overwrite Notes. Revoking only
+            // that independent column grant must not block an already-authorized transition.
+            await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@orgA AND RoleId=@roleA AND PermissionCode='requests.notes.read'",
+                new{orgA,roleA},cancellationToken:token));
+            (await Read(a,orgA,id,token)).Notes.Should().BeNull();
+
             // Same scoped key and same canonical payload: both concurrent callers get exactly one
             // committed transition's response, not a reconstruction from the current row.
             var attempts=await Task.WhenAll(Submit(a,orgA,id,key,first.Version,token),
@@ -100,6 +106,8 @@ public sealed class LabRequestSubmissionLiveTests
             {
                 foreach(var response in attempts) response.Dispose();
             }
+            await db.ExecuteAsync(new CommandDefinition("INSERT dbo.OrganizationRolePermissions VALUES(@orgA,@roleA,'requests.notes.read')",
+                new{orgA,roleA},cancellationToken:token));
             receipt.RequestId.Should().Be(first.RequestId);
             receipt.State.Should().Be("submitted");
             receipt.Version.Should().NotBe(first.Version);
@@ -258,7 +266,7 @@ public sealed class LabRequestSubmissionLiveTests
             INSERT dbo.OrganizationMemberships VALUES(@org,@user,1);
             INSERT dbo.OrganizationMembershipRoles VALUES(@org,@user,@role);
             INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
-            VALUES(@org,@role,'requests.read'),(@org,@role,'requests.write');
+            VALUES(@org,@role,'requests.read'),(@org,@role,'requests.write'),(@org,@role,'requests.notes.read');
             """,new{org,user,role},cancellationToken:token));
         return(org,role);
     }

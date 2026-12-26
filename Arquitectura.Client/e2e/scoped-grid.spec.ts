@@ -1,0 +1,118 @@
+import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
+
+test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+
+test('scoped request grid keeps exact BIGINT selection, columns, views and rows across companies', async ({ page }) => {
+  test.skip(!fixtureEnabled, 'Requires disposable Integration SQL service')
+  test.setTimeout(120_000)
+  const member = await register()
+  const admin = await register()
+  const tag = randomUUID().replaceAll('-', '')
+  const north = (9007199254740993n + BigInt('0x' + tag.slice(0, 8)) * 4n).toString()
+  const south = (BigInt(north) + 1n).toString()
+  const first = (BigInt(north) + 2n).toString()
+  const second = (BigInt(first) + 1n).toString()
+  const ids = `${north},${south}`
+  const a = `North selected ${tag}`
+  const b = `North other ${tag}`
+  const own = `South own ${tag}`
+  const other = `South other ${tag}`
+  try {
+    sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      SET IDENTITY_INSERT dbo.Organizations ON;
+      INSERT dbo.Organizations(Id,Name,IsActive) VALUES (${north},N'North-${tag}',1),(${south},N'South-${tag}',1);
+      SET IDENTITY_INSERT dbo.Organizations OFF;
+      INSERT dbo.OrganizationMemberships(OrganizationId,UserId,IsActive) VALUES
+      (${north},${member.id},1),(${south},${member.id},1),(${north},${admin.id},1),(${south},${admin.id},1);
+      INSERT dbo.OrganizationRoles(OrganizationId,Name) VALUES (${north},N'Grid member'),(${south},N'Grid member'),(${north},N'Grid admin'),(${south},N'Grid admin');
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+      SELECT OrganizationId,RoleId,CASE WHEN OrganizationId=${north} THEN 'requests.read' ELSE 'requests.read.own' END FROM dbo.OrganizationRoles WHERE OrganizationId IN (${ids}) AND Name=N'Grid member';
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+      SELECT OrganizationId,RoleId,'requests.notes.read' FROM dbo.OrganizationRoles WHERE OrganizationId=${north} AND Name=N'Grid member';
+      INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode)
+      SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('organizations.members.manage'),('organizations.roles.manage')) c(Code) WHERE r.OrganizationId IN (${ids}) AND r.Name=N'Grid admin';
+      INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId)
+      SELECT OrganizationId,CASE WHEN Name=N'Grid admin' THEN ${admin.id} ELSE ${member.id} END,RoleId FROM dbo.OrganizationRoles WHERE OrganizationId IN (${ids});
+      SET IDENTITY_INSERT dbo.LabRequests ON;
+      INSERT dbo.LabRequests(OrganizationId,RequestId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc) VALUES
+      (${north},${first},N'${a}',N'North secret ${tag}','draft',${member.id},${member.id},SYSUTCDATETIME(),SYSUTCDATETIME()),
+      (${north},${second},N'${b}',NULL,'draft',${admin.id},${admin.id},SYSUTCDATETIME(),SYSUTCDATETIME()),
+      (${south},${first},N'${own}',N'South hidden ${tag}','draft',${member.id},${member.id},SYSUTCDATETIME(),SYSUTCDATETIME()),
+      (${south},${second},N'${other}',NULL,'draft',${admin.id},${admin.id},SYSUTCDATETIME(),SYSUTCDATETIME());
+      SET IDENTITY_INSERT dbo.LabRequests OFF;
+      COMMIT TRANSACTION;`)
+    await login(page, member)
+    const select = page.getByRole('combobox', { name: 'Empresa', exact: true })
+    const grid = page.getByRole('region', { name: 'Solicitudes de laboratorio', exact: true })
+    await expect(select.locator(`option[value="${north}"]`)).toHaveCount(1)
+    await select.selectOption(north)
+    await expect(grid.getByText(a, { exact: true })).toBeVisible()
+    await expect(grid.getByText(b, { exact: true })).toBeVisible()
+    await expect(grid.getByText(first, { exact: true })).toBeVisible()
+    await expect(grid.getByText(second, { exact: true })).toBeVisible()
+    await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
+    await grid.getByLabel('Mostrar u ocultar Notas').check()
+    await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
+    await expect(grid.getByText(`North secret ${tag}`, { exact: true })).toBeVisible()
+    const view = `North view ${tag}`
+    await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
+    await grid.getByLabel('Nombre de la nueva vista').fill(view)
+    await grid.getByRole('button', { name: 'Guardar vista' }).click()
+    await expect(grid.getByRole('button', { name: `Aplicar vista ${view}` })).toBeVisible()
+    await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
+    await grid.getByLabel(`Seleccionar fila ${first}`, { exact: true }).check()
+    await grid.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await grid.getByRole('menuitem', { name: 'Exportar filas seleccionadas (CSV)' }).click()
+    const downloadButton = grid.getByRole('button', { name: 'Descargar CSV', exact: true })
+    await expect(downloadButton).toBeVisible({ timeout: 45_000 })
+    const downloaded = page.waitForEvent('download')
+    await downloadButton.click()
+    const download = await downloaded
+    const file = await readFile(await download.path(), 'utf8')
+    expect(file).toContain(first)
+    expect(file).toContain(a)
+    expect(file).not.toContain(second)
+    expect(file).not.toContain(b)
+    await select.selectOption(south)
+    await expect(grid.getByText(own, { exact: true })).toBeVisible()
+    await expect(grid.getByText(other, { exact: true })).toHaveCount(0)
+    await expect(grid.getByText(a, { exact: true })).toHaveCount(0)
+    await expect(grid.getByLabel(`Seleccionar fila ${first}`, { exact: true })).not.toBeChecked()
+    await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
+    await expect(grid.getByLabel('Mostrar u ocultar Notas')).toHaveCount(0)
+    await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
+    await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
+    await expect(grid.getByRole('button', { name: `Aplicar vista ${view}` })).toHaveCount(0)
+    await expect(grid.getByLabel('Compartir vista', { exact: true })).toHaveCount(0)
+    await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+    await select.selectOption(north)
+    await expect(grid.getByText(a, { exact: true })).toBeVisible()
+    await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
+    await expect(grid.getByRole('button', { name: `Aplicar vista ${view}` })).toBeVisible()
+  } finally {
+    sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;
+      DELETE dbo.ExportRequests WHERE OrganizationId IN (${ids});
+      DELETE dbo.UserTableViews WHERE OrganizationId IN (${ids});
+      DELETE dbo.UserTablePreferencesHistory WHERE OrganizationId IN (${ids});
+      DELETE dbo.UserTablePreferences WHERE OrganizationId IN (${ids});
+      DECLARE @outboxCleanupLocks BIGINT;
+      SELECT @outboxCleanupLocks=COUNT_BIG(*) FROM dbo.LabRequestOutbox o WITH(UPDLOCK,HOLDLOCK)
+        JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId IN (${ids});
+      DELETE r FROM dbo.LabRequestOutboxReceipts r JOIN dbo.LabRequestAudit a ON a.EventId=r.EventId WHERE a.OrganizationId IN (${ids});
+      DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId IN (${ids});
+      DELETE dbo.LabRequestAudit WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestCommandReceipts WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequestLines WHERE OrganizationId IN (${ids});
+      DELETE dbo.LabRequests WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationMembershipRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRolePermissions WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationRoles WHERE OrganizationId IN (${ids});
+      DELETE dbo.OrganizationMemberships WHERE OrganizationId IN (${ids});
+      DELETE dbo.Organizations WHERE Id IN (${ids});
+      COMMIT TRANSACTION;`)
+  }
+})

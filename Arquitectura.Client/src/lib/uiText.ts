@@ -34,6 +34,8 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "labRequests.title": "Solicitudes de laboratorio",
+  "labRequests.description": "Solicitudes ficticias del ámbito de empresa verificado.",
   "organization.title": "Contexto de empresa",
   "organization.description": "Selecciona una empresa para verificar tu pertenencia y permisos. Los permisos se comprueban en el servidor.",
   "organization.select": "Empresa",

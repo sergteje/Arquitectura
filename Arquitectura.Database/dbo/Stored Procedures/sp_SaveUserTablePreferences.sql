@@ -25,7 +25,7 @@ BEGIN
         RETURN;
     END
 
-    DECLARE @TableId INT = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND IsActive = 1);
+    DECLARE @TableId INT = (SELECT Id FROM dbo.TableDefinitions WHERE TableKey = @TableKey AND TableKey<>N'LabRequests' AND IsActive = 1);
     IF @TableId IS NULL
     BEGIN
         RAISERROR('TableKey not found: %s', 16, 1, @TableKey);
@@ -44,7 +44,7 @@ BEGIN
             @CurrentRevision = Revision,
             @CurrentUpdatedAt = UpdatedAt
         FROM dbo.UserTablePreferences WITH (UPDLOCK, HOLDLOCK)
-        WHERE UserId = @UserId AND TableId = @TableId;
+        WHERE OrganizationId IS NULL AND AccessMask=0 AND UserId = @UserId AND TableId = @TableId;
 
         IF @CurrentRevision IS NULL
         BEGIN
@@ -84,7 +84,7 @@ BEGIN
             SchemaVersion = @SchemaVersion,
             Revision = @NewRevision,
             UpdatedAt = @Now
-        WHERE UserId = @UserId AND TableId = @TableId;
+        WHERE OrganizationId IS NULL AND AccessMask=0 AND UserId = @UserId AND TableId = @TableId;
 
         INSERT INTO dbo.UserTablePreferencesHistory
             (UserId, TableId, PreferencesJson, SchemaVersion, Revision, ChangeType, ChangedAt)
