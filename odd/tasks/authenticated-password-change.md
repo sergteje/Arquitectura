@@ -14,7 +14,9 @@ is a reusable platform capability, not a workflow specific to ERP or Nexara.
 - Registration and password change share the existing minimum length policy.
 - Existing PBKDF2/legacy verification and new PBKDF2 hashing are reused.
 - An atomic binary hash CAS updates the credential and deletes all refresh
-  sessions. Login and refresh rotation serialize on the same user row.
+  sessions. Login, refresh rotation and logout serialize on the same user row.
+  The initial refresh owner lookup is nonlocking and advisory only;
+  recheck the active account and exact hash/owner/expiry under transaction.
 - Failed verification, stale sessions and losing concurrent mutations never
   change account credentials. No password, hash or token is logged.
 - Existing access JWTs naturally expire; the sensitive endpoint rejects
@@ -25,7 +27,8 @@ is a reusable platform capability, not a workflow specific to ERP or Nexara.
 - Handler regressions for current password, same password, stale session and
   failed CAS.
 - AuthLive disposable SQL/API tests for anonymous, weak, wrong and unchanged
-  passwords, logout, concurrent mutation/refresh/login, deterministic stale
+  passwords, logout, concurrent mutation/refresh/login, four rounds of four concurrent
+  rotations with exactly one winner, refresh-vs-logout, deterministic stale
   hash CAS, and subsequent login.
 - Playwright actual account toolbar -> password dialog -> new login, with
   validation, refresh revoke and old login rejected.

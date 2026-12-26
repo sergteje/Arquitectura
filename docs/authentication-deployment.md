@@ -18,8 +18,11 @@ and the current/new password, under the existing auth rate limiter and password
 policy (minimum eight characters). The current verifier is loaded only from an
 active account and active signed session. The stored procedure compares the
 verified hash under an exclusive user-row lock, rechecks the signed session,
-updates the hash and deletes every refresh session in one transaction. Login
-and refresh rotation share the user-before-session lock order; a login verified
+updates the hash and deletes every refresh session in one transaction. Login,
+refresh rotation and logout share the user-before-session lock order. Rotation
+first uses an advisory nonlocking owner lookup only to avoid index/cluster
+lock inversion; the active owner, exact hash and expiry are checked again
+inside the locked transaction. A missing advisory owner is rejected; a login verified
 against the old hash cannot create a session after the change commits. An
 already-existing refresh credential, including one rotated concurrently, is
 revoked. The browser clears its local session on success.
