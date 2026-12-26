@@ -1,4 +1,5 @@
 using Modules.Auth.Domain;
+using Modules.Auth.Services;
 using ResulTus;
 
 namespace Modules.Auth.Persistence;
@@ -33,6 +34,16 @@ public interface IUserRepository
     /// <summary>Changes the verified password and revokes every refresh session atomically.</summary>
     Task<Result<bool>> ChangePasswordAsync(int userId, Guid sessionId, string expectedPasswordHash,
         string newPasswordHash, CancellationToken cancellationToken = default);
+
+    /// <summary>Issues a purpose-bound verifier if the account and issuance conditions permit; returns the trusted recipient or null.</summary>
+    Task<Result<string?>> IssueAccountTokenAsync(AccountTokenPurpose purpose, string tokenHash, string? email,
+        int? userId, Guid? sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Atomically consumes a reset verifier, updates the password and revokes refresh sessions.</summary>
+    Task<Result<bool>> ResetPasswordAsync(string tokenHash, string newPasswordHash, CancellationToken cancellationToken = default);
+
+    /// <summary>Atomically consumes an email verifier and confirms the account email.</summary>
+    Task<Result<bool>> VerifyEmailAsync(string tokenHash, CancellationToken cancellationToken = default);
 
     /// <summary>Creates a user and its first authentication session atomically.</summary>
     /// <param name="user">The user to create.</param>

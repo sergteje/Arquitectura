@@ -142,6 +142,9 @@ jobs:
           dotnet run --file .github/scripts/CheckCoverage.cs -- --self-test
           dotnet run --file .github/scripts/CheckCoverage.cs -- "$RUNNER_TEMP/ordinary-test-results" "$RUNNER_TEMP/live-test-results" "$RUNNER_TEMP/auth-coverage-results" | tee "$RUNNER_TEMP/module-coverage.txt"
       - name: Build and start API
+        env:
+          Auth__AccountRecovery__Enabled: 'true'
+          Notifications__Email__Host: ''
         run: |
           dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
           dotnet run --project Arquitectura.Host --no-build -c Release --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
@@ -153,6 +156,8 @@ jobs:
           exit 1
       - name: Browser integration
         working-directory: Arquitectura.Client
+        env:
+          AUTH_RECOVERY_E2E_SQL_CONTAINER: ${{ job.services.sql.id }}
         run: |
           npm ci
           npx playwright install --with-deps chromium

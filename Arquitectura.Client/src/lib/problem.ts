@@ -73,6 +73,7 @@ const problemLabels: Readonly<Record<string, string>> = {
   AUTH_REFRESH_TOKEN_EXPIRED: 'La sesión ha caducado.',
   AUTH_CURRENT_PASSWORD_INCORRECT: 'La contraseña actual no es correcta.',
   AUTH_PASSWORD_UNCHANGED: 'La contraseña nueva debe ser distinta de la actual.',
+  AUTH_ACCOUNT_TOKEN_INVALID: 'El enlace no es válido, ha caducado o ya se ha utilizado.',
   AUTH_SESSION_STALE: 'Tu sesión ya no es válida. Vuelve a iniciar sesión.',
   AUTH_LOGOUT_FAILED: 'No se pudo cerrar la sesión.',
   USER_NOT_FOUND: 'No se encontró el usuario.',

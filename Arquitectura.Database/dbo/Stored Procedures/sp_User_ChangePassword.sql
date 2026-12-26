@@ -35,6 +35,7 @@ BEGIN
         RETURN;
     END;
 
+    DELETE dbo.UserAccountTokens WHERE UserId = @UserId AND Purpose = 1;
     DELETE dbo.UserSessions WHERE UserId = @UserId;
     COMMIT TRANSACTION;
     SELECT 1;

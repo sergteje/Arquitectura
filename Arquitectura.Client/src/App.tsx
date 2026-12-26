@@ -74,7 +74,7 @@ function AppContent() {
 
   return (
     <Background>
-      <Header user={user ? { firstName: user.firstName, lastName: user.lastName } : null} onLogout={handleLogout} />
+      <Header user={user ? { firstName: user.firstName, lastName: user.lastName, emailConfirmed: user.emailConfirmed } : null} onLogout={handleLogout} />
       
       <main className="container mx-auto py-8 px-4 max-w-6xl relative">
         <div className="animate-in fade-in zoom-in-95 duration-500">

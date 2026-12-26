@@ -1,5 +1,5 @@
 import { t } from '@/lib/uiText'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
+import { AccountRecoveryPanel } from '@/components/auth/AccountRecoveryPanel'
+import { readRecoveryLink, type RecoveryMode } from '@/lib/accountRecoveryLink'
 import { LogIn, UserPlus, ArrowRight } from 'lucide-react'
 import { useTheme } from '@/lib/theme'
 import { Background } from '@/components/Background'
@@ -19,13 +21,20 @@ interface LoginResponse {
   accessToken: string
   refreshToken: string
   expiresAt: string
-  user: { id: number; email: string; firstName: string; lastName: string }
+  user: { id: number; email: string; firstName: string; lastName: string; emailConfirmed?: boolean }
 }
 
 type AuthMode = 'login' | 'register'
 
 export default function Login() {
   const [mode, setMode] = useState<AuthMode>('login')
+  const [recovery, setRecovery] = useState<RecoveryMode | null>(readRecoveryLink)
+  useEffect(() => {
+    if (readRecoveryLink()) {
+      // The token stays in React memory only; never in storage or a request URL.
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+  }, [])
   const [loading, setLoading] = useState(false)
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
@@ -152,11 +161,12 @@ export default function Login() {
           isDark ? 'bg-white/10 backdrop-blur-xl border-white/20' : 'bg-white/95 backdrop-blur-xl border-slate-300/50'
         }`}>
         <CardHeader className="space-y-1 text-center">
+          {!recovery && (
           <div className="flex justify-center gap-2 mb-4">
             <Button
               variant={mode === 'login' ? 'default' : 'ghost'}
               size="sm"
-              onClick={() => setMode('login')}
+              onClick={() => { setRecovery(null); setMode('login') }}
               className={`${mode === 'login' ? 'bg-blue-600 hover:bg-blue-700' : ''} ${
                 isDark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
               } transition-all`}
@@ -166,7 +176,7 @@ export default function Login() {
             <Button
               variant={mode === 'register' ? 'default' : 'ghost'}
               size="sm"
-              onClick={() => setMode('register')}
+              onClick={() => { setRecovery(null); setMode('register') }}
               className={`${mode === 'register' ? 'bg-blue-600 hover:bg-blue-700' : ''} ${
                 isDark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
               } transition-all`}
@@ -174,16 +184,19 @@ export default function Login() {
               <UserPlus className="w-4 h-4 mr-2" />{t('app.register')}
             </Button>
           </div>
+          )}
           <CardTitle className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-slate-950'}`}>
-            {mode === 'login' ? t('app.welcomeBack') : t('app.createAccount')}
+            {recovery ? t(recovery.kind === 'forgot' ? 'auth.recoveryTitle' : recovery.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail') : mode === 'login' ? t('app.welcomeBack') : t('app.createAccount')}
           </CardTitle>
           <CardDescription className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-            {mode === 'login' ? t('app.enterCredentials') : t('app.join')}
+            {!recovery && (mode === 'login' ? t('app.enterCredentials') : t('app.join'))}
           </CardDescription>
         </CardHeader>
 
         <CardContent>
-          {mode === 'login' ? (
+          {recovery ? (
+            <AccountRecoveryPanel mode={recovery} onBack={() => { setRecovery(null); setMode('login') }} />
+          ) : mode === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.email')}</Label>
@@ -204,6 +217,10 @@ export default function Login() {
               <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white border-0" disabled={loading}>
                 {loading ? t('app.signingIn') : t('app.login')}
                 <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+              <Button type="button" variant="link" className="w-full"
+                onClick={() => { setPassword(''); setRecovery({ kind: 'forgot' }) }}>
+                {t('auth.forgotPassword')}
               </Button>
             </form>
           ) : (
