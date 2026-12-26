@@ -1,3 +1,6 @@
+using BuildingBlocks.Abstractions.Errors;
+using ResulTus;
+
 namespace BuildingBlocks.Infrastructure.Importing;
 
 /// <summary>Resource budget for one untrusted import. Values may be reduced by a caller.</summary>
@@ -16,7 +19,7 @@ public sealed record ImportReadLimits
 
     private static readonly ImportReadLimits Ceilings = new();
 
-    internal void Validate()
+    internal Result Validate()
     {
         if (MaxInputBytes <= 0 || MaxRows <= 0 || MaxColumns <= 0 || MaxCells <= 0 ||
             MaxCellChars <= 0 || MaxRecordChars < 128 || MaxExpandedBytes <= 0 ||
@@ -26,7 +29,8 @@ public sealed record ImportReadLimits
             MaxCellChars > Ceilings.MaxCellChars || MaxRecordChars > Ceilings.MaxRecordChars ||
             MaxExpandedBytes > Ceilings.MaxExpandedBytes || MaxArchiveEntries > Ceilings.MaxArchiveEntries ||
             MaxArchiveEntryBytes > Ceilings.MaxArchiveEntryBytes || MaxMetadataEntryBytes > Ceilings.MaxMetadataEntryBytes)
-            throw new ArgumentOutOfRangeException(nameof(ImportReadLimits));
+            return Result.Failure(ImportErrors.InvalidLimits());
+        return Result.Success();
     }
 }
 

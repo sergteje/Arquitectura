@@ -1,3 +1,6 @@
+using BuildingBlocks.Abstractions.Errors;
+using ResulTus;
+
 namespace BuildingBlocks.Infrastructure.Importing;
 
 // Never disposes the caller's stream. Sequential reads probe one byte beyond the limit.
@@ -29,9 +32,9 @@ internal sealed class ImportInputStream(Stream input, long limit, bool seekable,
     private int Count(int read, ReadOnlySpan<byte> buffer)
     {
         if (read > limit - _position)
-            throw new InvalidDataException("Import byte limit exceeded.");
+            throw new ImportStreamException(ImportErrors.LimitExceeded());
         if (rejectNul && buffer[..read].Contains((byte)0))
-            throw new InvalidDataException("CSV contains NUL.");
+            throw new ImportStreamException(ImportErrors.MalformedCsv());
         _crc?.Append(buffer[..read]);
         _position += read;
         return read;
@@ -53,10 +56,18 @@ internal sealed class ImportInputStream(Stream input, long limit, bool seekable,
         cancellationToken.ThrowIfCancellationRequested();
         if (!CanSeek) throw new NotSupportedException();
         var position = input.Seek(offset, origin);
-        if (position > limit) throw new InvalidDataException("Import byte limit exceeded.");
+        if (position > limit) throw new ImportStreamException(ImportErrors.LimitExceeded());
         return _position = position;
     }
     public override void Flush() => throw new NotSupportedException();
     public override void SetLength(long value) => throw new NotSupportedException();
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+
+// Stream's contract cannot return a Result. Only these explicitly classified input
+// rejections cross the parser boundary as exceptions; arbitrary I/O failures are not swallowed.
+internal sealed class ImportStreamException(Error error) : IOException(error.Message)
+{
+    internal Error Error { get; } = error;
 }
