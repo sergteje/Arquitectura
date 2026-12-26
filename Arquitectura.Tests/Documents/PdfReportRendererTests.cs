@@ -99,6 +99,8 @@ public sealed class PdfReportRendererTests
         var row = new PdfReportRow("Registro", 1);
         AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(-1, [row]) }, output, Token), "PDF_REPORT_INVALID");
         AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(0, [row]) }, output, Token), "PDF_REPORT_INVALID");
+        AssertFailure(PdfReportRenderer.Render(Report() with { Rows = new ReportRows(1, [row], failBeforeEnumeration: true) },
+            output, Token), "PDF_REPORT_INVALID");
         AssertFailure(PdfReportRenderer.Render(Report() with
         {
             Rows = new ReportRows(1, Enumerable.Repeat(row, PdfReportRenderer.MaxRows + 1))
@@ -179,11 +181,12 @@ public sealed class PdfReportRendererTests
         Assert.True(output.CanWrite);
     }
 
-    private sealed class ReportRows(int count, IEnumerable<PdfReportRow> rows) : IReadOnlyList<PdfReportRow>
+    private sealed class ReportRows(int count, IEnumerable<PdfReportRow> rows, bool failBeforeEnumeration = false) : IReadOnlyList<PdfReportRow>
     {
         public int Count => count;
         public PdfReportRow this[int index] => rows.ElementAt(index);
-        public IEnumerator<PdfReportRow> GetEnumerator() => rows.GetEnumerator();
+        public IEnumerator<PdfReportRow> GetEnumerator() => failBeforeEnumeration
+            ? throw new InvalidOperationException("Fixture collection cannot be enumerated.") : rows.GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 

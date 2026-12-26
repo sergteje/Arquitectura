@@ -55,11 +55,35 @@ public static class PdfReportRenderer
         // use the same snapshot; inconsistent counts are normal validation failures.
         var rows = new List<PdfReportRow>(declaredCount);
         decimal total = 0;
+        IEnumerator<PdfReportRow> enumerator;
         try
         {
-            foreach (var row in report.Rows)
+            enumerator = report.Rows.GetEnumerator();
+        }
+        catch (InvalidOperationException)
+        {
+            return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
+        }
+
+        using (enumerator)
+        {
+            while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                PdfReportRow? row;
+                try
+                {
+                    if (!enumerator.MoveNext())
+                        break;
+                    row = enumerator.Current;
+                }
+                catch (InvalidOperationException)
+                {
+                    // A supplied mutable collection can invalidate its enumerator. Only
+                    // the collection boundary is caught; computation faults remain exceptional.
+                    return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
+                }
+
                 if (rows.Count == MaxRows)
                     return Result<ReportSnapshot>.Failure(PdfReportErrors.LimitExceeded());
                 if (row is null)
@@ -73,12 +97,6 @@ public static class PdfReportRenderer
                 rows.Add(row);
                 total += row.Value;
             }
-        }
-        catch (InvalidOperationException)
-        {
-            // A supplied mutable collection can invalidate its enumerator during the
-            // bounded snapshot. Reject the input instead of starting a partial render.
-            return Result<ReportSnapshot>.Failure(PdfReportErrors.InvalidReport());
         }
 
         if (rows.Count != declaredCount)
