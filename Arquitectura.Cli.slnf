@@ -23,7 +23,10 @@
       "Modules\\Weather\\Modules.Weather.Infrastructure\\Modules.Weather.Infrastructure.csproj",
       "Modules\\Organizations\\Modules.Organizations\\Modules.Organizations.csproj",
       "Modules\\Organizations\\Modules.Organizations.Api\\Modules.Organizations.Api.csproj",
-      "Modules\\Organizations\\Modules.Organizations.Infrastructure\\Modules.Organizations.Infrastructure.csproj"
+      "Modules\\Organizations\\Modules.Organizations.Infrastructure\\Modules.Organizations.Infrastructure.csproj",
+      "Modules\\LabRequests\\Modules.LabRequests\\Modules.LabRequests.csproj",
+      "Modules\\LabRequests\\Modules.LabRequests.Api\\Modules.LabRequests.Api.csproj",
+      "Modules\\LabRequests\\Modules.LabRequests.Infrastructure\\Modules.LabRequests.Infrastructure.csproj"
     ]
   }
 }

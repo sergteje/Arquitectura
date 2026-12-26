@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Modules.LabRequests</RootNamespace>
+    <Description>Neutral laboratory request aggregate contracts and use cases.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Mediator" />
+    <PackageReference Include="ResulTus.SourceGenerators" />
+    <PackageReference Include="ResulTus.Contracts" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Abstractions\BuildingBlocks.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

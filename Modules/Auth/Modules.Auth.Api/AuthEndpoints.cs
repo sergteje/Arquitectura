@@ -97,6 +97,44 @@ public static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status429TooManyRequests);
 
+        group.MapPost("/request-password-reset", async (RequestPasswordReset request, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new RequestPasswordResetCommand(request), cancellationToken)).Match<IResult>(
+                    _ => Results.Accepted(), error => error.ToProblemHttpResult()))
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/reset-password", async (ResetPasswordRequest request, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new ResetPasswordCommand(request), cancellationToken)).ToNoContentHttpResult())
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/request-email-verification", async (
+                ICurrentUser currentUser, ClaimsPrincipal principal, ISender sender, CancellationToken cancellationToken) =>
+            {
+                if (!Guid.TryParse(principal.FindFirst(AuthTokenClaims.SessionId)?.Value, out var sessionId) || sessionId == Guid.Empty)
+                    return CommonErrors.AuthRequired().ToProblemHttpResult();
+
+                return await currentUser.UserIdResult.Match(
+                    async userId => (await sender.Send(new RequestEmailVerificationCommand(userId, sessionId), cancellationToken))
+                        .Match<IResult>(_ => Results.Accepted(), error => error.ToProblemHttpResult()),
+                    error => Task.FromResult(error.ToProblemHttpResult()));
+            })
+            .RequireAuthorization()
+            .Produces(StatusCodes.Status202Accepted)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
+        group.MapPost("/verify-email", async (VerifyEmailRequest request, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new VerifyEmailCommand(request), cancellationToken)).ToNoContentHttpResult())
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status429TooManyRequests);
+
         return app;
     }
 }

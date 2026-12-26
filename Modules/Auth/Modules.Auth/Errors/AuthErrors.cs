@@ -68,6 +68,18 @@ public static partial class AuthErrors
     [ErrorFactory("AUTH_SESSION_STALE", ErrorType.Unauthorized, "Sign in again")]
     public static partial Error SessionStale();
 
+    /// <summary>An account-action token was invalid, expired or already consumed.</summary>
+    [ErrorFactory("AUTH_ACCOUNT_TOKEN_INVALID", ErrorType.Validation, "The account link is invalid or expired")]
+    public static partial Error AccountTokenInvalid();
+
+    /// <summary>An account-link transport failure; only the safe exception type is retained.</summary>
+    [ErrorFactory("AUTH_ACCOUNT_DELIVERY_FAILED", ErrorType.Failure, "Account-link delivery failed ({failureType}).")]
+    public static partial Error AccountDeliveryFailed(string failureType);
+
+    /// <summary>An unexpected account-link worker fault.</summary>
+    [ErrorFactory("AUTH_ACCOUNT_DELIVERY_UNEXPECTED", ErrorType.Unexpected, "Account-link worker encountered an unexpected failure ({failureType}).")]
+    public static partial Error AccountDeliveryUnexpected(string failureType);
+
     /// <summary>No user matches the e-mail.</summary>
     /// <param name="email">The e-mail that was searched.</param>
     /// <returns>A not-found error.</returns>

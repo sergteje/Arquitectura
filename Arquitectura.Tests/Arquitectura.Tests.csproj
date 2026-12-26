@@ -34,6 +34,8 @@
     <ProjectReference Include="..\Modules\Documents\Modules.Documents.Infrastructure\Modules.Documents.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\DataTable\Modules.DataTable.Api\Modules.DataTable.Api.csproj" />
     <ProjectReference Include="..\Modules\DataTable\Modules.DataTable.Infrastructure\Modules.DataTable.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\LabRequests\Modules.LabRequests.Api\Modules.LabRequests.Api.csproj" />
+    <ProjectReference Include="..\Modules\LabRequests\Modules.LabRequests.Infrastructure\Modules.LabRequests.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Organizations\Modules.Organizations.Api\Modules.Organizations.Api.csproj" />
     <ProjectReference Include="..\Modules\Organizations\Modules.Organizations.Infrastructure\Modules.Organizations.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Weather\Modules.Weather.Api\Modules.Weather.Api.csproj" />
