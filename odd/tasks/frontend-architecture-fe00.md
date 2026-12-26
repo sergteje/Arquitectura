@@ -10,7 +10,7 @@ Objective: integrate the complete approved frontend architecture guide as the re
 
 User request (verbatim, 27/12/2026): «Vale incorpóralo en FE-00. Además también queremos menús, para que el laboratorio no esté todo en la página de pronósticos. Vamos que vamos a empezar a ERPizar el proyecto».
 
-Keep the full reviewed `FRONTEND_ARCHITECTURE.md` proposal, update its evidence and status, and add FE-NAV as the first visual delivery after FE-00. Current shell has local section state and a protected wildcard route; target is one modular, permission-aware route/menu model with existing business areas, no fake ERP sections. Preserve in-memory auth, verified organization scope, permission filtering, dirty navigation guards, accessible mobile/desktop shell, deep links, favorites/search, localization, and security exits. No new runtime behavior in this PR.
+Keep the full reviewed `FRONTEND_ARCHITECTURE.md` proposal, update its evidence and status, and add FE-NAV as the first visual delivery after FE-00. Current shell has local section state and a protected wildcard route; target is one modular, permission-aware route/menu model with existing business areas, no fake ERP sections. Mount only the active authorized destination, with a negative check for authorized but inactive destinations (no hidden DOM/queries/effects), preserve explicit grid/editor state and dirty navigation, in-memory auth, verified organization scope, permission filtering, accessible mobile/desktop shell, deep links, favorites/search, localization, and security exits. No new runtime behavior in this PR.
 
 ### S2 — Revalidated baseline
 
