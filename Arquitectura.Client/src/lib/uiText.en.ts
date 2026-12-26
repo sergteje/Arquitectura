@@ -1,6 +1,8 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "work.scopeDescription": "Work context restricts writes on assigned requests. Reading follows company permissions.",
+  "work.assignmentClosed": "Period closed: new writes are not allowed",
   "work.title": "Work context",
   "work.select": "Select",
   "work.branch": "Branch",

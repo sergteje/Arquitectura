@@ -112,6 +112,12 @@ public sealed class WorkContextLiveTests
             }
             await Mutate(new("reopen",FiscalYearId:year,PeriodId:period));
             await Mutate(new("close",FiscalYearId:year,PeriodId:period));
+            using(var detail=await a.GetAsync(Path(first,$"lab-requests/{requestId}"),token))
+            {
+                detail.StatusCode.Should().Be(HttpStatusCode.OK);
+                using var json=System.Text.Json.JsonDocument.Parse(await detail.Content.ReadAsStringAsync(token));
+                json.RootElement.GetProperty("canSubmit").GetBoolean().Should().BeFalse();
+            }
             (await db.QuerySingleAsync<int>(new CommandDefinition("SELECT COUNT(*) FROM dbo.OrganizationWorkContextAudit WHERE OrganizationId=@org AND Action IN ('close','reopen')",new{org=first},cancellationToken:token))).Should().Be(4);
         }
         finally

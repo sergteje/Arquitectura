@@ -72,6 +72,7 @@ function ContextEditor(){
   const opts=(items:{id:string;name:string}[])=>[<option key="" value="">{t('work.select')}</option>,...items.map(x=><option key={x.id} value={x.id}>{x.name}</option>)]
   if(!data)return <div><p role={query.isPending?'status':'alert'}>{t(query.isPending?'organization.loading':'work.failed')}</p><Button onClick={()=>void query.refetch()}>{t('organization.refresh')}</Button></div>
   return <section className="space-y-3">
+    <p className="text-sm text-muted-foreground">{t('work.scopeDescription')}</p>
     <div className="flex flex-wrap gap-3">
       <label>{t('work.branch')} <select value={selected.branchId} onChange={e=>change({...selected,branchId:e.target.value,workCenterId:''})}>{opts(branches.map(x=>({id:x.branchId,name:x.name})))}</select></label>
       <label>{t('work.center')} <select value={selected.workCenterId} onChange={e=>change({...selected,workCenterId:e.target.value})}>{opts(centers.map(x=>({id:x.workCenterId,name:x.name})))}</select></label>
@@ -84,7 +85,7 @@ function ContextEditor(){
       <label>{t('work.draft')} <select value={draft} onChange={e=>setDraft(e.target.value)}>{opts(data.drafts.map(x=>({id:x.requestId,name:x.subject})))}</select></label>
       <Button disabled={!valid||!data.drafts.some(x=>x.requestId===draft)||pending} onClick={()=>void mutate('assign',{...selected,requestId:draft,expectedVersion:data.drafts.find(x=>x.requestId===draft)?.version})}>{t('work.assign')}</Button>
     </div>}
-    {data.assignments.length>0&&<ul className="text-sm">{data.assignments.map(x=><li key={x.requestId}>{t('work.assigned')} #{x.requestId} · {data.branches.find(b=>b.branchId===x.branchId)?.name} / {data.centers.find(c=>c.workCenterId===x.workCenterId)?.name} · {x.documentDate}</li>)}</ul>}
+    {data.assignments.length>0&&<ul className="text-sm">{data.assignments.map(x=><li key={x.requestId}>{t('work.assigned')} #{x.requestId} · {data.branches.find(b=>b.branchId===x.branchId)?.name} / {data.centers.find(c=>c.workCenterId===x.workCenterId)?.name} · {x.documentDate}{data.periods.find(p=>p.periodId===x.periodId)?.isClosed&&<span className="text-amber-700 dark:text-amber-300"> · {t('work.assignmentClosed')}</span>}</li>)}</ul>}
     {admin&&<details className="border rounded p-3"><summary>{t('work.manage')}</summary><div className="space-y-3">
       <label>{t('work.name')} <input className="border rounded" value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label>
       <Button disabled={!name.trim()||pending} onClick={()=>void mutate('branch',{name})}>{t('work.newBranch')}</Button>

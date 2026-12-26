@@ -34,6 +34,8 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "work.scopeDescription": "El contexto restringe las escrituras de solicitudes asignadas. La lectura sigue los permisos por empresa.",
+  "work.assignmentClosed": "Período cerrado: no se admiten nuevas escrituras",
   "work.title": "Contexto de trabajo",
   "work.select": "Seleccionar",
   "work.branch": "Delegación",
