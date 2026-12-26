@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Arquitectura.Tests.Integration;
 
-public sealed class AuthLifecycleLiveTests
+public sealed partial class AuthLifecycleLiveTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
 

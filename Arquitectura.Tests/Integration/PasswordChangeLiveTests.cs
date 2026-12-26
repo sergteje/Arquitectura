@@ -12,9 +12,8 @@ using Xunit;
 
 namespace Arquitectura.Tests.Integration;
 
-public sealed class PasswordChangeLiveTests
+public sealed partial class AuthLifecycleLiveTests
 {
-    public static bool Enabled => Environment.GetEnvironmentVariable("RUN_AUTH_INTEGRATION") == "1";
 
     [Fact(Skip = "Requires disposable SQL and Redis services.", SkipUnless = nameof(Enabled))]
     [Trait("Category", "AuthLive")]
@@ -63,7 +62,15 @@ public sealed class PasswordChangeLiveTests
         using var same = await Change(client, first.AccessToken, oldPassword, oldPassword, ct);
         await AssertProblem(same, HttpStatusCode.BadRequest, "AUTH_PASSWORD_UNCHANGED", ct);
         using var weak = await Change(client, first.AccessToken, oldPassword, "abc", ct);
-        await AssertProblem(weak, HttpStatusCode.BadRequest, "VALIDATION_ERROR", ct);
+        weak.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        weak.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        using (var validation = JsonDocument.Parse(await weak.Content.ReadAsStringAsync(ct)))
+        {
+            // Contract validation uses the existing RFC 9457 field errors map,
+            // not the domain Error.Code extension.
+            validation.RootElement.GetProperty("errors").GetProperty("Request.NewPassword")[0]
+                .GetString().Should().Be("Password must be at least 8 characters");
+        }
 
         using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/auth/logout");
         logout.Headers.Authorization = new AuthenticationHeaderValue("Bearer", second.AccessToken);
