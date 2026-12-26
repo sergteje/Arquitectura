@@ -45,6 +45,7 @@ public sealed class DocumentSeriesTests
         (await service.ReadAsync(new(10,"01"),token)).ShouldFail().Code.Should().Be("DOCUMENT_SERIES_INVALID");
         (await service.WriteAsync(new(10,"11",new("bad","0000000000000000")),token)).ShouldFail().Code.Should().Be("DOCUMENT_SERIES_INVALID");
         (await service.WriteAsync(new(10,"11",new("LAB","bad")),token)).ShouldFail().Code.Should().Be("DOCUMENT_SERIES_INVALID");
+        (await service.WriteAsync(new(10,"11",null!),token)).ShouldFail().Code.Should().Be("DOCUMENT_SERIES_INVALID");
         repository.VerifyNoOtherCalls();
     }
 }

@@ -18,7 +18,7 @@ public sealed class DocumentSeriesService(ICurrentUser currentUser, IDocumentSer
     public Task<Result<DocumentSeriesDto>> WriteAsync(SetDocumentSeriesCommand command, CancellationToken token) =>
         WithScope(command.OrganizationId, command.FiscalYearId, (actor, year) =>
             Result<SetDocumentSeriesRequest>.Success(command.Request)
-                .Ensure(request => IsCanonicalPrefix(request.Prefix)
+                .Ensure(request => request is not null && IsCanonicalPrefix(request.Prefix)
                     && request.Version is { Length: 16 } version && version.All(Uri.IsHexDigit), () => DocumentSeriesErrors.Invalid())
                 .Match(request => repository.WriteAsync(command.OrganizationId, actor, year, request.Prefix!,
                     Convert.FromHexString(request.Version!), token), Failure));
