@@ -377,6 +377,7 @@
           "MailKit": "[5.2.0, )",
           "Microsoft.Data.SqlClient": "[8.0.0, )",
           "MimeKit": "[5.2.0, )",
+          "QuestPDF": "[2026.9.2, )",
           "ResulTus": "[1.8.0, )",
           "ResulTus.Contracts.Mediator": "[1.1.1, )",
           "ResulTus.Diagnostics": "[1.11.1, )",
@@ -640,6 +641,12 @@
           "OpenTelemetry.Api.ProviderBuilderExtensions": "[1.21.0, 2.0.0)",
           "StackExchange.Redis": "2.6.122"
         }
+      },
+      "QuestPDF": {
+        "type": "CentralTransitive",
+        "requested": "[2026.9.2, )",
+        "resolved": "2026.9.2",
+        "contentHash": "Nc7nvV/CmL/lonuw1mTQbiETfU7EZoM2kZ9YRgdbC5VivVjxsMHPJ18g4t5FMx/jUGh6XpJXFfW1rFWvAYOeTg=="
       },
       "ResulTus": {
         "type": "CentralTransitive",

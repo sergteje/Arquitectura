@@ -13,6 +13,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
     <PackageReference Include="MimeKit" />
+    <PackageReference Include="QuestPDF" />
     <PackageReference Include="ResulTus" />
     <PackageReference Include="ResulTus.Contracts.Mediator" />
     <PackageReference Include="ResulTus.Diagnostics" />
