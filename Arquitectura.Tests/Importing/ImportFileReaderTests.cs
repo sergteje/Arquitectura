@@ -4,7 +4,7 @@ using System.Text;
 using BuildingBlocks.Infrastructure.Importing;
 using SpreadCheetah;
 using SpreadCheetah.Styling;
-using Sylvan.Data.Csv;
+using ResulTus;
 using Xunit;
 
 namespace Arquitectura.Tests.Importing;
@@ -37,7 +37,7 @@ public sealed class ImportFileReaderTests
         Assert.True(stream.CanRead);
         using var workbook = await Workbook();
         using var nonSeekable = new NonSeekableStream(workbook.ToArray());
-        await Assert.ThrowsAsync<ArgumentException>(() => Collect(ImportFileReader.ReadXlsxAsync(nonSeekable, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(nonSeekable, cancellationToken: Token), "IMPORT_INPUT_INVALID");
         Assert.True(nonSeekable.CanRead);
     }
 
@@ -48,16 +48,16 @@ public sealed class ImportFileReaderTests
         var rows = await Collect(ImportFileReader.ReadCsvAsync(stream, delimiter: ';', cancellationToken: Token));
         Assert.Equal(new object?[] { "a", "b;c" }, Assert.Single(rows).Cells);
         using var invalid = Csv("a:b");
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Collect(ImportFileReader.ReadCsvAsync(invalid, delimiter: ':', cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadCsvAsync(invalid, delimiter: ':', cancellationToken: Token), "IMPORT_INPUT_INVALID");
     }
 
     [Fact]
     public async Task Csv_RejectsMalformedQuotesAndInvalidUtf8()
     {
         using var malformed = Csv("\"unterminated");
-        await Assert.ThrowsAnyAsync<CsvFormatException>(() => Collect(ImportFileReader.ReadCsvAsync(malformed, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadCsvAsync(malformed, cancellationToken: Token), "IMPORT_CSV_MALFORMED");
         using var invalid = new MemoryStream([0xff, 0x61]);
-        await Assert.ThrowsAsync<DecoderFallbackException>(() => Collect(ImportFileReader.ReadCsvAsync(invalid, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadCsvAsync(invalid, cancellationToken: Token), "IMPORT_CSV_MALFORMED");
     }
 
     [Fact]
@@ -68,7 +68,8 @@ public sealed class ImportFileReaderTests
         await RejectCsv("a,b", new() { MaxColumns = 1 });
         await RejectCsv("a,b\nc,d", new() { MaxCells = 3 });
         await RejectCsv("abcd", new() { MaxCellChars = 3 });
-        await RejectCsv("\0discarded", new());
+        await RejectCsv("\0discarded", new(), "IMPORT_CSV_MALFORMED");
+        await RejectCsv(new string('a', 500), new() { MaxRecordChars = 128 });
         using var exact = Csv("abc");
         Assert.Single(await Collect(ImportFileReader.ReadCsvAsync(exact, new() { MaxInputBytes = 3 }, cancellationToken: Token)));
     }
@@ -116,7 +117,7 @@ public sealed class ImportFileReaderTests
     public async Task Xlsx_RejectsWrongFormatAndArchiveLimits()
     {
         using var invalid = Csv("code,name");
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(invalid, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(invalid, cancellationToken: Token), "IMPORT_XLSX_MALFORMED");
         using var workbook = await Workbook();
         await RejectXlsx(workbook, new() { MaxInputBytes = 10 });
         await RejectXlsx(workbook, new() { MaxExpandedBytes = 10 });
@@ -146,11 +147,11 @@ public sealed class ImportFileReaderTests
     }
 
     [Theory]
-    [InlineData("xl/externalLinks/externalLink1.xml", "<external/>")]
-    [InlineData("xl/worksheets/unreferenced.xml", "<worksheet><f>1+1</f></worksheet>")]
-    [InlineData("xl/worksheets/unreferenced.xml", "<!DOCTYPE a [<!ENTITY x SYSTEM 'file:///bad'>]><a>&x;</a>")]
-    [InlineData("xl/_rels/evil.xml.rels", "<Relationships><Relationship TargetMode='External' Target='https://example.invalid'/></Relationships>")]
-    public async Task Xlsx_RejectsActiveContent(string path, string xml)
+    [InlineData("xl/externalLinks/externalLink1.xml", "<external/>", "IMPORT_XLSX_UNSUPPORTED")]
+    [InlineData("xl/worksheets/unreferenced.xml", "<worksheet><f>1+1</f></worksheet>", "IMPORT_XLSX_FORMULA")]
+    [InlineData("xl/worksheets/unreferenced.xml", "<!DOCTYPE a [<!ENTITY x SYSTEM 'file:///bad'>]><a>&x;</a>", "IMPORT_XLSX_MALFORMED")]
+    [InlineData("xl/_rels/evil.xml.rels", "<Relationships><Relationship TargetMode='External' Target='https://example.invalid'/></Relationships>", "IMPORT_XLSX_UNSUPPORTED")]
+    public async Task Xlsx_RejectsActiveContent(string path, string xml, string code)
     {
         using var workbook = await Workbook();
         using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
@@ -159,8 +160,7 @@ public sealed class ImportFileReaderTests
             await writer.WriteAsync(xml.AsMemory(), Token);
         }
         workbook.Position = 0;
-        var error = await Record.ExceptionAsync(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
-        Assert.True(error is InvalidDataException or System.Xml.XmlException);
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), code);
         Assert.True(workbook.CanRead);
     }
 
@@ -180,7 +180,7 @@ public sealed class ImportFileReaderTests
             await writer.WriteAsync(xml.Replace("<v>42.5</v>", "<f>40+2.5</f><v>42.5</v>", StringComparison.Ordinal).AsMemory(), Token);
         }
         workbook.Position = 0;
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_XLSX_FORMULA");
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class ImportFileReaderTests
             await writer.WriteAsync(xml.Replace("<c r=\"B1\"><v>42.5</v></c>", "<c r=\"B1\" t=\"e\"><v>#N/A</v></c>", StringComparison.Ordinal).AsMemory(), Token);
         }
         workbook.Position = 0;
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_XLSX_CELL_ERROR");
     }
 
     [Theory]
@@ -219,7 +219,7 @@ public sealed class ImportFileReaderTests
             await writer.WriteAsync($"<Relationships><Relationship Target='{target}' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet'/></Relationships>".AsMemory(), Token);
         }
         workbook.Position = 0;
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), target == "missing.xml" ? "IMPORT_XLSX_MALFORMED" : "IMPORT_XLSX_UNSUPPORTED");
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class ImportFileReaderTests
             await writer.WriteAsync("<Relationships><Relationship Target='fake.bin' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet'/></Relationships>".AsMemory(), Token);
         }
         workbook.Position = 0;
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_XLSX_UNSUPPORTED");
 
         using var valid = await Workbook();
         var bytes = valid.ToArray();
@@ -244,15 +244,131 @@ public sealed class ImportFileReaderTests
         Assert.Equal(0x02014b50u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(directoryOffset, 4)));
         bytes[directoryOffset + 16] ^= 0x80;
         using var corrupted = new MemoryStream(bytes);
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(corrupted, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(corrupted, cancellationToken: Token), "IMPORT_XLSX_MALFORMED");
     }
 
     [Fact]
     public async Task BudgetsCannotBeRaisedAboveHardCeilings()
     {
         using var stream = Csv("a");
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Collect(ImportFileReader.ReadCsvAsync(stream,
-            new() { MaxRows = new ImportReadLimits().MaxRows + 1 }, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadCsvAsync(stream,
+            new() { MaxRows = new ImportReadLimits().MaxRows + 1 }, cancellationToken: Token), "IMPORT_LIMITS_INVALID");
+    }
+
+    [Fact]
+    public async Task InvalidInputAndLimitsYieldValidationResultWithoutThrowing()
+    {
+        await Reject(ImportFileReader.ReadCsvAsync(null, cancellationToken: Token), "IMPORT_INPUT_INVALID");
+        await Reject(ImportFileReader.ReadXlsxAsync(null, cancellationToken: Token), "IMPORT_INPUT_INVALID");
+        using var workbook = await Workbook();
+        workbook.Position = 1;
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_INPUT_INVALID");
+        workbook.Position = 0;
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, new() { MaxRows = 0 }, Token), "IMPORT_LIMITS_INVALID");
+    }
+
+    [Fact]
+    public async Task Csv_SuccessThenFailureIsTerminalAndUnknownIoFaultPropagates()
+    {
+        using var csv = Csv("a\nb\nc");
+        var results = new List<Result<ImportedRow>>();
+        await foreach (var row in ImportFileReader.ReadCsvAsync(csv, new() { MaxRows = 1 }, cancellationToken: Token))
+            results.Add(row);
+        Assert.Equal(2, results.Count);
+        Assert.True(results[0].IsSuccess);
+        Assert.True(results[1].TryGetError(out var limitError));
+        Assert.Equal("IMPORT_LIMIT_EXCEEDED", limitError.Code);
+        Assert.True(csv.CanRead);
+
+        using var broken = new FaultingStream();
+        await Assert.ThrowsAsync<IOException>(() => Collect(ImportFileReader.ReadCsvAsync(broken, cancellationToken: Token)));
+        Assert.True(broken.CanRead);
+    }
+
+    [Theory]
+    [InlineData("XFE1", "IMPORT_LIMIT_EXCEEDED")]
+    [InlineData("A100001", "IMPORT_LIMIT_EXCEEDED")]
+    [InlineData("1A", "IMPORT_XLSX_MALFORMED")]
+    public async Task Xlsx_RejectsCoordinatesBeforeSylvanCanDropThem(string coordinate, string code)
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("xl/worksheets/sheet1.xml")!;
+            string xml;
+            using (var reader = new StreamReader(entry.Open()))
+                xml = await reader.ReadToEndAsync(Token);
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            await writer.WriteAsync(xml.Replace("</row>", $"<c r=\"{coordinate}\"><v>99</v></c></row>", StringComparison.Ordinal).AsMemory(), Token);
+        }
+        workbook.Position = 0;
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), code);
+    }
+
+    [Fact]
+    public async Task Xlsx_RejectsMalformedStyleIndexAsResult()
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("xl/worksheets/sheet1.xml")!;
+            string xml;
+            using (var reader = new StreamReader(entry.Open()))
+                xml = await reader.ReadToEndAsync(Token);
+            Assert.Contains("<c r=\"B1\">", xml, StringComparison.Ordinal);
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            await writer.WriteAsync(xml.Replace("<c r=\"B1\">", "<c r=\"B1\" s=\"999999\">", StringComparison.Ordinal).AsMemory(), Token);
+        }
+        workbook.Position = 0;
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_XLSX_MALFORMED");
+    }
+
+    [Fact]
+    public async Task Xlsx_PreflightsAlternateWorksheetLocation()
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            foreach (var name in new[] { "xl/worksheets/sheet1.xml", "xl/_rels/workbook.xml.rels", "[Content_Types].xml" })
+            {
+                var entry = zip.GetEntry(name)!;
+                string xml;
+                using (var reader = new StreamReader(entry.Open()))
+                    xml = await reader.ReadToEndAsync(Token);
+                entry.Delete();
+                using var writer = new StreamWriter(zip.CreateEntry(name == "xl/worksheets/sheet1.xml" ? "xl/alternate.xml" : name).Open());
+                var updated = name == "xl/worksheets/sheet1.xml"
+                    ? xml.Replace("</row>", "<c r=\"XFE1\"><v>99</v></c></row>", StringComparison.Ordinal)
+                    : xml.Replace("/xl/worksheets/sheet1.xml", "/xl/alternate.xml", StringComparison.Ordinal);
+                await writer.WriteAsync(updated.AsMemory(), Token);
+            }
+        }
+        workbook.Position = 0;
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_LIMIT_EXCEEDED");
+    }
+
+    private static async Task Reject(IAsyncEnumerable<Result<ImportedRow>> rows, string code)
+    {
+        var seenFailure = false;
+        await foreach (var result in rows.WithCancellation(Token))
+        {
+            Assert.False(seenFailure, "A failure must be the terminal result.");
+            if (!result.TryGetError(out var error)) continue;
+            seenFailure = true;
+            Assert.Equal(code, error.Code);
+            Assert.Equal(ErrorType.Validation, error.Type);
+        }
+        Assert.True(seenFailure);
+    }
+
+    private sealed class FaultingStream() : MemoryStream([1, 2, 3])
+    {
+        public override int Read(Span<byte> buffer) => throw new IOException("Unexpected source failure.");
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("Unexpected source failure.");
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromException<int>(new IOException("Unexpected source failure."));
     }
 
     private sealed class NonSeekableStream(byte[] source) : MemoryStream(source)
@@ -269,25 +385,28 @@ public sealed class ImportFileReaderTests
 
     private static MemoryStream Csv(string text) => new(Encoding.UTF8.GetBytes(text));
 
-    private static async Task<List<ImportedRow>> Collect(IAsyncEnumerable<ImportedRow> rows)
+    private static async Task<List<ImportedRow>> Collect(IAsyncEnumerable<Result<ImportedRow>> rows)
     {
         var result = new List<ImportedRow>();
         await foreach (var row in rows.WithCancellation(Token))
-            result.Add(row);
+        {
+            Assert.True(row.TryGetValue(out var value));
+            result.Add(value!);
+        }
         return result;
     }
 
-    private static async Task RejectCsv(string text, ImportReadLimits limits)
+    private static async Task RejectCsv(string text, ImportReadLimits limits, string code = "IMPORT_LIMIT_EXCEEDED")
     {
         using var stream = Csv(text);
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadCsvAsync(stream, limits, cancellationToken: Token)));
+        await Reject(ImportFileReader.ReadCsvAsync(stream, limits, cancellationToken: Token), code);
         Assert.True(stream.CanRead);
     }
 
     private static async Task RejectXlsx(MemoryStream stream, ImportReadLimits limits)
     {
         stream.Position = 0;
-        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(stream, limits, Token)));
+        await Reject(ImportFileReader.ReadXlsxAsync(stream, limits, Token), "IMPORT_LIMIT_EXCEEDED");
         Assert.True(stream.CanRead);
     }
 
