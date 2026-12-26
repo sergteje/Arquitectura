@@ -74,6 +74,9 @@ var reportsEnabled = documentsEnabled && builder.Configuration.GetValue("Documen
     && string.Equals(reportLicense, "Community", StringComparison.Ordinal);
 if (documentsEnabled)
     builder.Services.AddDocumentsModule(builder.Configuration, reportsEnabled);
+var organizationJobsEnabled = builder.Configuration.GetValue("Jobs:OrganizationPanel:Enabled", builder.Environment.IsDevelopment());
+if (organizationJobsEnabled)
+    builder.Services.AddOrganizationJobPanel(reportsEnabled);
 
 // The ResulTus.Mediator source generator emits the closed dispatcher, handlers and behaviors here.
 builder.Services.AddResulTusMediator();
@@ -299,6 +302,8 @@ app.UseExceptionHandler();
 app.MapAuthEndpoints();
 app.MapLabRequestsEndpoints(documentsEnabled);
 app.MapOrganizationsEndpoints();
+if (organizationJobsEnabled)
+    app.MapOrganizationJobEndpoints();
 app.MapOrganizationNotificationEndpoints();
 app.MapOrganizationNotificationTransport();
 app.MapWeatherEndpoints();
