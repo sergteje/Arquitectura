@@ -33,6 +33,8 @@
     <ProjectReference Include="..\Modules\Auth\Modules.Auth.Infrastructure\Modules.Auth.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\DataTable\Modules.DataTable.Api\Modules.DataTable.Api.csproj" />
     <ProjectReference Include="..\Modules\DataTable\Modules.DataTable.Infrastructure\Modules.DataTable.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Organizations\Modules.Organizations.Api\Modules.Organizations.Api.csproj" />
+    <ProjectReference Include="..\Modules\Organizations\Modules.Organizations.Infrastructure\Modules.Organizations.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Weather\Modules.Weather.Api\Modules.Weather.Api.csproj" />
     <ProjectReference Include="..\Modules\Weather\Modules.Weather.Infrastructure\Modules.Weather.Infrastructure.csproj" />
   </ItemGroup>

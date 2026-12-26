@@ -18,6 +18,11 @@
     <Project Path="Modules/Auth/Modules.Auth.Api/Modules.Auth.Api.csproj" />
     <Project Path="Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/Backend/Modules/Organizations/">
+    <Project Path="Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj" />
+    <Project Path="Modules/Organizations/Modules.Organizations.Api/Modules.Organizations.Api.csproj" />
+    <Project Path="Modules/Organizations/Modules.Organizations.Infrastructure/Modules.Organizations.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/Backend/Modules/Weather/">
     <Project Path="Modules/Weather/Modules.Weather/Modules.Weather.csproj" />
     <Project Path="Modules/Weather/Modules.Weather.Api/Modules.Weather.Api.csproj" />

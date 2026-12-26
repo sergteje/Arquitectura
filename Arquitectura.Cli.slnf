@@ -17,7 +17,10 @@
       "Modules\\DataTable\\Modules.DataTable.Infrastructure\\Modules.DataTable.Infrastructure.csproj",
       "Modules\\Weather\\Modules.Weather\\Modules.Weather.csproj",
       "Modules\\Weather\\Modules.Weather.Api\\Modules.Weather.Api.csproj",
-      "Modules\\Weather\\Modules.Weather.Infrastructure\\Modules.Weather.Infrastructure.csproj"
+      "Modules\\Weather\\Modules.Weather.Infrastructure\\Modules.Weather.Infrastructure.csproj",
+      "Modules\\Organizations\\Modules.Organizations\\Modules.Organizations.csproj",
+      "Modules\\Organizations\\Modules.Organizations.Api\\Modules.Organizations.Api.csproj",
+      "Modules\\Organizations\\Modules.Organizations.Infrastructure\\Modules.Organizations.Infrastructure.csproj"
     ]
   }
 }

@@ -29,6 +29,29 @@ public sealed class ImportFileReaderTests
     }
 
     [Fact]
+    public async Task CsvAcceptsNonSeekableStreamButXlsxRequiresSeekability()
+    {
+        using var stream = new NonSeekableStream(Encoding.UTF8.GetBytes("a,b\nc,d"));
+        var rows = await Collect(ImportFileReader.ReadCsvAsync(stream, cancellationToken: Token));
+        Assert.Equal(2, rows.Count);
+        Assert.True(stream.CanRead);
+        using var workbook = await Workbook();
+        using var nonSeekable = new NonSeekableStream(workbook.ToArray());
+        await Assert.ThrowsAsync<ArgumentException>(() => Collect(ImportFileReader.ReadXlsxAsync(nonSeekable, cancellationToken: Token)));
+        Assert.True(nonSeekable.CanRead);
+    }
+
+    [Fact]
+    public async Task Csv_UsesExplicitDelimiterAndRejectsUnsupportedDelimiter()
+    {
+        using var stream = Csv("a;\"b;c\"");
+        var rows = await Collect(ImportFileReader.ReadCsvAsync(stream, delimiter: ';', cancellationToken: Token));
+        Assert.Equal(new object?[] { "a", "b;c" }, Assert.Single(rows).Cells);
+        using var invalid = Csv("a:b");
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Collect(ImportFileReader.ReadCsvAsync(invalid, delimiter: ':', cancellationToken: Token)));
+    }
+
+    [Fact]
     public async Task Csv_RejectsMalformedQuotesAndInvalidUtf8()
     {
         using var malformed = Csv("\"unterminated");
@@ -83,6 +106,7 @@ public sealed class ImportFileReaderTests
         Assert.Equal(new DateTime(2026, 12, 26), rows[0].Cells[3]);
         Assert.Null(rows[0].Cells[4]);
         Assert.Equal("=1+1", rows[0].Cells[5]);
+        Assert.Equal(TimeSpan.FromHours(12), rows[0].Cells[6]);
         Assert.Equal("Other", rows[1].Worksheet);
         Assert.Equal("value", rows[1].Cells[0]);
         Assert.True(workbook.CanRead);
@@ -159,6 +183,25 @@ public sealed class ImportFileReaderTests
         await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
     }
 
+    [Fact]
+    public async Task Xlsx_RejectsNativeErrorCell()
+    {
+        using var workbook = await Workbook();
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("xl/worksheets/sheet1.xml")!;
+            string xml;
+            using (var reader = new StreamReader(entry.Open()))
+                xml = await reader.ReadToEndAsync(Token);
+            Assert.Contains("<c r=\"B1\"><v>42.5</v></c>", xml, StringComparison.Ordinal);
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            await writer.WriteAsync(xml.Replace("<c r=\"B1\"><v>42.5</v></c>", "<c r=\"B1\" t=\"e\"><v>#N/A</v></c>", StringComparison.Ordinal).AsMemory(), Token);
+        }
+        workbook.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token)));
+    }
+
     [Theory]
     [InlineData("file:///tmp/other.xml")]
     [InlineData("//server/share/file.xml")]
@@ -212,6 +255,18 @@ public sealed class ImportFileReaderTests
             new() { MaxRows = new ImportReadLimits().MaxRows + 1 }, cancellationToken: Token)));
     }
 
+    private sealed class NonSeekableStream(byte[] source) : MemoryStream(source)
+    {
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    }
+
     private static MemoryStream Csv(string text) => new(Encoding.UTF8.GetBytes(text));
 
     private static async Task<List<ImportedRow>> Collect(IAsyncEnumerable<ImportedRow> rows)
@@ -243,10 +298,11 @@ public sealed class ImportFileReaderTests
             new SpreadCheetahOptions { WriteCellReferenceAttributes = true }, Token))
         {
             var date = spreadsheet.AddStyle(new Style { Format = NumberFormat.Custom("yyyy-mm-dd") });
+            var time = spreadsheet.AddStyle(new Style { Format = NumberFormat.Custom("hh:mm:ss") });
             await spreadsheet.StartWorksheetAsync("Records", token: Token);
             await spreadsheet.AddRowAsync(new Cell[]
             {
-                new("001"), new(42.5d), new(true), new(new DateTime(2026, 12, 26), date), new((string?)null), new("=1+1"),
+                new("001"), new(42.5d), new(true), new(new DateTime(2026, 12, 26), date), new((string?)null), new("=1+1"), new(0.5d, time),
             }, Token);
             await spreadsheet.StartWorksheetAsync("Other", token: Token);
             await spreadsheet.AddRowAsync(new Cell[] { new("value") }, Token);

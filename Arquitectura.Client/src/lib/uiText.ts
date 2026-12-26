@@ -2,6 +2,22 @@
 export const uiLocale = 'es-ES'
 
 export const es = {
+  "forms.unsavedTitle": "¿Descartar cambios sin guardar?",
+  "forms.unsavedDescription": "Los cambios realizados se perderán al salir.",
+  "forms.discard": "Descartar cambios",
+  "forms.continue": "Seguir editando",
+  "forms.unsaved": "Hay cambios sin guardar.",
+  "forms.saving": "Guardando cambios…",
+  "lookup.search": "Buscar registro",
+  "lookup.results": "Resultados de búsqueda",
+  "lookup.loading": "Cargando registros…",
+  "lookup.empty": "No se encontraron registros.",
+  "lookup.failed": "No se pudieron cargar los registros.",
+  "lookup.invalidRecords": "El origen devolvió identificadores de registro inválidos.",
+  "lookup.page": "Página {page}",
+  "weather.lookup": "Buscar pronóstico",
+  "weather.lookupDescription": "Busca y selecciona un pronóstico existente para editarlo.",
+  "weather.lookupLabel": "#{id} · {date} · {summary}",
   "common.technicalDetail": "Detalle técnico original",
   "common.cancel": "Cancelar",
   "common.confirm": "Confirmar",

@@ -89,6 +89,8 @@ public class ApiKeyMiddlewareEdgeCaseTests
     [InlineData("/api/auth/login")]
     [InlineData("/api/weatherforecast")]
     [InlineData("/api/datatable")]
+    [InlineData("/api/organizations")]
+    [InlineData("/api/organizations/1/context")]
     public async Task BrowserEndpoints_DoNotRequireMachineCredentials(string path)
     {
         var result = await InvokeAsync(path, apiKey: null);

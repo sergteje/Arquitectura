@@ -18,6 +18,11 @@ var floors = new Dictionary<string, (int Ordinary, int Combined)>(StringComparer
     ["Modules.DataTable"] = (96, 96),
     ["Modules.DataTable.Api"] = (100, 100),
     ["Modules.DataTable.Infrastructure"] = (69, 70),
+    // LAB-01: integration-diagnostics artifact 17887416524, run 51884807632,
+    // ordinary + actual SQL/Redis/auth line union: 21/21, 17/17 and 28/28.
+    ["Modules.Organizations"] = (100, 100),
+    ["Modules.Organizations.Api"] = (100, 100),
+    ["Modules.Organizations.Infrastructure"] = (100, 100),
     ["Modules.Weather"] = (57, 100),
     ["Modules.Weather.Api"] = (100, 100),
     ["Modules.Weather.Infrastructure"] = (29, 87),

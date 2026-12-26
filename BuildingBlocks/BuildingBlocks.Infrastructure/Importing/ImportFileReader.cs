@@ -94,6 +94,7 @@ public static class ImportFileReader
             }
             cancellationToken.ThrowIfCancellationRequested();
         } while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private sealed class Budget

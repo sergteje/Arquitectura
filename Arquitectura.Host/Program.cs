@@ -21,6 +21,8 @@ using Modules.Auth.Api;
 using Modules.Auth.Infrastructure.DependencyInjection;
 using Modules.DataTable.Api;
 using Modules.DataTable.Infrastructure.DependencyInjection;
+using Modules.Organizations.Api;
+using Modules.Organizations.Infrastructure.DependencyInjection;
 using Modules.Weather.Api;
 using Modules.Weather.Infrastructure.DependencyInjection;
 using Modules.Weather.Infrastructure.Jobs;
@@ -49,6 +51,7 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // Compose the modules. Each module owns its own registrations.
 builder.Services.AddAuthModule(builder.Configuration);
+builder.Services.AddOrganizationsModule();
 builder.Services.AddWeatherModule(builder.Configuration);
 builder.Services.AddDataTableModule(builder.Configuration);
 
@@ -273,6 +276,7 @@ app.UseRequestResponseLogging();
 app.UseExceptionHandler();
 
 app.MapAuthEndpoints();
+app.MapOrganizationsEndpoints();
 app.MapWeatherEndpoints();
 app.MapDataTableEndpoints();
 app.MapOpenApi();

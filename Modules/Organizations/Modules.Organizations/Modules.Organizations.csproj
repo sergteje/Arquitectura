@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Modules.Organizations</RootNamespace>
+    <Description>Organization membership and explicit scope authorization.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ResulTus" />
+    <PackageReference Include="ResulTus.Mediator" />
+    <PackageReference Include="ResulTus.SourceGenerators" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BuildingBlocks.Abstractions\BuildingBlocks.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
