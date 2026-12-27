@@ -1,10 +1,7 @@
 name: k6 disposable HTTP pilot
 # Source-built k6 pinned to upstream signed security-fix commit; no published vulnerable binary.
-# TEMPORARY proof trigger on isolated branch; remove after proof before merging.
 on:
   workflow_dispatch:
-  push:
-    branches: [lab/k6-source-proof-252]
 permissions:
   contents: read
 concurrency:
