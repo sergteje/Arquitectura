@@ -1,0 +1,8 @@
+export { LabRequestsWorkspace } from '@/components/requests/LabRequestsWorkspace'
+export type { LabRequestsWorkspaceHandle } from '@/components/requests/LabRequestsWorkspace'
+export { OrganizationDashboardPanel } from '@/components/requests/OrganizationDashboardPanel'
+export { OrganizationAuditPanel } from '@/components/requests/OrganizationAuditPanel'
+export { canReadDashboard } from '@/services/labRequestDashboardApi'
+export { canReadRequestAudit } from '@/services/labRequestAuditApi'
+export { canImportRequests } from '@/services/requestImportsApi'
+export { canManageCustomFields } from '@/services/labRequestsApi'
