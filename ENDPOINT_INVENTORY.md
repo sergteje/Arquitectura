@@ -55,8 +55,8 @@ status must not change without updating this document and the frontend.
 | GET | `/api/organizations/{organizationId:long}/notifications` | bearer, own notification + request read grant | optional `beforeId`, `limit` | 200 own inbox page, decimal ids/count |
 | PUT | `/api/organizations/{organizationId:long}/notifications/{notificationId}/read` | bearer, current own visible notification | — | 204 idempotent |
 | POST/GET/DELETE | `/api/organizations/notifications-hub` (SignalR negotiation and LongPolling) | bearer header, fresh signed scope on Subscribe | protocol only, no query bearer | generic InboxChanged wake without payload |
-| GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
-| GET | `/api/weatherforecast/{id:int}` | bearer | `?fresh=true` (optional explicit cache bypass) | 200 `WeatherForecastDto` (opaque uppercase `version`, 16 hex) |
+| GET | `/api/weatherforecast` | bearer | `?page&pageSize` (best-effort cached display) | 200 `PaginatedResponse<WeatherForecastDto>` |
+| GET | `/api/weatherforecast/{id:int}` | bearer | `?fresh=true` or omitted: SQL; `?fresh=false`: tolerant cache opt-in | 200 `WeatherForecastDto` (opaque uppercase `version`, 16 hex) |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |
 | PUT | `/api/weatherforecast/{id:int}` | bearer | `UpdateWeatherForecastRequest` (`expectedVersion`: 16 hex) | 200 `WeatherForecastDto`; 400 invalid/missing version; 404 absent; 409 stale |
 | DELETE | `/api/weatherforecast/{id:int}` | bearer | `?expectedVersion=<16 hex>` | 204; 400 invalid/missing version; 404 absent; 409 stale |

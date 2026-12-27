@@ -42,7 +42,8 @@ public static class WeatherEndpoints
             .Produces(StatusCodes.Status429TooManyRequests);
 
         group.MapGet("/{id:int}", async (int id, [FromQuery] bool? fresh, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(new GetWeatherForecastByIdQuery(id, fresh == true), cancellationToken)).ToHttpResult())
+                (await sender.Send(new GetWeatherForecastByIdQuery(id, fresh != false), cancellationToken)).ToHttpResult())
+            .WithDescription("Reads SQL when fresh is omitted or true. Set fresh=false only for stale-tolerant display; cached values may outlive a committed change.")
             .Produces<WeatherForecastDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status429TooManyRequests);

@@ -155,6 +155,7 @@ Caching is explicit, not a pipeline behavior. `Result<T>` is a readonly struct t
 round-trip through a serializer, so `QueryCachingExtensions.GetOrSetAsync` caches only the successful
 payload of a query. Cache invalidation is opt-in through `ICacheInvalidatingRequest`, which only the
 Weather write commands implement. The cache runs on the single shared Redis multiplexer.
+Weather paginated reads and explicit detail `fresh=false` are stale-tolerant display only. Detail is SQL-first when `fresh` is omitted or true; does not fall back to Redis if SQL is unavailable. A failed post-commit rotation must not fail the committed write. Redis-only generations prevent late readers poisoning a successfully rotated namespace, but cannot ensure strong freshness after failed rotation; the original payload retains its TTL, and a delayed reader may cache after a commit. Never cache grants or authoritative business decisions. Weather grid uses SQL; a user edits/deletes the displayed version and SQL CAS rejects stale versions. See `tests/recovery/README.md` (#360).
 
 ## DataTable module and DataGrid
 

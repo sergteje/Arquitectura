@@ -108,6 +108,10 @@ public sealed class WeatherPersistenceLiveTests
                 malformedDelete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             }
 
+            var defaultRead = await second.GetFromJsonAsync<WeatherForecastDto>(itemPath, token);
+            Assert.NotNull(defaultRead);
+            defaultRead.Version.Should().Be(update.Version);
+            defaultRead.TemperatureC.Should().Be(update.TemperatureC);
             var persisted = await first.GetFromJsonAsync<WeatherForecastDto>($"{itemPath}?fresh=true", token);
             Assert.NotNull(persisted);
             persisted.Version.Should().Be(update.Version);
@@ -153,6 +157,12 @@ public sealed class WeatherPersistenceLiveTests
             renewed.Version.Should().MatchRegex("^[0-9A-F]{16}$").And.NotBe(persisted.Version);
             using var deleted = await first.DeleteAsync(DeletePath(itemPath, renewed.Version), token);
             deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            foreach (var suffix in new[] { "", "?fresh=true", "?fresh=false" })
+            {
+                using var missingRead = await second.GetAsync(itemPath + suffix, token);
+                missingRead.StatusCode.Should().Be(HttpStatusCode.NotFound);
+                (await missingRead.Content.ReadAsStringAsync(token)).Should().Contain("WEATHERFORECAST_NOT_FOUND");
+            }
             using var missingPut = await first.PutAsJsonAsync(itemPath, Update(renewed, 20, renewed.Version), token);
             missingPut.StatusCode.Should().Be(HttpStatusCode.NotFound);
             (await missingPut.Content.ReadAsStringAsync(token)).Should().Contain("WEATHERFORECAST_NOT_FOUND");

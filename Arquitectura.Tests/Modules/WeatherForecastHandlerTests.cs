@@ -121,8 +121,10 @@ public sealed class WeatherForecastHandlerTests
         repository.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task ById_ExplicitRefreshBypassesCache()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    public async Task ById_DefaultAndExplicitRefreshBypassCache(bool? fresh)
     {
         var token = TestContext.Current.CancellationToken;
         const int id = 42;
@@ -132,11 +134,49 @@ public sealed class WeatherForecastHandlerTests
         var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
 
         var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)
-            .Handle(new GetWeatherForecastByIdQuery(id, Fresh: true), token);
+            .Handle(fresh.HasValue ? new GetWeatherForecastByIdQuery(id, fresh.Value) : new GetWeatherForecastByIdQuery(id), token);
 
         result.ShouldSucceed().Should().BeSameAs(forecast);
         repository.VerifyAll();
         cache.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ById_DefaultMissingBypassesCacheAndPreservesNotFound()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const int id = 42;
+        var repository = new Mock<IWeatherForecastRepository>(MockBehavior.Strict);
+        repository.Setup(x => x.GetByIdAsync(id, token))
+            .ReturnsAsync(Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastNotFound(id)));
+        var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
+
+        var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)
+            .Handle(new GetWeatherForecastByIdQuery(id), token);
+
+        result.ShouldFail().Error.Code.Should().Be("WEATHERFORECAST_NOT_FOUND");
+        repository.VerifyAll();
+        cache.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ById_ExplicitCacheOptIn_ReturnsCachedPayloadWithoutRepository()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const int id = 42;
+        var forecast = new WeatherForecastDto { Id = id, Version = Version };
+        var repository = new Mock<IWeatherForecastRepository>(MockBehavior.Strict);
+        var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
+        cache.Setup(x => x.GetGenerationAsync("weatherforecast", token)).ReturnsAsync("generation");
+        cache.Setup(x => x.GetAsync<WeatherForecastDto>("query:v2:weatherforecast:generation:weatherforecast:rv1:42", token))
+            .ReturnsAsync(forecast);
+
+        var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)
+            .Handle(new GetWeatherForecastByIdQuery(id, Fresh: false), token);
+
+        result.ShouldSucceed().Should().BeSameAs(forecast);
+        cache.VerifyAll();
+        repository.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -153,7 +193,7 @@ public sealed class WeatherForecastHandlerTests
             .ReturnsAsync((WeatherForecastDto?)null);
 
         var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)
-            .Handle(new GetWeatherForecastByIdQuery(id), token);
+            .Handle(new GetWeatherForecastByIdQuery(id, Fresh: false), token);
 
         result.ShouldFail().Error.Type.Should().Be(ErrorType.NotFound);
         repository.VerifyAll();
@@ -173,7 +213,7 @@ public sealed class WeatherForecastHandlerTests
         cache.Setup(x => x.GetGenerationAsync("weatherforecast", token)).ReturnsAsync((string?)null);
 
         var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)
-            .Handle(new GetWeatherForecastByIdQuery(id), token);
+            .Handle(new GetWeatherForecastByIdQuery(id, Fresh: false), token);
 
         result.ShouldSucceed().Should().BeSameAs(forecast);
         repository.VerifyAll();

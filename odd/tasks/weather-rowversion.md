@@ -22,7 +22,7 @@ does not carry a rowversion. The mutation snapshot is captured when the user ope
 not obtained at submission. The conflict editor retains the user's draft and disables stale submit;
 explicit discard/reload fetches the latest values/version via GET `?fresh=true` bypassing Redis cache, cancel follows the existing dirty guard.
 A stale delete reports the conflict, closes the confirmation and refreshes the grid; no delete retry.
-Cache key format changes without changing the generation/invalidation prefix, so legacy entries
+After REC-04 (#360), omitted detail `fresh` also reads SQL; `fresh=false` is explicit stale-tolerant cache opt-in. The page remains tolerant. Existing conflict reload stays fresh. Cache key format changes without changing the generation/invalidation prefix, so legacy entries
 without a version cannot be reused.
 
 ## Validation
