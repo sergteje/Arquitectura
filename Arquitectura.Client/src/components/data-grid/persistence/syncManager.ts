@@ -270,7 +270,7 @@ export class GridPersistenceManager {
     this.cachedRecord = record
     await this.writeCache(record, generation)
     if (this.organizationId && !this.isActive(generation)) throw new DOMException('Organization preferences inactive', 'AbortError')
-    if (!this.isActive(generation) || this.resetPromise) return record
+    if (!this.isActive(generation) || this.resetPromise || this.cachedRecord !== record) return record
     this.broadcast(record)
     if (hasRemote) {
       this.setSyncState({ status: 'pending', error: null })
@@ -395,6 +395,8 @@ export class GridPersistenceManager {
         this.cachedRecord = saved
         await this.writeCache(saved, generation)
         if (!this.isActive(generation) || this.resetPromise) return false
+        // The PUT succeeded, but a newer local or cross-tab record may now own the sync state.
+        if (this.cachedRecord !== saved) return true
         this.broadcast(saved)
         this.setSyncState({ status: 'synced', error: null })
         return true
