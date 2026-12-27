@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Called only by the audited manual disposable workflow. Captures numeric/categorical diagnostics, never raw API/k6 logs.
+set -euo pipefail
+[[ "${K6_DISPOSABLE_LAB:-}" == 1 && "${K6_NO_USAGE_REPORT:-}" == true ]]
+[[ "${LAB_ROWS:-}" =~ ^(100000|1000000|10000000)$ ]]
+[[ "${LAB_MODE:-}" =~ ^(smoke|legacy-ramp|rampup|load|stress|spike|soak|soak-long|breakpoint|scale)$ ]]
+[[ "${LAB_STAGE:-}" =~ ^(main|step-1|step-2|step-5|step-10|step-20|step-40)$ ]]
+[[ "${CI_SQL_CONTAINER:-}" =~ ^[0-9a-f]{12,64}$ ]]
+results="$RUNNER_TEMP/k6-results"
+prefix="$results/$LAB_MODE-$LAB_STAGE"
+mkdir -p "$results"
+sql() { timeout --kill-after=2s 12s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d Arquitectura -b -r1 -h -1 -W -s '|' -t 8 "$@"; }
+# Independent session scoped to this disposable SQL instance; no user database/production endpoint.
+if ! sql -Q "IF EXISTS (SELECT 1 FROM sys.server_event_sessions WHERE name='k6_lab_contention') DROP EVENT SESSION k6_lab_contention ON SERVER;
+CREATE EVENT SESSION k6_lab_contention ON SERVER
+ ADD EVENT sqlserver.xml_deadlock_report,
+ ADD EVENT sqlserver.error_reported(WHERE ([error_number]=(1205) OR [error_number]=(1222))),
+ ADD EVENT sqlserver.attention
+ ADD TARGET package0.ring_buffer(SET max_memory=4096)
+ WITH (MAX_MEMORY=4096 KB,EVENT_RETENTION_MODE=ALLOW_SINGLE_EVENT_LOSS,MAX_DISPATCH_LATENCY=1 SECONDS);
+ALTER EVENT SESSION k6_lab_contention ON SERVER STATE=START;" >/dev/null 2>&1; then
+  printf 'xe_capture_unavailable\n' > "$prefix-xe-status.txt"
+else
+  printf 'xe_capture_started\n' > "$prefix-xe-status.txt"
+fi
+snapshot() {
+  local name="$1" tmp="$prefix-$1.tmp"
+  if sql < "$GITHUB_WORKSPACE/tests/load/weather-sql-snapshot.sql" > "$tmp" 2>/dev/null; then
+    mv "$tmp" "$prefix-$name.txt"
+  else
+    rm -f "$tmp"
+    printf 'capture_unavailable\n' > "$prefix-$name.txt"
+  fi
+}
+snapshot before
+offset=$(wc -c < "$RUNNER_TEMP/k6-api.log")
+df -Pk / | tail -1 | awk '{print $4}' > "$prefix-disk-before-kib.txt"
+[[ $(cat "$prefix-disk-before-kib.txt") -ge 2097152 ]] || { echo 'Disk safety cap reached before workload'; exit 1; }
+# k6 output is private temp; only its allowlisted summary JSON and categorical result are persisted.
+cd "$results"
+set +e
+script=weather-read-profiles.k6.js
+command_mode="$LAB_MODE"
+if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp ]]; then
+  script=weather-grid.k6.js
+  [[ "$LAB_MODE" == smoke ]] || command_mode=load
+fi
+LAB_MODE="$command_mode" "$RUNNER_TEMP/k6" run --no-usage-report "$GITHUB_WORKSPACE/tests/load/$script" > "$RUNNER_TEMP/k6-$LAB_MODE-$LAB_STAGE.log" 2>&1 &
+k6pid=$!
+set -e
+sample() {
+  while kill -0 "$k6pid" 2>/dev/null; do
+    now=$(date -u +%FT%TZ)
+    disk=$(df -Pk / | tail -1 | awk '{print $4}')
+    mem=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+    cpu=$(awk '/^cpu /{print $2"|"$3"|"$4"|"$5"|"$6"|"$7"|"$8}' /proc/stat)
+    dockerstats=$(timeout 8s docker stats --no-stream --format '{{.CPUPerc}}|{{.MemUsage}}' "$CI_SQL_CONTAINER" 2>/dev/null | head -1 || true)
+    blocking=$(sql -Q 'SET NOCOUNT ON; SELECT COUNT_BIG(*) FROM sys.dm_exec_requests WHERE database_id=DB_ID() AND blocking_session_id>0;' 2>/dev/null | tr -d '[:space:]' || true)
+    [[ "$blocking" =~ ^[0-9]+$ ]] || blocking=unavailable
+    printf '%s|%s|%s|%s|%s|%s\n' "$now" "$disk" "$mem" "$cpu" "${dockerstats:-unavailable}" "$blocking" >> "$prefix-resources.txt"
+    if ((disk < 2097152)); then
+      printf 'disk_cap\n' > "$prefix-stop.txt"
+      kill -TERM "$k6pid" 2>/dev/null || true
+      break
+    fi
+    sleep 5
+  done
+}
+printf 'utc|disk_available_kib|host_mem_available_kib|host_cpu_user_ticks|host_cpu_nice_ticks|host_cpu_system_ticks|host_cpu_idle_ticks|host_cpu_iowait_ticks|host_cpu_irq_ticks|host_cpu_softirq_ticks|sql_cpu_pct|sql_mem|blocked_db_requests\n' > "$prefix-resource-schema.txt"
+sample & sampler=$!
+set +e
+wait "$k6pid"; rc=$?
+set -e
+kill "$sampler" 2>/dev/null || true
+wait "$sampler" 2>/dev/null || true
+sleep 2 # allow XE dispatch; counters include this explicitly bounded drain window
+snapshot after
+sql -Q "IF EXISTS (SELECT 1 FROM sys.server_event_sessions WHERE name='k6_lab_contention') DROP EVENT SESSION k6_lab_contention ON SERVER;" >/dev/null 2>&1 || true
+# Count only safe category matches, not raw strings or unique server incidents.
+tail -c "+$((offset+1))" "$RUNNER_TEMP/k6-api.log" |
+  awk 'BEGIN{n2=0;n1205=0;n1222=0;cto=0;cdl=0}
+  /Error Number:[[:space:]]*-2([^0-9]|$)/{n2++}
+  /Error Number:[[:space:]]*1205([^0-9]|$)/{n1205++}
+  /Error Number:[[:space:]]*1222([^0-9]|$)/{n1222++}
+  /DATABASE_TIMEOUT/{cto++}
+  /DATABASE_DEADLOCK/{cdl++}
+  END{print "sqlclient_-2_log_lines=" n2;print "sql_1205_log_lines=" n1205;print "sql_1222_log_lines=" n1222;print "DATABASE_TIMEOUT_log_lines=" cto;print "DATABASE_DEADLOCK_log_lines=" cdl}' > "$prefix-api-categories.txt"
+# Deltas on exact before/after numeric evidence. Never coerce unavailable capture into zero.
+if ! grep -q '^capture_unavailable' "$prefix-before.txt" "$prefix-after.txt"; then
+  awk -F'|' 'NR==FNR {if ($1=="wait"){a[$2]=$3;b[$2]=$4;c[$2]=$5}
+    else if($1=="io"){for(i=4;i<=10;i++)d[$2,i]=$i}
+    else if($1=="deadlock_perf_counter")dead=$2;next}
+  $1=="wait"&&($2 in a){print "wait",$2,$3-a[$2],$4-b[$2],$5-c[$2]}
+  $1=="io"&&(($2 SUBSEP 4) in d){r=$4-d[$2,4];w=$7-d[$2,7];print "io",$2,$3,"reads",r,"read_bytes",$5-d[$2,5],"read_stall_ms",$6-d[$2,6],"avg_read_ms",(r>0?($6-d[$2,6])/r:"n/a"),"writes",w,"write_bytes",$8-d[$2,8],"write_stall_ms",$9-d[$2,9],"avg_write_ms",(w>0?($9-d[$2,9])/w:"n/a"),"size_bytes",$10}
+  $1=="deadlock_perf_counter"&&dead!=""{print "deadlock_perf_counter_delta",$2-dead}
+  $1 ~ /^xe_/ {print $0}' OFS='|' "$prefix-before.txt" "$prefix-after.txt" > "$prefix-sql-deltas.txt"
+  cat "$prefix-sql-deltas.txt"
+  grep -E '^xe_(ring|deadlock|error_1205|error_1222|attention|unavailable)' "$prefix-before.txt" "$prefix-after.txt" || true
+else
+  printf 'capture_unavailable\n' > "$prefix-sql-deltas.txt"
+fi
+cat "$prefix-api-categories.txt"
+printf '%s\n' "$rc" > "$prefix-k6-exit-code.txt"
+summary="$prefix.json"
+if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp ]]; then
+  original="$results/k6-$command_mode.json"
+  if [[ -s "$original" ]]; then
+    jq --arg profile "$LAB_MODE" --arg stage "$LAB_STAGE" --argjson rows "$LAB_ROWS" '.+{profile:$profile,stage:$stage,rows:$rows}' "$original" > "$summary"
+    rm -f "$original"
+  fi
+fi
+if [[ ! -s "$summary" ]]; then echo "Missing safe summary for $LAB_MODE/$LAB_STAGE, k6 exit $rc"; exit 1; fi
+# Public logs contain only exact numeric metrics, for reproducible evidence even if ZIP transfer is unavailable.
+jq -c '{profile,stage,rows,scenarios,durationMs,metrics:(.metrics|with_entries(select(.key|test("^(http_req_duration|http_reqs|lab_|checks|iterations|vus_max)")))|with_entries(.value={values:.value.values}))}' "$summary"
+if [[ -f "$prefix-stop.txt" ]]; then echo 'Disk safety cap reached'; exit 1; fi
+exit "$rc"
