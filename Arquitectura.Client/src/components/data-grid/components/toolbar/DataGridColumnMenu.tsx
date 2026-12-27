@@ -17,7 +17,7 @@ const pinSelectClass =
 export function DataGridColumnMenu({ label = t('grid.columns'), className }: DataGridColumnMenuProps) {
   useUiLocale()
   const grid = useDataGridContext()
-  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown } = useGridPopup()
+  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown, onBlur } = useGridPopup()
   const canReorder = Boolean(grid.definition?.capabilities.columnReorder)
   const canPin = Boolean(grid.definition?.capabilities.columnPinning)
 
@@ -31,6 +31,7 @@ export function DataGridColumnMenu({ label = t('grid.columns'), className }: Dat
       ref={containerRef}
       className={cn('relative', className)}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
     >
       <Button
         ref={triggerRef}

@@ -199,6 +199,13 @@ describe('DataGrid advanced controls', () => {
     expect(screen.getByRole('menu', { name: 'Columnas' })).toContainElement(document.activeElement as HTMLElement)
     await user.click(screen.getByLabelText('Buscar'))
     expect(screen.queryByRole('menu', { name: 'Columnas' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Columnas' }))
+    const menu = screen.getByRole('menu', { name: 'Columnas' })
+    const last = Array.from(menu.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled)')).at(-1)!
+    last.focus()
+    await user.tab()
+    expect(menu).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Densidad')).toHaveFocus()
   })
 
   it('resizes columns with the keyboard resize separator', () => {

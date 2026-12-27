@@ -32,7 +32,7 @@ export function DataGridExportMenu({
   const { groupBy, groupPath: _groupPath, ...exportQuery } = grid.queryRequest
   const grouped = Boolean(groupBy?.length)
   const createExport = useCreateGridExport(tableKey, { adapter })
-  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown } = useGridPopup(grid.selectedRowCount > 0 ? 'start' : 'end')
+  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown, onBlur } = useGridPopup(grid.selectedRowCount > 0 ? 'start' : 'end')
   const [requestId, setRequestId] = useState('')
   const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx'>('csv')
   const [createError, setCreateError] = useState<{ error: unknown; key: UiTextKey } | null>(null)
@@ -118,7 +118,7 @@ export function DataGridExportMenu({
         : null
 
   return (
-    <div ref={containerRef} onKeyDown={onKeyDown} className={cn('relative inline-flex min-w-0 max-w-full flex-wrap items-center gap-2', className)}>
+    <div ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur} className={cn('relative inline-flex min-w-0 max-w-full flex-wrap items-center gap-2', className)}>
       <Button
         ref={triggerRef}
         type="button"

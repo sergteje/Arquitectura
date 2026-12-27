@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
 
 export const gridPopupClass =
   'fixed z-50 max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-lg outline-none'
@@ -22,8 +22,13 @@ export function useGridPopup(align: 'start' | 'end' = 'end') {
       const anchor = trigger.getBoundingClientRect()
       const margin = 8
       const gap = 4
-      const below = Math.max(0, window.innerHeight - anchor.bottom - margin - gap)
-      const above = Math.max(0, anchor.top - margin - gap)
+      // A responsive reflow may move the trigger entirely below/above the
+      // fold while its panel remains open. Keep the existing panel usable.
+      const viewportBottom = Math.max(margin, window.innerHeight - margin)
+      const anchorTop = Math.max(margin, Math.min(anchor.top, viewportBottom))
+      const anchorBottom = Math.max(margin, Math.min(anchor.bottom, viewportBottom))
+      const below = Math.max(0, viewportBottom - anchorBottom - gap)
+      const above = Math.max(0, anchorTop - margin - gap)
       const naturalHeight = panel.scrollHeight
       const placeBelow = below >= naturalHeight || below >= above
       const available = placeBelow ? below : above
@@ -31,7 +36,7 @@ export function useGridPopup(align: 'start' | 'end' = 'end') {
       const width = panel.getBoundingClientRect().width
       const left = align === 'start' ? anchor.left : anchor.right - width
       panel.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`
-      panel.style.top = `${placeBelow ? anchor.bottom + gap : Math.max(margin, anchor.top - gap - panel.getBoundingClientRect().height)}px`
+      panel.style.top = `${placeBelow ? anchorBottom + gap : Math.max(margin, anchorTop - gap - panel.getBoundingClientRect().height)}px`
     }
     const dismissOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !containerRef.current?.contains(event.target)) setOpen(false)
@@ -62,5 +67,11 @@ export function useGridPopup(align: 'start' | 'end' = 'end') {
     triggerRef.current?.focus()
   }
 
-  return { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown }
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    // Tab can leave this nonmodal panel. Remain open for focus moving between
+    // its fields, but never restore focus when the user has left on purpose.
+    if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }
+
+  return { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown, onBlur }
 }

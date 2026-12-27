@@ -4,6 +4,9 @@ import { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataT
 import { organizationQueryKey, useOrganizationScope } from '@/components/organizations/organizationScope'
 import { parseSearchHits } from './searchHits'
 import { t, useUiLocale } from '@/lib/uiText'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Search } from 'lucide-react'
 
 export function RequestSearch({ onOpen }: { onOpen:(id:string)=>void }) {
   const scope = useOrganizationScope()
@@ -33,15 +36,15 @@ export function RequestSearch({ onOpen }: { onOpen:(id:string)=>void }) {
   const results = !query.isError && !query.isFetching && scope.isCurrent() && search === input.trim() ? query.data : undefined
   return <div className="rounded-lg border bg-card p-3 space-y-2">
     <form className="flex flex-wrap gap-2 items-end" onSubmit={event => {event.preventDefault(); if(scope.isCurrent())setSearch(input.trim())}}>
-      <div className="grow">
-        <label className="block text-sm font-medium" htmlFor="workspace-search">{t('workspace.search')}</label>
-        <input ref={field} id="workspace-search" aria-keyshortcuts="Control+K Meta+K" maxLength={100} value={input} onChange={event => setInput(event.target.value)} className="w-full border px-3 py-2 rounded bg-background" placeholder={t('workspace.searchHint')}/>
+      <div className="min-w-0 grow sm:min-w-48">
+        <label className="mb-1.5 block text-sm font-semibold" htmlFor="workspace-search">{t('workspace.search')}</label>
+        <Input ref={field} id="workspace-search" aria-keyshortcuts="Control+K Meta+K" maxLength={100} className="max-sm:min-h-11" value={input} onChange={event => setInput(event.target.value)} placeholder={t('workspace.searchHint')}/>
       </div>
-      <button type="submit" className="rounded bg-primary text-primary-foreground px-3 py-2 text-sm" disabled={input.trim().length<2}>{t('workspace.searchButton')}</button>
-      <button type="button" className="rounded border px-3 py-2 text-sm" onClick={()=>{setInput('');setSearch('')}}>{t('workspace.clear')}</button>
+      <Button type="submit" className="max-sm:min-h-11" disabled={input.trim().length<2}><Search className="mr-2 size-4" aria-hidden="true"/>{t('workspace.searchButton')}</Button>
+      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={()=>{setInput('');setSearch('')}}>{t('workspace.clear')}</Button>
     </form>
     {search === input.trim() && query.isFetching && <p role="status">{t('workspace.searching')}</p>}
     {search === input.trim() && query.isError && <p role="alert">{t('workspace.searchFailed')}</p>}
-    {results && (results.length ? <ul aria-label={t('workspace.results')} className="space-y-1">{results.map(hit=><li key={hit.id}><button className="block text-left rounded w-full hover:bg-muted px-2 py-1" type="button" onClick={()=>{if(scope.isCurrent())onOpen(hit.id)}}>{hit.subject} · #{hit.id}</button></li>)}</ul> : <p role="status">{t('workspace.noResults')}</p>)}
+    {results && (results.length ? <ul aria-label={t('workspace.results')} className="space-y-1">{results.map(hit=><li key={hit.id}><button className="block min-h-9 w-full break-words rounded-md px-2 py-2 text-left text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" type="button" onClick={()=>{if(scope.isCurrent())onOpen(hit.id)}}>{hit.subject} · #{hit.id}</button></li>)}</ul> : <p role="status">{t('workspace.noResults')}</p>)}
   </div>
 }

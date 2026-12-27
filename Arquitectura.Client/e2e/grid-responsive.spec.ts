@@ -21,6 +21,14 @@ async function assertPopup(page: Page, trigger: Locator, panel: Locator) {
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
   await expect(trigger).toBeFocused()
+  if (page.viewportSize()?.width === 390) {
+    await trigger.press('Enter')
+    await expect(panel).toBeVisible()
+    await panel.locator('button:not(:disabled), input:not(:disabled), select:not(:disabled)').last().focus()
+    await page.keyboard.press('Tab')
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).not.toBeFocused()
+  }
 }
 
 test('real grid menus fit desktop/tablet/mobile, retain names and restore focus; page metrics are scoped', async ({ page }) => {
@@ -43,6 +51,23 @@ test('real grid menus fit desktop/tablet/mobile, retain names and restore focus;
       await assertPopup(page, grid.getByRole('button', { name: 'Vistas', exact: true }), grid.getByRole('dialog', { name: 'Vistas' }))
       await assertPopup(page, grid.getByRole('button', { name: 'Exportar', exact: true }), grid.getByRole('menu', { name: 'Opciones de exportación' }))
     }
+
+    // BEFORE measured the open columns menu outside both axes after
+    // responsive reflow. Preserve its open state and clamp it to the viewport.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const columns = grid.getByRole('button', { name: 'Columnas', exact: true })
+    await columns.focus()
+    await columns.press('Enter')
+    const openMenu = grid.getByRole('menu', { name: 'Columnas' })
+    await expect(openMenu).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect.poll(() => openMenu.evaluate(element => {
+      const rect = element.getBoundingClientRect()
+      return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1
+    })).toBe(true)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
+    await page.keyboard.press('Escape')
+    await expect(openMenu).toHaveCount(0)
 
     // At 390 px, filter chips stay editable with an unambiguous target.
     const filters = grid.getByRole('region', { name: 'Filtros' })
@@ -134,6 +159,27 @@ async function assertPinGeometry(table: Locator, start: string[], end: string[])
   expect(Math.abs(measured.after.centre.cell.left - measured.before.centre.cell.left + delta)).toBeLessThanOrEqual(2)
 }
 
+async function assertCentreFocus(cell: Locator) {
+  await expect(cell).toBeFocused()
+  await expect.poll(() => cell.evaluate(element => {
+    const scroll = element.closest('table')!.parentElement!
+    const start = Number.parseFloat(scroll.style.scrollPaddingInlineStart) || 0
+    const end = Number.parseFloat(scroll.style.scrollPaddingInlineEnd) || 0
+    const left = scroll.getBoundingClientRect().left + scroll.clientLeft + start
+    const right = left + scroll.clientWidth - start - end
+    const rect = element.getBoundingClientRect()
+    const visibleLeft = Math.max(left, rect.left)
+    const visibleRight = Math.min(right, rect.right)
+    const hit = document.elementFromPoint((visibleLeft + visibleRight) / 2, (rect.top + rect.bottom) / 2)
+    const outline = getComputedStyle(element)
+    return {
+      visible: visibleRight - visibleLeft >= Math.min(rect.width, right - left, 24) - 1,
+      notOccluded: Boolean(hit && element.contains(hit)),
+      focusRing: outline.outlineStyle !== 'none' && Number.parseFloat(outline.outlineWidth) >= 2,
+    }
+  })).toEqual({ visible: true, notOccluded: true, focusRing: true })
+}
+
 test('real pinned columns stay put at both edges through scroll, resize, hide and keyboard selection', async ({ page }) => {
   test.setTimeout(60_000)
   const account = await register()
@@ -148,11 +194,11 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
     const grid = page.locator('[data-data-grid="WeatherForecasts"]')
     await grid.getByLabel('Buscar', { exact: true }).fill(prefix)
     await expect(grid.getByText('24 filas', { exact: true })).toBeVisible()
-    await grid.getByRole('button', { name: 'Ordenar por Temperatura (°C)' }).click()
+    await grid.getByRole('button', { name: 'Ordenar por Temperatura (°C)', exact: true }).click()
     await expect(grid.locator('tbody tr[data-grid-row-id]').first().locator('td[data-column-key="TemperatureC"]')).toHaveText(/(?:^|[^0-9])1°C\//)
     const columns = grid.getByRole('button', { name: 'Columnas', exact: true })
     await columns.click()
-    for (const title of ['Creado', 'Actualizado']) await grid.getByLabel('Mostrar u ocultar ' + title).check()
+    for (const title of ['Creado', 'Actualizado']) await grid.getByLabel('Mostrar u ocultar ' + title, { exact: true }).check()
     await grid.getByLabel('Fijar Fecha', { exact: true }).selectOption('left')
     await grid.getByLabel('Fijar Temperatura (°C)', { exact: true }).selectOption('right')
     await page.keyboard.press('Escape')
@@ -161,6 +207,16 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
     for (const viewport of [{ width: 768, height: 1024 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport)
       await assertPinGeometry(table, ['Date'], ['TemperatureC'])
+      const row = table.locator('tbody tr[data-grid-row-id]').first()
+      const left = row.locator('td[data-column-key="Date"]')
+      const centre = row.locator('td[data-column-key="Id"]')
+      await left.focus()
+      await page.keyboard.press('ArrowRight')
+      await assertCentreFocus(centre)
+      const horizontal = await table.evaluate(element => element.parentElement!.scrollLeft)
+      await page.keyboard.press('ArrowLeft')
+      await expect(left).toBeFocused()
+      expect(Math.abs(await table.evaluate(element => element.parentElement!.scrollLeft) - horizontal)).toBeLessThanOrEqual(2)
     }
 
     // Wider viewport accommodates two pins on each side and real resize/hide.
@@ -170,7 +226,7 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
     await grid.getByLabel('Fijar Actualizado', { exact: true }).selectOption('right')
     await page.keyboard.press('Escape')
     await assertPinGeometry(table, ['Date', 'CreatedAt'], ['TemperatureC', 'UpdatedAt'])
-    const resizer = grid.getByRole('separator', { name: 'Redimensionar Fecha' })
+    const resizer = grid.getByRole('separator', { name: 'Redimensionar Fecha', exact: true })
     const size = Number(await resizer.getAttribute('aria-valuenow'))
     await resizer.focus()
     await resizer.press('ArrowRight')
@@ -179,7 +235,13 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
 
     const row = grid.locator('tbody tr[data-grid-row-id]').first()
     await row.locator('td[data-column-key="Date"]').focus()
+    const horizontal = await table.evaluate(element => element.parentElement!.scrollLeft)
     await page.keyboard.press('ArrowRight')
+    await expect(row.locator('td[data-column-key="CreatedAt"]')).toBeFocused()
+    expect(Math.abs(await table.evaluate(element => element.parentElement!.scrollLeft) - horizontal)).toBeLessThanOrEqual(2)
+    await page.keyboard.press('ArrowRight')
+    await assertCentreFocus(row.locator('td[data-column-key="Id"]'))
+    await page.keyboard.press('ArrowLeft')
     await expect(row.locator('td[data-column-key="CreatedAt"]')).toBeFocused()
     await page.keyboard.press('Space')
     await expect(row.getByRole('checkbox')).toBeChecked()
@@ -188,8 +250,8 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
     await expect(row.getByRole('checkbox')).not.toBeChecked()
 
     await columns.click()
-    await grid.getByLabel('Mostrar u ocultar Fecha').uncheck()
-    await grid.getByLabel('Mostrar u ocultar Actualizado').uncheck()
+    await grid.getByLabel('Mostrar u ocultar Fecha', { exact: true }).uncheck()
+    await grid.getByLabel('Mostrar u ocultar Actualizado', { exact: true }).uncheck()
     await page.keyboard.press('Escape')
     await expect(grid.getByRole('columnheader', { name: 'Fecha', exact: true })).toHaveCount(0)
     await expect(grid.getByRole('columnheader', { name: 'Actualizado', exact: true })).toHaveCount(0)

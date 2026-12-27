@@ -42,7 +42,7 @@ export function DataGridViewMenu({
   const deleteView = useDeleteGridView(tableKey, { adapter })
   const setDefaultView = useSetDefaultGridView(tableKey, { adapter })
 
-  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown } = useGridPopup()
+  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown, onBlur } = useGridPopup()
   const [newName, setNewName] = useState('')
   const [newIsShared, setNewIsShared] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -133,6 +133,7 @@ export function DataGridViewMenu({
       ref={containerRef}
       className={cn('relative', className)}
       onKeyDown={onKeyDown}
+      onBlur={onBlur}
     >
       <Button
         ref={triggerRef}
