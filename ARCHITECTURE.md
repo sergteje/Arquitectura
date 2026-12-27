@@ -132,6 +132,14 @@ name and rejected field names by `LoggingContractValidationFailureMapper`), and 
   (never values). `LoggingBehavior` reports the handler outcome through `ResulTus.Logging` with a level
   derived from the error type.
 
+## Performance and concurrency acceptance
+
+The [performance testing contract](docs/performance-testing.md) governs risk-based acceptance of
+high-volume, persistence and concurrent workloads in this laboratory and future ERP modules. It defines
+realistic scoped fixtures, bounded opt-in k6 profiles, SQL/HTTP timeout and contention evidence, actual
+execution-plan comparisons and reproducible regression baselines. It complements ordinary functional,
+architecture and security gates; lab measurements are not production capacity or SLOs.
+
 ## Security
 
 - JWT bearer authentication; the signing key is mandatory (`Jwt:Key`), with no hardcoded fallback.
