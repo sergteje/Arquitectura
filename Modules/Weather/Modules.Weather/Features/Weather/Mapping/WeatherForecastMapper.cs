@@ -14,5 +14,6 @@ public partial class WeatherForecastMapper
     /// <param name="source">The incoming request payload.</param>
     /// <returns>The mapped forecast DTO with default identity.</returns>
     [MapIgnoreTarget(nameof(WeatherForecastDto.Id))]
+    [MapIgnoreTarget(nameof(WeatherForecastDto.Version))]
     public partial WeatherForecastDto ToDto(CreateWeatherForecastRequest source);
 }

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -28,6 +28,7 @@ test('company settings and branch overrides remain scoped and import follows its
       COMMIT TRANSACTION;`)
     await login(page, admin)
     await page.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption(org)
+    await goModule(page, `/organizations/${org}/settings`)
     const panel = page.getByRole('region', { name: 'Configuración empresarial', exact: true })
     await expect(panel).toBeVisible()
     await expect(panel.getByText('Valores efectivos: importación Sí, tamaño de página 20.')).toBeVisible()
@@ -40,11 +41,15 @@ test('company settings and branch overrides remain scoped and import follows its
     await panel.getByLabel('Importación de solicitudes habilitada').selectOption('true')
     await panel.getByRole('button', { name: 'Guardar configuración' }).click()
     await expect(panel.getByText('Valores efectivos: importación Sí, tamaño de página 50.')).toBeVisible()
+    await goModule(page, `/organizations/${org}/imports`)
     await expect(page.getByText('Importación deshabilitada para esta empresa.')).toBeVisible()
+    await goModule(page, `/organizations/${org}/settings`)
     await panel.getByLabel('Ámbito de configuración').selectOption('')
     await panel.getByLabel('Importación de solicitudes habilitada').selectOption('true')
     await panel.getByRole('button', { name: 'Guardar configuración' }).click()
     await expect(panel.getByText('Valores efectivos: importación Sí, tamaño de página 50.')).toBeVisible()
+    await goModule(page, `/organizations/${org}/imports`)
+    await expect(page.getByRole('region', { name: 'Importar solicitudes de prueba', exact: true })).toBeVisible()
     await expect(page.getByText('Importación deshabilitada para esta empresa.')).toHaveCount(0)
   } finally {
     sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;

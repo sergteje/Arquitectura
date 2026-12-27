@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionQueryProvider } from '@/components/SessionQueryProvider'
-import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
+import { OrganizationNavigationHarness } from './organizationNavigationTestHarness'
 import { organizationAdministrationApi, parseUserIdText } from '@/services/organizationAdministrationApi'
 import { organizationsApi, parseOrganizationId } from '@/services/organizationsApi'
 import { setUiLocale } from '@/lib/uiText'
@@ -21,7 +21,7 @@ function login(id = 1) {
 }
 function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } }) }
 function path(url: RequestInfo | URL) { return String(url).split('/api/organizations')[1] }
-function renderWorkspace() { return render(<StrictMode><SessionQueryProvider><OrganizationWorkspace /></SessionQueryProvider></StrictMode>) }
+function renderWorkspace() { return render(<StrictMode><SessionQueryProvider><OrganizationNavigationHarness administration /></SessionQueryProvider></StrictMode>) }
 async function select(id: string) {
   await screen.findByRole('option', { name: id === north ? 'North' : 'South' })
   fireEvent.change(screen.getByLabelText('Empresa'), { target: { value: id } })

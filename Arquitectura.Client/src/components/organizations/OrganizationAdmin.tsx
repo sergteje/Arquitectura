@@ -318,10 +318,10 @@ function AdminPanel({ onAccessChanged }: { onAccessChanged: () => void }) {
   </div>
 }
 
-export function OrganizationAdmin({ onAccessChanged }: { onAccessChanged: () => void }) {
+export function OrganizationAdmin({ onAccessChanged, defaultOpen = false }: { onAccessChanged: () => void; defaultOpen?: boolean }) {
   useUiLocale()
   const scope = useOrganizationScope()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   if (!scope.permissions.includes('organizations.roles.manage') && !scope.permissions.includes('organizations.members.manage')) return null
   return <section className="space-y-3 border-t pt-3">
     <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(value => !value)}>

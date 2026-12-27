@@ -1,51 +1,105 @@
-import { useEffect,useImperativeHandle,useRef,useState,type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { parsePositiveBigintText } from '@/services/organizationsApi'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
-import { t,useUiLocale } from '@/lib/uiText'
+import { t, useUiLocale } from '@/lib/uiText'
 import type { FormStatus } from '@/components/common'
-import { canManageCustomFields,canWriteRequests } from '@/services/labRequestsApi'
+import { canManageCustomFields, canWriteRequests } from '@/services/labRequestsApi'
 import { LabRequestsGrid } from './LabRequestsGrid'
 import { LabRequestEditor } from './LabRequestEditor'
 import { CustomSchemaEditor } from './CustomSchemaEditor'
 
-type Editor={kind:'request';id:string|null}|{kind:'schema'}
-export interface LabRequestsWorkspaceHandle {openRequest:(id:string)=>void}
-interface Props {ref?:Ref<LabRequestsWorkspaceHandle>;onStatusChange:(status:FormStatus)=>void;requestLeave:(action:()=>void)=>void;clearLeave:()=>void}
-const clean={dirty:false,saving:false}
-/** One modal at a time; the app owns the only router blocker. Scope loss unmounts immediately. */
-export function LabRequestsWorkspace({onStatusChange,requestLeave,clearLeave,ref}:Props){
-  useUiLocale();const scope=useOrganizationScope();const [editor,setEditor]=useState<Editor|null>(null)
-  const [documents,setDocuments]=useState<string[]>([])
-  const activeEditor=useRef(false)
-  const cleanup=useRef({onStatusChange,clearLeave});useEffect(()=>{cleanup.current={onStatusChange,clearLeave}},[onStatusChange,clearLeave])
-  useEffect(()=>()=>{if(activeEditor.current){cleanup.current.onStatusChange(clean);cleanup.current.clearLeave()}},[])
-  function open(next:Editor){
-    if(!scope.isCurrent())return
-    if(next.kind==='request'&&next.id!==null){
-      const id=parsePositiveBigintText(next.id)
-      if(!id)return
-      setDocuments(previous=>previous.includes(id)?previous:[...previous.slice(-7),id])
-    }
-    activeEditor.current=true;onStatusChange(clean);setEditor(next)
+type LocalEditor = 'new' | 'schema'
+interface Props {
+  requestId: string | null
+  onOpenRequest: (id: string) => void
+  onCloseRequest: (saved: boolean) => void
+  onStatusChange: (status: FormStatus) => void
+  requestLeave: (action: () => void) => void
+  clearLeave: () => void
+}
+const clean: FormStatus = { dirty: false, saving: false }
+
+function addRecord(documents: string[], id: string | null) {
+  return id && !documents.includes(id) ? [...documents.slice(-7), id] : documents
+}
+
+/** Existing-record editors are route-backed; new/schema editors remain local. */
+export function LabRequestsWorkspace({ requestId, onOpenRequest, onCloseRequest, onStatusChange, requestLeave, clearLeave }: Props) {
+  useUiLocale()
+  const scope = useOrganizationScope()
+  const canRead = scope.permissions.includes('requests.read') || scope.permissions.includes('requests.read.own')
+  const activeRequest = canRead ? parsePositiveBigintText(requestId) : null
+  const [view, setView] = useState(() => ({
+    requestId: activeRequest, local: null as LocalEditor | null, documents: activeRequest ? [activeRequest] : [],
+  }))
+  // A committed URL change discards the old editor only after the router has
+  // completed its dirty/saving check. Browser Back/Forward use the same path.
+  if (view.requestId !== activeRequest) {
+    setView({ requestId: activeRequest, local: null, documents: addRecord(view.documents, activeRequest) })
   }
-  useImperativeHandle(ref,()=>({openRequest:id=>open({kind:'request',id})}))
-  function recordTabs(inDialog=false){return documents.length>0&&<nav aria-label={t('workspace.recordTabs')} className="flex flex-wrap gap-2">{documents.map(id=><span key={id} className="flex items-center rounded border"><button type="button" className="px-2 py-1 text-sm" aria-current={editor?.kind==='request'&&editor.id===id?'page':undefined} onClick={()=>{if(editor?.kind==='request'&&editor.id===id)return;requestLeave(()=>open({kind:'request',id}))}}>{t('workspace.recordTab',{id})}</button>{!inDialog&&<button type="button" className="px-2" aria-label={t('workspace.closeRecord',{id})} onClick={()=>requestLeave(()=>setDocuments(previous=>previous.filter(value=>value!==id)))}>×</button>}</span>)}</nav>}
-  function close(){activeEditor.current=false;clearLeave();onStatusChange(clean);setEditor(null)}
-  function cancel(){requestLeave(close)}
+  const local = view.requestId === activeRequest ? view.local : null
+  const editorOpen = activeRequest !== null || local !== null
+  const activeEditor = useRef(false)
+  const cleanup = useRef({ onStatusChange, clearLeave })
+  useEffect(() => { cleanup.current = { onStatusChange, clearLeave } }, [onStatusChange, clearLeave])
+  useLayoutEffect(() => { activeEditor.current = editorOpen }, [editorOpen])
+  useLayoutEffect(() => { onStatusChange(clean) }, [activeRequest, onStatusChange])
+  useEffect(() => () => {
+    if (activeEditor.current) { cleanup.current.onStatusChange(clean); cleanup.current.clearLeave() }
+  }, [])
+
+  function openLocal(next: LocalEditor) {
+    if (!scope.isCurrent() || activeRequest !== null) return
+    onStatusChange(clean)
+    setView(previous => ({ ...previous, local: next }))
+  }
+  function openRecord(id: string) {
+    if (canRead && scope.isCurrent() && parsePositiveBigintText(id) && activeRequest !== id) onOpenRequest(id)
+  }
+  function closeLocal() {
+    activeEditor.current = false
+    clearLeave()
+    onStatusChange(clean)
+    setView(previous => ({ ...previous, local: null }))
+  }
+  function cancel() {
+    if (activeRequest !== null) onCloseRequest(false) // router blocker only
+    else requestLeave(closeLocal)
+  }
+  function success() {
+    if (activeRequest !== null) onCloseRequest(true)
+    else closeLocal()
+  }
+  function recordTabs(inDialog = false) {
+    return view.documents.length > 0 && <nav aria-label={t('workspace.recordTabs')} className="flex flex-wrap gap-2">
+      {view.documents.map(id => <span key={id} className="flex items-center rounded border">
+        <button type="button" className="px-2 py-1 text-sm" aria-current={activeRequest === id ? 'page' : undefined}
+          onClick={() => openRecord(id)}>{t('workspace.recordTab', { id })}</button>
+        {!inDialog && <button type="button" className="px-2" aria-label={t('workspace.closeRecord', { id })}
+          onClick={() => requestLeave(() => setView(previous => ({ ...previous, documents: previous.documents.filter(value => value !== id) })))}>×</button>}
+      </span>)}
+    </nav>
+  }
+  const isSchema = local === 'schema'
   return <div className="space-y-3">
     <div className="flex gap-2 flex-wrap">
-      {canWriteRequests(scope.permissions)&&<Button type="button" onClick={()=>open({kind:'request',id:null})}>{t('labRequests.new')}</Button>}
-      {canManageCustomFields(scope.permissions)&&<Button type="button" variant="outline" onClick={()=>open({kind:'schema'})}>{t('customFields.manage')}</Button>}
+      {canWriteRequests(scope.permissions) && <Button type="button" onClick={() => openLocal('new')}>{t('labRequests.new')}</Button>}
+      {canManageCustomFields(scope.permissions) && <Button type="button" variant="outline" onClick={() => openLocal('schema')}>{t('customFields.manage')}</Button>}
     </div>
     {recordTabs()}
-    <LabRequestsGrid onRowActivate={id=>open({kind:'request',id})}/>
-    {editor&&<Dialog open onOpenChange={opened=>{if(!opened)cancel()}}>
+    {canRead && <LabRequestsGrid onRowActivate={openRecord}/>}
+    {editorOpen && <Dialog open onOpenChange={opened => { if (!opened) cancel() }}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{t(editor.kind==='schema'?'customFields.manage':editor.id===null?'labRequests.new':'labRequests.detail')}</DialogTitle><DialogDescription>{t(editor.kind==='schema'?'customFields.description':'labRequests.detailDescription')}</DialogDescription></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>{t(isSchema ? 'customFields.manage' : activeRequest === null ? 'labRequests.new' : 'labRequests.detail')}</DialogTitle>
+          <DialogDescription>{t(isSchema ? 'customFields.description' : 'labRequests.detailDescription')}</DialogDescription>
+        </DialogHeader>
         {recordTabs(true)}
-        {editor.kind==='request'?<LabRequestEditor key={editor.id??'new'} id={editor.id} onCancel={cancel} onSuccess={close} onStatusChange={onStatusChange}/>:<CustomSchemaEditor onCancel={cancel} onSuccess={close} onStatusChange={onStatusChange} requestLeave={requestLeave}/>}
+        {isSchema
+          ? <CustomSchemaEditor onCancel={cancel} onSuccess={success} onStatusChange={onStatusChange} requestLeave={requestLeave}/>
+          : <LabRequestEditor key={activeRequest ?? 'new'} id={activeRequest} onCancel={cancel} onSuccess={success} onStatusChange={onStatusChange}/>}
       </DialogContent>
     </Dialog>}
   </div>

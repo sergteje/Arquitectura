@@ -36,7 +36,7 @@ export async function login(page: Page, account: OrganizationFixtureAccount) {
   await page.getByLabel('Correo electrónico').fill(account.email)
   await fillSecret(page.getByLabel('Contraseña'), account.password)
   await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
 }
 
 export function sql(command: string) {
@@ -50,4 +50,15 @@ export function sql(command: string) {
   execFileSync('docker', ['exec', '-e', 'SQLCMDPASSWORD', container, '/opt/mssql-tools18/bin/sqlcmd',
     '-S', 'localhost', '-U', 'sa', '-C', '-d', 'Arquitectura', '-b', '-r1', '-Q', command],
   { env: { ...process.env, SQLCMDPASSWORD: password }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000 })
+}
+
+// Exercise real SPA navigation, preserving authentication and the route leave guard.
+// Scoped paths use exact decimal BIGINT strings supplied by each disposable fixture.
+export async function goModule(page: Page, path: string) {
+  const menu = page.getByRole('navigation', { name: /^(Menú de módulos|Module navigation|Module menu)$/ })
+  const link = menu.locator(`a[href="${path}"]`).first()
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(page).toHaveURL(url => url.pathname === path && !url.search)
+  await expect(link).toHaveAttribute('aria-current', 'page')
 }

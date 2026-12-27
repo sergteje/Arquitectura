@@ -1,6 +1,13 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "nav.menu.collapse": "Collapse menu",
+  "nav.menu.expand": "Expand menu",
+  "nav.home": "Home",
+  "nav.group.operations": "Operations",
+  "nav.group.administration": "Administration",
+  "nav.group.monitoring": "Monitoring",
+  "nav.group.laboratory": "Laboratory",
   "work.scopeDescription": "Work context restricts writes on assigned requests. Reading follows company permissions.",
   "work.assignmentClosed": "Period closed: new writes are not allowed",
   "work.title": "Work context",
@@ -517,6 +524,11 @@ export const en = {
   "weather.dateRequired": "Date is required",
   "weather.updated": "Forecast updated successfully",
   "weather.updateFailed": "Could not update the forecast",
+  "weather.conflictDraft": "The forecast changed since you opened it. Your draft is preserved. Cancel or discard the draft and reload before saving.",
+  "weather.missingDraft": "The forecast no longer exists. Your draft is preserved. Cancel editing.",
+  "weather.discardAndReload": "Discard draft and reload",
+  "weather.reloadFailed": "Could not reload the forecast",
+  "weather.deleteConflict": "The forecast changed. It was not deleted; review the refreshed row.",
   "weather.created": "Forecast created successfully",
   "weather.createFailed": "Could not create the forecast",
   "weather.date": "Date",

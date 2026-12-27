@@ -125,8 +125,8 @@ public class RepositoryFailureClassificationTests
         var updated = await repository.UpdateAsync(1, new global::Modules.Weather.Contracts.WeatherForecastDto
         {
             Date = new DateOnly(2026, 12, 26), TemperatureC = 12, Summary = "fixture"
-        }, token);
-        var deleted = await repository.DeleteAsync(1, token);
+        }, new byte[8], token);
+        var deleted = await repository.DeleteAsync(1, new byte[8], token);
 
         foreach (var error in new[]
         {
