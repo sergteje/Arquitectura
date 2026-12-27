@@ -10,6 +10,7 @@ import { getCellValue } from '../../utils/values'
 import { useGridGroupContext } from './GridGroupContext'
 import { getGroupLevel, getGroupRowKey } from './groupRows'
 import { useGridTableInstance } from './GridTableContext'
+import { gridColumnPin, gridVisibleColumns } from './columnPinLayout'
 
 export interface DataGridCellProps {
   rowId: string
@@ -29,6 +30,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
 
   const definition = grid.definition?.columns.find((column) => column.key === columnId)
   const value = getCellValue(row.original, columnId)
+  const pin = gridColumnPin(table, columnId)
   const alignmentClass =
     (definition?.alignment === 'right' || (!definition?.alignment && ['integer', 'decimal', 'number', 'currency', 'percentage'].includes(definition?.dataType.toLowerCase() ?? '')))
       ? 'text-right tabular-nums'
@@ -40,7 +42,9 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
     return (
       <TableCell
         tabIndex={-1}
-        className={cn(alignmentClass, 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]', className)}
+        {...pin?.attributes}
+        style={pin?.style}
+        className={cn(alignmentClass, 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]', pin?.className, className)}
       >
         {formatTextValue(value)}
       </TableCell>
@@ -56,7 +60,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
     typeof row.original.__detailLevel === 'number' ? row.original.__detailLevel : 0
   const detailNotice =
     typeof row.original.__detailNotice === 'string' ? row.original.__detailNotice : null
-  const visibleColumns = table.getVisibleLeafColumns()
+  const visibleColumns = gridVisibleColumns(table)
   const isFirstVisibleColumn = visibleColumns[0]?.id === columnId
   const groupLevel = getGroupLevel(row.original)
   const groupColumnKey = grid.query.groupBy[groupLevel]
@@ -97,7 +101,7 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   const RowChevron = isExpanded ? ChevronDown : ChevronRight
   const content = detailNotice ? (
     isFirstVisibleColumn ? (
-      <span role={row.original.__detailError === true ? 'alert' : 'status'} className="text-xs italic text-muted-foreground">
+      <span role={row.original.__detailError === true ? 'alert' : 'status'} className="wrap-anywhere text-xs italic text-muted-foreground">
         {detailNotice}
       </span>
     ) : null
@@ -179,8 +183,9 @@ export function DataGridCell({ rowId, columnId, className }: DataGridCellProps) 
   return (
     <TableCell
       tabIndex={-1}
-      className={cn(alignmentClass, 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]', className)}
-      style={width ? { width: `${width}px` } : undefined}
+      className={cn(alignmentClass, 'focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-[-2px]', pin?.className, className)}
+      {...pin?.attributes}
+      style={{ ...(width ? { width: `${width}px` } : undefined), ...pin?.style }}
       data-column-key={definition.key}
     >
       {content}

@@ -8,7 +8,7 @@ import { organizationQueryKey,useOrganizationScope,useScopedOperation } from '@/
 import { t,translate,useUiLocale,type UiLocale,type UiTextKey } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
 import { useTheme } from '@/lib/theme'
-import { canReadJobs,isActiveJob,JOBS_PAGE_SIZE,organizationJobsApi,type ScopedJob } from '@/services/organizationJobsApi'
+import { canReadJobs,isActiveJob,JOBS_PAGE_SIZE,organizationJobsApi,type JobState,type ScopedJob } from '@/services/organizationJobsApi'
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { jobPolling,scopedJobsFilters } from './jobsQueries'
 import { downloadBlob } from '@/shared/utils/downloadBlob'
@@ -16,12 +16,16 @@ import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 
 type Notice={key:UiTextKey;problem?:OrganizationFailure['error'];error:boolean}
 type JobRow=GridRow&{Id:string;job:ScopedJob}
+const jobStateVariants:Record<JobState,string>={pending:'warning',running:'info',completed:'success',failed:'destructive',cancelled:'secondary'}
 function column(key:string,title:string,order:number,renderer='text'):GridColumnDefinition{
   return {key,title,description:null,dataType:renderer==='datetime'?'datetime':'string',renderer,format:null,defaultVisible:true,order,width:renderer==='datetime'?170:150,minWidth:100,maxWidth:260,alignment:'left',sortable:false,filterable:false,searchable:false,resizable:false,reorderable:false,pinnable:false,alwaysVisible:true,filterType:null,allowedOperators:[],defaultValue:null,metadata:null}
 }
 function definition(locale:UiLocale):GridDefinition{
   const label=(key:UiTextKey)=>translate(locale,key)
-  return {tableKey:'OrganizationJobs',title:label('jobs.title'),description:null,definitionVersion:1,defaultPageSize:JOBS_PAGE_SIZE,maxPageSize:JOBS_PAGE_SIZE,defaultDensity:'comfortable',capabilities:{globalSearch:false,columnReorder:false,columnResize:false,columnVisibility:false,columnPinning:false,selection:false,export:false},columns:[column('Reference',label('jobs.reference'),1),column('Type',label('jobs.type'),2),column('Format',label('jobs.format'),3),column('State',label('jobs.state'),4),column('CreatedAt',label('jobs.createdAt'),5,'datetime'),column('ExpiresAt',label('jobs.expiresAt'),6,'datetime')]}
+  const stateColumn:GridColumnDefinition={...column('State',label('jobs.state'),4,'status'),dataType:'status',metadata:{
+    options:(Object.keys(jobStateVariants) as JobState[]).map(value=>({value,label:label(`jobs.state.${value}`)})),variants:jobStateVariants,
+  }}
+  return {tableKey:'OrganizationJobs',title:label('jobs.title'),description:null,definitionVersion:1,defaultPageSize:JOBS_PAGE_SIZE,maxPageSize:JOBS_PAGE_SIZE,defaultDensity:'comfortable',capabilities:{globalSearch:false,columnReorder:false,columnResize:false,columnVisibility:false,columnPinning:false,selection:false,export:false},columns:[column('Reference',label('jobs.reference'),1),column('Type',label('jobs.type'),2),column('Format',label('jobs.format'),3),stateColumn,column('CreatedAt',label('jobs.createdAt'),5,'datetime'),column('ExpiresAt',label('jobs.expiresAt'),6,'datetime')]}
 }
 /** The local visual grid only displays a single already authorized server page; no local persistence. */
 export function OrganizationJobsPanel(){
@@ -43,7 +47,7 @@ function JobsPanel(){
   const list=!query.isError&&query.data?.ok?query.data.value:null
   const failure=query.data?.ok===false?query.data.error:undefined
   const gridDefinition=useMemo(()=>definition(locale),[locale]) // locale changes display labels only.
-  const rows:JobRow[]=(list?.items??[]).map(job=>({Id:`${job.kind}:${job.id}`,Reference:job.id.slice(0,8),Type:t(`jobs.kind.${job.kind}`),Format:job.format.toUpperCase(),State:t(`jobs.state.${job.state}`),CreatedAt:job.createdAt,ExpiresAt:job.expiresAt,job}))
+  const rows:JobRow[]=(list?.items??[]).map(job=>({Id:`${job.kind}:${job.id}`,Reference:job.id.slice(0,8),Type:t(`jobs.kind.${job.kind}`),Format:job.format.toUpperCase(),State:job.state,CreatedAt:job.createdAt,ExpiresAt:job.expiresAt,job}))
   const confirmed=list?.items.find(job=>job.kind==='pdf-report'&&job.id===confirmId&&job.canCancel&&isActiveJob(job.state))
   async function actOn(job:ScopedJob,action:'cancel'|'download'){
     const signal=start();if(!signal)return

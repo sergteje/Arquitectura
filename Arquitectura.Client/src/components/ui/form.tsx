@@ -81,7 +81,7 @@ const FormItem = React.forwardRef<
 
   return (
     <FormItemContext.Provider value={{ id }}>
-      <div ref={ref} className={cn("space-y-2", className)} {...props} />
+      <div ref={ref} className={cn("min-w-0 space-y-1.5", className)} {...props} />
     </FormItemContext.Provider>
   )
 })
@@ -106,19 +106,18 @@ FormLabel.displayName = "FormLabel"
 
 const FormControl = React.forwardRef<
   React.ComponentRef<typeof Slot>,
-  React.ComponentPropsWithoutRef<typeof Slot>
->(({ ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof Slot> & { hasDescription?: boolean }
+>(({ hasDescription = false, 'aria-describedby': description, ...props }, ref) => {
   const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
+  // Only reference a description when its companion FormDescription is rendered.
+  const describedBy = [description, hasDescription && formDescriptionId, error?.message && formMessageId]
+    .filter(Boolean).join(" ") || undefined
 
   return (
     <Slot
       ref={ref}
       id={formItemId}
-      aria-describedby={
-        !error
-          ? `${formDescriptionId}`
-          : `${formDescriptionId} ${formMessageId}`
-      }
+      aria-describedby={describedBy}
       aria-invalid={!!error}
       {...props}
     />
@@ -136,7 +135,7 @@ const FormDescription = React.forwardRef<
     <p
       ref={ref}
       id={formDescriptionId}
-      className={cn("text-[0.8rem] text-muted-foreground", className)}
+      className={cn("text-[0.8125rem] text-muted-foreground", className)}
       {...props}
     />
   )
@@ -161,7 +160,8 @@ const FormMessage = React.forwardRef<
     <p
       ref={ref}
       id={formMessageId}
-      className={cn("text-[0.8rem] font-medium text-destructive", className)}
+      role={error ? "alert" : undefined}
+      className={cn("text-sm text-destructive", className)}
       {...props}
     >
       {body}

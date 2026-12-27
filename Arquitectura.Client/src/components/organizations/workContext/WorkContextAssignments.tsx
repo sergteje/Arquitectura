@@ -15,21 +15,21 @@ export function WorkContextAssignments({ data, selected, writable, pending, muta
   const { valid } = selectionOptions(data, selected)
 
   return <>
-    {writable && <div className="flex gap-2 flex-wrap items-end">
-      <SelectField label={t('work.draft')} value={draftId} onChange={event => setDraftId(event.target.value)}>
+    {writable && <div className="grid min-w-0 gap-3 rounded-lg border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('work.draft')} value={draftId} onChange={event => setDraftId(event.target.value)}>
         <option value="">{t('work.select')}</option>
         {data.drafts.map(item => <option key={item.requestId} value={item.requestId}>{item.subject}</option>)}
       </SelectField>
-      <Button disabled={!valid || !draft || pending} onClick={() => {
+      <Button type="button" className="h-auto whitespace-normal max-sm:min-h-11" disabled={!valid || !draft || pending} onClick={() => {
         if (valid && draft) void mutate({ action: 'assign', ...selected, requestId: draft.requestId, expectedVersion: draft.version })
       }}>{t('work.assign')}</Button>
     </div>}
-    {data.assignments.length > 0 && <ul className="text-sm">{data.assignments.map(item => (
-      <li key={item.requestId}>
+    {data.assignments.length > 0 && <ul className="min-w-0 divide-y rounded-lg border bg-card p-4 text-sm">{data.assignments.map(item => (
+      <li key={item.requestId} className="break-words py-2 first:pt-0 last:pb-0">
         {t('work.assigned')} #{item.requestId} · {data.branches.find(branch => branch.branchId === item.branchId)?.name}
         {' / '}{data.centers.find(center => center.workCenterId === item.workCenterId)?.name} · {item.documentDate}
         {data.periods.find(period => period.periodId === item.periodId)?.isClosed
-          && <span className="text-amber-700 dark:text-amber-300"> · {t('work.assignmentClosed')}</span>}
+          && <span className="font-medium text-warning"> · {t('work.assignmentClosed')}</span>}
       </li>
     ))}</ul>}
   </>

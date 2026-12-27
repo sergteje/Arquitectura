@@ -6,6 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { TableBody } from '@/components/ui/table'
 import { useGridTableInstance } from './GridTableContext'
 import { DataGridRow } from './DataGridRow'
+import { focusGridCell } from './columnPinLayout'
 
 export interface DataGridBodyProps {
   showSelection?: boolean
@@ -59,7 +60,7 @@ export function DataGridBody({
   function focusCell(index: number, column: number) {
     const cell = cellAt(index, column)
     if (cell) {
-      cell.focus()
+      focusGridCell(cell, scrollRef?.current ?? null)
       pending.current = null
     } else if (virtualize) {
       pending.current = { page: grid.query.page, index, column }

@@ -44,7 +44,7 @@ export function DataGridLayout({
   virtualizeThreshold,
 }: DataGridLayoutProps) {
   return (
-    <div className={cn('space-y-3', className)}>
+    <div className={cn('min-w-0 space-y-3', className)}>
       {showToolbar && (
         <DataGridToolbar
           showViews={showViews}

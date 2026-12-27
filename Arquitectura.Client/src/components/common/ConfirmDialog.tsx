@@ -27,7 +27,6 @@ interface ConfirmDialogProps {
 
 export function ConfirmDialog({ 
   isOpen, 
-  isDark, 
   isPending,
   title = t('common.confirmTitle'),
   description = t('common.irreversible'),
@@ -39,30 +38,31 @@ export function ConfirmDialog({
   onConfirm
 }: ConfirmDialogProps) {
   useUiLocale()
-  const confirmClass = variant === 'danger' 
-    ? 'bg-red-600 hover:bg-red-700 text-white'
-    : 'bg-blue-600 hover:bg-blue-700 text-white'
+  const confirmClass = variant === 'danger'
+    ? 'bg-destructive-action text-destructive-foreground hover:bg-destructive-hover'
+    : undefined
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={isDark ? 'bg-slate-900 border-slate-700' : 'bg-white'}>
+      <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className={isDark ? 'text-white' : 'text-slate-950'}>
+          <AlertDialogTitle>
             {title}
           </AlertDialogTitle>
-          <AlertDialogDescription className={isDark ? 'text-slate-400' : 'text-slate-700'}>
+          <AlertDialogDescription>
             {description}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className={isDark ? 'bg-slate-800 text-white hover:bg-slate-700' : ''}>
+          <AlertDialogCancel>
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction 
             onClick={event => { if (!closeOnConfirm) event.preventDefault(); onConfirm() }} 
             className={confirmClass}
+            aria-busy={isPending}
           >
-            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {isPending ? <Loader2 aria-hidden="true" className="mr-2 size-4 motion-safe:animate-spin" /> : null}
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

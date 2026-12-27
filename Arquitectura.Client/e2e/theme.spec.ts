@@ -24,7 +24,8 @@ async function expectTheme(page: Page, mode: 'light' | 'dark') {
   const ratios = await page.evaluate(pairs => {
     const style = getComputedStyle(document.documentElement)
     const luminance = (token: string) => {
-      const hex = style.getPropertyValue('--color-' + token).trim()
+      const value = style.getPropertyValue('--color-' + token).trim()
+      const hex = /^#[0-9a-f]{3}$/i.test(value) ? '#' + value.slice(1).split('').map(digit => digit + digit).join('') : value
       if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error('Missing or non-sRGB token: ' + token)
       const channels = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
         .map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
@@ -106,14 +107,14 @@ test('real renderer, forms and destructive actions follow the selected theme ind
   await page.addStyleTag({ content: '* { transition-duration: 0s !important; }' })
   const darkColor = await color()
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.evaluate(() => new Promise(requestAnimationFrame))
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
   expect(await color()).toBe(darkColor)
   await page.getByRole('button', { name: 'Cambiar tema' }).click()
   await expectTheme(page, 'light')
   await expect.poll(color).not.toBe(darkColor)
   const lightColor = await color()
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.evaluate(() => new Promise(requestAnimationFrame))
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
   expect(await color()).toBe(lightColor)
 
   for (const mode of ['light', 'dark'] as const) {
@@ -137,7 +138,7 @@ test('real renderer, forms and destructive actions follow the selected theme ind
     await dialog.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click()
     const alert = dialog.getByRole('alert')
     await expect(alert).toHaveText('Las contraseñas nuevas no coinciden.')
-    await expectContrast(alert, dialog, 4.5)
+    await expectContrast(alert, alert, 4.5)
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
     await page.getByRole('button', { name: 'Mis sesiones', exact: true }).click()
     const sessions = page.getByRole('dialog', { name: 'Mis sesiones' })

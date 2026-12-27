@@ -6,6 +6,7 @@ import { useDataGridContext } from '../../core/DataGridContext'
 import { DataGridCell } from './DataGridCell'
 import { getGroupLevel } from './groupRows'
 import { useGridTableInstance } from './GridTableContext'
+import { gridAuxiliaryPin, gridVisibleColumns } from './columnPinLayout'
 import { SelectionCheckbox } from '../selection/SelectionCheckbox'
 
 export interface DataGridRowProps {
@@ -36,7 +37,9 @@ export function DataGridRow({
   }
 
   const selected = grid.allMatchingSelected || grid.selection.rowSelection[rowId] === true
-  const visibleColumns = table.getVisibleLeafColumns()
+  const visibleColumns = gridVisibleColumns(table)
+  const selectionPin = gridAuxiliaryPin(table, 'start')
+  const actionsPin = gridAuxiliaryPin(table, 'end')
   const isGroupRow = row.original.__count !== undefined
   const isDetailRow = row.original.__detail === true
   const densityClass =
@@ -56,10 +59,10 @@ export function DataGridRow({
       data-group-row={isGroupRow ? 'true' : undefined}
       data-group-level={isGroupRow ? getGroupLevel(row.original) : undefined}
       data-detail-row={isDetailRow ? 'true' : undefined}
-      className={cn(densityClass, isGroupRow && 'border-t-2 border-border bg-muted/60 font-semibold', className)}
+      className={cn(densityClass, 'group/row hover:bg-accent data-[state=selected]:bg-accent data-[state=selected]:text-accent-foreground', isGroupRow && 'border-t-2 border-border bg-muted font-semibold', className)}
     >
       {showSelection && (
-        <TableCell className="w-10">
+        <TableCell {...selectionPin?.attributes} style={selectionPin?.style} className={cn("w-10", selectionPin?.className)}>
           {row.depth === 0 && (
             <SelectionCheckbox
               checked={selected}
@@ -74,7 +77,7 @@ export function DataGridRow({
         <DataGridCell key={column.id} rowId={rowId} columnId={column.id} />
       ))}
       {rowActions && (
-        <TableCell className="text-right" aria-label={actionsLabel}>
+        <TableCell {...actionsPin?.attributes} style={actionsPin?.style} className={cn("text-right", actionsPin?.className)} aria-label={actionsLabel}>
           {rowActions(row.original)}
         </TableCell>
       )}

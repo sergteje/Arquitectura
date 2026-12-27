@@ -11,6 +11,7 @@ import { DataGridEmptyState, DataGridErrorState, DataGridLoadingState } from '..
 import { DataGridBody } from './DataGridBody'
 import { DataGridFooter } from './DataGridFooter'
 import { DataGridHeader } from './DataGridHeader'
+import { gridVisibleColumns, useGridPinLayout } from './columnPinLayout'
 import { GridGroupContext } from './GridGroupContext'
 import { GridTableContext, type GridTableInstance } from './GridTableContext'
 import {
@@ -259,6 +260,13 @@ export function DataGridTable({
     onColumnOrderChange: grid.setColumnOrder,
   })
 
+  const showSelection = Boolean(grid.definition?.capabilities.selection) && grid.query.groupBy.length === 0
+  const showActions = Boolean(rowActions) && grid.query.groupBy.length === 0
+  const pinLayoutKey = JSON.stringify([showSelection, showActions,
+    gridVisibleColumns(table as unknown as GridTableInstance).map(column => [column.id, column.getIsPinned(), column.getPinnedIndex()])])
+  const mounted = !grid.isLoading && !grid.error && Boolean(grid.data?.items.length)
+  useGridPinLayout(scrollRef, pinLayoutKey, mounted)
+
   if (grid.isLoading) {
     return <DataGridLoadingState />
   }
@@ -277,8 +285,6 @@ export function DataGridTable({
     )
   }
 
-  const showSelection = Boolean(grid.definition?.capabilities.selection) && grid.query.groupBy.length === 0
-  const showActions = Boolean(rowActions) && grid.query.groupBy.length === 0
   const virtualize =
     (getChildRows ? table.getRowModel().rows.length : visibleItems.length) >= virtualizeThreshold
 
@@ -286,10 +292,10 @@ export function DataGridTable({
     <GridGroupContext.Provider value={groupContext}>
       <GridTableContext.Provider value={table as unknown as GridTableInstance}>
         <div
-          className={cn('rounded-md border border-border bg-card text-card-foreground', className)}
+          className={cn('min-w-0 max-w-full rounded-lg border border-border bg-card text-card-foreground', className)}
           data-density={grid.visual.density}
         >
-          <div ref={scrollRef} className="relative max-h-[480px] overflow-auto rounded-md">
+          <div ref={scrollRef} className="relative max-h-[480px] max-w-full overflow-auto rounded-lg">
             <table className="w-full caption-bottom text-sm">
               <DataGridHeader
                 showSelection={showSelection}

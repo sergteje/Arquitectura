@@ -18,7 +18,7 @@ export function WeatherIdRenderer({ value }: GridRendererProps) {
 export function WeatherDateRenderer({ value }: GridRendererProps) {
   useUiLocale()
   return (
-    <span className="rounded-md bg-blue-500/15 px-2 py-1 text-blue-700 dark:text-blue-300">
+    <span className="rounded-md bg-info-muted px-2 py-1 text-info">
       {formatDateValue(value)}
     </span>
   )
@@ -31,15 +31,15 @@ export function WeatherTemperatureRenderer({ value }: GridRendererProps) {
   const fahrenheit = Math.round((celsius * 9) / 5 + 32)
   const colorClass =
     celsius > 20
-      ? 'text-red-600 dark:text-red-400'
+      ? 'text-destructive'
       : celsius < 5
-        ? 'text-blue-600 dark:text-blue-400'
-        : 'text-amber-600 dark:text-amber-400'
+        ? 'text-info'
+        : 'text-warning'
 
   return (
     <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
       <span aria-hidden="true">{temperatureIcon(celsius)}</span>
-      <span className={`text-base font-bold ${colorClass}`}>{formatNumberValue(celsius)}°C</span>
+      <span className={`text-sm font-semibold tabular-nums ${colorClass}`}>{formatNumberValue(celsius)}°C</span>
       <span className="text-xs text-muted-foreground">/{formatNumberValue(fahrenheit)}°F</span>
     </span>
   )

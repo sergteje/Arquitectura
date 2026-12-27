@@ -105,6 +105,15 @@ describe('renderer registry', () => {
     )
     const status = screen.getByText('active')
     expect(status).toHaveAttribute('data-status-variant', 'success')
+    expect(status).toHaveClass('bg-success-muted', 'text-success')
+
+    rerender(<StatusRenderer {...props('active', { column: column({
+      dataType: 'status',
+      metadata: { variants: { active: 'success' }, options: [{ value: 'active', label: 'Activo' }] },
+    }) })} />)
+    const localized = screen.getByText('Activo')
+    expect(localized).toHaveAttribute('data-status-variant', 'success')
+    expect(screen.queryByText('active')).not.toBeInTheDocument()
 
     rerender(
       <StatusRenderer
