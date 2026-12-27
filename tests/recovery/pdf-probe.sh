@@ -4,7 +4,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/session-fixture.sh"
 cleanup_pdf() {
   sql <<'CLEANUP' >/dev/null 2>&1 || true
 SET LOCK_TIMEOUT 5000;
-DROP TRIGGER IF EXISTS dbo.TR_RecoveryPdfCompletion;
+DROP TRIGGER IF EXISTS dbo.TR_RecoveryPdfDocumentReady;
 CLEANUP
   rm -rf "$private"
 }
@@ -19,10 +19,10 @@ request POST "$path" '{"subject":"Recovery PDF fixture","notes":null,"lines":["R
 rid=$(jq -er '.requestId' "$body"); source_version=$(jq -er '.version' "$body")
 [[ "$rid" =~ ^[1-9][0-9]{0,18}$ && "$source_version" =~ ^[a-fA-F0-9]{16}$ ]]
 sql <<SQL
-CREATE TRIGGER dbo.TR_RecoveryPdfCompletion ON dbo.PdfReportJobs AFTER UPDATE AS
+CREATE TRIGGER dbo.TR_RecoveryPdfDocumentReady ON dbo.PrivateDocuments AFTER UPDATE AS
 BEGIN
  SET NOCOUNT ON;
- IF EXISTS(SELECT 1 FROM inserted WHERE OrganizationId=$org AND RequestId=$rid AND State='Completed')
+ IF EXISTS(SELECT 1 FROM inserted i JOIN deleted d ON d.Id=i.Id WHERE i.OrganizationId=$org AND i.SourceRequestId=$rid AND i.ContentType='application/pdf' AND d.State=0 AND i.State=1)
    WAITFOR DELAY '00:00:25';
 END;
 GO
@@ -41,9 +41,10 @@ SET NOCOUNT ON;
 IF EXISTS(SELECT 1 FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
  CROSS APPLY sys.dm_exec_input_buffer(r.session_id,r.request_id) ib
  WHERE r.database_id=DB_ID() AND r.wait_type='WAITFOR'
- AND (t.text LIKE '%TR_RecoveryPdfCompletion%' OR t.text LIKE '%sp_PdfReport_Complete%' OR ib.event_info LIKE '%sp_PdfReport_Complete%'))
- SELECT CONCAT('RECOVERY_PDF_WAITING:',CONVERT(varchar(36),DocumentId)) AS marker
- FROM dbo.PdfReportJobs WITH(READUNCOMMITTED) WHERE Id='$job' AND State='Completed' AND AttemptCount=1;
+ AND (t.text LIKE '%TR_RecoveryPdfDocumentReady%' OR t.text LIKE '%sp_PdfReport_Complete%' OR ib.event_info LIKE '%sp_PdfReport_Complete%'))
+ SELECT CONCAT('RECOVERY_PDF_WAITING:',CONVERT(varchar(36),j.DocumentId)) AS marker
+ FROM dbo.PdfReportJobs j WITH(READUNCOMMITTED) JOIN dbo.PrivateDocuments d WITH(READUNCOMMITTED) ON d.Id=j.DocumentId
+ WHERE j.Id='$job' AND j.State='Running' AND j.AttemptCount=1 AND d.State=1;
 SQL
   )
   if [[ "$marker" =~ $guid ]]; then old_document=$marker; break; fi
@@ -71,7 +72,7 @@ SET LOCK_TIMEOUT 30000;
 IF (SELECT COUNT(*) FROM dbo.PdfReportJobs WHERE Id='$job' AND State='Running' AND AttemptCount=1 AND DocumentId='$old_document')<>1
  OR (SELECT COUNT(*) FROM dbo.PrivateDocuments WHERE Id='$old_document' AND State=0 AND OrganizationId=$org AND OwnerUserId=$actor)<>1
  THROW 51000,'PDF completion did not roll back to the original leased job/pending document',1;
-DROP TRIGGER dbo.TR_RecoveryPdfCompletion;
+DROP TRIGGER dbo.TR_RecoveryPdfDocumentReady;
 SQL
 record pdf_terminal_transaction_rolled_back true
 start=$(date +%s%3N); docker compose start api
