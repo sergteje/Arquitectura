@@ -1,6 +1,8 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "nav.menu.collapse": "Collapse menu",
+  "nav.menu.expand": "Expand menu",
   "nav.home": "Home",
   "nav.group.operations": "Operations",
   "nav.group.administration": "Administration",

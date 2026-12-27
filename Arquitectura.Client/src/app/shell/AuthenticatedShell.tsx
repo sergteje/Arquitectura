@@ -48,11 +48,14 @@ interface NavigationBodyProps {
   epoch: number
   userId: number
   onScope: (scope: OrganizationScope | null) => void
+  desktopExpanded: boolean
+  onDesktopExpandedChange: (expanded: boolean) => void
   editor: Pick<WorkspaceOutletContext, 'onStatusChange' | 'requestLeave' | 'clearLeave' | 'afterSave'>
 }
 
 /** Keyed by organization intent, so old scoped content is unmounted before a new route can resolve. */
-function NavigationBody({ organizationId, scopedRoute, scopedIntent, epoch, userId, onScope, editor }: NavigationBodyProps) {
+function NavigationBody({ organizationId, scopedRoute, scopedIntent, epoch, userId, onScope,
+  desktopExpanded, onDesktopExpandedChange, editor }: NavigationBodyProps) {
   useUiLocale()
   const navigate = useNavigate()
   const navigation = useOrganizationNavigation(organizationId, epoch, userId, isCurrentSession)
@@ -73,8 +76,11 @@ function NavigationBody({ organizationId, scopedRoute, scopedIntent, epoch, user
 
   return <main className="container mx-auto relative px-4 py-4 max-w-screen-2xl space-y-4">
     <OrganizationSelector navigation={navigation} onSelect={select}/>
-    <div className="grid gap-4 lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)] items-start">
-      <WorkspaceNavigation userId={userId} scope={navigation.verified?.context}/>
+    <div className={`grid gap-4 items-start ${desktopExpanded
+      ? 'lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)]'
+      : 'lg:grid-cols-[3.25rem_minmax(0,1fr)]'}`}>
+      <WorkspaceNavigation userId={userId} scope={navigation.verified?.context}
+        desktopExpanded={desktopExpanded} onDesktopExpandedChange={onDesktopExpandedChange}/>
       <div className="min-w-0 space-y-4">
         {scopedIntent
           ? scopedRoute && navigation.verified
@@ -98,6 +104,7 @@ export function AuthenticatedShell() {
   const scopedRoute = routeMatch ? getScopedRoute(routeMatch.params['*']) : undefined
   const organizationId = scopedRoute ? parseOrganizationId(routeMatch?.params.organizationId) : null
   const [status, setStatus] = useState<FormStatus>(clean)
+  const [desktopExpanded, setDesktopExpanded] = useState(true)
   const activeScope = useRef<OrganizationScope | null>(null)
   const allowCommittedClose = useRef(false)
   const guard = useFormLeaveGuard(status, () =>
@@ -120,6 +127,7 @@ export function AuthenticatedShell() {
       onLogout={() => guard.requestLeave(() => { void revokeSession() })}/>
     <NavigationBody key={organizationId ?? 'global'} organizationId={organizationId} scopedRoute={scopedRoute}
       scopedIntent={!!routeMatch} epoch={epoch} userId={user.id} onScope={onScope}
+      desktopExpanded={desktopExpanded} onDesktopExpandedChange={setDesktopExpanded}
       editor={{ onStatusChange: setStatus, requestLeave: guard.requestLeave, clearLeave: guard.cancelLeave, afterSave }}/>
     <FormLeaveConfirmation guard={guard} isDark={resolvedTheme === 'dark'}/>
     <Toaster/>

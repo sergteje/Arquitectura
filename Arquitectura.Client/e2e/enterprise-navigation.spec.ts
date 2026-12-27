@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { fixtureEnabled, fillSecret, goModule, login, register, sql } from './fixtures/organizationFixture'
 
@@ -125,6 +125,26 @@ test('route navigation preserves dirty Back guard and rejects unverified scopes 
     await expect(page).toHaveURL(url => url.pathname === '/')
     await expect(selector).toHaveValue('')
     await expect(grid).toHaveCount(0)
+
+    // Desktop sidebar starts expanded and supports keyboard collapse/expand, without changing route.
+    const desktopExpanded = page.getByRole('button', { name: 'Contraer menú', exact: true })
+    const desktopCollapsed = page.getByRole('button', { name: 'Expandir menú', exact: true })
+    const desktopNav = page.getByRole('navigation', { name: 'Menú de módulos' })
+    await expect(desktopExpanded).toHaveAttribute('aria-expanded', 'true')
+    await expect(desktopNav).toBeVisible()
+    await desktopExpanded.click()
+    await expect(desktopCollapsed).toHaveAttribute('aria-expanded', 'false')
+    await expect(desktopNav).toHaveCount(0)
+    await desktopCollapsed.press('Enter')
+    await expect(desktopExpanded).toHaveAttribute('aria-expanded', 'true')
+    const homeLink = desktopNav.locator('a[href="/"]').first()
+    await homeLink.focus()
+    await homeLink.press('Escape')
+    await expect(desktopCollapsed).toHaveAttribute('aria-expanded', 'false')
+    await expect(desktopCollapsed).toBeFocused()
+    await desktopCollapsed.press('Enter')
+    await expect(desktopExpanded).toHaveAttribute('aria-expanded', 'true')
+    await expect(desktopNav).toBeVisible()
 
     // Mobile menu supports keyboard opening, Escape, and returns focus to its trigger.
     await page.setViewportSize({ width: 390, height: 844 })

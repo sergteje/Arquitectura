@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Menu } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import {
@@ -74,17 +74,34 @@ function MenuEntries({ entries, globalKey, scopedKey, onNavigate }: {
 interface Props {
   userId: number
   scope?: { organizationId: OrganizationId; permissions: readonly string[] }
+  desktopExpanded: boolean
+  onDesktopExpandedChange: (expanded: boolean) => void
+}
+
+function desktopViewport() {
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia('(min-width: 64rem)').matches : window.innerWidth >= 1024
 }
 
 /** Real route links: navigation no longer owns or keeps inactive module contents mounted. */
-export function WorkspaceNavigation({ userId, scope }: Props) {
+export function WorkspaceNavigation({ userId, scope, desktopExpanded, onDesktopExpandedChange }: Props) {
   useUiLocale()
   const id = useId()
-  const toggle = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  function closeMenu() {
-    if (open) { setOpen(false); toggle.current?.focus() }
+  const mobileToggle = useRef<HTMLButtonElement>(null)
+  const desktopToggle = useRef<HTMLButtonElement>(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  function closeMobile() {
+    if (mobileOpen) { setMobileOpen(false); mobileToggle.current?.focus() }
   }
+  function closeDesktop() {
+    if (desktopExpanded) { onDesktopExpandedChange(false); desktopToggle.current?.focus() }
+  }
+  function closeOnEscape(event: React.KeyboardEvent) {
+    if (event.key !== 'Escape') return
+    if (desktopViewport() && desktopExpanded) { event.preventDefault(); closeDesktop() }
+    else if (!desktopViewport() && mobileOpen) { event.preventDefault(); closeMobile() }
+  }
+  const desktopLabel = t(desktopExpanded ? 'nav.menu.collapse' : 'nav.menu.expand')
   const globalKey = `arquitectura-workspace-favorites:${userId}:global`
   const scopedKey = scope && `arquitectura-workspace-favorites:${userId}:${scope.organizationId}`
   const global: MenuEntry[] = globalRoutes.map(route => ({
@@ -94,19 +111,23 @@ export function WorkspaceNavigation({ userId, scope }: Props) {
     ...route, href: scopedPath(route.id, scope.organizationId), favorite: route.id !== 'overview', scope: 'organization',
   })) : []
   return <aside className="self-start space-y-2">
-    <Button ref={toggle} type="button" variant="outline" aria-expanded={open} aria-controls={id}
-      className="lg:hidden w-full justify-start" onClick={() => setOpen(previous => !previous)}
-      onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); closeMenu() } }}>
+    <Button ref={desktopToggle} type="button" variant="outline" aria-expanded={desktopExpanded} aria-controls={id}
+      aria-label={desktopLabel} title={desktopLabel} className={`hidden lg:flex w-full ${desktopExpanded ? 'justify-start' : 'justify-center px-0'}`}
+      onClick={() => onDesktopExpandedChange(!desktopExpanded)} onKeyDown={closeOnEscape}>
+      {desktopExpanded ? <PanelLeftClose className="size-4" aria-hidden="true"/> : <PanelLeftOpen className="size-4" aria-hidden="true"/>}
+      {desktopExpanded && <span className="ml-2">{desktopLabel}</span>}
+    </Button>
+    <Button ref={mobileToggle} type="button" variant="outline" aria-expanded={mobileOpen} aria-controls={id}
+      className="lg:hidden w-full justify-start" onClick={() => setMobileOpen(previous => !previous)}
+      onKeyDown={closeOnEscape}>
       <Menu className="mr-2 size-4" aria-hidden="true"/>{t('workspace.modules')}
     </Button>
     <nav id={id} aria-label={t('workspace.navigation')}
-      className={`${open ? 'block' : 'hidden'} lg:block rounded-lg border bg-card p-3 space-y-3`}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && open) { event.preventDefault(); closeMenu() }
-      }}>
+      className={`${mobileOpen ? 'block' : 'hidden'} ${desktopExpanded ? 'lg:block' : 'lg:hidden'} rounded-lg border bg-card p-3 space-y-3`}
+      onKeyDown={closeOnEscape}>
       <h2 className="font-semibold">{t('workspace.modules')}</h2>
       <MenuEntries key={globalKey + ':' + (scopedKey ?? '')} entries={[...global, ...scoped]} globalKey={globalKey}
-        scopedKey={scopedKey} onNavigate={closeMenu}/>
+        scopedKey={scopedKey} onNavigate={() => { if (!desktopViewport()) closeMobile() }}/>
     </nav>
   </aside>
 }

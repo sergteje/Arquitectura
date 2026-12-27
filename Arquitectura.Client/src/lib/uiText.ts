@@ -34,6 +34,8 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "nav.menu.collapse": "Contraer menú",
+  "nav.menu.expand": "Expandir menú",
   "nav.home": "Inicio",
   "nav.group.operations": "Operaciones",
   "nav.group.administration": "Administración",
