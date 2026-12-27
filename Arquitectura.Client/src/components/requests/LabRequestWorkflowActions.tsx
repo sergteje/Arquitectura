@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { InlineFeedback } from '@/shared/ui/operationalFeedback'
+import { InlineFeedback, OperationalPanel } from '@/shared/ui/operationalFeedback'
 import { ConfirmDialog } from '@/components/common'
 import { useTheme } from '@/lib/theme'
 import { t,useUiLocale,type UiTextKey } from '@/lib/uiText'
@@ -45,7 +45,7 @@ export function LabRequestWorkflowActions({record,disabled,dirty,onStateChange,o
     }catch{setConfirmAction(null);setPhase({kind:'failure',key:'workflow.prepareFailed'})}
   }
   if(!options.length&&phase.kind==='idle')return null
-  return <section aria-label={t('workflow.actions')} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
+  return <OperationalPanel aria-label={t('workflow.actions')} density="compact">
     <h4 className="text-base font-semibold">{t('workflow.actions')}</h4>
     {dirty && <p className="text-sm text-muted-foreground">{t('workflow.saveFirst')}</p>}
     <div className="flex flex-wrap gap-2">
@@ -63,5 +63,5 @@ export function LabRequestWorkflowActions({record,disabled,dirty,onStateChange,o
       <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={disabled} onClick={onReload}>{t('labRequests.reload')}</Button>
     </div>}
     {confirmAction&&<ConfirmDialog isOpen isDark={resolvedTheme==='dark'} isPending={pending} title={t(`workflow.confirm.${confirmAction}.title`)} description={t(`workflow.confirm.${confirmAction}.description`)} confirmLabel={t('workflow.confirmAction')} cancelLabel={t('common.cancel')} variant={confirmAction==='reject'?'danger':'default'} closeOnConfirm={false} onOpenChange={open=>{if(!open&&!pending)setConfirmAction(null)}} onConfirm={confirm}/>}
-  </section>
+  </OperationalPanel>
 }

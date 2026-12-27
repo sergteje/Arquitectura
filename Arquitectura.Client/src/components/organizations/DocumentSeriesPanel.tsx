@@ -1,3 +1,4 @@
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextField, SelectField } from '@/components/ui/fields'
@@ -33,7 +34,7 @@ function SeriesEditor({ value, onSaved }: { value: DocumentSeries; onSaved: () =
     <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground tabular-nums">{t('series.lastIssued',{ number: value.lastIssued })}</p>
     {value.lastIssued > 0 && <p className="rounded-md bg-warning-muted p-3 text-sm text-warning">{t('series.locked')}</p>}
     <PendingButton type="submit" pending={busy} disabled={!validSeriesPrefix(prefix) || value.lastIssued > 0} className="h-auto whitespace-normal max-sm:min-h-11 max-sm:w-full">{t('series.save')}</PendingButton>
-    {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error === 'transport' ? t('series.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('series.saveFailed'))}</p>}
+    {error && <InlineFeedback tone="destructive" role="alert" className="py-3">{error === 'transport' ? t('series.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('series.saveFailed'))}</InlineFeedback>}
   </form>
 }
 
@@ -42,7 +43,7 @@ function SeriesForYear({ year }: { year: string }) {
   return <>
     <Button type="button" variant="outline" className="h-auto whitespace-normal max-sm:min-h-11 max-sm:w-full" onClick={() => void query.refetch()}>{t('series.refresh')}</Button>
     {query.isPending && <p role="status" className="text-sm text-muted-foreground">{t('series.loading')}</p>}
-    {(query.isError || query.data?.ok === false) && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('series.loadFailed')}</p>}
+    {(query.isError || query.data?.ok === false) && <InlineFeedback tone="destructive" role="alert" className="py-3">{t('series.loadFailed')}</InlineFeedback>}
     {query.data?.ok && <SeriesEditor key={query.data.value.version} value={query.data.value} onSaved={() => void query.refetch()} />}
   </>
 }
@@ -62,7 +63,7 @@ function SeriesManagement() {
       <Button type="button" variant="outline" onClick={() => void years.refetch()} className="h-auto whitespace-normal max-sm:min-h-11">{t('series.refreshYears')}</Button>
     </div>
     {years.isPending && <p role="status" className="text-sm text-muted-foreground">{t('series.loading')}</p>}
-    {(years.isError || years.data?.ok === false) && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('series.loadFailed')}</p>}
+    {(years.isError || years.data?.ok === false) && <InlineFeedback tone="destructive" role="alert" className="py-3">{t('series.loadFailed')}</InlineFeedback>}
     {year && <SeriesForYear key={year} year={year}/>}
   </section>
 }

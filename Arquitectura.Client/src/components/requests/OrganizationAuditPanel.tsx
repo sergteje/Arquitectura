@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { HistoryPager } from '@/shared/components/HistoryPager'
 import { TextField, SelectField } from '@/components/ui/fields'
 import { TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
-import { InlineFeedback, StatusBadge } from '@/shared/ui/operationalFeedback'
+import { InlineFeedback, StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
 import { requestStateTone } from './requestStateTone'
 import { organizationQueryKey,useOrganizationScope } from '@/components/organizations/organizationScope'
 import { t,useUiLocale } from '@/lib/uiText'
@@ -24,7 +24,7 @@ function AuditPanel(){
   const result=!query.isFetching&&!query.isError&&query.data?.ok?query.data.value:null
   const error=query.data?.ok===false?query.data.error:undefined
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
-  return <section className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4" aria-label={t('audit.title')}>
+  return <OperationalPanel density="comfortable" aria-label={t('audit.title')}>
     <h3 className="text-base font-semibold">{t('audit.title')}</h3>
     <form className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end"
       onSubmit={event=>{event.preventDefault();if(!validAuditFilter(draft)){setInvalid(true);return}setInvalid(false);setFilter(draft);setPage(1);if(draft===filter&&page===1)void query.refetch()}}>
@@ -73,5 +73,5 @@ function AuditPanel(){
       <HistoryPager label={t('audit.title')} page={page} totalCount={result.totalCount} pageSize={auditPageSize}
         maxPage={auditMaxPage} onPageChange={next=>{if(scope.isCurrent())setPage(next)}}/>
     </>}
-  </section>
+  </OperationalPanel>
 }

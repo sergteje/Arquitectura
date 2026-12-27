@@ -1,3 +1,4 @@
+import { StatusBadge } from '@/shared/ui/operationalFeedback'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import type { ImportIssue, ImportPreview } from '@/services/requestImportsApi'
 
@@ -41,10 +42,9 @@ export function ImportPreviewTable({ preview }: { preview: ImportPreview }) {
         <td className="px-3 py-2 whitespace-pre-wrap break-words max-w-48">{row.subject ?? '—'}</td>
         <td className="px-3 py-2 whitespace-pre-wrap break-words max-w-56">{row.notes ?? '—'}</td>
         <td className="px-3 py-2 whitespace-pre-wrap break-words max-w-48">{row.line ?? '—'}</td>
-        <td className="min-w-48 px-3 py-2">{row.issues.length === 0 ? <span className="inline-block rounded bg-success-muted px-2 py-1 text-xs font-medium text-success">{t('import.noIssues')}</span> : <ul className="space-y-2">
+        <td className="min-w-48 px-3 py-2">{row.issues.length === 0 ? <StatusBadge tone="success">{t('import.noIssues')}</StatusBadge> : <ul className="space-y-2">
           {row.issues.map((issue, index) => <li key={index} className="break-words">
-            <span className={`inline-block rounded px-2 py-1 text-xs font-medium ${issue.severity === 'error'
-              ? 'bg-destructive-muted text-destructive' : 'bg-warning-muted text-warning'}`}>{issue.severity === 'error' ? t('import.errorSeverity') : t('import.warningSeverity')}</span>
+            <StatusBadge tone={issue.severity === 'error' ? 'destructive' : 'warning'}>{issue.severity === 'error' ? t('import.errorSeverity') : t('import.warningSeverity')}</StatusBadge>
             {' · '}{fieldLabel(issue.field)}{issue.field ? ': ' : ''}<span>{issueLabel(issue)}</span>
             <span className="sr-only"> ({issue.code})</span>
           </li>)}
