@@ -40,7 +40,8 @@ public sealed class LabRequestSubmissionTests
         var actor = new Mock<ICurrentUser>();
         var isAuthenticated = false;
         actor.SetupGet(x => x.IsAuthenticated).Returns(() => isAuthenticated);
-        actor.SetupGet(x => x.UserId).Returns(33);
+        int? actorId = 33;
+        actor.SetupGet(x => x.UserId).Returns(() => actorId);
         var repository = new Mock<ILabRequestSubmissionRepository>(MockBehavior.Strict);
         var handler = new SubmitLabRequestHandler(actor.Object, repository.Object);
         var valid = new SubmitLabRequestCommand(2, 3, "Key", new("AABBCCDDEEFF0011"));
