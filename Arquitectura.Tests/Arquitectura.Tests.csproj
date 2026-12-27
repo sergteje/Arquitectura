@@ -40,6 +40,7 @@
     <ProjectReference Include="..\Modules\Notifications\Modules.Notifications.Api\Modules.Notifications.Api.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Modules.Notifications.Infrastructure\Modules.Notifications.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\LabRequests\Modules.LabRequests.Infrastructure\Modules.LabRequests.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Organizations\Modules.Organizations\Modules.Organizations.csproj" />
     <ProjectReference Include="..\Modules\Organizations\Modules.Organizations.Api\Modules.Organizations.Api.csproj" />
     <ProjectReference Include="..\Modules\Organizations\Modules.Organizations.Infrastructure\Modules.Organizations.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Weather\Modules.Weather.Api\Modules.Weather.Api.csproj" />
