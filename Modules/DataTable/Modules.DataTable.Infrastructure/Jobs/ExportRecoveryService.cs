@@ -43,7 +43,9 @@ public sealed class ExportRecoveryService(
         var queue = scope.ServiceProvider.GetRequiredService<IExportJobQueue>();
         var result = await repository.GetExportDispatchBatchAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return result.RequireValue(() => DataTableErrors.ExportError())
+        // Defend against a null value from a nominally non-nullable persistence contract.
+        return result.Map(static batch => (List<ExportDispatch>?)batch)
+            .RequireValue(() => DataTableErrors.ExportError())
             .Bind(batch => RecoverBatch(batch, queue, scope.ServiceProvider, cancellationToken));
     }
 
