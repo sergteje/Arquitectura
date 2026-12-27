@@ -88,12 +88,14 @@ export function setup() {
 }
 
 function verifyRowversion(token) {
-  const values = { date: '2026-01-01', temperatureC: 20, summary: 'Disposable CAS fixture' };
+  // Creation rejects past dates; use tomorrow in UTC so this disposable fixture remains valid.
+  const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const values = { date, temperatureC: 20, summary: 'Disposable CAS fixture' };
   const creation = http.post(base + '/api/weatherforecast', JSON.stringify(values), params(token, 'fixture-create', created));
   const fixture = body(creation);
   const validVersion = value => typeof value === 'string' && /^[a-f0-9]{16}$/i.test(value);
   if (!check(creation, { 'CAS fixture created': r => record(r, 201) && Number.isSafeInteger(fixture?.id) && validVersion(fixture?.version) }))
-    fail('Could not create disposable rowversion fixture');
+    fail('Could not create disposable rowversion fixture (HTTP ' + creation.status + ')');
   const url = base + '/api/weatherforecast/' + fixture.id;
   const [first, second] = http.batch([
     ['PUT', url, JSON.stringify({ ...values, temperatureC: 21, expectedVersion: fixture.version }), params(token, 'cas-contender', compareAndSwap)],
