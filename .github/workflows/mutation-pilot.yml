@@ -1,8 +1,6 @@
 name: Stryker mutation pilot
 on:
   workflow_dispatch:
-  push:
-    branches: [lab/stryker-pilot-251-proof] # temporary proof trigger; remove before PR
 permissions:
   contents: read
 concurrency:
@@ -10,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   numerics:
-    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/lab/stryker-pilot-251-proof'))
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

@@ -16,4 +16,16 @@ El informe distingue Killed, Survived, Timeout, NoCoverage, CompileError e Ignor
 
 ## Evidencia
 
-Pendiente de ejecución real del piloto; no se reclama mutation score ni compatibilidad efectiva hasta verificar el artefacto.
+Prueba real: [run 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit `dbb2b066002a6aeefb00bf870bc7a94535967421` sobre master `b05d868ca86a1489af670ea4f94287a2f6f11b4a`, job 161100962893 verde. Artefacto [17973025467](https://github.com/sergteje/Arquitectura/actions/runs/52100781879/artifacts/17973025467), 683.287 bytes, SHA256 `84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb`, descargado y comprobado CRC, XML, JSON, HTML y procedencia. SDK11.0.101 y banner Stryker 5.2.0; baseline 48/48 tests de la clase existente; MTP seleccionó realmente 48 de 1429 casos descubiertos. Verificación final automática de los hashes del archivo fuente, informe y filtro pasó.
+
+| Archivo | Killed | Survived | Timeout | NoCoverage | CompileError | Ignored |
+|---|---:|---:|---:|---:|---:|---:|
+| Currency | 10 | 0 | 0 | 0 | 0 | 0 |
+| Money | 6 | 0 | 0 | 0 | 0 | 0 |
+| Quantity | 1 | 0 | 0 | 0 | 0 | 0 |
+| ScaledInteger | 14 | 2 | 0 | 0 | 5 | 1 |
+| Total | 31 | 2 | 0 | 0 | 5 | 1 |
+
+33 mutantes válidos analizados: **93,94%** (31/33, no se contabilizan 5 mutantes que no compilan ni 1 ignorado). Stryker 38,5s, compilación separada 24,7s. Mutante #126 de Quantity sustituye suma por resta y las aserciones lo detectaron; #120 fuerza aceptar moneda no válida y se detectó. Los dos supervivientes #132 y #134 modifican la guarda de longitud en `ScaledInteger.Parse` (AND → OR y >0 → >=0): el `long.TryParse` posterior rechaza vacío/desbordamiento y la comparación ordinal con el formato canónico exige una representación Int64 de 1–20 caracteres. Son equivalentes para el resultado observable, no una prueba ausente identificada. La guarda previa conserva el rechazo acotado al tamaño y se mantiene; no se añaden tests artificiales para subir el score.
+
+Prueba repetida anterior [52100291120](https://github.com/sergteje/Arquitectura/actions/runs/52100291120): mismos resultados reales de Stryker, el paso posterior de validación C# falló por configuración local de restauración, corregido con convención `PublishAot=false`; el run final verde valida todo. No hubo cambio de producción, pruebas ni gates. El disparador push sólo existió en la rama de prueba; se retiró y la versión entregable es exclusivamente manual desde master. No se repite por cada PR. Revisar la excepción antes de ejecutar después de la fecha o si hay nueva release.
