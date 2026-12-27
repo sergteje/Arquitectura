@@ -12,7 +12,7 @@ import { WeatherList, WeatherForm, type WeatherForecast } from '@/modules/weathe
 import type { FormStatus } from '@/components/common'
 import { canReadRequests, globalRoutes, globalPath, scopedPath, type ScopedRouteId } from './navigation'
 import { useOpenRequest } from './requestNavigation'
-import { ArrowRight, Building2, CloudSun } from 'lucide-react'
+import { ArrowRight, Building2, CloudSun, Blocks } from 'lucide-react'
 
 export interface WorkspaceOutletContext {
   epoch: number
@@ -34,13 +34,13 @@ export function HomeRoute() {
     </header>
     <div className="grid gap-3 sm:grid-cols-2">
       {globalRoutes.filter(route => route.id !== 'home').map(route => {
-        const Icon = route.id === 'organization' ? Building2 : CloudSun
+        const Icon = route.id === 'organization' ? Building2 : route.id === 'components' ? Blocks : CloudSun
         return <Link key={route.id} to={globalPath(route.id)}
           className="group flex min-w-0 items-start gap-3 rounded-lg border bg-card p-4 hover:border-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground"><Icon className="size-5" aria-hidden="true"/></span>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{t(route.labelKey)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{t(route.id === 'organization' ? 'organization.description' : 'organization.weatherGlobal')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t(route.id === 'organization' ? 'organization.description' : route.id === 'components' ? 'suite.description' : 'organization.weatherGlobal')}</p>
           </div>
           <ArrowRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true"/>
         </Link>
