@@ -56,6 +56,20 @@ async function expectContrast(foreground: Locator, background: Locator, minimum:
   expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(minimum)
 }
 
+/** Actual active Sonner toast must follow the resolved theme, not the OS. */
+async function expectToastTheme(page: Page, mode: 'light' | 'dark', message: string) {
+  const toaster = page.locator('[data-sonner-toaster]')
+  await expect(toaster).toHaveAttribute('data-sonner-theme', mode)
+  const toast = toaster.locator('[data-sonner-toast][data-front="true"]').filter({ hasText: message })
+  await expect(toast).toBeVisible()
+  await expect.poll(() => toast.evaluate(element => {
+    const channels = getComputedStyle(element).backgroundColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/)?.slice(1).map(Number)
+    if (!channels) return null
+    return channels.reduce((a, b) => a + b, 0) / 3 < 128 ? 'dark' : 'light'
+  })).toBe(mode)
+  await expectContrast(toast, toast, 4.5)
+}
+
 test('explicit theme overrides opposite OS and persists; reset follows system again', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/login')
@@ -96,7 +110,7 @@ test('real renderer, forms and destructive actions follow the selected theme ind
   await page.getByRole('dialog').getByLabel('Resumen', { exact: true }).fill(summary)
   await page.getByRole('dialog').getByLabel('Temperatura (°C)', { exact: true }).fill('27')
   await page.getByRole('button', { name: 'Crear pronóstico' }).click()
-  await expect(page.getByText('Pronóstico creado correctamente')).toBeVisible()
+  await expectToastTheme(page, 'dark', 'Pronóstico creado correctamente')
   await page.getByLabel('Buscar', { exact: true }).fill(summary)
   const row = page.getByRole('row').filter({ hasText: summary })
   await expect(row).toBeVisible()
@@ -113,6 +127,13 @@ test('real renderer, forms and destructive actions follow the selected theme ind
   await expectTheme(page, 'light')
   await expect.poll(color).not.toBe(darkColor)
   const lightColor = await color()
+  // The OS remains dark here. A fresh real toast exercises light explicitly,
+  // rather than testing an empty toaster or relying on an expired dark toast.
+  await page.getByRole('button', { name: 'Crear', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Resumen', { exact: true }).fill('Second theme fixture ' + randomUUID())
+  await page.getByRole('dialog').getByLabel('Temperatura (°C)', { exact: true }).fill('27')
+  await page.getByRole('button', { name: 'Crear pronóstico' }).click()
+  await expectToastTheme(page, 'light', 'Pronóstico creado correctamente')
   await page.emulateMedia({ colorScheme: 'light' })
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
   expect(await color()).toBe(lightColor)

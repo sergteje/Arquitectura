@@ -48,8 +48,8 @@ export function OrganizationSelector({ navigation, onSelect }: {
   const id = useId()
   const { memberships, resolution, membershipKnown, membershipFailed, membershipList } = navigation
   return <section className="rounded-lg border bg-card p-3 text-card-foreground space-y-2" aria-label={t('organization.title')}>
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-1 sm:max-w-sm">
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="flex w-full min-w-0 flex-col gap-1 sm:w-auto sm:min-w-48 sm:flex-1 sm:max-w-sm">
         <label htmlFor={id} className="text-sm font-semibold">{t('organization.select')}</label>
         <select id={id} className="h-9 max-sm:h-11 min-w-0 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           value={navigation.selectionValue} disabled={!membershipKnown || membershipFailed}
@@ -66,7 +66,7 @@ export function OrganizationSelector({ navigation, onSelect }: {
             <option key={item.organizationId} value={item.organizationId}>{item.name}</option>)}
         </select>
       </div>
-      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={navigation.refresh} disabled={memberships.isFetching || resolution.isFetching}>
+      <Button type="button" variant="outline" className="min-h-11 w-full sm:min-h-9 sm:w-auto" onClick={navigation.refresh} disabled={memberships.isFetching || resolution.isFetching}>
         {t('organization.refresh')}
       </Button>
     </div>
