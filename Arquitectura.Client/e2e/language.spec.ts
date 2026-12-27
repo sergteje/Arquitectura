@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { goModule } from './fixtures/organizationFixture'
 import { randomUUID } from 'node:crypto'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -15,6 +16,8 @@ test('es/en switches real login, metadata and dirty editor without changing user
   await page.getByLabel('Email address').fill(`language-${randomUUID()}@example.invalid`)
   await page.getByLabel('Password').fill(`Fixture-${randomUUID()}!7a`)
   await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible()
+  await goModule(page, '/laboratory/weather')
   await expect(page.getByRole('heading', { name: 'Weather forecasts' })).toBeVisible()
   // Create a neutral fixture so metadata assertions never depend on earlier tests.
   const savedSummary = 'Original fixture ' + randomUUID()

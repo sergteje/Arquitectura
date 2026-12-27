@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionQueryProvider } from '@/components/SessionQueryProvider'
-import { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
+import { OrganizationNavigationHarness } from './organizationNavigationTestHarness'
 import { runInOrganization, useOrganizationQuery, useOrganizationScope, type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure, organizationsApi, parseOrganizationId } from '@/services/organizationsApi'
 import { useAuthStore } from '@/stores/authStore'
@@ -26,7 +26,7 @@ function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } })
 }
 function fixture(children?: React.ReactNode) {
-  return render(<StrictMode><SessionQueryProvider><OrganizationWorkspace>{children}</OrganizationWorkspace></SessionQueryProvider></StrictMode>)
+  return render(<StrictMode><SessionQueryProvider><OrganizationNavigationHarness>{children}</OrganizationNavigationHarness></SessionQueryProvider></StrictMode>)
 }
 async function select(id: string) {
   await screen.findByRole('option', { name: id === north ? 'North lab' : 'South lab' })

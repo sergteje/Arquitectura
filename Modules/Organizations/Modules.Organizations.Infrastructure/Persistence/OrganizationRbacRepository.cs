@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
@@ -8,6 +9,7 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -99,13 +101,19 @@ public sealed class OrganizationRbacRepository(
                     6 => OrganizationErrors.RoleNameConflict(),
                     7 => OrganizationErrors.InvitationNotAvailable(),
                     8 => OrganizationErrors.MembershipAlreadyExists(),
-                    _ => throw new InvalidOperationException("Unknown organization RBAC status.")
+                    _ => InvalidResponse("UnknownStatus", sensitive)
                 });
 
-            var payload = JsonSerializer.Deserialize<T>(row.Payload ?? throw new InvalidOperationException("Missing RBAC response."), JsonOptions);
-            if (payload is null || HasInvalidRows(payload))
-                throw new InvalidOperationException("Invalid organization RBAC response.");
-            return Result<T>.Success(payload);
+            return Result<string?>.Success(row.Payload)
+                .RequireValue(() => InvalidResponse("MissingPayload", sensitive))
+                .Bind(json =>
+                {
+                    var payload = JsonSerializer.Deserialize<T>(json, JsonOptions);
+                    return payload is not null
+                        ? Result<T>.Success(payload).Ensure(value => !HasInvalidRows(value),
+                            () => InvalidResponse("InvalidPayload", sensitive))
+                        : Result<T>.Failure(InvalidResponse("InvalidPayload", sensitive));
+                });
         }, sensitive ? ClassifySensitiveFailure : ClassifyFailure, cancellationToken);
     }
 
@@ -120,6 +128,15 @@ public sealed class OrganizationRbacRepository(
         List<OrganizationInvitationDto> rows => rows.Any(row => row?.Roles is null || row.Roles.Any(role => role is null)),
         _ => false
     };
+
+    private Error InvalidResponse(string reason, bool sensitive)
+    {
+        var error = CommonErrors.DatabaseError();
+        // No parameters, invitation hashes or payload contents in contract diagnostics.
+        logger.LogError("An organization {Operation} database response was invalid ({ErrorCode}, {Reason}).",
+            sensitive ? "invitation" : "RBAC", error.Code, reason);
+        return error;
+    }
 
     private Error ClassifyFailure(Exception exception)
     {

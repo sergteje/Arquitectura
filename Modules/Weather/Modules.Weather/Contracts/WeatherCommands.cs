@@ -14,7 +14,8 @@ public record CreateWeatherForecastCommand(CreateWeatherForecastRequest Request)
 /// <summary>Updates a forecast and evicts the module cache.</summary>
 /// <param name="Id">The forecast identifier.</param>
 /// <param name="Request">The forecast payload.</param>
-public record UpdateWeatherForecastCommand(int Id, CreateWeatherForecastRequest Request)
+/// <param name="ExpectedVersion">The version read by the caller.</param>
+public record UpdateWeatherForecastCommand(int Id, CreateWeatherForecastRequest Request, string? ExpectedVersion)
     : ICommand<WeatherForecastDto>, ICacheInvalidatingRequest
 {
     /// <inheritdoc />
@@ -23,7 +24,8 @@ public record UpdateWeatherForecastCommand(int Id, CreateWeatherForecastRequest 
 
 /// <summary>Deletes a forecast and evicts the module cache.</summary>
 /// <param name="Id">The forecast identifier.</param>
-public record DeleteWeatherForecastCommand(int Id)
+/// <param name="ExpectedVersion">The version read by the caller.</param>
+public record DeleteWeatherForecastCommand(int Id, string? ExpectedVersion)
     : ICommand<Unit>, ICacheInvalidatingRequest
 {
     /// <inheritdoc />
@@ -43,10 +45,10 @@ public static class WeatherCacheKeys
     /// <param name="page">The page number.</param>
     /// <param name="pageSize">The page size.</param>
     /// <returns>The cache key.</returns>
-    public static string ForPage(int page, int pageSize) => $"{Prefix}:all:{page}:{pageSize}";
+    public static string ForPage(int page, int pageSize) => $"{Prefix}:rv1:all:{page}:{pageSize}";
 
     /// <summary>Builds the cache key for a single forecast.</summary>
     /// <param name="id">The forecast identifier.</param>
     /// <returns>The cache key.</returns>
-    public static string ForId(int id) => $"{Prefix}:{id}";
+    public static string ForId(int id) => $"{Prefix}:rv1:{id}";
 }

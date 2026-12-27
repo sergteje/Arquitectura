@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
 // Real import E2E uses only generated accounts/documents in the disposable Integration SQL service.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -53,6 +53,7 @@ test('organization import previews invalid/literal rows, discards old scope and 
     const organization = page.getByRole('combobox', { name: 'Empresa', exact: true })
     await expect(organization.locator('option', { hasText: northName })).toHaveCount(1)
     await organization.selectOption(north)
+    await goModule(page, `/organizations/${north}/imports`)
     const panel = page.getByRole('region', { name: 'Importar solicitudes de prueba', exact: true })
     await expect(panel).toBeVisible()
     const file = panel.locator('input[type=file]')
@@ -67,6 +68,7 @@ test('organization import previews invalid/literal rows, discards old scope and 
     await expect(page.getByText('Identificador: ' + south)).toBeVisible()
     await expect(panel).toHaveCount(0)
     await organization.selectOption(north)
+    await goModule(page, `/organizations/${north}/imports`)
     await expect(panel).toBeVisible()
     await expect(panel.getByText('Vista previa de importación')).toHaveCount(0)
 

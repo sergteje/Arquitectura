@@ -61,4 +61,26 @@ public class WeatherCommandValidatorTests
 
         _validator.TestValidate(command).ShouldHaveValidationErrorFor(x => x.Request.Summary);
     }
+
+    [Theory]
+    [InlineData("0011223344556677", true)]
+    [InlineData("AbCdEf0011223344", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("001122334455667", false)]
+    [InlineData("001122334455667G", false)]
+    [InlineData("001122334455667700", false)]
+    public void ExpectedVersionIsExactlySixteenHexDigits(string? version, bool valid)
+    {
+        var request = new CreateWeatherForecastRequest
+        {
+            Date = DateOnly.FromDateTime(DateTime.UtcNow),
+            TemperatureC = 20,
+            Summary = "Warm"
+        };
+        new UpdateWeatherForecastCommandValidator().TestValidate(new UpdateWeatherForecastCommand(42, request, version))
+            .IsValid.Should().Be(valid);
+        new DeleteWeatherForecastCommandValidator().TestValidate(new DeleteWeatherForecastCommand(42, version))
+            .IsValid.Should().Be(valid);
+    }
 }

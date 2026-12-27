@@ -25,7 +25,7 @@ test('refreshes in memory and revokes only the logged-out browser session', asyn
   const refreshResponse = await refreshed
   expect(refreshResponse.ok()).toBe(true)
   const browserSession = await refreshResponse.json()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
 
   const stored = await page.evaluate(() => [...Object.values(localStorage), ...Object.values(sessionStorage)])
   for (const value of stored) {
@@ -63,7 +63,7 @@ test('changes password from account toolbar and revokes refresh sessions', async
   await page.getByLabel('Correo electrónico').fill(email)
   await page.getByLabel('Contraseña').fill(current)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
 
   const other = await request.post(`${api}/api/auth/login`, { data: { email, password: current } })
   expect(other.status()).toBe(200)
@@ -95,7 +95,7 @@ test('changes password from account toolbar and revokes refresh sessions', async
   await page.getByLabel('Correo electrónico').fill(email)
   await page.getByLabel('Contraseña').fill(next)
   await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
 })
 
 test('manages only own sessions from the account toolbar and revokes refresh credentials', async ({ page, request }) => {
@@ -112,7 +112,7 @@ test('manages only own sessions from the account toolbar and revokes refresh cre
   const registered = page.waitForResponse(response => response.url().endsWith('/api/auth/register'))
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   const browserSession = await (await registered).json()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
 
   const other = await request.post(`${api}/api/auth/login`, { data: { email, password } })
   expect(other.status()).toBe(200)
@@ -137,5 +137,5 @@ test('manages only own sessions from the account toolbar and revokes refresh cre
   await page.getByLabel('Correo electrónico').fill(email)
   await page.getByLabel('Contraseña').fill(password)
   await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
-  await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
 })

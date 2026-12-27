@@ -7,6 +7,7 @@
     [UpdatedAt]    DATETIME       NULL,
     [CreatedBy]    NVARCHAR (100) DEFAULT ('system') NULL,
     [UpdatedBy]    NVARCHAR (100) NULL,
+    [Version]      ROWVERSION     NOT NULL,
     PRIMARY KEY CLUSTERED ([Id] ASC)
 );
 

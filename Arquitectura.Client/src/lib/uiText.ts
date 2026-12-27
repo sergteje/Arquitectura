@@ -34,6 +34,13 @@ if (typeof window !== 'undefined') window.addEventListener('storage', event => {
 
 
 export const es = {
+  "nav.menu.collapse": "Contraer menú",
+  "nav.menu.expand": "Expandir menú",
+  "nav.home": "Inicio",
+  "nav.group.operations": "Operaciones",
+  "nav.group.administration": "Administración",
+  "nav.group.monitoring": "Seguimiento",
+  "nav.group.laboratory": "Laboratorio",
   "work.scopeDescription": "El contexto restringe las escrituras de solicitudes asignadas. La lectura sigue los permisos por empresa.",
   "work.assignmentClosed": "Período cerrado: no se admiten nuevas escrituras",
   "work.title": "Contexto de trabajo",
@@ -550,6 +557,11 @@ export const es = {
   "weather.dateRequired": "La fecha es obligatoria",
   "weather.updated": "Pronóstico actualizado correctamente",
   "weather.updateFailed": "No se pudo actualizar el pronóstico",
+  "weather.conflictDraft": "El pronóstico cambió desde que lo abriste. Se conserva tu borrador. Cancela o descarta los cambios y recarga antes de guardar.",
+  "weather.missingDraft": "El pronóstico ya no existe. Se conserva tu borrador. Cancela la edición.",
+  "weather.discardAndReload": "Descartar borrador y recargar",
+  "weather.reloadFailed": "No se pudo recargar el pronóstico",
+  "weather.deleteConflict": "El pronóstico cambió. No se eliminó; revisa la fila actualizada.",
   "weather.created": "Pronóstico creado correctamente",
   "weather.createFailed": "No se pudo crear el pronóstico",
   "weather.date": "Fecha",

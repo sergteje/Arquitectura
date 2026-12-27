@@ -1,6 +1,6 @@
 import { test,expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fixtureEnabled,login,register,sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled,login,register,sql } from './fixtures/organizationFixture'
 test.use({ trace:'off',screenshot:'off',video:'off' })
 test('work context creates branch and fiscal calendar and assigns a draft',async({page})=>{
   test.skip(!fixtureEnabled,'Requires disposable Integration SQL service')
@@ -27,7 +27,10 @@ test('work context creates branch and fiscal calendar and assigns a draft',async
       COMMIT;`)
     await login(page,actor)
     await page.getByRole('combobox',{name:'Empresa',exact:true}).selectOption(org)
-    await page.getByRole('button',{name:'Contexto de trabajo',exact:true}).click()
+    await goModule(page, `/organizations/${org}/work-context`)
+    const contextToggle = page.getByRole('button',{name:'Contexto de trabajo',exact:true})
+    await expect(contextToggle).toBeVisible()
+    if (await contextToggle.getAttribute('aria-expanded') === 'false') await contextToggle.click()
     await page.getByText('Administrar contexto',{exact:true}).click()
     const field=page.getByLabel('Nombre',{exact:true})
     await field.fill('Madrid')

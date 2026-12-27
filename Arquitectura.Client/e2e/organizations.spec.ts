@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
 // Disposable fixture: no failure traces/screenshots for generated accounts.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -21,6 +21,7 @@ test('explicit organization selection verifies real BIGINT context and isolates 
   const select = page.getByRole('combobox', { name: 'Empresa', exact: true })
   const refresh = page.getByRole('button', { name: 'Actualizar empresas y permisos' })
   await login(page, member)
+  await goModule(page, '/organizations')
   await expect(page.getByText('No tienes pertenencias activas a ninguna empresa.')).toBeVisible()
   await expect(select).toHaveValue('')
   try {
@@ -64,7 +65,12 @@ test('explicit organization selection verifies real BIGINT context and isolates 
     await expect(page.getByText('Identificador: ' + south)).toBeVisible()
     await expect(page.getByText('documents.read', { exact: true })).toBeVisible()
     await expect(page.getByText('requests.read', { exact: true })).toHaveCount(0)
+    await goModule(page, '/laboratory/weather')
     await expect(page.getByText(/Referencia global: los pronósticos no pertenecen/)).toBeVisible()
+    await goModule(page, '/organizations')
+    await expect(select).toHaveValue('')
+    await select.selectOption(south)
+    await expect(page.getByText('documents.read', { exact: true })).toBeVisible()
 
     // Same browser context, new tab and independent memory-only authentication.
     const other = await context.newPage()
@@ -95,6 +101,7 @@ test('explicit organization selection verifies real BIGINT context and isolates 
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click()
     await expect(page).toHaveURL(/\/login$/)
     await login(page, member)
+    await goModule(page, '/organizations')
     await expect(select.locator('option', { hasText: northName })).toHaveCount(1)
     await expect(select).toHaveValue('')
     await expect(page.getByText('Contexto de empresa verificado')).toHaveCount(0)

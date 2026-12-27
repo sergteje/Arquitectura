@@ -1,4 +1,5 @@
 using BuildingBlocks.Abstractions.Pagination;
+using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,8 @@ public static class WeatherModuleExtensions
                 new CreateWeatherForecastCommandValidator())
             .AddContractRequestValidation<UpdateWeatherForecastCommand, WeatherForecastDto>(
                 new UpdateWeatherForecastCommandValidator())
+            .AddContractRequestValidation<DeleteWeatherForecastCommand, Unit>(
+                new DeleteWeatherForecastCommandValidator())
             .AddContractRequestValidation<GetWeatherForecastQuery, PaginatedResponse<WeatherForecastDto>>(
                 new GetWeatherForecastQueryValidator());
 

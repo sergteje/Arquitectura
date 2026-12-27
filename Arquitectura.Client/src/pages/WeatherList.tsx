@@ -16,7 +16,7 @@ import {
 } from '@/components/data-grid'
 import type { GridRow } from '@/components/data-grid'
 import { useGridAdapter } from '@/components/data-grid/hooks'
-import { useDeleteForecast } from '@/services/weatherApi'
+import { isWeatherConflict, isWeatherVersion, useDeleteForecast } from '@/services/weatherApi'
 import type { WeatherForecast } from '@/services/weatherApi'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { weatherRendererRegistry } from '@/components/weather/weatherRendererRegistry'
@@ -36,13 +36,14 @@ function toWeatherForecast(row: GridRow): WeatherForecast {
     temperatureC: safeTemperature,
     temperatureF: Math.round((safeTemperature * 9) / 5 + 32),
     summary: typeof row.Summary === 'string' ? row.Summary : '',
+    version: isWeatherVersion(row.__version) ? row.__version : '',
   }
 }
 
 interface WeatherGridContentProps {
   onCreate: () => void
   onEdit: (forecast: WeatherForecast) => void
-  onDelete: (id: number) => void
+  onDelete: (forecast: WeatherForecast) => void
   isDark: boolean
 }
 
@@ -130,7 +131,8 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
                   aria-label={t('common.delete')}
                   title={t('common.delete')}
                   className="h-8 w-8 text-slate-500 hover:bg-red-50 hover:text-red-500 dark:text-slate-400 dark:hover:bg-red-500/10"
-                  onClick={() => onDelete(forecast.id)}
+                  disabled={!isWeatherVersion(forecast.version)}
+                  onClick={() => onDelete(forecast)}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
@@ -180,21 +182,21 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
 
 export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
   useUiLocale()
-  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleteForecast, setDeleteForecast] = useState<WeatherForecast | null>(null)
   const deleteMutation = useDeleteForecast()
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
 
   const confirmDelete = () => {
-    if (deleteId !== null) {
-      deleteMutation.mutate(deleteId, {
+    if (deleteForecast && isWeatherVersion(deleteForecast.version)) {
+      deleteMutation.mutate(deleteForecast, {
         onSuccess: () => {
           toast.success(t('weather.deleted'))
-          setDeleteId(null)
+          setDeleteForecast(null)
         },
-        onError: () => {
-          toast.error(t('weather.deleteFailed'))
-          setDeleteId(null)
+        onError: (error) => {
+          toast.error(t(isWeatherConflict(error) ? 'weather.deleteConflict' : 'weather.deleteFailed'))
+          setDeleteForecast(null)
         },
       })
     }
@@ -206,19 +208,19 @@ export function WeatherList({ onCreate, onEdit }: WeatherListProps) {
         <WeatherGridContent
           onCreate={onCreate}
           onEdit={onEdit}
-          onDelete={setDeleteId}
+          onDelete={setDeleteForecast}
           isDark={isDark}
         />
       </DataGrid>
 
       <DeleteDialog
-        isOpen={deleteId !== null}
+        isOpen={deleteForecast !== null}
         isDark={isDark}
         isPending={deleteMutation.isPending}
         title={t('weather.deleteTitle')}
         description={t('common.irreversible')}
         confirmLabel={t('common.delete')}
-        onOpenChange={(open) => !open && setDeleteId(null)}
+        onOpenChange={(open) => !open && setDeleteForecast(null)}
         onConfirm={confirmDelete}
       />
     </>
