@@ -304,6 +304,8 @@ Reutilizar `useFormLeaveGuard` (bloqueo de React Router, beforeunload y acciones
 
 Primero FE-00 completo; después FE-NAV (#240) como primera entrega visual. FE-01 y FE-03 pueden ir en paralelo si no interfieren en el shell. FE-02 se apoya en el transporte, FE-04 en contratos y formularios; FE-05 puede avanzar independientemente con contratos estables; FE-06 requiere reutilización demostrada. FE-07 es transversal. Evitar un gran PR de mudanza; hacer slices independientes y revisar el conjunto tras cada integración. LAB3 no cambia dependencias backend; la adopción de APIs ResulTus tras #206 es una línea separada.
 
+**Aceptación LAB3 (FE-07):** el conjunto funcional se ha integrado y validado en `master` `7d2c44aab793509cc3ecfc33e787dfb4ef3028f5`. Véase el [informe de aceptación](docs/frontend-lab3-acceptance.md) con comparativa, consumidores reales, regresiones y CI exacta. La organización modular sigue siendo incremental (72 excepciones legacy exactas, sin ciclos registrados); el [rediseño visual LAB4 #267](https://github.com/sergteje/Arquitectura/issues/267) es una ola posterior con un único vídeo integral al terminar.
+
 ## 14. Resultado esperado para el futuro ERP
 
 Cuando se diseñe el ERP definitivo, las nuevas áreas deberán construir sus casos de uso sobre una base técnica predecible: permisos con autoridad del servidor, formularios y selectores reutilizables, operaciones asíncronas seguras, datos exactos, tablas avanzadas, localización, contratos Result/ROP y observabilidad. Así evitamos repetir infraestructura de pantalla en cada módulo sin convertir el laboratorio en una copia prematura del ERP.
