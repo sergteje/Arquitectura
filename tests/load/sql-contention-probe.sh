@@ -24,6 +24,8 @@ worker_a=''
 worker_b=''
 blocker_pid=''
 http_pid=''
+worker_a_fd=''
+worker_b_fd=''
 
 sql() {
   docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
@@ -34,6 +36,9 @@ cleanup_on_exit() {
   local result=$?
   trap - EXIT
   set +e
+  # EOF makes an incomplete sqlcmd session exit and roll back its open transaction.
+  [[ -z "$worker_a_fd" ]] || exec {worker_a_fd}>&-
+  [[ -z "$worker_b_fd" ]] || exec {worker_b_fd}>&-
   for pid in "$worker_a" "$worker_b" "$blocker_pid" "$http_pid"; do
     [[ -z "$pid" ]] || wait "$pid" >/dev/null 2>&1
   done
@@ -70,54 +75,94 @@ table_created=true
 graph_since="$(sql -Q "SET NOCOUNT ON; SELECT CONVERT(VARCHAR(33),SYSUTCDATETIME(),126);" | tr -d '[:space:]')"
 [[ "$graph_since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,7})?$ ]]
 
-deadlock_worker() {
-  local name=$1 first=$2 second=$3 delta=$4 priority=$5 marker=$6 peer=$7
-  sql -Q "
+# Two persistent sqlcmd sessions, explicit shell rendezvous after both first writes.
+# Each GO ends a batch, not the transaction/session. FIFO writers close on all paths.
+mkfifo "$scratch/deadlock-a.in" "$scratch/deadlock-b.in"
+exec {worker_a_fd}<>"$scratch/deadlock-a.in"
+exec {worker_b_fd}<>"$scratch/deadlock-b.in"
+(
+  exec {worker_a_fd}>&- {worker_b_fd}>&-
+  # stderr/stdout kept private; RAISERROR NOWAIT gives the shell a flushed marker.
+  sql -i /dev/stdin <"$scratch/deadlock-a.in" >/dev/null
+) >"$scratch/deadlock-a.log" 2>&1 &
+worker_a=$!
+(
+  exec {worker_a_fd}>&- {worker_b_fd}>&-
+  sql -i /dev/stdin <"$scratch/deadlock-b.in" >/dev/null
+) >"$scratch/deadlock-b.log" 2>&1 &
+worker_b=$!
+
+first_write() {
+  local fd=$1 name=$2 first=$3 delta=$4 priority=$5
+  cat >&"$fd" <<SQL
 SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 20000; SET DEADLOCK_PRIORITY $priority;
-SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET CONTEXT_INFO $marker;
-SELECT CONCAT('$name|session|',@@SPID);
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+DECLARE @Session INT=@@SPID;
+RAISERROR('$name|session|%d',0,1,@Session) WITH NOWAIT;
+BEGIN TRANSACTION;
+DECLARE @Held INT;
+SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$first;
+IF @Held IS NULL THROW 51000,'Probe row missing.',1;
+UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$first;
+IF @@ROWCOUNT<>1 THROW 51000,'Probe update did not own exactly one row.',1;
+RAISERROR('$name|first-write',0,1) WITH NOWAIT;
+GO
+SQL
+}
+second_write() {
+  local fd=$1 name=$2 second=$3 delta=$4
+  cat >&"$fd" <<SQL
 BEGIN TRY
-    BEGIN TRANSACTION;
+    IF @@TRANCOUNT<>1 THROW 51000,'Persistent transaction missing.',1;
     DECLARE @Held INT;
-    -- Exact existing clustered PK, no serializable range scans. Hold a real key X lock
-    -- even when the disposable SQL Server enables optimized locking.
-    SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$first;
-    IF @Held IS NULL THROW 51000,'Probe row missing.',1;
-    UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$first;
-    SELECT '$name|first-write';
-    DECLARE @Deadline DATETIME2=DATEADD(SECOND,10,SYSUTCDATETIME());
-    -- Do not guess from sleeps. Wait until the other exact worker has a granted key lock
-    -- on this fixture; its first write remains held in the same transaction.
-    WHILE NOT EXISTS(
-      SELECT 1 FROM sys.dm_tran_locks l JOIN sys.dm_exec_sessions s ON s.session_id=l.request_session_id
-      WHERE SUBSTRING(s.context_info,1,4)=$peer AND l.resource_type='KEY'
-        AND l.request_status='GRANT' AND l.request_mode IN ('X','U','RangeX-X','RangeS-U')
-        AND l.resource_associated_entity_id IN (SELECT hobt_id FROM sys.partitions WHERE object_id=OBJECT_ID(N'dbo.K6ContentionProbe')))
-    BEGIN
-        IF SYSUTCDATETIME()>@Deadline THROW 51000,'Peer lock was not observed.',1;
-        WAITFOR DELAY '00:00:00.100';
-    END;
-    SELECT '$name|peer-observed';
     SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$second;
+    IF @Held IS NULL THROW 51000,'Probe row missing.',1;
     UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$second;
+    IF @@ROWCOUNT<>1 THROW 51000,'Probe update did not own exactly one row.',1;
     COMMIT TRANSACTION;
-    SELECT '$name|commit';
+    RAISERROR('$name|commit',0,1) WITH NOWAIT;
 END TRY
 BEGIN CATCH
     DECLARE @Error INT=ERROR_NUMBER();
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
     IF @Error<>1205
     BEGIN
-        SELECT CONCAT('$name|unexpected-sql-number|',@Error);
+        RAISERROR('$name|unexpected-sql-number|%d',0,1,@Error) WITH NOWAIT;
         THROW;
     END;
-    SELECT '$name|victim|1205';
-END CATCH;"
+    RAISERROR('$name|victim|1205',0,1) WITH NOWAIT;
+END CATCH;
+GO
+:QUIT
+SQL
 }
-deadlock_worker A 1 2 10 LOW 0x4B364441 0x4B364442 >"$scratch/deadlock-a.log" 2>&1 &
-worker_a=$!
-deadlock_worker B 2 1 20 HIGH 0x4B364442 0x4B364441 >"$scratch/deadlock-b.log" 2>&1 &
-worker_b=$!
+first_write "$worker_a_fd" A 1 10 LOW
+first_write "$worker_b_fd" B 2 20 HIGH
+observed_both=false
+for i in $(seq 1 100); do
+  if grep -Fxq 'A|first-write' "$scratch/deadlock-a.log" &&
+     grep -Fxq 'B|first-write' "$scratch/deadlock-b.log"; then
+    observed_both=true
+    break
+  fi
+  sleep 0.1
+done
+# No second write unless the actual first writes in both open transactions succeeded.
+if [[ "$observed_both" != true ]]; then
+  for name in A B; do
+    log="$scratch/deadlock-${name,,}.log"
+    grep -E "^${name}[|]first-write$" "$log" >&2 || true
+    sed -nE 's/^Msg ([0-9]+),.*$/sql-number|\1/p' "$log" >&2
+  done
+  echo 'Both first writes were not observed; no controlled deadlock attempted' >&2
+  exit 1
+fi
+echo 'Both first writes observed; releasing controlled opposite-key updates.'
+second_write "$worker_a_fd" A 2 10
+second_write "$worker_b_fd" B 1 20
+exec {worker_a_fd}>&-
+exec {worker_b_fd}>&-
+worker_a_fd='';worker_b_fd=''
 a_status=0; b_status=0
 wait "$worker_a" || a_status=$?
 wait "$worker_b" || b_status=$?
@@ -126,7 +171,7 @@ if [[ "$a_status" != 0 || "$b_status" != 0 ]]; then
   # Only bounded categorical stage/number evidence; never print raw SQL log lines.
   for name in A B; do
     log="$scratch/deadlock-${name,,}.log"
-    grep -E "^${name}[|](first-write|peer-observed|commit|victim[|]1205|unexpected-sql-number[|]-?[0-9]+)$" "$log" >&2 || true
+    grep -E "^${name}[|](first-write|commit|victim[|]1205|unexpected-sql-number[|]-?[0-9]+)$" "$log" >&2 || true
     sed -nE 's/^Msg ([0-9]+),.*$/sql-number|\1/p' "$log" >&2
   done
   echo 'Controlled workers failed (not a measured deadlock)' >&2
@@ -158,7 +203,8 @@ WHERE s.name=N'system_health' AND t.target_name=N'ring_buffer';
 IF @Ring IS NOT NULL
 SELECT TOP(1) @Graph=e.query('(data/value/deadlock)[1]')
 FROM @Ring.nodes('/RingBufferTarget/event[@name=\"xml_deadlock_report\"]') q(e)
-WHERE e.exist('data/value/deadlock/resource-list/keylock[contains(string((@objectname)[1]),\"K6ContentionProbe\")]')=1
+WHERE (e.exist('data/value/deadlock/resource-list/keylock[contains(string((@objectname)[1]),\"K6ContentionProbe\")]')=1
+    OR e.exist('data/value/deadlock/resource-list/xactlock//keylock[contains(string((@objectname)[1]),\"K6ContentionProbe\")]')=1)
   AND TRY_CONVERT(DATETIME2(7),REPLACE(e.value('(@timestamp)[1]','VARCHAR(40)'),'Z',''),126)>=CONVERT(DATETIME2(7),'$graph_since',126)
 ORDER BY e.value('(@timestamp)[1]','VARCHAR(40)') DESC;
 IF @Graph IS NOT NULL AND @Graph.exist('/deadlock/victim-list/victimProcess[@id]')=1
@@ -167,7 +213,8 @@ BEGIN
  DECLARE @VictimSpid INT=@Graph.value('(/deadlock/process-list/process[@id=sql:variable(\"@VictimId\")]/@spid)[1]','INT');
  IF @VictimSpid=$a_spid AND @Graph.value('count(/deadlock/resource-list/*)','INT')=2
  SELECT CONCAT('graph|',@Graph.value('count(/deadlock/process-list/process)','INT'),'|',
-  @Graph.value('count(/deadlock/resource-list/keylock[contains(string((@objectname)[1]),\"K6ContentionProbe\")])','INT'),'|victim-matched');
+  @Graph.value('count(/deadlock/resource-list/keylock[contains(string((@objectname)[1]),\"K6ContentionProbe\")])','INT')+
+  @Graph.value('count(/deadlock/resource-list/xactlock//keylock[contains(string((@objectname)[1]),\"K6ContentionProbe\")])','INT'),'|victim-matched');
 END;" | tr -d '[:space:]')"
   [[ "$graph" == 'graph|2|2|victim-matched' ]] && break
   sleep 2
@@ -199,6 +246,11 @@ BEGIN TRANSACTION;
 DECLARE @Held INT;
 SELECT @Held=Id FROM dbo.WeatherForecasts WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$fixture_id AND Summary=N'k6-timeout-probe';
 IF @Held IS NULL THROW 51000,'Timeout fixture missing.',1;
+-- Force a real uncommitted write; rollback restores the original value/version.
+UPDATE dbo.WeatherForecasts WITH(ROWLOCK) SET TemperatureC=TemperatureC WHERE Id=@Held;
+IF @@ROWCOUNT<>1 THROW 51000,'Timeout lock fixture missing.',1;
+DECLARE @BlockerSession INT=@@SPID;
+RAISERROR('blocker-held|%d',0,1,@BlockerSession) WITH NOWAIT;
 WAITFOR DELAY '00:00:25';
 ROLLBACK TRANSACTION;
 SELECT 'blocker_rolled_back';" >"$scratch/blocker.log" 2>&1 &
@@ -206,12 +258,8 @@ blocker_pid=$!
 
 # Observe the blocker before sending the only contested API write.
 blocker_session=''
-for i in $(seq 1 10); do
-  blocker_session="$(sql -Q "
-SET NOCOUNT ON;
-SELECT DISTINCT l.request_session_id FROM sys.dm_tran_locks l JOIN sys.dm_exec_sessions s ON s.session_id=l.request_session_id
-WHERE SUBSTRING(s.context_info,1,4)=0x4B36544F AND l.resource_type='KEY' AND l.request_status='GRANT' AND l.request_mode='X'
-  AND l.resource_associated_entity_id IN (SELECT hobt_id FROM sys.partitions WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts'));" | tr -d '[:space:]')"
+for i in $(seq 1 40); do
+  blocker_session="$(sed -nE 's/^blocker-held[|]([0-9]+)$/\1/p' "$scratch/blocker.log")"
   [[ "$blocker_session" =~ ^[1-9][0-9]*$ ]] && break
   sleep 0.3
 done
