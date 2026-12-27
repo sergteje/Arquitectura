@@ -44,8 +44,7 @@ public sealed class ExportRecoveryService(
         var result = await repository.GetExportDispatchBatchAsync(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         // Defend against a null value from a nominally non-nullable persistence contract.
-        return result.Map(static batch => (List<ExportDispatch>?)batch)
-            .RequireValue(() => DataTableErrors.ExportError())
+        return result.Ensure(batch => batch is not null, () => DataTableErrors.ExportError())
             .Bind(batch => RecoverBatch(batch, queue, scope.ServiceProvider, cancellationToken));
     }
 
