@@ -62,6 +62,10 @@ fixable high/critical image vulnerability gates are part of CI. Dependency Secur
 NuGet/npm graphs and PR dependencies; image scans also run weekly. The temporary, exact upstream
 Caddy binary advisory exceptions and their expiry are documented in `docs/ci-integration.md`.
 No workflow deploys a real environment. See `docs/ci-integration.md`.
+Follow [the performance testing contract](docs/performance-testing.md) for risk-based acceptance of
+high-volume queries, persistence, concurrency and background work in this laboratory and future ERP modules.
+Heavy profiles are explicit opt-in; preserve exact CI evidence, representative scope and fixtures, SQL/HTTP
+failure categories and reproducible baselines. Do not invent a production SLO or weaken ordinary gates.
 
 ### Docker
 ```powershell

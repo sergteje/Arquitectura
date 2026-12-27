@@ -14,8 +14,9 @@ test('explicit organization selection verifies real BIGINT context and isolates 
   const north = (9007199254740993n + BigInt('0x' + tag.slice(0, 8)) * 3n).toString()
   const south = (BigInt(north) + 1n).toString()
   const restricted = (BigInt(north) + 2n).toString()
-  const northName = 'North-' + tag
-  const southName = 'South-' + tag
+  // Common prefix makes mobile truncation a real ambiguity, with unique synthetic labels.
+  const northName = 'Grupo-' + tag.slice(0, 8) + '-Sucursal Norte'
+  const southName = 'Grupo-' + tag.slice(0, 8) + '-Sucursal Sur'
   const restrictedName = 'Restricted-' + tag
   const ids = `${north},${south},${restricted}`
   const select = page.getByRole('combobox', { name: 'Empresa', exact: true })
@@ -58,13 +59,49 @@ test('explicit organization selection verifies real BIGINT context and isolates 
     await expect(select.locator('option', { hasText: southName })).toHaveCount(1)
     await expect(select.locator('option', { hasText: restrictedName })).toHaveCount(0)
     await expect(select).toHaveValue('')
+    const previousViewport = page.viewportSize()
+    await page.setViewportSize({ width: 390, height: 844 })
+    const expectReadableCompany = async (name: string) => {
+      await expect(select.locator('option:checked')).toHaveText(name)
+      // Native select reserves room for the arrow. Verify the selected label really fits,
+      // not merely that the value exists in the DOM or that horizontal overflow is hidden.
+      await expect.poll(() => select.evaluate(element => {
+        const control = element as HTMLSelectElement
+        const style = getComputedStyle(control)
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return false
+        ctx.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ')
+        const usableWidth = control.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 24
+        return ctx.measureText(control.selectedOptions[0].textContent ?? '').width <= usableWidth
+      })).toBe(true)
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+      const [selectBox, refreshBox] = await Promise.all([select.boundingBox(), refresh.boundingBox()])
+      expect(selectBox).not.toBeNull()
+      expect(refreshBox).not.toBeNull()
+      if (!selectBox || !refreshBox) throw new Error('Missing company controls')
+      expect(selectBox.width).toBeGreaterThanOrEqual(300)
+      expect(refreshBox.y).toBeGreaterThanOrEqual(selectBox.y + selectBox.height)
+    }
     await select.selectOption(north)
     await expect(page.getByText('Identificador: ' + north)).toBeVisible()
     await expect(page.getByText('requests.read', { exact: true })).toBeVisible()
+    await expectReadableCompany(northName)
+    await select.focus()
+    await page.keyboard.press('Tab')
+    await expect(refresh).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(select).toBeFocused()
     await select.selectOption(south)
     await expect(page.getByText('Identificador: ' + south)).toBeVisible()
     await expect(page.getByText('documents.read', { exact: true })).toBeVisible()
     await expect(page.getByText('requests.read', { exact: true })).toHaveCount(0)
+    await expectReadableCompany(southName)
+    await refresh.click()
+    await expect(select).toHaveValue(south)
+    await expect(page.getByText('Identificador: ' + south)).toBeVisible()
+    await expectReadableCompany(southName)
+    if (previousViewport) await page.setViewportSize(previousViewport)
     await goModule(page, '/laboratory/weather')
     await expect(page.getByText(/Referencia global: los pronósticos no pertenecen/)).toBeVisible()
     await goModule(page, '/organizations')

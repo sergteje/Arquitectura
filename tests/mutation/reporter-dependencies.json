@@ -1,0 +1,121 @@
+[
+  {
+    "package": {
+      "name": "mutation-testing-elements",
+      "ecosystem": "npm"
+    },
+    "version": "3.9.0"
+  },
+  {
+    "package": {
+      "name": "mutation-testing-metrics",
+      "ecosystem": "npm"
+    },
+    "version": "3.9.0"
+  },
+  {
+    "package": {
+      "name": "mutation-testing-real-time",
+      "ecosystem": "npm"
+    },
+    "version": "3.9.0"
+  },
+  {
+    "package": {
+      "name": "mutation-testing-report-schema",
+      "ecosystem": "npm"
+    },
+    "version": "3.9.0"
+  },
+  {
+    "package": {
+      "name": "@lit-labs/observers",
+      "ecosystem": "npm"
+    },
+    "version": "2.1.0"
+  },
+  {
+    "package": {
+      "name": "@lit-labs/ssr-dom-shim",
+      "ecosystem": "npm"
+    },
+    "version": "1.6.0"
+  },
+  {
+    "package": {
+      "name": "@lit/reactive-element",
+      "ecosystem": "npm"
+    },
+    "version": "2.1.2"
+  },
+  {
+    "package": {
+      "name": "@types/trusted-types",
+      "ecosystem": "npm"
+    },
+    "version": "2.0.7"
+  },
+  {
+    "package": {
+      "name": "anser",
+      "ecosystem": "npm"
+    },
+    "version": "2.3.5"
+  },
+  {
+    "package": {
+      "name": "fuzziersort",
+      "ecosystem": "npm"
+    },
+    "version": "4.0.2"
+  },
+  {
+    "package": {
+      "name": "lit-element",
+      "ecosystem": "npm"
+    },
+    "version": "4.2.2"
+  },
+  {
+    "package": {
+      "name": "lit-html",
+      "ecosystem": "npm"
+    },
+    "version": "3.3.3"
+  },
+  {
+    "package": {
+      "name": "lit",
+      "ecosystem": "npm"
+    },
+    "version": "3.3.3"
+  },
+  {
+    "package": {
+      "name": "prism-svelte",
+      "ecosystem": "npm"
+    },
+    "version": "0.5.0"
+  },
+  {
+    "package": {
+      "name": "prismjs",
+      "ecosystem": "npm"
+    },
+    "version": "1.30.0"
+  },
+  {
+    "package": {
+      "name": "rxjs",
+      "ecosystem": "npm"
+    },
+    "version": "7.8.2"
+  },
+  {
+    "package": {
+      "name": "tslib",
+      "ecosystem": "npm"
+    },
+    "version": "2.8.1"
+  }
+]

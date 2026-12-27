@@ -25,8 +25,9 @@ function fieldLabel(field: string | null) {
 
 export function ImportPreviewTable({ preview }: { preview: ImportPreview }) {
   useUiLocale()
+  // Contain the absolutely positioned sr-only issue codes inside the scrollable region.
   return <div role="region" aria-label={t('import.reviewTitle')} tabIndex={0}
-    className="max-h-96 min-w-0 overflow-auto rounded-lg border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+    className="relative max-h-96 min-w-0 overflow-auto rounded-lg border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
     <table className="w-full min-w-[48rem] text-left text-sm">
       <caption className="sr-only">{t('import.reviewTitle')}</caption>
       <thead className="sticky top-0 z-10 bg-muted text-foreground">
