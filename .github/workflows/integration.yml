@@ -1,7 +1,7 @@
 name: Integration
 on:
   push:
-    branches: [master]
+    branches: [master, demo/visual-baseline-lab4-267]
   pull_request:
     branches: [master]
   schedule:
@@ -271,6 +271,37 @@ jobs:
             Arquitectura.Client/playwright-report
             Arquitectura.Client/test-results
             ${{ runner.temp }}/api.log
+      # Recording-only branch: keep ordinary integration and diagnostics intact.
+      - name: Capture the verified functional visual baseline
+        id: visual-baseline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/demo/visual-baseline-lab4-267'
+        working-directory: Arquitectura.Client
+        env:
+          AUTH_RECOVERY_E2E_SQL_CONTAINER: ${{ job.services.sql.id }}
+          RUN_ORG_BROWSER_INTEGRATION: "1"
+          CI_SQL_CONTAINER: ${{ job.services.sql.id }}
+          RUN_LAB_VISUAL_CAPTURE: "1"
+          VISUAL_BASE_SHA: "7d2c44aab793509cc3ecfc33e787dfb4ef3028f5"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin "$VISUAL_BASE_SHA"
+          git diff --name-only "$VISUAL_BASE_SHA" HEAD | while IFS= read -r path; do
+            case "$path" in
+              .github/workflows/integration.yml|Arquitectura.Client/e2e-visual/*|Arquitectura.Client/playwright.visual.config.ts) ;;
+              *) echo "Unexpected recording runtime change"; exit 1 ;;
+            esac
+          done
+          echo "Visual functional base: $VISUAL_BASE_SHA; harness: $GITHUB_SHA"
+          npx playwright test --config playwright.visual.config.ts
+          node e2e-visual/validate-visual.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/demo/visual-baseline-lab4-267' && steps.visual-baseline.outcome == 'success'
+        with:
+          name: visual-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Arquitectura.Client/visual-artifacts/
+          if-no-files-found: error
+          retention-days: 30
   docker-build:
     runs-on: ubuntu-latest
     steps:
