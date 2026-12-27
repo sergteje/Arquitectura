@@ -39,25 +39,38 @@ public class ResultHttpResultsTests
     public void Map_LegacyCodes_KeepTheirStatus(string code, int expected)
     {
         ResultStatus.Map(Error.Failure(code, "boom")).Should().Be(expected);
+        // A legacy code takes precedence over a contradictory typed category too.
+        ResultStatus.Map(Error.Unexpected(code, "boom")).Should().Be(expected);
     }
 
-    public static TheoryData<Error, int> ErrorTypeCases => new()
-    {
-        { Error.Validation("C", "m"), 400 },
-        { Error.NotFound("C", "m"), 404 },
-        { Error.Conflict("C", "m"), 409 },
-        { Error.Unauthorized("C", "m"), 401 },
-        { Error.Forbidden("C", "m"), 403 },
-        { Error.Timeout("C", "m"), 504 },
-        { Error.Cancelled("C", "m"), 499 },
-        { Error.Unexpected("C", "m"), 500 },
-        { Error.Failure("C", "m"), 400 }
-    };
-
+    // Error is not xUnit-serializable. Enum/int theory data keeps each case
+    // individually discoverable by MTP, including the focused mutation runner.
     [Theory]
-    [MemberData(nameof(ErrorTypeCases))]
-    public void Map_ErrorTypes_MapToExpectedStatus(Error error, int expected)
+    [InlineData(ErrorType.Validation, 400)]
+    [InlineData(ErrorType.NotFound, 404)]
+    [InlineData(ErrorType.Conflict, 409)]
+    [InlineData(ErrorType.Unauthorized, 401)]
+    [InlineData(ErrorType.Forbidden, 403)]
+    [InlineData(ErrorType.Timeout, 504)]
+    [InlineData(ErrorType.Cancelled, 499)]
+    [InlineData(ErrorType.Unexpected, 500)]
+    [InlineData(ErrorType.Failure, 400)]
+    public void Map_ErrorTypes_MapToExpectedStatus(ErrorType type, int expected)
     {
+        var error = type switch
+        {
+            ErrorType.Validation => Error.Validation("C", "m"),
+            ErrorType.NotFound => Error.NotFound("C", "m"),
+            ErrorType.Conflict => Error.Conflict("C", "m"),
+            ErrorType.Unauthorized => Error.Unauthorized("C", "m"),
+            ErrorType.Forbidden => Error.Forbidden("C", "m"),
+            ErrorType.Timeout => Error.Timeout("C", "m"),
+            ErrorType.Cancelled => Error.Cancelled("C", "m"),
+            ErrorType.Unexpected => Error.Unexpected("C", "m"),
+            ErrorType.Failure => Error.Failure("C", "m"),
+            _ => throw new ArgumentOutOfRangeException(nameof(type))
+        };
+
         ResultStatus.Map(error).Should().Be(expected);
     }
 
@@ -84,6 +97,32 @@ public class ResultHttpResultsTests
         var (statusCode, body) = await ExecuteAsync(result);
 
         statusCode.Should().Be(StatusCodes.Status200OK);
+        body.Should().Be("42");
+    }
+
+    [Fact]
+    public async Task ToCreatedHttpResult_OnSuccess_Returns201WithValueAndLocation()
+    {
+        var result = ResultHttpResults.ToCreatedHttpResult(Result<int>.Success(7), "/api/weatherforecast/7");
+        var context = new DefaultHttpContext { RequestServices = Services };
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+
+        await result.ExecuteAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status201Created);
+        context.Response.Headers.Location.ToString().Should().Be("/api/weatherforecast/7");
+        Encoding.UTF8.GetString(body.ToArray()).Should().Be("7");
+    }
+
+    [Fact]
+    public async Task ToAcceptedHttpResult_OnSuccess_Returns202WithValue()
+    {
+        var result = ResultHttpResults.ToAcceptedHttpResult(Result<int>.Success(42));
+
+        var (statusCode, body) = await ExecuteAsync(result);
+
+        statusCode.Should().Be(StatusCodes.Status202Accepted);
         body.Should().Be("42");
     }
 
