@@ -1003,6 +1003,143 @@
         "Only two LabRequests core files, exact two strict-mock in-process test classes; no SQL unit of work/CAS/idempotent receipt/lock/atomicity or whole workflow mutation claim.",
         "CompileError and Ignored retained outside denominator; no whole-module or repository score."
       ]
+    },
+    {
+      "scope": "auth-declarations",
+      "proofCommit": "c383574243cebe61095a8858103f3a970211df3f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.OwnSessionEndpointTests": 1,
+        "Arquitectura.Tests.Host.PasswordChangeBoundaryTests": 2,
+        "Arquitectura.Tests.Modules.LoginCommandHandlerTests": 4,
+        "Arquitectura.Tests.Modules.OwnSessionHandlerTests": 8,
+        "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests": 7
+      },
+      "baselineTests": 22,
+      "selected": [
+        {
+          "testCases": 22,
+          "discovered": 1472
+        }
+      ],
+      "durationSeconds": 46.7392055,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Contracts/AuthCommands.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "dd5bf4d353516d892b6c467b20b019e525f808bb"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Contracts/AuthDtos.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "6ec201e5701aba078a36674ed638b28b8c91bcd6"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "8e717fee7ca240323648b212db295da3353dcac0"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Properties/AssemblyInfo.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "c03acedd212f8bacbf3611fb639c5f6ee3be98da"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Services/IJwtTokenService.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "9293efd088d6aee06c6bfd4e617328c0acaddf45"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/OwnSessionEndpointTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "2f45b8ae6098af1d285ef5414aabfaac8dda8ae3"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/PasswordChangeBoundaryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "7d5e896528cf84d5cdd36aaa5fc87d60b46905b4"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LoginCommandHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "11903d750a2be0da1a8c3ecfc0abe49e2d17d81e"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OwnSessionHandlerTests.cs",
+          "reportedTestCases": 8,
+          "blobSha": "34d6b8669d75394a1c2d0d67b5eb27e1bef90164"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/RegisterLogoutCommandHandlerTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "9c41c857357a1bd80c8a4b95051dbcb82733737a"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 344,
+      "status": "accepted",
+      "run": {
+        "id": 52139095057,
+        "attempt": 1,
+        "jobId": 161223570054,
+        "artifactId": 17988225938,
+        "artifactSha256": "0f13dac5eb5425df0d305803b45266042e630fc8a431ac6bbbad1c22f01da252",
+        "artifactBytes": 683209,
+        "artifactExpiresAt": "2027-01-03T16:41:35Z"
+      },
+      "limitations": [
+        "Five exact report rows all have empty mutants arrays; reviewed declarations and contracts, zero generated, score null (valid denominator 0). Not counted as mutated files.",
+        "Commands/DTOs and shared session claim are contract projections; repository/JWT are ports, enum outcome mapping and opaque session behavior checked with existing handler/in-memory tests. InternalsVisibleTo validated by compilation and internal PasswordHasher access. Not a guarantee that every DTO is redacted.",
+        "No actual SQL/CAS, SMTP, JWT implementation, production credential or infrastructure mutation; Auth core accounting only."
+      ]
     }
   ]
 }

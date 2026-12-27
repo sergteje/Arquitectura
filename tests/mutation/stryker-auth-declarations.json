@@ -1,0 +1,31 @@
+{
+  "stryker-config": {
+    "project": "Modules.Auth.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.LoginCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.OwnSessionHandlerTests|ClassName=Arquitectura.Tests.Host.OwnSessionEndpointTests|ClassName=Arquitectura.Tests.Host.PasswordChangeBoundaryTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Contracts/AuthCommands.cs",
+      "**/Contracts/AuthDtos.cs",
+      "**/Persistence/IUserRepository.cs",
+      "**/Services/IJwtTokenService.cs",
+      "**/Properties/AssemblyInfo.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
