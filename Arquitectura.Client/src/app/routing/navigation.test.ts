@@ -11,8 +11,12 @@ describe('ERP shell navigation registry', () => {
   it('keeps global authenticated destinations separate from organization scope', () => {
     expect(globalRoutes.map(({id, path}) => [id, path])).toEqual([
       ['home', '/'], ['organization', '/organizations'], ['weather', '/laboratory/weather'],
+      ['components', '/laboratory/components'],
     ])
     expect(globalPath('weather')).toBe('/laboratory/weather')
+    expect(globalPath('components')).toBe('/laboratory/components')
+    expect(isGlobalRouteId('components')).toBe(true)
+    expect(isScopedRouteId('components')).toBe(false)
     expect(isGlobalRouteId('weather')).toBe(true)
     expect(isGlobalRouteId('requests')).toBe(false)
     expect(isGlobalRouteId('constructor')).toBe(false)

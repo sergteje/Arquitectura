@@ -76,6 +76,13 @@ Las cifras de #231 (39a77d8) quedan como referencia histórica. Este tamaño no 
 - `tsconfig.json`, `vite.config.ts` y `vitest.config.ts` resuelven `@/` a `src/`. ESLint plano usa `typescript-eslint`, reglas de hooks y react-refresh. No hay un guard específico de dependencias de módulos.
 - Inventario textual preliminar de imports/exports locales (alias, relativos y literales): 726 aristas TS/TSX distintas resueltas; la única ruta no TS/TSX detectada fue `./index.css` de `main.tsx`. Dos componentes fuertemente conexos de dos archivos (dependencias de tipo en una dirección): `uiText.ts` ↔ `uiText.en.ts` y `linePricing.ts` ↔ `labRequestsApi.ts`. Es deuda estructural de tipos, no prueba de ciclo de ejecución. La medición es diagnóstica, no un parser ni un gate de CI; FE-00D utilizará el resolutor TypeScript. No se diagnostica ausencia global de ciclos dinámicos a partir de esta búsqueda.
 
+
+### LAB5: catálogo de componentes
+
+La **Suite de componentes** (`/laboratory/components`, menú Laboratorio) es una ruta global autenticada, sin empresa ni datos de negocio. Vive en `modules/laboratory/features/component-suite` y consume las mismas primitivas que la aplicación, no una copia de ellas. Los ejemplos son ficticios, deterministas y locales; pueden simular carga, error y vacío, pero no hacen peticiones de ejemplo ni guardan datos. Tema e idioma son los globales del shell. DataGrid conserva su laboratorio propio; no se importa en Suite.
+
+Al añadir una primitiva o componente transversal reutilizable, actualizar la sección de Suite que demuestra su API real, incluir estados aplicables (normal, deshabilitado, pendiente, error, vacío, éxito), comprobar ES/EN, claro/oscuro, teclado y viewport estrecho. No catalogar componentes privados de dominio por defecto, no extraer abstracciones sólo para una demo y no crear un framework de registro. Los ejemplos compuestos nuevos deben reutilizar componentes existentes; los datos de muestra no pueden convertirse en lógica de negocio.
+
 ## 3. Organización modular objetivo
 
 Se propone evolucionar progresivamente hacia esta distribución (nombres orientativos, no obligación de mover todos los archivos de golpe):

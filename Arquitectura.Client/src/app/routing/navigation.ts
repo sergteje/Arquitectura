@@ -40,6 +40,7 @@ const globalDefinitions = {
   home: { group: 'home', labelKey: 'nav.home', path: '/' },
   organization: { group: 'administration', labelKey: 'organization.title', path: '/organizations' },
   weather: { group: 'laboratory', labelKey: 'weather.title', path: '/laboratory/weather' },
+  components: { group: 'laboratory', labelKey: 'suite.title', path: '/laboratory/components' },
 } as const satisfies Record<string, GlobalDefinition>
 
 const scopedDefinitions = {
