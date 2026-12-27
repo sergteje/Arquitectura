@@ -1,3 +1,4 @@
+import { record as rec } from '@/shared/api/decoders'
 import { currencyScale, parseScaledInteger, calculatePricing } from '@/components/requests/linePricing'
 import { runInOrganization, type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure, organizationRequest, organizationSuccess, parsePositiveBigintText, type OrganizationResult } from './organizationsApi'
@@ -22,7 +23,6 @@ export interface SaveLabRequest { subject: string; notes: string | null; lines: 
 export type SaveCustomField = Omit<CustomFieldDefinition, 'fieldId'> & { schemaVersion: string; isActive: boolean }
 
 const types = new Set<CustomFieldType>(['text','decimal','boolean','date','enum'])
-function rec(value: unknown): Record<string, unknown> | null { return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null }
 export function isLabRequestState(value: unknown): value is LabRequestState { return value === 'draft' || value === 'submitted' || value === 'approved' || value === 'rejected' || value === 'executed' }
 export function isDocumentNumber(value: unknown): value is string { return typeof value === 'string' && /^[A-Z0-9][A-Z0-9-]{0,11}-[0-9]{6}$/.test(value) && !value.endsWith('-000000') }
 export function isVersion(value: unknown): value is string { return typeof value === 'string' && /^[a-f0-9]{16}$/i.test(value) }
