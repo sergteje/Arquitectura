@@ -72,7 +72,7 @@ function area(file: string): Area | undefined {
   if (['pages/WeatherForm.tsx', 'pages/WeatherList.tsx'].includes(file))
     return { layer: 'module', module: 'weather', legacy: true }
   if (file === 'lib/organizationPermissionLabels.ts') return { layer: 'module', module: 'organizations', legacy: true }
-  if (['lib/constants.ts', 'lib/problem.ts', 'lib/theme.ts', 'lib/uiText.en.ts', 'lib/uiText.ts', 'lib/utils.ts'].includes(file))
+  if (['lib/constants.ts', 'lib/problem.ts', 'lib/theme.ts', 'lib/uiText.en.ts', 'lib/uiText.es.ts', 'lib/uiText.ts', 'lib/utils.ts'].includes(file))
     return { layer: 'shared', legacy: true }
   if (['App.tsx', 'main.tsx', 'vite-env.d.ts'].includes(file)) return { layer: 'app', legacy: true }
 }
