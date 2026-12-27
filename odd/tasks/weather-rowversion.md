@@ -49,3 +49,10 @@ Second exact CI built backend/front, passed ordinary tests, Deployment, Grid ben
 security. Live SQL proved CAS/conflict/validation but exposed SQL Server rowversion conversion returning
 padded binary characters instead of canonical hex. The provider now converts eight raw bytes via .NET;
 regression exercises flat, grouped (no version), and drilled-down leaf metadata against the persisted version.
+
+Third exact CI: backend/frontend, Deployment, Grid benchmark, Auth lifecycle and Dependency security
+passed. Live SQL proved CAS, flat/group/leaf version equality, and full CRUD; live SQL 12/12 and auth
+33/33. Combined Weather coverage reached 89/90: downloaded exact diagnostic artifact 17946630735
+and located the sole uncovered line in the generated WEATHERFORECAST_WRITE_ERROR factory. Added
+Dapper protocol tests with malformed write receipts (unexpected status, absent/short version, invalid
+identity), asserting a typed Unexpected result rather than allowing a malformed success. No floor change.
