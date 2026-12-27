@@ -6,7 +6,7 @@ on:
       profile:
         description: Bounded HTTP profile (pilot is the existing smoke+ramp)
         type: choice
-        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, mixed, contention, all]
+        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, mixed, contention, plan, all]
         default: pilot
       rows:
         description: Exact disposable Weather fixture cardinality
@@ -15,7 +15,7 @@ on:
         default: '100000'
   # Temporary feature-only proof trigger; remove before PR.
   push:
-    branches: [lab/k6-xe-contention-proof-290]
+    branches: [lab/k6-controlled-breakpoint-plan-proof-290]
 permissions:
   contents: read
 concurrency:
@@ -71,7 +71,7 @@ jobs:
       RateLimiting__read__PermitLimit: 10000
       RateLimiting__write__PermitLimit: 1000
       LAB_ROWS: ${{ matrix.rows }}
-      LAB_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || (matrix.rows == 100000 && 'targeted' || 'scale') }}
+      LAB_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || (matrix.rows == 100000 && 'targeted' || 'plan') }}
       K6_NO_USAGE_REPORT: 'true'
       K6_DISPOSABLE_LAB: '1'
       NO_PROXY: 127.0.0.1,localhost
@@ -124,7 +124,8 @@ jobs:
           set -euo pipefail
           export CI_SQL_CONTAINER="${{ job.services.sql.id }}"
           [[ "$LAB_ROWS" =~ ^(100000|1000000|10000000)$ ]]
-          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|mixed|contention|targeted|all)$ ]]
+          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|mixed|contention|plan|targeted|all)$ ]]
+          if [[ "$LAB_PROFILE" == plan && "$LAB_ROWS" != 10000000 ]]; then echo 'Plan diagnostic requires 10M'; exit 1; fi
           if [[ "$LAB_PROFILE" == pilot && "$LAB_ROWS" != 100000 ]]; then
             echo "Pilot is the original 100k fixture; choose smoke/scale/another profile for larger sizes"
             exit 1
@@ -233,13 +234,23 @@ jobs:
           run_contention() {
             K6_API_LOG="$RUNNER_TEMP/k6-api.log" bash "$GITHUB_WORKSPACE/tests/load/sql-contention-probe.sh" || outcome=1
           }
+          run_plan() {
+            # One discrete SQL diagnostic, not an HTTP workload or a changed application timeout.
+            # Known synthetic data/SP only; raw result and actual XML contain no credentials.
+            if ! timeout --kill-after=3s 60s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -I -b -r1 -t 25 -y 0 \
+              < "$GITHUB_WORKSPACE/tests/load/weather-plan-probe.sql" > "$RUNNER_TEMP/k6-results/grid-plan-diagnostic.log" 2>&1; then
+              echo 'Bounded plan probe did not complete'; outcome=1
+            fi
+          }
           case "$LAB_PROFILE" in
             pilot) run_profile smoke; run_profile legacy-ramp ;;
             all) run_profile smoke; run_profile rampup; run_profile load; run_profile stress; run_breakpoint; run_profile spike; run_profile soak; run_profile scale ;;
             breakpoint) run_breakpoint ;;
             mixed) run_mixed ;;
             contention) run_contention ;;
-            targeted) run_profile stress; run_contention ;;
+            targeted) run_contention; run_breakpoint ;;
+            plan) run_plan ;;
             *) run_profile "$LAB_PROFILE" ;;
           esac
           # Verify a read-only workload did not mutate the fixture, including failed experiments.
