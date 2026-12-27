@@ -1,0 +1,783 @@
+{
+  "schemaVersion": 1,
+  "scope": "#310 progressive mutation testing, independently verified accepted proof snapshots",
+  "tool": {
+    "name": "dotnet-stryker",
+    "version": "5.2.0",
+    "upstreamCommit": "66294b6cc0c2e924fa03e974d62c09b9ed82c6da",
+    "toolRuntime": "10.0.16",
+    "testSdk": "11.0.101",
+    "testRuntime": "11.0.1",
+    "runner": "Ubuntu 24.04",
+    "testRunner": "Microsoft.Testing.Platform / xUnit v3"
+  },
+  "verification": {
+    "archive": "GitHub exact successful run/job/artifact metadata, size, SHA256 and ZIP CRC checked",
+    "counts": "Raw mutation-report.json per-file status counts match mutation-summary.json and accepted README/ledger; unique xUnit XML all Pass, actual Stryker selection matches baseline/discovered, duration from actual Time Elapsed",
+    "provenance": "proofCommit is exact checkout SHA; blobSha values from Git tree at that commit, never current-master inference"
+  },
+  "scoreDefinition": {
+    "detected": "Killed + Timeout",
+    "valid": "Killed + Timeout + Survived + NoCoverage",
+    "excluded": [
+      "CompileError",
+      "Ignored"
+    ],
+    "meaning": "Only generated valid mutants of this shard; zero-generated files have counts but no score; do not aggregate into repository or line coverage"
+  },
+  "limitations": [
+    "Historical proof snapshots; not a claim that the current master has been rerun. Overlapping test classes can change later; preserve original counts and exact proof SHA.",
+    "No production execution or runtime dependencies; tool risk acceptance was scoped and time-limited, see README.md; this archive does not extend it.",
+    "Raw HTML/JSON/logs/source/mutation replacements/binaries omitted; artifacts can expire but recorded SHA and aggregate measures remain traceable."
+  ],
+  "proofs": [
+    {
+      "scope": "numerics",
+      "proofCommit": "dbb2b066002a6aeefb00bf870bc7a94535967421",
+      "baselineByClass": {
+        "Arquitectura.Tests.Numerics.ScaledNumberTests": 48
+      },
+      "baselineTests": 48,
+      "selected": [
+        {
+          "testCases": 48,
+          "discovered": 1429
+        }
+      ],
+      "durationSeconds": 38.504374,
+      "counts": {
+        "Killed": 31,
+        "Survived": 2,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 5,
+        "Ignored": 1
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Numerics/Currency.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "082af47102b75c4488bede9e2f74d171b9a8bd26"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Numerics/Money.cs",
+          "counts": {
+            "Killed": 6,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "e2371e3b745f7e63eb760058356fe097a2677024"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Numerics/Quantity.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "6207c2a853a3236f78f122a36ca2d94fd4caa06c"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Numerics/ScaledInteger.cs",
+          "counts": {
+            "Killed": 14,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 5,
+            "Ignored": 1
+          },
+          "blobSha": "98580d4b29ebb611edcfefe45b7dad101bd00670"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Numerics/ScaledNumberTests.cs",
+          "reportedTestCases": 48,
+          "blobSha": "eb209a17e58bd703061e32d0e519afa7233780c6"
+        }
+      ],
+      "score": {
+        "detected": 31,
+        "valid": 33,
+        "percent": 93.93939393939394
+      },
+      "issue": 251,
+      "status": "accepted",
+      "run": {
+        "id": 52100781879,
+        "attempt": 1,
+        "jobId": 161100962893,
+        "artifactId": 17973025467,
+        "artifactSha256": "84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb",
+        "artifactBytes": 683287,
+        "artifactExpiresAt": "2027-01-03T11:22:09Z"
+      },
+      "limitations": [
+        "Only four numeric files and ScaledNumberTests; no SQL or whole-app score.",
+        "Two reported survivors were observationally equivalent length guards; retained in denominator."
+      ]
+    },
+    {
+      "scope": "http-results",
+      "proofCommit": "634545c11fc548cc75afeebe0dc9140721bb55bb",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.RequestResultHttpResultsTests": 10,
+        "Arquitectura.Tests.Host.ResultHttpResultsTests": 20
+      },
+      "baselineTests": 30,
+      "selected": [
+        {
+          "testCases": 30,
+          "discovered": 1440
+        }
+      ],
+      "durationSeconds": 42.2188914,
+      "counts": {
+        "Killed": 9,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 3,
+        "Ignored": 1
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.AspNetCore/RequestResultHttpResults.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 3,
+            "Ignored": 1
+          },
+          "blobSha": "24be0d7c59caf1f1468e9dd39e968f797b1229a5"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.AspNetCore/ResultHttpResults.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "14a02a2ff57c548530dec6fcda15be03206c3bc0"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.AspNetCore/ResultStatus.cs",
+          "counts": {
+            "Killed": 8,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "2ad5d1374ee7ef45a8b98f695f33dcc054b11d91"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/RequestResultHttpResultsTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "48c0a88b91231a1c9353947c18099749c7e9bef0"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/ResultHttpResultsTests.cs",
+          "reportedTestCases": 20,
+          "blobSha": "291e39a28b376bed975ff13c168472d6a077e1ff"
+        }
+      ],
+      "score": {
+        "detected": 9,
+        "valid": 9,
+        "percent": 100
+      },
+      "issue": 311,
+      "status": "accepted",
+      "run": {
+        "id": 52110423321,
+        "attempt": 1,
+        "jobId": 161131908414,
+        "artifactId": 17976970694,
+        "artifactSha256": "35ef76b0acb52d2b0f4b78b6ed4bf0fcc54d9258e7ea0abab5873789ce6f4cd0",
+        "artifactBytes": 669913,
+        "artifactExpiresAt": "2027-01-03T12:46:25Z"
+      },
+      "limitations": [
+        "Only HTTP Result wrapper contract; external ResulTus implementation not mutated.",
+        "ResultHttpResults.cs was included but generated zero mutants (forwarder); explicit 201/202/204 covered separately."
+      ]
+    },
+    {
+      "scope": "organizations-access",
+      "proofCommit": "bcd43e6818614d0ac16529ccc05cfefcf48a7228",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.OrganizationAccessTests": 10,
+        "Arquitectura.Tests.Modules.OrganizationRbacTests": 30,
+        "Arquitectura.Tests.Modules.WorkContextTests": 11
+      },
+      "baselineTests": 51,
+      "selected": [
+        {
+          "testCases": 51,
+          "discovered": 1443
+        }
+      ],
+      "durationSeconds": 41.8928853,
+      "counts": {
+        "Killed": 85,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 1,
+        "CompileError": 59,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationAccess.cs",
+          "counts": {
+            "Killed": 5,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 5,
+            "Ignored": 0
+          },
+          "blobSha": "dc534fb338da5be0d5801f261f08411f79ec13db"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationRbac.cs",
+          "counts": {
+            "Killed": 23,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 39,
+            "Ignored": 0
+          },
+          "blobSha": "495eca0fb6b2ace7e389d202a380d778cf167968"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationRbacHandlers.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "8bb805d6bdc97888cde49a4a78dce06081cfd327"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/WorkContext.cs",
+          "counts": {
+            "Killed": 57,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 15,
+            "Ignored": 0
+          },
+          "blobSha": "5de6ef44c1cf67219f3e33b838cddb79b3403d7f"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationAccessTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "4836caa10edbec36a267c3ab03c14e286888e28a"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationRbacTests.cs",
+          "reportedTestCases": 30,
+          "blobSha": "ec7375a6eeddfe3c6fc590eed045a4260cd3cfef"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WorkContextTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "0262d085f2f1b79d092030119ff186f8f16c32a4"
+        }
+      ],
+      "score": {
+        "detected": 85,
+        "valid": 87,
+        "percent": 97.70114942528735
+      },
+      "issue": 312,
+      "status": "accepted",
+      "run": {
+        "id": 52116963813,
+        "attempt": 1,
+        "jobId": 161152715240,
+        "artifactId": 17979226767,
+        "artifactSha256": "f1b17f25d6e48998144a6ae130735ccab54fcc89a171d76a9ff8b21a332a55d0",
+        "artifactBytes": 707106,
+        "artifactExpiresAt": "2027-01-03T13:41:19Z"
+      },
+      "limitations": [
+        "One reported surviving nullable-date guard and one NoCoverage fallback with discarded value remain counted; no score inflation.",
+        "OrganizationRbacHandlers.cs generated zero mutants; SQL authorization/integration not mutated."
+      ]
+    },
+    {
+      "scope": "auth-credentials",
+      "proofCommit": "1608ed6926debb309d84b8bacdef3fe28a169bf4",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.AccountRecoveryHandlerTests": 4,
+        "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests": 5,
+        "Arquitectura.Tests.Modules.LoginCommandHandlerTests": 4,
+        "Arquitectura.Tests.Modules.PasswordHasherTests": 10
+      },
+      "baselineTests": 23,
+      "selected": [
+        {
+          "testCases": 23,
+          "discovered": 1443
+        }
+      ],
+      "durationSeconds": 68.9005129,
+      "counts": {
+        "Killed": 23,
+        "Survived": 2,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 10,
+        "Ignored": 5
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs",
+          "counts": {
+            "Killed": 19,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 10,
+            "Ignored": 5
+          },
+          "blobSha": "d8527c11845b3a9a97b62cb2783bdb3d5d764984"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Services/AccountRecovery.cs",
+          "counts": {
+            "Killed": 3,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "fce425b3d628ac7387740c73a8f17af1715b59ee"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Services/RefreshTokenHash.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "a7963be125dc11c05e423fbced56112c85da7e28"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/AccountRecoveryHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "1ff73a9314e31df0c1f2e04a9c3ee6ee4ec4f5d8"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/ChangePasswordCommandHandlerTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "05f1d92fb57b53268b1327ef50c31bc5e5e05d44"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LoginCommandHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "11903d750a2be0da1a8c3ecfc0abe49e2d17d81e"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/PasswordHasherTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "c624760f630d0d2611194b3dc7a006b596d1e44e"
+        }
+      ],
+      "score": {
+        "detected": 23,
+        "valid": 25,
+        "percent": 92
+      },
+      "issue": 315,
+      "status": "accepted",
+      "run": {
+        "id": 52117141870,
+        "attempt": 1,
+        "jobId": 161153276767,
+        "artifactId": 17978939448,
+        "artifactSha256": "c1345505038fbaa232993a6e5a17a2069f23066e6a2cba188be845ca53fb4c94",
+        "artifactBytes": 680525,
+        "artifactExpiresAt": "2027-01-03T13:43:32Z"
+      },
+      "limitations": [
+        "Two reported PasswordHasher survivors remain; no universal equivalence claim.",
+        "Only three credential-related files; no authentication infrastructure/SQL/SMTP or brute-force tests."
+      ]
+    },
+    {
+      "scope": "auth-sessions",
+      "proofCommit": "a629d1e8f69ccd02425a0a7ba35a4ab8e814952a",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.OwnSessionEndpointTests": 1,
+        "Arquitectura.Tests.Host.PasswordChangeBoundaryTests": 2,
+        "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests": 6,
+        "Arquitectura.Tests.Modules.LoginCommandHandlerTests": 4,
+        "Arquitectura.Tests.Modules.OwnSessionHandlerTests": 8,
+        "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests": 5
+      },
+      "baselineTests": 26,
+      "selected": [
+        {
+          "testCases": 26,
+          "discovered": 1452
+        }
+      ],
+      "durationSeconds": 62.4368603,
+      "counts": {
+        "Killed": 12,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 6
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Handlers/AuthHandlers.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 5
+          },
+          "blobSha": "393278b8f07323f913a0e40713ea94da35812987"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Handlers/OwnSessionHandlers.cs",
+          "counts": {
+            "Killed": 2,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "a853267462043a92ba7284130ccf12596aff40be"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/OwnSessionEndpointTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "2f45b8ae6098af1d285ef5414aabfaac8dda8ae3"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/PasswordChangeBoundaryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "7d5e896528cf84d5cdd36aaa5fc87d60b46905b4"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/ChangePasswordCommandHandlerTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "961310e97b82d297ed04df6a1258f90bd39cecbc"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LoginCommandHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "11903d750a2be0da1a8c3ecfc0abe49e2d17d81e"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OwnSessionHandlerTests.cs",
+          "reportedTestCases": 8,
+          "blobSha": "34d6b8669d75394a1c2d0d67b5eb27e1bef90164"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/RegisterLogoutCommandHandlerTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "d3f9561a7c0943158c107bfcb60f6e11ac35cd29"
+        }
+      ],
+      "score": {
+        "detected": 12,
+        "valid": 12,
+        "percent": 100
+      },
+      "issue": 316,
+      "status": "accepted",
+      "run": {
+        "id": 52124453607,
+        "attempt": 1,
+        "jobId": 161176634954,
+        "artifactId": 17981889289,
+        "artifactSha256": "f79aa0c029a1bd24558753b2a11c656ae27384296656e953467d30a1a97a1e8c",
+        "artifactBytes": 686336,
+        "artifactExpiresAt": "2027-01-03T14:44:03Z"
+      },
+      "limitations": [
+        "Only two handler files and fixed class filter; no SQL/CAS/JWT infrastructure score.",
+        "Historical shared ChangePassword test count does not retroactively alter credentials result."
+      ]
+    },
+    {
+      "scope": "auth-recovery-validation",
+      "proofCommit": "fae4bbf43cbe97c86733cde3061bd72179ae1de7",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.AccountRecoveryEndpointTests": 2,
+        "Arquitectura.Tests.Host.IdentityCompositionTests": 2,
+        "Arquitectura.Tests.Host.OwnSessionEndpointTests": 1,
+        "Arquitectura.Tests.Host.PasswordChangeBoundaryTests": 2,
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1,
+        "Arquitectura.Tests.Modules.AccountRecoveryHandlerTests": 6,
+        "Arquitectura.Tests.Modules.AuthContractValidatorTests": 11
+      },
+      "baselineTests": 25,
+      "selected": [
+        {
+          "testCases": 25,
+          "discovered": 1465
+        }
+      ],
+      "durationSeconds": 125.0699596,
+      "counts": {
+        "Killed": 63,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 5,
+        "Ignored": 14
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Handlers/AccountRecoveryHandlers.cs",
+          "counts": {
+            "Killed": 8,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "91219f7d2dd8a096b9e0c6a74743e97081ac11ea"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Validators/AccountRecoveryValidators.cs",
+          "counts": {
+            "Killed": 17,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "a5ea950f29866cc18e0e06ba10405c0824b48485"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Validators/AuthValidators.cs",
+          "counts": {
+            "Killed": 22,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "649890c4eef8f28d89e5641a896523d46b0299d2"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Validators/OwnSessionValidators.cs",
+          "counts": {
+            "Killed": 16,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 5,
+            "Ignored": 2
+          },
+          "blobSha": "b311aab2262b6fa2246d015e6b4f8b51451f4312"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/AccountRecoveryEndpointTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "140d4bdc9274d53659a74f9b54cf16260b20271f"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/IdentityCompositionTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "09f36fdab203ae38518d67c097df1e6769c51f99"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/OwnSessionEndpointTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "2f45b8ae6098af1d285ef5414aabfaac8dda8ae3"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/PasswordChangeBoundaryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "7d5e896528cf84d5cdd36aaa5fc87d60b46905b4"
+        },
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "a5e46237dbe19a3096f880ed1214b596cdd1565b"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/AccountRecoveryHandlerTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "ff8f95b3e8006a6078801724a23ec0de3bb47f2f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/AuthContractValidatorTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "58d01c21b5756f83d0a7a8fd734cc64f60406f7b"
+        }
+      ],
+      "score": {
+        "detected": 63,
+        "valid": 63,
+        "percent": 100
+      },
+      "issue": 317,
+      "status": "accepted",
+      "run": {
+        "id": 52127885243,
+        "attempt": 1,
+        "jobId": 161187594340,
+        "artifactId": 17983393724,
+        "artifactSha256": "ce6f015247f6a1dd940098ba07c0d8c1568a5a4b8a0b44675b8079ba03bb9951",
+        "artifactBytes": 703512,
+        "artifactExpiresAt": "2027-01-03T15:13:25Z"
+      },
+      "limitations": [
+        "Only account recovery handlers and three validators, fixed selected classes; no SQL/SMTP/replay infrastructure mutation.",
+        "CompileError and Ignored retained outside denominator; no whole-Auth or repository score."
+      ]
+    },
+    {
+      "scope": "lab-pricing-custom-fields",
+      "proofCommit": "2b93dcd27e75aa0784104c53be46f7e67b32d33f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabCustomFieldRulesTests": 6,
+        "Arquitectura.Tests.Numerics.LabRequestPricingTests": 7,
+        "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests": 10,
+        "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests": 22
+      },
+      "baselineTests": 45,
+      "selected": [
+        {
+          "testCases": 45,
+          "discovered": 1457
+        }
+      ],
+      "durationSeconds": 69.725921,
+      "counts": {
+        "Killed": 183,
+        "Survived": 4,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 9,
+        "Ignored": 5
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabCustomFieldRules.cs",
+          "counts": {
+            "Killed": 149,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 9,
+            "Ignored": 1
+          },
+          "blobSha": "22c958666d2a42a2045e2b0e421cdcd542ede4c7"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestPricingRules.cs",
+          "counts": {
+            "Killed": 34,
+            "Survived": 3,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "bbd85d30bb1353a92637437e72ad5014a08851f8"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabCustomFieldRulesTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "8f9e3856c728cd2da0d9036728766fcb6df0e49f"
+        },
+        {
+          "path": "Arquitectura.Tests/Numerics/LabRequestPricingTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "29977a4e2ccfa177d110825189e5567075aa8aea"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/LabCustomFieldRepositoryTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "c35a7c31ab59dfeb65edc4cd96b3b5fe20ec0f10"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/LabRequestRepositoryContractTests.cs",
+          "reportedTestCases": 22,
+          "blobSha": "b6380f1a403770e262086c653a48e5183dc45745"
+        }
+      ],
+      "score": {
+        "detected": 183,
+        "valid": 187,
+        "percent": 97.86096256684492
+      },
+      "issue": 324,
+      "status": "accepted",
+      "run": {
+        "id": 52130046768,
+        "attempt": 1,
+        "jobId": 161194495883,
+        "artifactId": 17984416270,
+        "artifactSha256": "189a812d528b3ea6cf03581c05f2b9b872427c884ba8523a2b427457b366946d",
+        "artifactBytes": 727993,
+        "artifactExpiresAt": "2027-01-03T15:29:08Z"
+      },
+      "limitations": [
+        "Only two LabRequests core files, fixed direct and mock DbConnection projection classes; no real SQL, schema lock, transaction or CAS mutation.",
+        "Four observed equivalent survivors retained in valid denominator; CompileError and Ignored excluded. No whole-module or repository score."
+      ]
+    }
+  ]
+}

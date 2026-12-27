@@ -70,4 +70,81 @@ public sealed class LabCustomFieldRulesTests
         Assert.True(OrganizationPermissionCodes.IsKnown("requests.customFields.manage"));
         Assert.False(OrganizationPermissionCodes.IsKnown("requests.customfields.manage"));
     }
+
+    [Fact]
+    public void WireBoundsAcceptExactMaximumsAndRejectMixedInvalidEntries()
+    {
+        var maxCode=new string('A',32);
+        var one=Schema() with {Label=new string('x',LabCustomFieldRules.MaximumLabelLength),
+            Options=[new(maxCode,"Label")]};
+        Assert.True(LabCustomFieldRules.IsSchemaBody(one,creating:true));
+        Assert.False(LabCustomFieldRules.IsSchemaBody(one with {Options=[new(maxCode+"B","Label")]},creating:true));
+        var options=Enumerable.Range(1,LabCustomFieldRules.MaximumOptions)
+            .Select(i=>(SaveLabCustomFieldOption?)new SaveLabCustomFieldOption("A"+i,"Label")).ToList();
+        Assert.True(LabCustomFieldRules.IsSchemaBody(one with {Options=options},creating:true));
+        Assert.False(LabCustomFieldRules.IsSchemaBody(one with {Options=[new("A","Valid"),new("B"," ")]},creating:true));
+
+        var explicitNull=JsonSerializer.SerializeToElement<object?>(null);
+        var values=Enumerable.Range(1,LabCustomFieldRules.MaximumActiveFields)
+            .Select(i=>(SaveLabCustomFieldValue?)new SaveLabCustomFieldValue(i.ToString(),
+                i==1?JsonSerializer.SerializeToElement(new string('x',LabCustomFieldRules.MaximumTextLength)):explicitNull)).ToList();
+        var body=new SaveLabCustomFieldValues(LabCustomFieldRules.EmptySchemaVersion,values);
+        Assert.True(LabCustomFieldRules.IsValuesBody(body));
+        Assert.False(LabCustomFieldRules.IsValuesBody(body with {Values=[values[0],new("01",null)]}));
+    }
+
+    private const string PopulatedSchemaVersion="0000000000000001";
+
+    private static LabCustomFieldDto ProjectionField(int id,bool active=true,string type="text") =>
+        new(id.ToString(),"Field",type,false,active,[]);
+
+    [Fact]
+    public void SchemaProjectionDistinguishesActiveAndTotalLimitsWithCanonicalVersion()
+    {
+        var active=Enumerable.Range(1,LabCustomFieldRules.MaximumActiveFields)
+            .Select(i=>ProjectionField(i)).ToList();
+        var inactive=Enumerable.Range(LabCustomFieldRules.MaximumActiveFields+1,
+            LabCustomFieldRules.MaximumTotalFields-LabCustomFieldRules.MaximumActiveFields)
+            .Select(i=>ProjectionField(i,active:false)).ToList();
+        var schema=new LabCustomFieldSchemaDto(PopulatedSchemaVersion,active);
+
+        Assert.True(LabCustomFieldRules.IsSchemaProjection(new(LabCustomFieldRules.EmptySchemaVersion,[]),includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {SchemaVersion=LabCustomFieldRules.EmptySchemaVersion},includeInactive:false));
+        Assert.True(LabCustomFieldRules.IsSchemaProjection(schema,includeInactive:false));
+        Assert.True(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[..active,..inactive]},includeInactive:true));
+        Assert.True(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=inactive},includeInactive:true));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[..active,ProjectionField(17)]},includeInactive:true));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[..active,..inactive,ProjectionField(33,active:false)]},includeInactive:true));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[..active,..inactive]},includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[active[0],inactive[0]]},includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[active[0],ProjectionField(2) with {Label=" "}]},includeInactive:false));
+    }
+
+    [Fact]
+    public void ProjectionValidatesEveryFieldOptionAndWireValue()
+    {
+        var text=ProjectionField(1);
+        var options=Enumerable.Range(1,LabCustomFieldRules.MaximumOptions)
+            .Select(i=>new LabCustomFieldOptionDto("A"+i,"Label")).ToList();
+        var choice=ProjectionField(2,type:"enum") with {Options=options};
+        var schema=new LabCustomFieldSchemaDto(PopulatedSchemaVersion,[text,choice]);
+        Assert.True(LabCustomFieldRules.IsSchemaProjection(schema,includeInactive:false));
+        Assert.True(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[choice with {Options=[options[0]]}]},includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[text with {Options=[options[0]]}]},includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[choice with {Options=[]}]},includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[choice with {Options=[..options,new("Z","Extra")]}]},includeInactive:false));
+        Assert.False(LabCustomFieldRules.IsSchemaProjection(schema with {Fields=[choice with {Options=[options[0],new("B"," ")]}]},includeInactive:false));
+
+        var explicitNull=JsonSerializer.SerializeToElement<object?>(null);
+        var values=Enumerable.Range(1,LabCustomFieldRules.MaximumActiveFields)
+            .Select(i=>new LabCustomFieldValueDto(i.ToString(),i==1?
+                JsonSerializer.SerializeToElement(new string('x',LabCustomFieldRules.MaximumTextLength)):explicitNull)).ToList();
+        var projection=new LabCustomFieldValuesDto(PopulatedSchemaVersion,values);
+        Assert.True(LabCustomFieldRules.IsValuesProjection(null));
+        Assert.True(LabCustomFieldRules.IsValuesProjection(projection));
+        Assert.False(LabCustomFieldRules.IsValuesProjection(projection with {SchemaVersion=LabCustomFieldRules.EmptySchemaVersion}));
+        Assert.False(LabCustomFieldRules.IsValuesProjection(projection with {SchemaVersion="invalid"}));
+        Assert.False(LabCustomFieldRules.IsValuesProjection(projection with {Values=[values[0],new("01",null)]}));
+        Assert.False(LabCustomFieldRules.IsValuesProjection(projection with {Values=[values[0],null!]}));
+    }
 }
