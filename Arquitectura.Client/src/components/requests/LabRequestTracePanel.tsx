@@ -2,7 +2,7 @@ import {useId,useState} from 'react'
 import {ChevronDown} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {TextField,SelectField} from '@/components/ui/fields'
-import {InlineFeedback,StatusBadge} from '@/shared/ui/operationalFeedback'
+import { InlineFeedback,StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
 import {requestStateTone} from './requestStateTone'
 import {useOrganizationScope,useScopedOperation} from '@/components/organizations/organizationScope'
 import {t,useUiLocale} from '@/lib/uiText'
@@ -65,7 +65,7 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
   })}
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
   const linkButtonClass='h-auto min-h-11 min-w-0 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere] px-0 py-2 text-left sm:min-h-9'
-  return <section className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4" aria-label={t('trace.title')}>
+  return <OperationalPanel density="compact" aria-label={t('trace.title')}>
     <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between gap-2 whitespace-normal px-0 text-left text-base font-semibold sm:min-h-9"
       aria-expanded={open} aria-controls={open?contentId:undefined} disabled={busy} onClick={()=>open?setOpen(false):show()}>
       {t('trace.title')}<ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform ${open?'rotate-180':''}`}/>
@@ -138,5 +138,5 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
         </div>}
       </>}
     </div>}
-  </section>
+  </OperationalPanel>
 }

@@ -6,7 +6,7 @@ on:
       profile:
         description: Bounded HTTP profile (pilot is the existing smoke+ramp)
         type: choice
-        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, plan, mixed, contention, all]
+        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, plan, mixed, mixed-long, endurance, contention, all]
         default: pilot
       rows:
         description: Exact disposable Weather fixture cardinality
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rows: ${{ fromJSON(format('[{0}]', inputs.rows)) }}
+        include: ${{ fromJSON(inputs.profile == 'endurance' && '[{"rows":100000,"profile":"soak-long"},{"rows":1000000,"profile":"mixed-long"},{"rows":10000000,"profile":"mixed"}]' || format('[{{"rows":{0},"profile":"{1}"}}]', inputs.rows, inputs.profile)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -68,7 +68,7 @@ jobs:
       RateLimiting__read__PermitLimit: 10000
       RateLimiting__write__PermitLimit: 1000
       LAB_ROWS: ${{ matrix.rows }}
-      LAB_PROFILE: ${{ inputs.profile }}
+      LAB_PROFILE: ${{ matrix.profile }}
       K6_NO_USAGE_REPORT: 'true'
       K6_DISPOSABLE_LAB: '1'
       NO_PROXY: 127.0.0.1,localhost
@@ -121,7 +121,8 @@ jobs:
           set -euo pipefail
           export CI_SQL_CONTAINER="${{ job.services.sql.id }}"
           [[ "$LAB_ROWS" =~ ^(100000|1000000|10000000)$ ]]
-          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|mixed|contention|all)$ ]]
+          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|mixed|mixed-long|contention|all)$ ]]
+          if [[ "$LAB_PROFILE" == mixed-long && "$LAB_ROWS" != 1000000 ]]; then echo "Mixed-long requires 1M"; exit 1; fi
           if [[ "$LAB_PROFILE" == contention && "$LAB_ROWS" != 100000 ]]; then echo 'Controlled contention proof requires 100k'; exit 1; fi
           if [[ "$LAB_PROFILE" == plan && "$LAB_ROWS" != 10000000 ]]; then echo 'Plan diagnostic requires 10M'; exit 1; fi
           if [[ "$LAB_PROFILE" == pilot && "$LAB_ROWS" != 100000 ]]; then
@@ -143,6 +144,13 @@ jobs:
           docker exec -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -C -d Arquitectura -b -r1 \
             -Q "IF NOT EXISTS (SELECT 1 FROM dbo.TableDefinitions WHERE TableKey='WeatherForecasts' AND IsActive=1) THROW 51000, 'Invalid k6 grid seed', 1;"
+          if [[ "$LAB_PROFILE" =~ ^(soak-long|mixed|mixed-long)$ ]]; then
+            docker exec -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -b -r1 -h -1 -W -s '|' \
+              -Q "SET NOCOUNT ON; SELECT i.name AS index_name,ic.key_ordinal,c.name AS key_column,i.is_disabled FROM sys.indexes i JOIN sys.index_columns ic ON i.object_id=ic.object_id AND i.index_id=ic.index_id JOIN sys.columns c ON ic.object_id=c.object_id AND ic.column_id=c.column_id WHERE i.object_id=OBJECT_ID('dbo.WeatherForecasts') AND i.name='IX_WeatherForecasts_TemperatureC_Id' ORDER BY ic.key_ordinal;" > "$RUNNER_TEMP/k6-results/weather-index.txt"
+            grep -Fx 'IX_WeatherForecasts_TemperatureC_Id|1|TemperatureC|0' "$RUNNER_TEMP/k6-results/weather-index.txt"
+            grep -Fx 'IX_WeatherForecasts_TemperatureC_Id|2|Id|0' "$RUNNER_TEMP/k6-results/weather-index.txt"
+          fi
           df -Pk / | tail -1 | awk '{print "post_fixture_disk_available_kib="$4}' | tee -a "$RUNNER_TEMP/k6-results/preflight.txt"
           [[ $(df -Pk / | tail -1 | awk '{print $4}') -ge 2097152 ]]
       - name: Run API, synthetic account fixture and bounded HTTP profiles
@@ -228,7 +236,7 @@ jobs:
               return
             fi
             require=0
-            if LAB_MODE=mixed LAB_STAGE=main bash "$GITHUB_WORKSPACE/tests/load/run-weather-read-profile.sh"; then
+            if LAB_MODE="$LAB_PROFILE" LAB_STAGE=main bash "$GITHUB_WORKSPACE/tests/load/run-weather-read-profile.sh"; then
               require=1
             else
               outcome=1
@@ -253,7 +261,7 @@ jobs:
             all) run_profile smoke; run_profile rampup; run_profile load; run_profile stress; run_breakpoint; run_profile spike; run_profile soak; run_profile scale ;;
             breakpoint) run_breakpoint ;;
             plan) run_plan ;;
-            mixed) run_mixed ;;
+            mixed|mixed-long) run_mixed ;;
             contention) run_contention ;;
             *) run_profile "$LAB_PROFILE" ;;
           esac

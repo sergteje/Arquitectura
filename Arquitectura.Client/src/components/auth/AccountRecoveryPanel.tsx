@@ -1,3 +1,4 @@
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/fields'
@@ -90,13 +91,13 @@ export function AccountRecoveryPanel({ mode, onBack }: Props) {
               <TextField id="recovery-confirm" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required className="max-sm:min-h-11" />
             </fieldset>
           )}
-          {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
+          {error && <InlineFeedback tone="destructive" role="alert" className="py-3">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</InlineFeedback>}
           <PendingButton type="submit" className="h-auto min-h-9 w-full whitespace-normal max-sm:min-h-11" pending={pending}>{t(mode.kind === 'forgot'
             ? 'auth.sendResetLink' : mode.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail')}</PendingButton>
         </form>
       ) : (
-        <p role="status" className="rounded-md bg-success-muted p-3 text-sm text-success">{t(mode.kind === 'forgot' ? 'auth.recoveryAccepted'
-          : mode.kind === 'reset' ? 'auth.passwordResetDone' : 'auth.emailVerified')}</p>
+        <InlineFeedback tone="success" role="status" className="py-3">{t(mode.kind === 'forgot' ? 'auth.recoveryAccepted'
+          : mode.kind === 'reset' ? 'auth.passwordResetDone' : 'auth.emailVerified')}</InlineFeedback>
       )}
       <Button type="button" className="h-auto min-h-9 w-full whitespace-normal max-sm:min-h-11" variant="outline" disabled={pending} onClick={onBack}>{t('auth.backToLogin')}</Button>
     </div>

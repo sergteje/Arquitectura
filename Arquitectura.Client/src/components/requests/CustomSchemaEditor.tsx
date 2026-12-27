@@ -1,6 +1,6 @@
 import { useEffect,useLayoutEffect,useId,useRef,useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { PendingButton } from '@/components/ui/pending-button'
+import { FormActions } from '@/shared/ui/formActions'
 import { SelectField, TextField } from '@/components/ui/fields'
 import { FormStatusMessage,type FormStatus } from '@/components/common'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
@@ -102,9 +102,7 @@ function SchemaDraft({schema,definition,onCancel,onSuccess,onStatusChange}:{sche
       {problemMessage(failure.problem,t(failure.key))}
     </p>}
     <FormStatusMessage dirty={dirty} saving={saving}/>
-    <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
-      <Button type="button" variant="outline" disabled={saving} className="max-sm:min-h-11" onClick={onCancel}>{t('common.cancel')}</Button>
-      <PendingButton type="submit" pending={saving} disabled={uncertain||limit} className="max-sm:min-h-11">{t('labRequests.save')}</PendingButton>
-    </div>
+    <FormActions secondaryLabel={t('common.cancel')} onSecondary={onCancel} secondaryDisabled={saving}
+      primary={{label:t('labRequests.save'),pending:saving,disabled:uncertain||limit}}/>
   </form>
 }

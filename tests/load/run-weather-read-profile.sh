@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ "${K6_DISPOSABLE_LAB:-}" == 1 && "${K6_NO_USAGE_REPORT:-}" == true ]]
 [[ "${LAB_ROWS:-}" =~ ^(100000|1000000|10000000)$ ]]
-[[ "${LAB_MODE:-}" =~ ^(smoke|legacy-ramp|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|mixed)$ ]]
+[[ "${LAB_MODE:-}" =~ ^(smoke|legacy-ramp|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|mixed|mixed-long)$ ]]
 [[ "${LAB_STAGE:-}" =~ ^(main|step-1|step-2|step-5|step-10|step-20|step-40)$ ]]
 [[ "${CI_SQL_CONTAINER:-}" =~ ^[0-9a-f]{12,64}$ ]]
 results="$RUNNER_TEMP/k6-results"
@@ -51,13 +51,23 @@ command_mode="$LAB_MODE"
 if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp ]]; then
   script=weather-grid.k6.js
   [[ "$LAB_MODE" == smoke ]] || command_mode=load
-elif [[ "$LAB_MODE" == mixed ]]; then
+elif [[ "$LAB_MODE" == mixed || "$LAB_MODE" == mixed-long ]]; then
   script=weather-mixed.k6.js
 fi
-LAB_MODE="$command_mode" "$RUNNER_TEMP/k6" run --no-usage-report "$GITHUB_WORKSPACE/tests/load/$script" > "$RUNNER_TEMP/k6-$LAB_MODE-$LAB_STAGE.log" 2>&1 &
+# Only endurance/mixed profiles capture time-series; raw k6 stream is private and deleted.
+raw="$RUNNER_TEMP/k6-$LAB_MODE-$LAB_STAGE-raw.json"
+series=false
+case "$LAB_MODE" in soak-long|mixed|mixed-long) series=true ;; esac
+args=()
+if [[ "$series" == true ]]; then
+  args+=(--out "json=$raw")
+  date -u +%s.%N > "$prefix-launch-epoch.txt"
+fi
+LAB_MODE="$command_mode" timeout --kill-after=10s 1100s "$RUNNER_TEMP/k6" run --no-usage-report "${args[@]}" "$GITHUB_WORKSPACE/tests/load/$script" > "$RUNNER_TEMP/k6-$LAB_MODE-$LAB_STAGE.log" 2>&1 &
 k6pid=$!
 set -e
 sample() {
+  local next_sql=$(($(date +%s)+60)) snapshot_at=0
   while kill -0 "$k6pid" 2>/dev/null; do
     now=$(date -u +%FT%TZ)
     disk=$(df -Pk / | tail -1 | awk '{print $4}')
@@ -67,6 +77,25 @@ sample() {
     blocking=$(sql -Q 'SET NOCOUNT ON; SELECT COUNT_BIG(*) FROM sys.dm_exec_requests WHERE database_id=DB_ID() AND blocking_session_id>0;' 2>/dev/null | tr -d '[:space:]' || true)
     [[ "$blocking" =~ ^[0-9]+$ ]] || blocking=unavailable
     printf '%s|%s|%s|%s|%s|%s\n' "$now" "$disk" "$mem" "$cpu" "${dockerstats:-unavailable}" "$blocking" >> "$prefix-resources.txt"
+    if [[ "$series" == true ]]; then
+      epoch=$(date +%s)
+      if ((epoch >= next_sql)); then
+        snapshot_at=$((snapshot_at+1))
+        snapshot_file "window-$(printf '%03d' "$snapshot_at")-sql" weather-sql-snapshot.sql
+        next_sql=$((epoch+60))
+      fi
+      raw_bytes=$(stat -c '%s' "$raw" 2>/dev/null || echo 0)
+      if ((raw_bytes > 268435456)); then
+        printf 'raw_series_cap\n' > "$prefix-stop.txt"
+        kill -TERM "$k6pid" 2>/dev/null || true
+        break
+      fi
+      if ((mem < 524288)); then
+        printf 'host_memory_cap\n' > "$prefix-stop.txt"
+        kill -TERM "$k6pid" 2>/dev/null || true
+        break
+      fi
+    fi
     if ((disk < 2097152)); then
       printf 'disk_cap\n' > "$prefix-stop.txt"
       kill -TERM "$k6pid" 2>/dev/null || true
@@ -113,14 +142,34 @@ cat "$prefix-before-xe.txt" "$prefix-after-xe.txt"
 cat "$prefix-api-categories.txt"
 printf '%s\n' "$rc" > "$prefix-k6-exit-code.txt"
 summary="$prefix.json"
-if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp || "$LAB_MODE" == mixed ]]; then
+if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp || "$LAB_MODE" == mixed || "$LAB_MODE" == mixed-long ]]; then
   original="$results/k6-$command_mode.json"
   if [[ -s "$original" ]]; then
     jq --arg profile "$LAB_MODE" --arg stage "$LAB_STAGE" --argjson rows "$LAB_ROWS" '.+{profile:$profile,stage:$stage,rows:$rows}' "$original" > "$summary"
     rm -f "$original"
   fi
 fi
-if [[ ! -s "$summary" ]]; then echo "Missing safe summary for $LAB_MODE/$LAB_STAGE, k6 exit $rc"; exit 1; fi
+if [[ ! -s "$summary" ]]; then rm -f "$raw"; echo "Missing safe summary for $LAB_MODE/$LAB_STAGE, k6 exit $rc"; exit 1; fi
+if [[ "$series" == true ]]; then
+  if ! (cd "$GITHUB_WORKSPACE" && DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet run --file tests/load/WeatherTimeSeries.cs -- "$raw" "$summary" "$prefix"); then
+    rm -f "$raw"
+    echo "Missing/inconsistent sanitized k6 time-series; workload evidence incomplete"
+    exit 1
+  fi
+  rm -f "$raw"
+  (
+    cd "$results"
+    name=$(basename "$prefix")
+    sha256sum "$name-requests-raw.csv" "$name-counters-raw.csv" "$name-windows.csv" "$name-counter-windows.csv" \
+      "$name-resources.csv" "$name-sql-io-windows.csv" "$name-sql-wait-windows.csv" "$name-trend.svg" \
+      "$name-sql-trend.svg" "$name-series-summary.json" > "$prefix-series.sha256"
+  )
+  (
+    cd "$GITHUB_WORKSPACE"
+    printf 'dotnet_sdk=%s\n' "$(dotnet --version)"
+    sha256sum tests/load/WeatherTimeSeries.cs
+  ) > "$prefix-series-toolchain.txt"
+fi
 # Public logs contain only exact numeric metrics, for reproducible evidence even if ZIP transfer is unavailable.
 jq -c '{profile,stage,rows,scenarios,durationMs,metrics:(.metrics|with_entries(select(.key|test("^(http_req_duration|http_reqs|lab_|checks|iterations|vus_max)")))|with_entries(.value={values:.value.values}))}' "$summary"
 # Graph-friendly measured per-endpoint/phase percentiles and counters, no raw request or response records.
@@ -135,5 +184,5 @@ jq -r '
      $s.metrics["lab_rate_limited"+$tags].values.count,$s.metrics["lab_response_4xx_unexpected"+$tags].values.count,$s.metrics["lab_response_5xx"+$tags].values.count])
   | @csv' "$summary" > "$prefix-endpoints.csv"
 cat "$prefix-endpoints.csv"
-if [[ -f "$prefix-stop.txt" ]]; then echo 'Disk safety cap reached'; exit 1; fi
+if [[ -f "$prefix-stop.txt" ]]; then echo 'Resource safety cap reached'; exit 1; fi
 exit "$rc"

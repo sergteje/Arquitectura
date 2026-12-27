@@ -1,6 +1,6 @@
 import { useEffect,useLayoutEffect,useId,useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { PendingButton } from '@/components/ui/pending-button'
+import { FormActions } from '@/shared/ui/formActions'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/fields'
@@ -156,9 +156,7 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
     </p>}
     {record&&<LabRequestWorkflowActions record={record} disabled={dirty||saving||uncertain} dirty={dirty} onStateChange={setWorkflowState} onCommitted={onWorkflowCommitted} onReload={onWorkflowReload}/>}
     <FormStatusMessage dirty={dirty} saving={saving||workflowState.pending}/>
-    <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
-      <Button type="button" variant="outline" disabled={saving||workflowState.pending} className="max-sm:min-h-11" onClick={onCancel}>{t(writable?'common.cancel':'common.close')}</Button>
-      {writable&&<PendingButton type="submit" pending={saving} disabled={uncertain||workflowState.blocked} className="max-sm:min-h-11">{t('labRequests.save')}</PendingButton>}
-    </div>
+    <FormActions secondaryLabel={t(writable?'common.cancel':'common.close')} onSecondary={onCancel} secondaryDisabled={saving||workflowState.pending}
+      primary={writable?{label:t('labRequests.save'),pending:saving,disabled:uncertain||workflowState.blocked}:undefined}/>
   </form>
 }
