@@ -1,7 +1,5 @@
 name: Stryker mutation pilot
 on:
-  push:
-    branches: [feat/mutation-lab-trace-327]
   workflow_dispatch:
     inputs:
       scope:
@@ -16,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mutation:
-    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/mutation-lab-trace-327'))
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -30,12 +28,12 @@ jobs:
             11.0.101
       - name: Verify pinned tool and run isolated allowlisted shard
         env:
-          MUTATION_SCOPE: ${{ github.event_name == 'push' && 'lab-request-trace' || inputs.scope }}
+          MUTATION_SCOPE: ${{ inputs.scope }}
         run: bash tests/mutation/run-stryker-pilot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: stryker-${{ github.event_name == 'push' && 'lab-request-trace' || inputs.scope }}-pilot
+          name: stryker-${{ inputs.scope }}-pilot
           path: ${{ runner.temp }}/stryker-pilot-report/
           if-no-files-found: warn
           retention-days: 7
