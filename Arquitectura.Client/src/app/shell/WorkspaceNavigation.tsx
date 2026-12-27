@@ -1,0 +1,112 @@
+import { useId, useRef, useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import { Menu } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
+import {
+  globalRoutes, globalPath, scopedPath, visibleScopedRoutes, navigationGroupLabels,
+  type NavigationGroup,
+} from '@/app/routing/navigation'
+import type { OrganizationId } from '@/modules/organizations'
+
+interface MenuEntry {
+  id: string
+  labelKey: UiTextKey
+  group: NavigationGroup
+  href: string
+  favorite: boolean
+  scope: 'global' | 'organization'
+}
+
+function readFavorites(key: string): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string').slice(0, 20) : []
+  } catch { return [] }
+}
+
+function MenuEntries({ entries, globalKey, scopedKey, onNavigate }: {
+  entries: readonly MenuEntry[]
+  globalKey: string
+  scopedKey: string | undefined
+  onNavigate: () => void
+}) {
+  const [globalFavorites, setGlobalFavorites] = useState(() => readFavorites(globalKey))
+  const [scopedFavorites, setScopedFavorites] = useState(() => scopedKey ? readFavorites(scopedKey) : [])
+  const isFavorite = (entry: MenuEntry) => (entry.scope === 'global' ? globalFavorites : scopedFavorites).includes(entry.id)
+  function toggleFavorite(entry: MenuEntry) {
+    const global = entry.scope === 'global'
+    const key = global ? globalKey : scopedKey
+    if (!key) return
+    const stored = global ? globalFavorites : scopedFavorites
+    const available = stored.filter(id => entries.some(item => item.scope === entry.scope && item.favorite && item.id === id))
+    const next = available.includes(entry.id) ? available.filter(item => item !== entry.id) : [...available, entry.id].slice(0, 20)
+    if (global) setGlobalFavorites(next)
+    else setScopedFavorites(next)
+    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* browser storage unavailable */ }
+  }
+  const groups: NavigationGroup[] = ['home', 'operations', 'administration', 'monitoring', 'laboratory']
+  const favorites = entries.filter(entry => entry.favorite && isFavorite(entry))
+  return <>
+    {groups.filter(group => entries.some(entry => entry.group === group)).map(group => <section key={group} className="space-y-1">
+      {group !== 'home' && <h3 className="px-2 pt-2 text-xs font-semibold uppercase text-muted-foreground">{t(navigationGroupLabels[group])}</h3>}
+      {entries.filter(entry => entry.group === group).map(entry => <div key={entry.id} className="flex items-center gap-1">
+        <NavLink end to={entry.href} onClick={onNavigate}
+          className={({ isActive }) => 'grow rounded px-2 py-2 text-sm focus-visible:outline-2 ' +
+            (isActive ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>
+          {t(entry.labelKey)}
+        </NavLink>
+        {entry.favorite && <button type="button" className="rounded px-2 py-2 hover:bg-muted focus-visible:outline-2"
+          aria-label={t('workspace.favorite', { name: t(entry.labelKey) })}
+          aria-pressed={isFavorite(entry)} onClick={() => toggleFavorite(entry)}>
+          {isFavorite(entry) ? '★' : '☆'}
+        </button>}
+      </div>)}
+    </section>)}
+    {!!favorites.length && <section className="border-t pt-2 space-y-1">
+      <h3 className="px-2 text-sm font-semibold">{t('workspace.favorites')}</h3>
+      {favorites.map(entry => <Link key={entry.id} to={entry.href} onClick={onNavigate}
+        className="block rounded px-2 py-1 text-sm hover:bg-muted focus-visible:outline-2">{t(entry.labelKey)}</Link>)}
+    </section>}
+  </>
+}
+
+interface Props {
+  userId: number
+  scope?: { organizationId: OrganizationId; permissions: readonly string[] }
+}
+
+/** Real route links: navigation no longer owns or keeps inactive module contents mounted. */
+export function WorkspaceNavigation({ userId, scope }: Props) {
+  useUiLocale()
+  const id = useId()
+  const toggle = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  function closeMenu() {
+    if (open) { setOpen(false); toggle.current?.focus() }
+  }
+  const globalKey = `arquitectura-workspace-favorites:${userId}:global`
+  const scopedKey = scope && `arquitectura-workspace-favorites:${userId}:${scope.organizationId}`
+  const global: MenuEntry[] = globalRoutes.map(route => ({
+    ...route, href: globalPath(route.id), favorite: route.id !== 'home', scope: 'global',
+  }))
+  const scoped: MenuEntry[] = scope ? visibleScopedRoutes(scope.permissions).map(route => ({
+    ...route, href: scopedPath(route.id, scope.organizationId), favorite: route.id !== 'overview', scope: 'organization',
+  })) : []
+  return <aside className="self-start space-y-2">
+    <Button ref={toggle} type="button" variant="outline" aria-expanded={open} aria-controls={id}
+      className="lg:hidden w-full justify-start" onClick={() => setOpen(previous => !previous)}
+      onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); closeMenu() } }}>
+      <Menu className="mr-2 size-4" aria-hidden="true"/>{t('workspace.modules')}
+    </Button>
+    <nav id={id} aria-label={t('workspace.navigation')}
+      className={`${open ? 'block' : 'hidden'} lg:block rounded-lg border bg-card p-3 space-y-3`}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) { event.preventDefault(); closeMenu() }
+      }}>
+      <h2 className="font-semibold">{t('workspace.modules')}</h2>
+      <MenuEntries key={globalKey + ':' + (scopedKey ?? '')} entries={[...global, ...scoped]} globalKey={globalKey}
+        scopedKey={scopedKey} onNavigate={closeMenu}/>
+    </nav>
+  </aside>
+}

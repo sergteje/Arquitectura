@@ -1,4 +1,5 @@
-export { OrganizationWorkspace } from '@/components/organizations/OrganizationWorkspace'
+export { OrganizationSelector, VerifiedSummary } from '@/components/organizations/OrganizationWorkspace'
+export { useOrganizationNavigation } from '@/components/organizations/useOrganizationNavigation'
 export { OrganizationScopeBoundary } from '@/components/organizations/OrganizationScopeBoundary'
 export { OrganizationInvitationAcceptance } from '@/components/organizations/OrganizationInvitationAcceptance'
 export { OrganizationAdmin } from '@/components/organizations/OrganizationAdmin'

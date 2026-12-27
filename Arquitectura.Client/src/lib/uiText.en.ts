@@ -1,6 +1,11 @@
 import type { UiTextKey } from './uiText'
 
 export const en = {
+  "nav.home": "Home",
+  "nav.group.operations": "Operations",
+  "nav.group.administration": "Administration",
+  "nav.group.monitoring": "Monitoring",
+  "nav.group.laboratory": "Laboratory",
   "work.scopeDescription": "Work context restricts writes on assigned requests. Reading follows company permissions.",
   "work.assignmentClosed": "Period closed: new writes are not allowed",
   "work.title": "Work context",
