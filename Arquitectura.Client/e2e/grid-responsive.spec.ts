@@ -342,7 +342,17 @@ test.describe('selection hit area on touch', () => {
       await expect(pageCheckbox).toHaveAttribute('aria-checked', 'mixed')
       await grid.getByRole('button', { name: 'Seleccionar todas las 24 filas coincidentes' }).click()
       await expect(row).toBeDisabled()
-      await label.tap({ position: { x: 2, y: 2 } })
+      // A disabled label cannot pass locator.tap actionability. Send actual
+      // touchscreen input at its visible edge to prove it cannot toggle.
+      await label.scrollIntoViewIfNeeded()
+      const disabledEdge = await label.evaluate(element => {
+        const box = element.getBoundingClientRect()
+        const x = box.left + 2, y = box.top + 2
+        return { x, y, hitsLabel: element.contains(document.elementFromPoint(x, y)) }
+      })
+      expect(disabledEdge.hitsLabel).toBe(true)
+      await page.touchscreen.tap(disabledEdge.x, disabledEdge.y)
+      await expect(row).toBeDisabled()
       await expect(row).toBeChecked()
       await expect(grid.getByText('24 seleccionadas', { exact: true })).toBeVisible()
       await grid.getByRole('button', { name: 'Borrar selección' }).click()
