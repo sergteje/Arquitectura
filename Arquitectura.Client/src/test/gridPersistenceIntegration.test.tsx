@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -288,6 +288,79 @@ describe('grid persistence integration', () => {
     )
     expect(preferencesProvider.value?.preferences.density).toBe('spacious')
   })
+
+  it.each(['remote', 'pending', 'empty'] as const)(
+    'does not apply an obsolete %s preferences event after a newer local edit',
+    async (source) => {
+      const initial = source === 'pending'
+        ? createPreferencesCacheRecord({ ...createDefaultPreferences(definitionV2), density: 'compact' }, 1, { pending: true })
+        : null
+      const preferencesProvider = createMemoryProvider<GridPreferencesCacheRecord>(initial)
+      const release = Promise.withResolvers<void>()
+      let writeStarted = false
+      const deferWrite = async () => {
+        writeStarted = true
+        await release.promise
+      }
+      if (source === 'empty') {
+        const remove = preferencesProvider.remove.bind(preferencesProvider)
+        vi.spyOn(preferencesProvider, 'remove').mockImplementationOnce(async () => {
+          await deferWrite()
+          await remove()
+        })
+      } else {
+        const save = preferencesProvider.save.bind(preferencesProvider)
+        vi.spyOn(preferencesProvider, 'save').mockImplementationOnce(async (record) => {
+          await deferWrite()
+          await save(record)
+        })
+      }
+      const remote: GridRemotePreferencesProvider = {
+        load: vi.fn().mockResolvedValue({
+          schemaVersion: 1,
+          revision: 2,
+          updatedAt: null,
+          preferences: source === 'empty' ? null : { ...createDefaultPreferences(definitionV2), density: 'compact' },
+        }),
+        save: vi.fn(),
+        reset: vi.fn(),
+      }
+      const adapter = { getDefinition: vi.fn(), getData: vi.fn() } as unknown as DataTableRestAdapter
+
+      render(
+        <DataGrid
+          tableKey="WeatherForecasts"
+          definition={definitionV2}
+          data={data}
+          adapter={adapter}
+          persistence={{
+            userId: 7,
+            debounceMs: 60_000,
+            definitionProvider: createMemoryProvider<GridDefinitionCacheRecord>(),
+            preferencesProvider,
+            remoteProvider: remote,
+            createBroadcastChannel: () => null,
+          }}
+        >
+          <Probe />
+        </DataGrid>,
+        { wrapper: createWrapper() },
+      )
+
+      await waitFor(() => expect(writeStarted).toBe(true))
+      await userEvent.setup().selectOptions(screen.getByLabelText('Densidad'), 'spacious')
+      expect(screen.getByTestId('density')).toHaveTextContent('spacious')
+      await act(async () => { release.resolve() })
+      await waitFor(() => expect(preferencesProvider.value).toMatchObject({
+        pending: true,
+        preferences: { density: 'spacious' },
+      }))
+      // The completed obsolete cache write must not overwrite the visible newer edit.
+      expect(screen.getByTestId('density')).toHaveTextContent('spacious')
+      expect(screen.getByTestId('sync')).toHaveTextContent('pending')
+      expect(remote.save).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps local preferences and reports sync error when remote save fails', async () => {
     const definitionProvider = createMemoryProvider<GridDefinitionCacheRecord>({

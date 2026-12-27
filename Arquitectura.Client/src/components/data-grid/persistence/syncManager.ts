@@ -222,7 +222,8 @@ export class GridPersistenceManager {
       })
       this.cachedRecord = record
       await this.writeCache(record, generation)
-      if (!this.isActive(generation) || this.resetPromise) return null
+      // A newer local/broadcast record can replace this one while the cache write awaits.
+      if (!this.isActive(generation) || this.resetPromise || this.cachedRecord !== record) return null
       if (this.remoteProvider) {
         this.setSyncState({ status: 'pending', error: null })
         this.scheduleSync()
@@ -241,7 +242,7 @@ export class GridPersistenceManager {
       })
       this.cachedRecord = record
       await this.writeCache(record, generation)
-      if (!this.isActive(generation) || this.resetPromise) return null
+      if (!this.isActive(generation) || this.resetPromise || this.cachedRecord !== record) return null
       this.setSyncState({ status: 'synced', error: null })
       this.onExternalPreferences?.(record, 'remote')
       return record
@@ -249,7 +250,7 @@ export class GridPersistenceManager {
 
     this.cachedRecord = null
     await this.writeCache(null, generation)
-    if (!this.isActive(generation) || this.resetPromise) return null
+    if (!this.isActive(generation) || this.resetPromise || this.cachedRecord !== null) return null
     this.setSyncState({ status: 'synced', error: null })
     this.onExternalPreferences?.(null, 'remote')
     return null
