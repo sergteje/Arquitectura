@@ -14,6 +14,10 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "http-results" => ("BuildingBlocks/BuildingBlocks.AspNetCore",
         new[] { "ResultStatus.cs", "ResultHttpResults.cs", "RequestResultHttpResults.cs" },
         new[] { "Arquitectura.Tests.Host.ResultHttpResultsTests", "Arquitectura.Tests.Host.RequestResultHttpResultsTests" }),
+    "auth-credentials" => ("Modules/Auth/Modules.Auth",
+        new[] { "Features/Auth/PasswordHasher.cs", "Services/RefreshTokenHash.cs", "Services/AccountRecovery.cs" },
+        new[] { "Arquitectura.Tests.Modules.PasswordHasherTests", "Arquitectura.Tests.Modules.LoginCommandHandlerTests",
+            "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests", "Arquitectura.Tests.Modules.AccountRecoveryHandlerTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
