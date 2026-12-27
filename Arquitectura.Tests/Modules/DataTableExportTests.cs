@@ -923,7 +923,8 @@ public class DataTableExportTests
                             {
                                 ["Id"] = 1,
                                 ["Date"] = new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc),
-                                ["Summary"] = "Warm, \"hot\""
+                                ["Summary"] = "Warm, \"hot\"",
+                                ["__version"] = "0011223344556677"
                             },
                             new Dictionary<string, object>
                             {
@@ -1114,7 +1115,8 @@ public class DataTableExportTests
                         new Dictionary<string, object>
                         {
                             ["Id"] = -42, ["Date"] = date, ["Summary"] = oversized ? new string('x', 32_768) : formulaText,
-                            ["Amount"] = 1234.56m, ["Enabled"] = true, ["Precise"] = precise, ["Datetime"] = timestamp
+                            ["Amount"] = 1234.56m, ["Enabled"] = true, ["Precise"] = precise, ["Datetime"] = timestamp,
+                            ["__version"] = "0011223344556677"
                         },
                         new Dictionary<string, object>
                         {
@@ -1155,6 +1157,7 @@ public class DataTableExportTests
                 var ns = sheet.Root!.Name.Namespace;
                 sheet.Descendants(ns + "row").Should().HaveCount(3);
                 sheet.Descendants(ns + "f").Should().BeEmpty();
+                sheet.ToString().Should().NotContain("0011223344556677").And.NotContain("__version");
                 XElement CellAt(string reference) => sheet.Descendants(ns + "c").Single(cell => (string?)cell.Attribute("r") == reference);
                 string? Text(string reference) => CellAt(reference).Descendants(ns + "t").SingleOrDefault()?.Value;
                 string? ValueAt(string reference) => CellAt(reference).Element(ns + "v")?.Value;

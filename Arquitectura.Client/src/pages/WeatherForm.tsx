@@ -1,6 +1,6 @@
 import { useUiLocale, t } from '@/lib/uiText'
 import { localizedError } from '@/lib/problem'
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { FormStatusMessage, type FormStatus } from '@/components/common'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { useCreateForecast, useUpdateForecast } from '@/services/weatherApi'
+import { isWeatherConflict, isWeatherVersion, useCreateForecast, useUpdateForecast, weatherApi } from '@/services/weatherApi'
 import type { WeatherForecast, CreateForecastRequest } from '@/services/weatherApi'
 import { Loader2, Calendar, Thermometer, Cloud } from 'lucide-react'
 import { toast } from 'sonner'
@@ -43,7 +43,10 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   const isEditing = !!forecast
   const createMutation = useCreateForecast()
   const updateMutation = useUpdateForecast()
-  const isPending = createMutation.isPending || updateMutation.isPending
+  const [version, setVersion] = useState(forecast?.version ?? '')
+  const [conflict, setConflict] = useState(isEditing && !isWeatherVersion(version))
+  const [reloading, setReloading] = useState(false)
+  const isPending = createMutation.isPending || updateMutation.isPending || reloading
 
   const form = useForm<ForecastFormData>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -61,6 +64,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   }, [isDirty, isPending, onStatusChange])
 
   const onSubmit = form.handleSubmit(async (data) => {
+    if (isPending || conflict || (isEditing && !isWeatherVersion(version))) return
     const requestData: CreateForecastRequest = {
       date: data.date,
       temperatureC: data.temperatureC,
@@ -69,7 +73,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
 
     if (isEditing && forecast) {
       updateMutation.mutate(
-        { id: forecast.id, data: requestData },
+        { id: forecast.id, data: { ...requestData, expectedVersion: version } },
         {
           onSuccess: () => {
             toast.success(t('weather.updated'))
@@ -77,6 +81,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
             onSuccess()
           },
           onError: (error: Error) => {
+            if (isWeatherConflict(error)) setConflict(true)
             toast.error(t('weather.updateFailed'), {
               description: localizedError(error),
             })
@@ -98,6 +103,22 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
       })
     }
   })
+
+  const reload = async () => {
+    if (!forecast || isPending) return
+    setReloading(true)
+    try {
+      const current = await weatherApi.get(forecast.id)
+      // Explicit discard action; do not silently replace the user's draft on a conflict.
+      form.reset({ date: current.date, temperatureC: current.temperatureC, summary: current.summary })
+      setVersion(current.version)
+      setConflict(false)
+    } catch (error) {
+      toast.error(t('weather.reloadFailed'), { description: localizedError(error) })
+    } finally {
+      setReloading(false)
+    }
+  }
 
   return (
     <Form {...form}>
@@ -179,10 +200,18 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
 
         </fieldset>
         <FormStatusMessage dirty={isDirty} saving={isPending} />
+        {conflict && (
+          <div className="space-y-2 rounded-md border border-amber-500 p-3" role="alert">
+            <p>{t('weather.conflictDraft')}</p>
+            <Button type="button" variant="outline" disabled={isPending} onClick={() => void reload()}>
+              {t('weather.discardAndReload')}
+            </Button>
+          </div>
+        )}
         <div className="flex gap-3 pt-3">
           <Button 
             type="submit" 
-            disabled={isPending} 
+            disabled={isPending || conflict} 
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white border-0"
           >
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

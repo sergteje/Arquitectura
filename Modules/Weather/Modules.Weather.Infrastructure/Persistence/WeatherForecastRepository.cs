@@ -75,47 +75,15 @@ public sealed class WeatherForecastRepository(
     }
 
     /// <inheritdoc />
-    public Task<Result<WeatherForecastDto>> CreateAsync(
-        WeatherForecastDto entity,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
-            async (connection, token) =>
-            {
-                var parameters = new
-                {
-                    Date = entity.Date.ToDateTime(TimeOnly.MinValue),
-                    entity.TemperatureC,
-                    entity.Summary
-                };
-
-                var id = await connection.ExecuteScalarAsync<int>(new CommandDefinition(
-                    "dbo.WeatherForecast_Create",
-                    parameters,
-                    commandType: CommandType.StoredProcedure,
-                    cancellationToken: token));
-
-                return new WeatherForecastDto
-                {
-                    Id = id,
-                    Date = entity.Date,
-                    TemperatureC = entity.TemperatureC,
-                    Summary = entity.Summary
-                };
-            },
-            cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<Result<WeatherForecastDto>> UpdateAsync(
-        int id,
+    public async Task<Result<WeatherForecastDto>> CreateAsync(
         WeatherForecastDto entity,
         CancellationToken cancellationToken = default)
     {
-        var updated = await ExecuteAsync(
-            (connection, token) => connection.ExecuteScalarAsync<int>(new CommandDefinition(
-                "dbo.WeatherForecast_Update",
+        var created = await ExecuteAsync(
+            (connection, token) => connection.QuerySingleAsync<CreatedForecast>(new CommandDefinition(
+                "dbo.WeatherForecast_Create",
                 new
                 {
-                    Id = id,
                     Date = entity.Date.ToDateTime(TimeOnly.MinValue),
                     entity.TemperatureC,
                     entity.Summary
@@ -124,37 +92,90 @@ public sealed class WeatherForecastRepository(
                 cancellationToken: token)),
             cancellationToken);
 
-        return updated.Ensure(rows => rows == 1, () => WeatherErrors.ForecastNotFound(id))
-            .Map(_ => new WeatherForecastDto
-            {
-                Id = id,
-                Date = entity.Date,
-                TemperatureC = entity.TemperatureC,
-                Summary = entity.Summary
-            });
+        return created.Ensure(item => item.Id > 0 && item.Version is { Length: 8 }, WeatherErrors.WriteError)
+            .Map(item => WithVersion(item.Id, entity, item.Version!));
     }
 
     /// <inheritdoc />
-    public async Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Result<WeatherForecastDto>> UpdateAsync(
+        int id,
+        WeatherForecastDto entity,
+        byte[] expectedVersion,
+        CancellationToken cancellationToken = default)
     {
-        var deleted = await ExecuteAsync(
-            (connection, token) => connection.ExecuteScalarAsync<int>(new CommandDefinition(
-                "dbo.WeatherForecast_Delete",
-                new { Id = id },
+        var updated = await ExecuteAsync(
+            (connection, token) => connection.QuerySingleAsync<UpdateOutcome>(new CommandDefinition(
+                "dbo.WeatherForecast_Update",
+                new
+                {
+                    Id = id,
+                    Date = entity.Date.ToDateTime(TimeOnly.MinValue),
+                    entity.TemperatureC,
+                    entity.Summary,
+                    ExpectedVersion = expectedVersion
+                },
                 commandType: CommandType.StoredProcedure,
                 cancellationToken: token)),
             cancellationToken);
 
-        return deleted.Ensure(rows => rows == 1, () => WeatherErrors.ForecastNotFound(id)).ToUnitResult();
+        return updated.Bind(outcome => outcome.Status switch
+        {
+            0 when outcome.Version is { Length: 8 } version => Result.Success(WithVersion(id, entity, version)),
+            1 => Result.Failure<WeatherForecastDto>(WeatherErrors.ForecastNotFound(id)),
+            2 => Result.Failure<WeatherForecastDto>(WeatherErrors.ForecastConflict(id)),
+            _ => Result.Failure<WeatherForecastDto>(WeatherErrors.WriteError())
+        });
     }
+
+    /// <inheritdoc />
+    public async Task<Result> DeleteAsync(int id, byte[] expectedVersion, CancellationToken cancellationToken = default)
+    {
+        var deleted = await ExecuteAsync(
+            (connection, token) => connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                "dbo.WeatherForecast_Delete",
+                new { Id = id, ExpectedVersion = expectedVersion },
+                commandType: CommandType.StoredProcedure,
+                cancellationToken: token)),
+            cancellationToken);
+
+        return deleted.Bind(status => status switch
+        {
+            0 => Result.Success(),
+            1 => Result.Failure(WeatherErrors.ForecastNotFound(id)),
+            2 => Result.Failure(WeatherErrors.ForecastConflict(id)),
+            _ => Result.Failure(WeatherErrors.WriteError())
+        });
+    }
+
+    private static WeatherForecastDto WithVersion(int id, WeatherForecastDto entity, byte[] version) => new()
+    {
+        Id = id,
+        Date = entity.Date,
+        TemperatureC = entity.TemperatureC,
+        Summary = entity.Summary,
+        Version = Convert.ToHexString(version)
+    };
 
     private static WeatherForecastDto ToDto(dynamic raw) => new()
     {
         Id = (int)raw.Id,
         Date = DateOnly.FromDateTime((DateTime)raw.Date),
         TemperatureC = (int)raw.TemperatureC,
-        Summary = (string?)raw.Summary ?? string.Empty
+        Summary = (string?)raw.Summary ?? string.Empty,
+        Version = Convert.ToHexString((byte[])raw.Version)
     };
+
+    private sealed class CreatedForecast
+    {
+        public int Id { get; set; }
+        public byte[]? Version { get; set; }
+    }
+
+    private sealed class UpdateOutcome
+    {
+        public int Status { get; set; }
+        public byte[]? Version { get; set; }
+    }
 
     private async Task<Result<T>> ExecuteAsync<T>(
         Func<DbConnection, CancellationToken, Task<T>> operation,

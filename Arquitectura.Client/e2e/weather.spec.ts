@@ -592,3 +592,58 @@ test('remote Weather lookup searches the real provider and opens the selected re
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Editar pronóstico' }).getByLabel('Resumen', { exact: true })).toHaveValue(summary)
 })
+
+
+test('optimistic rowversion rejects stale edits and deletes without replacing the draft', async ({ page, browser }) => {
+  await registerAndLogin(page)
+  const summary = 'Concurrency ' + randomUUID()
+  await createForecast(page, summary, 20)
+  const secondContext = await browser.newContext()
+  try {
+    const other = await secondContext.newPage()
+    await registerAndLogin(other)
+    const row = page.getByRole('row').filter({ hasText: summary })
+    const otherRow = other.getByRole('row').filter({ hasText: summary })
+    await row.getByRole('button', { name: 'Editar', exact: true }).click()
+    await otherRow.getByRole('button', { name: 'Editar', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'Editar pronóstico' })
+    const otherEditor = other.getByRole('dialog', { name: 'Editar pronóstico' })
+    await editor.getByLabel('Temperatura (°C)', { exact: true }).fill('21')
+    await otherEditor.getByLabel('Temperatura (°C)', { exact: true }).fill('22')
+    await editor.getByRole('button', { name: 'Actualizar pronóstico' }).click()
+    await expect(page.getByText('Pronóstico actualizado correctamente').last()).toBeVisible()
+
+    const rejected = other.waitForResponse(response => response.request().method() === 'PUT'
+      && response.url().includes('/api/weatherforecast/'))
+    await otherEditor.getByRole('button', { name: 'Actualizar pronóstico' }).click()
+    expect((await rejected).status()).toBe(409)
+    await expect(otherEditor.getByText(/Se conserva tu borrador/)).toBeVisible()
+    await expect(otherEditor.getByLabel('Temperatura (°C)', { exact: true })).toHaveValue('22')
+    await expect(otherEditor.getByRole('button', { name: 'Actualizar pronóstico' })).toBeDisabled()
+    await otherEditor.getByRole('button', { name: 'Descartar borrador y recargar' }).click()
+    await expect(otherEditor.getByLabel('Temperatura (°C)', { exact: true })).toHaveValue('21')
+    await expect(otherEditor.getByRole('button', { name: 'Actualizar pronóstico' })).toBeEnabled()
+
+    // Capture the delete version before another client commits the second update.
+    await row.getByRole('button', { name: 'Eliminar', exact: true }).click()
+    const deletion = page.getByRole('alertdialog')
+    await otherEditor.getByLabel('Temperatura (°C)', { exact: true }).fill('23')
+    await otherEditor.getByRole('button', { name: 'Actualizar pronóstico' }).click()
+    await expect(other.getByText('Pronóstico actualizado correctamente').last()).toBeVisible()
+
+    const rejectedDelete = page.waitForResponse(response => response.request().method() === 'DELETE'
+      && response.url().includes('/api/weatherforecast/'))
+    await deletion.getByRole('button', { name: 'Eliminar', exact: true }).click()
+    expect((await rejectedDelete).status()).toBe(409)
+    await expect(page.getByText('El pronóstico cambió. No se eliminó; revisa la fila actualizada.').last()).toBeVisible()
+    await expect(row.getByText(/23°C/)).toBeVisible()
+    await row.getByRole('button', { name: 'Eliminar', exact: true }).click()
+    const deleted = page.waitForResponse(response => response.request().method() === 'DELETE'
+      && response.url().includes('/api/weatherforecast/'))
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar', exact: true }).click()
+    expect((await deleted).status()).toBe(204)
+    await expect(row).toHaveCount(0)
+  } finally {
+    await secondContext.close()
+  }
+})

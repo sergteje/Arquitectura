@@ -137,6 +137,7 @@ const data: GridDataResponse = {
       Date: '2026-12-20T00:00:00',
       TemperatureC: 25,
       Summary: 'Sunny day',
+      __version: '000000000000ABCD',
     },
   ],
   page: 1,
@@ -202,6 +203,7 @@ describe('WeatherList migration', () => {
       temperatureC: 25,
       temperatureF: 77,
       summary: 'Sunny day',
+      version: '000000000000ABCD',
     })
 
     await user.click(screen.getByRole('button', { name: 'Crear' }))
@@ -210,6 +212,6 @@ describe('WeatherList migration', () => {
     await user.click(screen.getByRole('button', { name: 'Eliminar' }))
     const dialog = await screen.findByRole('alertdialog')
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
-    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(7, expect.any(Number)))
+    await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(7, '000000000000ABCD', expect.any(Number)))
   })
 })

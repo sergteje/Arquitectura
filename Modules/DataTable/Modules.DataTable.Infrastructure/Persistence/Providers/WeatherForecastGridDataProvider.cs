@@ -61,7 +61,8 @@ public sealed class WeatherForecastGridDataProvider(
 
                 var items = rows
                     .Select(row => ((IDictionary<string, object>)row)
-                        .Where(pair => GridAccessPolicy.IsSharedColumn(TableKey, pair.Key) || GridAccessPolicy.IsGroupMetadata(pair.Key))
+                        .Where(pair => GridAccessPolicy.IsSharedColumn(TableKey, pair.Key) || GridAccessPolicy.IsGroupMetadata(pair.Key)
+                            || pair.Key == "__version")
                         .ToDictionary(pair => pair.Key, pair => pair.Value))
                     .ToList();
 

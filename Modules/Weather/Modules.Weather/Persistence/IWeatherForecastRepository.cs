@@ -35,15 +35,18 @@ public interface IWeatherForecastRepository
     /// <param name="id">The forecast identifier.</param>
     /// <param name="entity">The new values.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <param name="expectedVersion">The exact version read by the caller.</param>
     /// <returns>The updated forecast.</returns>
     Task<Result<WeatherForecastDto>> UpdateAsync(
         int id,
         WeatherForecastDto entity,
+        byte[] expectedVersion,
         CancellationToken cancellationToken = default);
 
     /// <summary>Deletes a forecast.</summary>
     /// <param name="id">The forecast identifier.</param>
     /// <param name="cancellationToken">Token that cancels the operation.</param>
+    /// <param name="expectedVersion">The exact version read by the caller.</param>
     /// <returns>A success or failure result.</returns>
-    Task<Result> DeleteAsync(int id, CancellationToken cancellationToken = default);
+    Task<Result> DeleteAsync(int id, byte[] expectedVersion, CancellationToken cancellationToken = default);
 }

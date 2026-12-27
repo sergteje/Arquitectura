@@ -1,5 +1,6 @@
 using ResulTus.Contracts;
 using Modules.Weather.Contracts;
+using Modules.Weather.Features.Weather;
 
 namespace Modules.Weather.Features.Weather.Validators;
 
@@ -32,6 +33,10 @@ public sealed class UpdateWeatherForecastCommandValidator : ContractValidator<Up
         RuleFor(x => x.Id)
             .GreaterThan(0).WithMessage("Id must be greater than 0");
 
+        RuleFor(x => x.ExpectedVersion)
+            .NotEmpty().WithMessage("ExpectedVersion is required")
+            .Must(WeatherVersion.IsValid).WithMessage("ExpectedVersion must contain exactly 16 hexadecimal characters");
+
         RuleFor(x => x.Request.Date)
             .NotEmpty().WithMessage("Date is required");
 
@@ -57,3 +62,16 @@ public sealed class GetWeatherForecastQueryValidator : ContractValidator<GetWeat
             .InclusiveBetween(1, 100).WithMessage("PageSize must be between 1 and 100");
     }
 }
+
+/// <summary>Validates a delete command before persistence.</summary>
+public sealed class DeleteWeatherForecastCommandValidator : ContractValidator<DeleteWeatherForecastCommand>
+{
+    /// <summary>Initializes the validator.</summary>
+    public DeleteWeatherForecastCommandValidator()
+    {
+        RuleFor(x => x.ExpectedVersion)
+            .NotEmpty().WithMessage("ExpectedVersion is required")
+            .Must(WeatherVersion.IsValid).WithMessage("ExpectedVersion must contain exactly 16 hexadecimal characters");
+    }
+}
+
