@@ -151,12 +151,24 @@ if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp || "$LAB_MODE" == mixed
 fi
 if [[ ! -s "$summary" ]]; then rm -f "$raw"; echo "Missing safe summary for $LAB_MODE/$LAB_STAGE, k6 exit $rc"; exit 1; fi
 if [[ "$series" == true ]]; then
-  if ! python3 "$GITHUB_WORKSPACE/tests/load/weather-time-series.py" "$raw" "$summary" "$prefix"; then
+  if ! (cd "$GITHUB_WORKSPACE" && DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet run --file tests/load/WeatherTimeSeries.cs -- "$raw" "$summary" "$prefix"); then
     rm -f "$raw"
     echo "Missing/inconsistent sanitized k6 time-series; workload evidence incomplete"
     exit 1
   fi
   rm -f "$raw"
+  (
+    cd "$results"
+    name=$(basename "$prefix")
+    sha256sum "$name-requests-raw.csv" "$name-counters-raw.csv" "$name-windows.csv" "$name-counter-windows.csv" \
+      "$name-resources.csv" "$name-sql-io-windows.csv" "$name-sql-wait-windows.csv" "$name-trend.svg" \
+      "$name-sql-trend.svg" "$name-series-summary.json" > "$prefix-series.sha256"
+  )
+  (
+    cd "$GITHUB_WORKSPACE"
+    printf 'dotnet_sdk=%s\n' "$(dotnet --version)"
+    sha256sum tests/load/WeatherTimeSeries.cs
+  ) > "$prefix-series-toolchain.txt"
 fi
 # Public logs contain only exact numeric metrics, for reproducible evidence even if ZIP transfer is unavailable.
 jq -c '{profile,stage,rows,scenarios,durationMs,metrics:(.metrics|with_entries(select(.key|test("^(http_req_duration|http_reqs|lab_|checks|iterations|vus_max)")))|with_entries(.value={values:.value.values}))}' "$summary"

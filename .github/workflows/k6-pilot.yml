@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((github.event_name == 'push' || inputs.profile == 'endurance') && '[{"rows":100000,"profile":"soak-long"},{"rows":1000000,"profile":"mixed-long"},{"rows":10000000,"profile":"mixed"}]' || format('[{{"rows":{0},"profile":"{1}"}}]', inputs.rows, inputs.profile)) }}
+        include: ${{ fromJSON(github.event_name == 'push' && '[{"rows":100000,"profile":"mixed"}]' || inputs.profile == 'endurance' && '[{"rows":100000,"profile":"soak-long"},{"rows":1000000,"profile":"mixed-long"},{"rows":10000000,"profile":"mixed"}]' || format('[{{"rows":{0},"profile":"{1}"}}]', inputs.rows, inputs.profile)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
