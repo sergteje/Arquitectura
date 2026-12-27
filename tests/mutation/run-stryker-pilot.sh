@@ -69,10 +69,10 @@ curl --fail --silent --show-error --max-time 60 -H 'Content-Type: application/js
 jq -e '(.results|length)==1 and ([.results[0].vulns[]?.id]|sort)==["CVE-2026-5917"]' "$out/native-osv-result.json" >/dev/null
 
 # Install only the digest-verified upstream nupkg from a local feed.
-cat > "$tmp/NuGet.Config" <<EOF
+cat > "$tmp/feed/NuGet.Config" <<EOF
 <configuration><packageSources><clear/><add key="PinnedTool" value="$tmp/feed" /></packageSources></configuration>
 EOF
-NUGET_PACKAGES="$tmp/tool-packages" dotnet tool install dotnet-stryker --tool-path "$tmp/tool" --version 5.2.0 --configfile "$tmp/NuGet.Config"
+NUGET_PACKAGES="$tmp/tool-packages" dotnet tool install dotnet-stryker --tool-path "$tmp/tool" --version 5.2.0 --configfile "$tmp/feed/NuGet.Config"
 export NUGET_PACKAGES="$tmp/app-packages" NUGET_HTTP_CACHE_PATH="$tmp/http-cache"
 # Preserve normal app security checks; audit before turning off external networking.
 dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905

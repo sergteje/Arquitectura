@@ -1,3 +1,4 @@
+#:property PublishAot=false
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -53,7 +54,7 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
                 id = mutant.GetProperty("id").GetString(),
                 line = mutant.GetProperty("location").GetProperty("start").GetProperty("line").GetInt32(),
                 replacement = mutant.GetProperty("replacement").GetString(),
-                description = mutant.GetProperty("description").GetString()
+                mutator = mutant.GetProperty("mutatorName").GetString()
             });
         }
     }
