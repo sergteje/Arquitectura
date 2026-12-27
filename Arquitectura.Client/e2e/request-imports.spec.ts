@@ -1,9 +1,31 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
 // Real import E2E uses only generated accounts/documents in the disposable Integration SQL service.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+
+// Verify owned surface reflow independently of the shell. Only the preview table
+// is allowed an intentional horizontal scroll region; the whole panel must fit.
+async function reflow(page: Page, panel: Locator, previewRegion?: Locator) {
+  const original = page.viewportSize()
+  if (!original) throw new Error('Expected fixed browser viewport')
+  try {
+    for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport)
+      await expect.poll(() => panel.evaluate(element =>
+        element.getBoundingClientRect().width <= window.innerWidth + 1 && element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      if (viewport.width === 390 && previewRegion) {
+        await expect.poll(() => previewRegion.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
+        await previewRegion.focus()
+        await expect(previewRegion).toBeFocused()
+        await previewRegion.press('ArrowRight')
+        await expect.poll(() => previewRegion.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+        await previewRegion.evaluate(element => { element.scrollLeft = 0 })
+      }
+    }
+  } finally { await page.setViewportSize(original) }
+}
 
 test('organization import previews invalid/literal rows, discards old scope and commits only reviewed source', async ({ page }) => {
   test.skip(!fixtureEnabled, 'Requires the disposable SQL service configured by Integration CI')
@@ -56,10 +78,13 @@ test('organization import previews invalid/literal rows, discards old scope and 
     await goModule(page, `/organizations/${north}/imports`)
     const panel = page.getByRole('region', { name: 'Importar solicitudes de prueba', exact: true })
     await expect(panel).toBeVisible()
+    const steps = panel.getByRole('list', { name: 'Etapas de importación' })
+    await expect(steps.locator('[aria-current=step]')).toHaveText(/Archivo/)
     const file = panel.locator('input[type=file]')
     await file.setInputFiles({ name: 'invalid.csv', mimeType: 'text/csv', buffer: Buffer.from('Subject,Notes,Line\r\n,Missing subject,Line\r\n') })
     await panel.getByRole('button', { name: 'Cargar y obtener vista previa' }).click()
     await expect(panel.getByText('El texto es obligatorio.')).toBeVisible()
+    await expect(steps.locator('[aria-current=step]')).toHaveText(/Revisión/)
     await expect(panel.getByRole('button', { name: 'Confirmar importación', exact: true })).toBeDisabled()
     sql(`IF EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId IN (${ids})) THROW 51000, 'Preview wrote a request',1;`)
 
@@ -71,15 +96,18 @@ test('organization import previews invalid/literal rows, discards old scope and 
     await goModule(page, `/organizations/${north}/imports`)
     await expect(panel).toBeVisible()
     await expect(panel.getByText('Vista previa de importación')).toHaveCount(0)
+    await expect(steps.locator('[aria-current=step]')).toHaveText(/Archivo/)
 
     await file.setInputFiles({
-      name: 'valid.csv', mimeType: 'text/csv',
+      name: `valid-${tag.repeat(3)}.csv`, mimeType: 'text/csv',
       buffer: Buffer.from(`Subject,Notes,Line\r\n${subject},=literal,First line fixture\r\n`),
     })
     await panel.getByRole('button', { name: 'Cargar y obtener vista previa' }).click()
     await expect(panel.getByText(subject, { exact: true })).toBeVisible()
     await expect(panel.getByText('=literal', { exact: true })).toBeVisible()
     await expect(panel.getByText('Texto con aspecto de fórmula; se conserva como texto literal.')).toBeVisible()
+    await expect(steps.locator('[aria-current=step]')).toHaveText(/Revisión/)
+    await reflow(page, panel, panel.getByRole('region', { name: 'Vista previa de importación', exact: true }))
     sql(`IF EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId IN (${ids})) THROW 51000, 'Valid preview wrote before confirmation',1;`)
 
     await panel.getByRole('button', { name: 'Confirmar importación', exact: true }).click()
@@ -89,12 +117,47 @@ test('organization import previews invalid/literal rows, discards old scope and 
     sql(`IF EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId IN (${ids})) THROW 51000, 'Opening confirmation wrote a request',1;`)
     await confirmation.getByRole('button', { name: 'Confirmar importación' }).click()
     await expect(panel.getByText('Solicitudes creadas: 1')).toBeVisible()
+    await expect(steps.locator('[aria-current=step]')).toHaveText(/Recibo/)
     sql(`IF (SELECT COUNT(*) FROM dbo.LabRequests WHERE OrganizationId=${north} AND Subject=N'${subject}' AND Notes=N'=literal')<>1
         THROW 51000, 'Commit did not create exactly one original request',1;
       IF (SELECT COUNT(*) FROM dbo.LabRequestLines l JOIN dbo.LabRequests r ON r.OrganizationId=l.OrganizationId AND r.RequestId=l.RequestId
         WHERE r.OrganizationId=${north} AND r.Subject=N'${subject}' AND l.[Text]=N'First line fixture')<>1
         THROW 51000, 'Commit lines missing',1;
       IF EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=${south}) THROW 51000, 'Cross-organization import',1;`)
+
+    // Reuse the same committed real row for dashboard and request workspace.
+    await goModule(page, `/organizations/${north}/dashboard`)
+    const dashboard = page.getByRole('region', { name: 'Indicadores', exact: true })
+    const start = dashboard.getByLabel('Fecha inicial (UTC)')
+    const end = dashboard.getByLabel('Fecha final (UTC)')
+    await start.fill('2099-12-31')
+    await end.fill('2000-01-01')
+    await dashboard.getByRole('button', { name: 'Aplicar período' }).click()
+    await expect(dashboard.getByText('Fechas no válidas', { exact: true })).toBeVisible()
+    await expect(start).toHaveAttribute('aria-invalid', 'true')
+    await expect(end).toHaveAttribute('aria-invalid', 'true')
+    await start.fill('2000-01-01')
+    await end.fill('2099-12-31')
+    await dashboard.getByRole('button', { name: 'Aplicar período' }).click()
+    await expect(start).toHaveAttribute('aria-invalid', 'false')
+    await expect(dashboard.getByRole('button', { name: /Borrador.*1/ })).toBeVisible()
+    await reflow(page, dashboard)
+    await dashboard.getByRole('button', { name: /Borrador.*1/ }).click()
+    const detail = dashboard.getByRole('region', { name: 'Ver registros', exact: true })
+    await detail.getByRole('row').filter({ hasText: subject }).getByRole('button', { name: /Abrir solicitud / }).click()
+    const editor = page.getByRole('dialog', { name: 'Detalle de solicitud', exact: true })
+    await expect(editor.getByLabel('Asunto')).toHaveValue(subject)
+    const requestId = new URL(page.url()).searchParams.get('requestId')
+    expect(requestId).toMatch(/^[1-9]\d{0,18}$/)
+    const editorTabs = editor.getByRole('navigation', { name: 'Documentos abiertos' })
+    await expect(editorTabs.getByRole('button', { name: `Solicitud #${requestId}`, exact: true })).toHaveAttribute('aria-current', 'page')
+    await editor.locator('form').getByRole('button', { name: /^(Cancelar|Cerrar)$/ }).click()
+    await expect(editor).toHaveCount(0)
+    const tabs = page.getByRole('navigation', { name: 'Documentos abiertos' })
+    await reflow(page, tabs)
+    await tabs.getByRole('button', { name: `Cerrar documento #${requestId}`, exact: true }).click()
+    await expect(tabs).toHaveCount(0)
+
   } finally {
     if (seeded) {
       // Only generated fixture rows in the disposable SQL database. The private document

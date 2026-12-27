@@ -26,7 +26,7 @@ function FilterGroupEditor({
 }: FilterGroupEditorProps) {
   useUiLocale()
   return (
-    <fieldset className="min-w-0 space-y-2 rounded-md border border-border p-3">
+    <fieldset className="min-w-0 max-w-full min-w-0 space-y-2 rounded-lg border border-border bg-card p-2 sm:p-3">
       <legend className="px-1 text-sm font-medium">{label}</legend>
       <div className="flex flex-wrap items-center gap-2">
         <select
@@ -127,23 +127,23 @@ function GroupChips({ group, columns, path = [], onEdit, onRemove }: {
 }) {
   useUiLocale()
   const connector = t(group.operator === 'and' ? 'grid.and' : 'grid.or')
-  return <span className="inline-flex flex-wrap items-center gap-1 rounded-md border border-primary/25 bg-primary/5 p-1 text-xs">
+  return <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-accent p-1 text-xs text-accent-foreground">
     <span className="font-semibold">(</span>
     {group.filters.map((rule, index) => {
       const column = columns.find((entry) => entry.key === rule.id)
       const description = `${column?.title ?? rule.id}: ${operatorLabel(rule.operator)} ${formatFilterValue(column, rule.operator, rule.value)}`.trim()
       const address = { path, index }
       const location = [...path.map((entry) => entry + 1), index + 1].join('.')
-      return <span key={index} className="inline-flex items-center gap-1">
+      return <span key={index} className="inline-flex min-w-0 max-w-full items-center gap-1">
         {index > 0 && <span className="font-medium text-muted-foreground">{connector}</span>}
-        {onEdit ? <button type="button" className="rounded-full bg-background px-2 py-1 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        {onEdit ? <button type="button" className="min-h-6 min-w-0 wrap-anywhere rounded-full bg-card px-2 py-1 text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t('grid.editGroupRule', { location, description })}
-          onClick={() => onEdit(address, rule)}>{description}</button> : <span>{description}</span>}
-        <button type="button" className="rounded-full p-1 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => onEdit(address, rule)}>{description}</button> : <span className="min-w-0 wrap-anywhere">{description}</span>}
+        <button type="button" className="inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t('grid.removeGroupRule', { location, description })} onClick={() => onRemove(address)}><X className="size-3" aria-hidden="true" /></button>
       </span>
     })}
-    {group.groups.map((child, index) => <span key={index} className="inline-flex flex-wrap items-center gap-1">
+    {group.groups.map((child, index) => <span key={index} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1">
       {(index > 0 || group.filters.length > 0) && <span className="font-medium text-muted-foreground">{connector}</span>}
       <GroupChips group={child} columns={columns} path={[...path, index]} onEdit={onEdit} onRemove={onRemove} />
     </span>)}
@@ -193,7 +193,7 @@ export function DataGridFilterGroups({
           </Button>
         )}
         {showEditor && editing && group === editing.original && (
-          <form className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2"
+          <form className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2"
             onSubmit={(event) => {
               event.preventDefault()
               if (preparedRule) { onChange(preparedRule); setEditing(null) }
@@ -213,7 +213,7 @@ export function DataGridFilterGroups({
   const prepared = ruleCount <= maxFilterRules ? prepareFilterGroup(draft, columns) : null
   return (
     <form
-      className="w-full space-y-2"
+      className="w-full min-w-0 space-y-2"
       onSubmit={(event) => {
         event.preventDefault()
         if (prepared) {

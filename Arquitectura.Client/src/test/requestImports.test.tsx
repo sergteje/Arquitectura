@@ -127,6 +127,13 @@ async function confirmImport() {
   await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar importación' })) })
 }
 
+function expectStep(label: string, name = 'Etapas de importación') {
+  const steps = screen.getByRole('list', { name })
+  const active = steps.querySelectorAll('[aria-current="step"]')
+  expect(active).toHaveLength(1)
+  expect(active[0]).toHaveTextContent(label)
+}
+
 describe('import review and explicit commit workflow', () => {
   it('does not expose import controls without the full required permission set', () => {
     const upload = vi.spyOn(requestImportsApi, 'upload')
@@ -137,6 +144,7 @@ describe('import review and explicit commit workflow', () => {
 
   it('reviews literal data, relocalizes warnings, and commits only after confirmation', async () => {
     const { container, client, scope } = renderPanel()
+    expectStep('Archivo')
     const upload = vi.spyOn(requestImportsApi, 'upload').mockResolvedValue(organizationSuccess(source))
     vi.spyOn(requestImportsApi, 'preview').mockResolvedValue(organizationSuccess(preview))
     const commit = vi.spyOn(requestImportsApi, 'commit').mockResolvedValue(organizationSuccess(receipt))
@@ -145,16 +153,20 @@ describe('import review and explicit commit workflow', () => {
     client.setQueryData(['grids', 'WeatherForecasts', 'data'], ['global'])
     await startPreview(container)
     expect(await screen.findByText('Literal =SUM(A1)')).toBeVisible()
+    expectStep('Revisión')
+    expect(screen.getByRole('region', { name: 'Vista previa de importación' })).toHaveAttribute('tabindex', '0')
     expect(screen.getByText('<img src=x onerror=alert(1)>')).toBeVisible()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
     expect(screen.getByText('Texto con aspecto de fórmula; se conserva como texto literal.')).toBeVisible()
     act(() => setUiLocale('en-US'))
+    expectStep('Review', 'Import stages')
     expect(screen.getByText('Formula-like text is retained as literal text.')).toBeVisible()
     expect(screen.getByText('Texto original')).toBeVisible()
     act(() => setUiLocale('es-ES'))
     expect(commit).not.toHaveBeenCalled()
     await confirmImport()
     expect(await screen.findByText('Solicitudes creadas: 1')).toBeVisible()
+    expectStep('Recibo')
     expect(upload).toHaveBeenCalledTimes(1)
     expect(commit).toHaveBeenCalledWith(scope, id, expect.any(AbortSignal))
     expect(client.getQueryState(scopedKey)?.isInvalidated).toBe(true)
@@ -170,6 +182,7 @@ describe('import review and explicit commit workflow', () => {
     const commit = vi.spyOn(requestImportsApi, 'commit')
     await startPreview(container)
     expect(await screen.findByText('El texto es obligatorio.')).toBeVisible()
+    expectStep('Revisión')
     expect(screen.getByRole('button', { name: 'Confirmar importación' })).toBeDisabled()
     expect(commit).not.toHaveBeenCalled()
   })
@@ -186,6 +199,7 @@ describe('import review and explicit commit workflow', () => {
     await act(async () => pending.resolve(organizationSuccess(preview)))
     expect(screen.queryByText('Literal =SUM(A1)')).not.toBeInTheDocument()
     expect(screen.getByText(/Operación cancelada/)).toBeVisible()
+    expectStep('Archivo')
   })
 
   it('retries an uncertain commit only with the same preview ID, never a new upload', async () => {
@@ -198,6 +212,7 @@ describe('import review and explicit commit workflow', () => {
     await screen.findByText('Literal =SUM(A1)')
     await confirmImport()
     expect(await screen.findByText(/No se pudo confirmar el resultado/)).toBeVisible()
+    expectStep('Confirmación')
     expect(screen.queryByRole('button', { name: 'Seleccionar archivo' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar confirmación de la misma vista previa' }))
     const retryDialog = await screen.findByRole('alertdialog')
@@ -219,6 +234,7 @@ it('does not expose a second commit, upload or cancellation while a submitted wr
   await screen.findByText('Literal =SUM(A1)')
   await confirmImport()
   expect(await screen.findByText(/Confirmando la importación/)).toBeVisible()
+  expectStep('Confirmación')
   expect(screen.queryByRole('button', { name: 'Confirmar importación', exact: true })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Seleccionar otro archivo' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Cancelar operación' })).not.toBeInTheDocument()

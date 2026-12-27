@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { assertMonitoringReflow } from './fixtures/monitoringLayout'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued report and isolates owners',async({page,browser})=>{
@@ -28,7 +29,8 @@ test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued r
     await expect(grid.getByText(subject,{exact:true})).toBeVisible();await goModule(page, `/organizations/${north}/jobs`);await expect(jobs.getByText('No hay trabajos',{exact:true})).toBeVisible();await goModule(page, `/organizations/${north}/requests`)
     await grid.getByLabel(`Seleccionar fila ${requestId}`,{exact:true}).check();await grid.getByRole('button',{name:'Generar informe PDF',exact:true}).click();await expect(grid.getByText(/Informe solicitado/)).toBeVisible()
     await goModule(page, `/organizations/${north}/jobs`)
-    const pdf=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Completado'});await expect(pdf).toHaveCount(1,{timeout:60_000})
+    const pdf=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Completado'});await expect(pdf).toHaveCount(1,{timeout:60_000});await expect(pdf.getByText('Completado',{exact:true})).toHaveAttribute('data-status-variant','success')
+    await assertMonitoringReflow(page,jobs)
     const pdfDownload=page.waitForEvent('download');await pdf.getByRole('button',{name:'Descargar resultado',exact:true}).click();const pdfFile=await pdfDownload;expect((await readFile(await pdfFile.path())).subarray(0,4).toString()).toBe('%PDF')
     await goModule(page, `/organizations/${north}/requests`)
     await grid.getByLabel(`Seleccionar fila ${requestId}`,{exact:true}).check()
@@ -43,9 +45,9 @@ test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued r
       FROM dbo.PdfReportJobs j WHERE j.OrganizationId=${north} AND j.OwnerUserId=${member.id} AND j.RequestId=${requestId} AND j.State='Completed';
       IF @@ROWCOUNT<>1 THROW 51000,'Cannot create queued fixture',1;`)
     await jobs.getByRole('button',{name:'Actualizar trabajos',exact:true}).click()
-    const queued=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Pendiente'});await expect(queued).toHaveCount(1);await queued.getByRole('button',{name:'Cancelar trabajo',exact:true}).click()
+    const queued=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Pendiente'});await expect(queued).toHaveCount(1);await expect(queued.getByText('Pendiente',{exact:true})).toHaveAttribute('data-status-variant','warning');await queued.getByRole('button',{name:'Cancelar trabajo',exact:true}).click()
     const confirmation=page.getByRole('alertdialog');await expect(confirmation).toBeVisible();await confirmation.getByRole('button',{name:'Confirmar cancelación',exact:true}).click()
-    await expect(jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Cancelado'})).toHaveCount(1);sql(`IF NOT EXISTS(SELECT 1 FROM dbo.PdfReportJobs WHERE Id='${queuedId}' AND OrganizationId=${north} AND OwnerUserId=${member.id} AND State='Cancelled') THROW 51000,'Cancellation did not persist',1;`)
+    const cancelled=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Cancelado'});await expect(cancelled).toHaveCount(1);await expect(cancelled.getByText('Cancelado',{exact:true})).toHaveAttribute('data-status-variant','secondary');sql(`IF NOT EXISTS(SELECT 1 FROM dbo.PdfReportJobs WHERE Id='${queuedId}' AND OrganizationId=${north} AND OwnerUserId=${member.id} AND State='Cancelled') THROW 51000,'Cancellation did not persist',1;`)
     await expect(jobs.getByRole('button',{name:/reintentar/i})).toHaveCount(0)
     await selector.selectOption(south);await expect(jobs.getByText('No hay trabajos',{exact:true})).toBeVisible();await expect(jobs.getByRole('button',{name:'Descargar resultado',exact:true})).toHaveCount(0)
     const another=await browser.newContext();try{

@@ -6,9 +6,13 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { DataTableRestAdapter } from '../../adapters/rest/dataTableRestAdapter'
 import { useDataGridContext } from '../../core/DataGridContext'
+import { gridPopupClass, useGridPopup } from '../toolbar/useGridPopup'
 import { useCreateGridExport, useGridExportStatus, useGridAdapter } from '../../hooks'
 import type { GridExportRequest } from '../../types/grid'
 import { buildSelectedExport } from './selectedExport'
+
+const menuItemClass =
+  'block min-h-8 w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 export interface DataGridExportMenuProps {
   adapter?: DataTableRestAdapter
@@ -28,7 +32,7 @@ export function DataGridExportMenu({
   const { groupBy, groupPath: _groupPath, ...exportQuery } = grid.queryRequest
   const grouped = Boolean(groupBy?.length)
   const createExport = useCreateGridExport(tableKey, { adapter })
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown, onBlur } = useGridPopup(grid.selectedRowCount > 0 ? 'start' : 'end')
   const [requestId, setRequestId] = useState('')
   const [requestedFormat, setRequestedFormat] = useState<'csv' | 'xlsx'>('csv')
   const [createError, setCreateError] = useState<{ error: unknown; key: UiTextKey } | null>(null)
@@ -114,13 +118,15 @@ export function DataGridExportMenu({
         : null
 
   return (
-    <div className={cn('relative inline-flex items-center gap-2', className)}>
+    <div ref={containerRef} onKeyDown={onKeyDown} onBlur={onBlur} className={cn('relative inline-flex min-w-0 max-w-full flex-wrap items-center gap-2', className)}>
       <Button
+        ref={triggerRef}
         type="button"
         variant="outline"
         size="sm"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((previous) => !previous)}
         disabled={!tableKey || createExport.isPending}
       >
@@ -130,19 +136,19 @@ export function DataGridExportMenu({
 
       {open && (
         <div
+          ref={panelRef}
+          id={id}
+          tabIndex={-1}
           role="menu"
           aria-label={t('grid.exportOptions')}
-          className={cn(
-            'absolute top-full z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md',
-            hasSelection ? 'left-0' : 'right-0',
-          )}
+          className={cn(gridPopupClass, 'w-72 p-2')}
         >
           {hasSelection && (
             <>
               <button
                 type="button"
                 role="menuitem"
-                className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+                className={menuItemClass}
                 disabled={!selectedExport.request || createExport.isPending}
                 aria-describedby={selectedExport.reason ? selectionReasonId : undefined}
                 onClick={() => startExport(selectedExport.request, 'csv')}
@@ -152,7 +158,7 @@ export function DataGridExportMenu({
               <button
                 type="button"
                 role="menuitem"
-                className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+                className={menuItemClass}
                 disabled={!selectedExport.request || createExport.isPending}
                 aria-describedby={selectedExport.reason ? selectionReasonId : undefined}
                 onClick={() => startExport(selectedExport.request, 'xlsx')}
@@ -168,7 +174,7 @@ export function DataGridExportMenu({
           <button
             type="button"
             role="menuitem"
-            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+            className={menuItemClass}
             disabled={grouped || createExport.isPending}
             onClick={() => startRegularExport(false, 'csv')}
           >
@@ -177,7 +183,7 @@ export function DataGridExportMenu({
           <button
             type="button"
             role="menuitem"
-            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            className={menuItemClass}
             disabled={createExport.isPending}
             onClick={() => startRegularExport(true, 'csv')}
           >
@@ -187,7 +193,7 @@ export function DataGridExportMenu({
           <button
             type="button"
             role="menuitem"
-            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent disabled:opacity-50"
+            className={menuItemClass}
             disabled={grouped || createExport.isPending}
             onClick={() => startRegularExport(false, 'xlsx')}
           >
@@ -196,7 +202,7 @@ export function DataGridExportMenu({
           <button
             type="button"
             role="menuitem"
-            className="block w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+            className={menuItemClass}
             disabled={createExport.isPending}
             onClick={() => startRegularExport(true, 'xlsx')}
           >
@@ -206,18 +212,18 @@ export function DataGridExportMenu({
       )}
 
       {statusMessage && (
-        <span role="status" className="text-xs text-muted-foreground">
+        <span role="status" className="max-w-full wrap-anywhere text-xs text-muted-foreground">
           {statusMessage}
         </span>
       )}
       {technicalDetail && (
-        <details className="text-xs text-muted-foreground">
+        <details className="max-w-full wrap-anywhere text-xs text-muted-foreground">
           <summary>{t('common.technicalDetail')}</summary>
           <span>{technicalDetail}</span>
         </details>
       )}
       {!adapter.organizationScope && status?.status === 'Failed' && status.error && (
-        <details className="text-xs text-muted-foreground">
+        <details className="max-w-full wrap-anywhere text-xs text-muted-foreground">
           <summary>{t('common.technicalDetail')}</summary>
           <span>{status.error}</span>
         </details>

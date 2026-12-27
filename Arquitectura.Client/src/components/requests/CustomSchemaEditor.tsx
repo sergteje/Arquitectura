@@ -1,6 +1,7 @@
 import { useEffect,useLayoutEffect,useId,useRef,useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { PendingButton } from '@/components/ui/pending-button'
+import { SelectField, TextField } from '@/components/ui/fields'
 import { FormStatusMessage,type FormStatus } from '@/components/common'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
 import { t,useUiLocale,type UiTextKey } from '@/lib/uiText'
@@ -18,11 +19,21 @@ export function CustomSchemaEditor({onCancel,onSuccess,onStatusChange,requestLea
     void read();return()=>{active=false;controller.abort()}
   },[scope,attempt])
   const select=(id:string|null)=>requestLeave(()=>{onStatusChange({dirty:false,saving:false});setSelected(id)})
-  if(failure)return <div className="space-y-3"><p role="alert">{problemMessage(failure.problem,t(failure.key))}</p><Button type="button" variant="outline" onClick={()=>{setFailure(null);setAttempt(n=>n+1)}}>{t('labRequests.reload')}</Button><Button type="button" variant="outline" onClick={onCancel}>{t('common.close')}</Button></div>
-  if(!schema)return <p role="status">{t('labRequests.loading')}</p>
+  if(failure)return <div className="min-w-0 space-y-3">
+    <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{problemMessage(failure.problem,t(failure.key))}</p>
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={()=>{setFailure(null);setAttempt(n=>n+1)}}>{t('labRequests.reload')}</Button>
+      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onCancel}>{t('common.close')}</Button>
+    </div>
+  </div>
+  if(!schema)return <p role="status" className="text-sm text-muted-foreground">{t('labRequests.loading')}</p>
   const definition=schema.fields.find(field=>field.fieldId===selected)
-  return <div className="space-y-4">
-    <label className="text-sm font-medium">{t('customFields.selectField')}<select className="block w-full rounded border bg-background p-2" value={selected??''} onChange={event=>select(event.target.value||null)}><option value="">{t('customFields.newField')}</option>{schema.fields.map(field=><option key={field.fieldId} value={field.fieldId}>{field.label}{!field.isActive?` (${t('customFields.inactive')})`:''}</option>)}</select></label>
+  return <div className="min-w-0 space-y-4">
+    <SelectField label={t('customFields.selectField')} fieldClassName="min-w-0" className="max-sm:min-h-11"
+      value={selected??''} onChange={event=>select(event.target.value||null)}>
+      <option value="">{t('customFields.newField')}</option>
+      {schema.fields.map(field=><option key={field.fieldId} value={field.fieldId}>{field.label}{!field.isActive?` (${t('customFields.inactive')})`:''}</option>)}
+    </SelectField>
     <SchemaDraft key={selected??'new'} schema={schema} definition={definition} onSuccess={onSuccess} onCancel={onCancel} onStatusChange={onStatusChange}/>
   </div>
 }
@@ -48,21 +59,52 @@ function SchemaDraft({schema,definition,onCancel,onSuccess,onStatusChange}:{sche
     }catch{if(scope.isCurrent()&&!controller.signal.aborted){setUncertain(true);setFailure({key:'labRequests.saveUnconfirmed'})}}
     finally{if(operation.current===controller){operation.current=null;if(scope.isCurrent()&&!controller.signal.aborted)setSaving(false)}}
   }
-  return <form className="space-y-4" noValidate onSubmit={event=>{event.preventDefault();void save()}}>
-    <fieldset disabled={saving||uncertain||limit} className="space-y-3">
-      <label className="block text-sm">{t('customFields.label')}<Input value={label} maxLength={120} aria-invalid={validate&&!validLabel} onChange={event=>setLabel(event.target.value)}/></label>
-      {validate&&!validLabel&&<p role="alert" className="text-sm text-destructive">{t('customFields.invalidDefinition')}</p>}
-      <label className="block text-sm">{t('customFields.type')}<select className="block w-full rounded border bg-background p-2" disabled={Boolean(definition)} value={type} onChange={event=>{setType(event.target.value as CustomFieldType);setOptions([])}}>{kinds.map(kind=><option value={kind} key={kind}>{t(`customFields.type.${kind}`)}</option>)}</select></label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={required} onChange={event=>setRequired(event.target.checked)}/>{t('customFields.required')}</label>
-      {definition&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isActive} onChange={event=>setActive(event.target.checked)}/>{t('customFields.active')}</label>}
-      {type==='enum'&&<fieldset className="rounded border p-3 space-y-3"><legend className="px-1 text-sm font-medium">{t('customFields.options')}</legend>
-        {options.map((option,index)=><div key={index} className="space-y-1"><label className="block text-sm" htmlFor={`${prefix}-code-${index}`}>{t('customFields.optionCode',{number:index+1})}</label><Input id={`${prefix}-code-${index}`} disabled={Boolean(definition)} maxLength={32} value={option.code} onChange={event=>setOptions(items=>items.map((item,i)=>i===index?{...item,code:event.target.value}:item))}/><label className="block text-sm" htmlFor={`${prefix}-label-${index}`}>{t('customFields.optionLabel',{number:index+1})}</label><Input id={`${prefix}-label-${index}`} maxLength={120} value={option.label} onChange={event=>setOptions(items=>items.map((item,i)=>i===index?{...item,label:event.target.value}:item))}/>{!definition&&<Button type="button" variant="outline" onClick={()=>setOptions(items=>items.filter((_,i)=>i!==index))}>{t('customFields.removeOption',{number:index+1})}</Button>}</div>)}
-        {!definition&&<Button type="button" variant="outline" disabled={options.length>=20} onClick={()=>setOptions(items=>[...items,{code:'',label:''}])}>{t('customFields.addOption')}</Button>}
-        {validate&&!validOptions&&<p role="alert" className="text-sm text-destructive">{t('customFields.invalidOptions')}</p>}
+  const invalidOptions=validate&&!validOptions
+  const optionsErrorId=prefix+'-options-error'
+  return <form className="min-w-0 space-y-4 border-t pt-4" noValidate onSubmit={event=>{event.preventDefault();void save()}}>
+    <fieldset disabled={saving||uncertain||limit} className="min-w-0 space-y-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+        <TextField label={t('customFields.label')} fieldClassName="min-w-0" className="max-sm:min-h-11" value={label} maxLength={120}
+          error={validate&&!validLabel?t('customFields.invalidDefinition'):undefined} onChange={event=>setLabel(event.target.value)}/>
+        <SelectField label={t('customFields.type')} fieldClassName="min-w-0" className="max-sm:min-h-11"
+          disabled={Boolean(definition)} value={type} onChange={event=>{setType(event.target.value as CustomFieldType);setOptions([])}}>
+          {kinds.map(kind=><option value={kind} key={kind}>{t(`customFields.type.${kind}`)}</option>)}
+        </SelectField>
+        <label className="flex min-h-9 items-center gap-2 rounded-md bg-muted p-2 text-sm max-sm:min-h-11">
+          <input type="checkbox" className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" checked={required}
+            onChange={event=>setRequired(event.target.checked)}/>{t('customFields.required')}
+        </label>
+        {definition&&<label className="flex min-h-9 items-center gap-2 rounded-md bg-muted p-2 text-sm max-sm:min-h-11">
+          <input type="checkbox" className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" checked={isActive}
+            onChange={event=>setActive(event.target.checked)}/>{t('customFields.active')}
+        </label>}
+      </div>
+      {type==='enum'&&<fieldset className="min-w-0 space-y-3 rounded-lg border p-3" aria-describedby={invalidOptions?optionsErrorId:undefined}>
+        <legend className="px-1 text-sm font-medium">{t('customFields.options')}</legend>
+        {options.map((option,index)=><div key={index} className="grid min-w-0 gap-3 border-b pb-3 sm:grid-cols-2">
+          <TextField label={t('customFields.optionCode',{number:index+1})} id={`${prefix}-code-${index}`} fieldClassName="min-w-0"
+            className="font-mono max-sm:min-h-11" disabled={Boolean(definition)} maxLength={32} value={option.code}
+            onChange={event=>setOptions(items=>items.map((item,i)=>i===index?{...item,code:event.target.value}:item))}/>
+          <TextField label={t('customFields.optionLabel',{number:index+1})} id={`${prefix}-label-${index}`} fieldClassName="min-w-0"
+            className="max-sm:min-h-11" maxLength={120} value={option.label}
+            onChange={event=>setOptions(items=>items.map((item,i)=>i===index?{...item,label:event.target.value}:item))}/>
+          {!definition&&<Button type="button" variant="outline" className="h-auto whitespace-normal max-sm:min-h-11 sm:col-span-2 sm:justify-self-start"
+            onClick={()=>setOptions(items=>items.filter((_,i)=>i!==index))}>{t('customFields.removeOption',{number:index+1})}</Button>}
+        </div>)}
+        {!definition&&<Button type="button" variant="outline" className="max-sm:min-h-11" disabled={options.length>=20}
+          onClick={()=>setOptions(items=>[...items,{code:'',label:''}])}>{t('customFields.addOption')}</Button>}
+        {invalidOptions&&<p id={optionsErrorId} role="alert" className="text-sm text-destructive">{t('customFields.invalidOptions')}</p>}
       </fieldset>}
-      <p className="text-xs text-muted-foreground">{t('customFields.constraints')}</p>
+      <p className="rounded-md bg-info-muted p-3 text-sm text-info">{t('customFields.constraints')}</p>
     </fieldset>
-    {limit&&<p role="alert">{t('customFields.limit')}</p>}{failure&&<p role="alert" className="text-sm text-destructive">{problemMessage(failure.problem,t(failure.key))}</p>}
-    <FormStatusMessage dirty={dirty} saving={saving}/><div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={saving} onClick={onCancel}>{t('common.cancel')}</Button><Button type="submit" disabled={saving||uncertain||limit}>{t('labRequests.save')}</Button></div>
+    {limit&&<p role="alert" className="rounded-md bg-warning-muted p-3 text-sm text-warning">{t('customFields.limit')}</p>}
+    {failure&&<p role="alert" className={uncertain ? 'break-words rounded-md bg-warning-muted p-3 text-sm text-warning' : 'break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive'}>
+      {problemMessage(failure.problem,t(failure.key))}
+    </p>}
+    <FormStatusMessage dirty={dirty} saving={saving}/>
+    <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
+      <Button type="button" variant="outline" disabled={saving} className="max-sm:min-h-11" onClick={onCancel}>{t('common.cancel')}</Button>
+      <PendingButton type="submit" pending={saving} disabled={uncertain||limit} className="max-sm:min-h-11">{t('labRequests.save')}</PendingButton>
+    </div>
   </form>
 }

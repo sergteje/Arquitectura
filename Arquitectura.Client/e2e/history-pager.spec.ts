@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { fixtureEnabled, goModule, login, register, sql } from './fixtures/organizationFixture'
+import { assertMonitoringReflow } from './fixtures/monitoringLayout'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -62,6 +63,7 @@ test('real history and audit pagination keeps exact scope, boundaries and filter
     await expect(historyPager.getByRole('status')).toHaveText('Página 1 · 21 eventos')
     await expect(history.getByRole('listitem')).toHaveCount(20)
     await expect(historyPager.getByRole('button', { name: 'Anterior' })).toBeDisabled()
+    await assertMonitoringReflow(page, history)
     await historyPager.getByRole('button', { name: 'Siguiente' }).click()
     await expect(historyPager.getByRole('status')).toHaveText('Página 2 · 21 eventos')
     await expect(history.getByRole('listitem')).toHaveCount(1)
@@ -77,6 +79,7 @@ test('real history and audit pagination keeps exact scope, boundaries and filter
     const auditPager = audit.getByRole('navigation', { name: 'Centro de auditoría', exact: true })
     await expect(auditPager.getByRole('status')).toHaveText('Página 1 · 21 eventos')
     await expect(audit.getByRole('row').filter({ hasText: 'Actualización' })).toHaveCount(20)
+    await assertMonitoringReflow(page, audit, audit.getByRole('group',{name:'Centro de auditoría',exact:true}))
     await auditPager.getByRole('button', { name: 'Siguiente' }).click()
     await expect(auditPager.getByRole('status')).toHaveText('Página 2 · 21 eventos')
     await expect(audit.getByRole('row').filter({ hasText: 'Creación' })).toHaveCount(1)

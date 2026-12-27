@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import { goModule,fixtureEnabled,login,register,sql,type OrganizationFixtureAccount} from './fixtures/organizationFixture'
+import { assertMonitoringReflow } from './fixtures/monitoringLayout'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 const api='http://localhost:8080'
@@ -47,7 +48,7 @@ test('real inbox wakes from durable outbox, marks read, reconnects and isolates 
     const first=await createRequest(token,north,`First ${tag}`)
     // Connected safety polling is 60 seconds; this bounded expectation proves the live wake, not a periodic catch-up.
     await expect(inbox.getByText(`Solicitud ${first}`,{exact:true})).toBeVisible({timeout:30_000});await expect(inbox.getByText('1 sin leer',{exact:true})).toBeVisible();await expect(inbox.getByText('Fixture text must not appear in notification',{exact:true})).toHaveCount(0)
-    const item=inbox.getByRole('listitem').filter({hasText:`Solicitud ${first}`});await item.getByRole('button',{name:/Marcar notificación .* como leída/}).click();await expect(inbox.getByText('0 sin leer',{exact:true})).toBeVisible();await expect(item.getByText('Leída',{exact:true})).toBeVisible()
+    const item=inbox.getByRole('listitem').filter({hasText:`Solicitud ${first}`});await expect(item).toHaveAttribute('data-notification-read','false');await expect(item.getByText('Sin leer',{exact:true})).toHaveAttribute('data-status-tone','info');await assertMonitoringReflow(page,inbox);await item.getByRole('button',{name:/Marcar notificación .* como leída/}).click();await expect(inbox.getByText('0 sin leer',{exact:true})).toBeVisible();await expect(item.getByText('Leída',{exact:true})).toHaveAttribute('data-status-tone','neutral')
     // Release the current long poll with an actual outbox event; the next transport request then fails.
     rejectHub=true;await createRequest(token,north,`Disconnect ${tag}`);await expect(inbox.getByText('Comprobación periódica de notificaciones.',{exact:true})).toBeVisible({timeout:35_000})
     const missed=await createRequest(token,north,`Missed wake ${tag}`)

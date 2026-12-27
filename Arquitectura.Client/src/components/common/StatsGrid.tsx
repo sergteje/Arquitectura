@@ -9,22 +9,19 @@ interface StatsGridProps {
   isDark: boolean
 }
 
-export function StatsGrid({ stats, isDark }: StatsGridProps) {
+export function StatsGrid({ stats }: StatsGridProps) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
       {stats.map((stat, index) => (
-        <Card 
-          key={index}
-          className={isDark ? 'bg-white/5 border-white/10' : 'bg-white/95 border-slate-300/50'}
-        >
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className={`text-sm font-medium ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
+        <Card key={index} className="min-w-0 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-4 pb-2">
+            <CardTitle className="min-w-0 break-words text-sm font-medium leading-snug text-muted-foreground">
               {stat.title}
             </CardTitle>
-            <stat.icon className={`h-4 w-4 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+            <stat.icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-950'}`}>
+          <CardContent className="px-4 pb-4">
+            <div className="break-words text-2xl font-semibold tabular-nums text-card-foreground">
               {stat.value}
             </div>
           </CardContent>
