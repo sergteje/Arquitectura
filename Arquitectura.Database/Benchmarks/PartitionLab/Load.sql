@@ -32,8 +32,8 @@ BEGIN
         DATEFROMPARTS(y.FiscalYear, 1 + (n.Seed / 1000) % 12, 1 + (n.Seed / 12000) % 28),
         (n.Seed / 10000) % 5,
         CONVERT(decimal(12,2), ((n.Seed * 37) % 1000000) / 100.0)
-    FROM #Numbers offsets
-    CROSS APPLY (VALUES (@offset + offsets.N)) AS n(Seed)
+    FROM #Numbers AS batchNumber
+    CROSS APPLY (VALUES (@offset + batchNumber.N)) AS n(Seed)
     CROSS APPLY (VALUES (CONVERT(int, 2020 + (n.Seed / 100) % 10))) AS y(FiscalYear)
     WHERE n.Seed < @target;
     -- Alternating insert order limits systematic first/second-table bias.
