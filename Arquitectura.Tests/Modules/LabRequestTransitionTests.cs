@@ -173,4 +173,38 @@ public sealed class LabRequestTransitionTests
         repo.Verify(x=>x.TransitionAsync(It.IsAny<int>(),It.IsAny<long>(),It.IsAny<long>(),It.IsAny<LabRequestTransitionPlan>(),
             It.IsAny<string>(),It.IsAny<byte[]>(),It.IsAny<CancellationToken>()),Times.Never);
     }
+
+    [Fact]
+    public void TransitionValidatorRecognizesOnlyCommandActionsAndExactWireFields()
+    {
+        var validator=new TransitionLabRequestValidator();
+        foreach (var action in new[] {"approve","reject","execute"})
+            validator.TestValidate(Command(action:action,key:"A",version:Version.ToLowerInvariant())).IsValid.Should().BeTrue();
+        validator.TestValidate(Command(id:0)).ShouldHaveValidationErrorFor(x=>x.RequestId);
+        validator.TestValidate(Command(action:"approved")).ShouldHaveValidationErrorFor(x=>x.Action);
+        validator.TestValidate(Command(action:null)).ShouldHaveValidationErrorFor(x=>x.Action);
+        validator.TestValidate(Command(key:"bad/key")).ShouldHaveValidationErrorFor(x=>x.IdempotencyKey)
+            .WithMessage("A 1–128 character ASCII idempotency key is required.");
+        validator.TestValidate(Command() with {Body=null!}).ShouldHaveValidationErrorFor(x=>x.Body);
+        validator.TestValidate(Command(version:"AABBCCDDEEFF001G")).ShouldHaveValidationErrorFor(x=>x.Body.Version)
+            .WithMessage("An exact 16-hex-character version is required.");
+    }
+
+    [Fact]
+    public void HistoryActionsAndPersistedStatesHaveDistinctExactAllowlists()
+    {
+        // History events are not commands, and a draft is a persisted state, not an event.
+        foreach (var action in new[] {"created","updated","submitted","approved","rejected","executed"})
+            LabRequestTransitionRules.IsHistoryAction(action).Should().BeTrue();
+        foreach (var state in new[] {"draft","submitted","approved","rejected","executed"})
+            LabRequestTransitionRules.IsState(state).Should().BeTrue();
+        foreach (var invalid in new string?[] {null,"","APPROVED","unknown","approve","reject","execute"})
+        {
+            LabRequestTransitionRules.IsHistoryAction(invalid).Should().BeFalse();
+            LabRequestTransitionRules.IsState(invalid).Should().BeFalse();
+        }
+        LabRequestTransitionRules.IsHistoryAction("draft").Should().BeFalse();
+        LabRequestTransitionRules.IsState("created").Should().BeFalse();
+        LabRequestTransitionRules.IsState("updated").Should().BeFalse();
+    }
 }
