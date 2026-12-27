@@ -2,6 +2,7 @@ import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { assertMonitoringReflow } from './fixtures/monitoringLayout'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued report and isolates owners',async({page,browser})=>{
@@ -29,6 +30,7 @@ test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued r
     await grid.getByLabel(`Seleccionar fila ${requestId}`,{exact:true}).check();await grid.getByRole('button',{name:'Generar informe PDF',exact:true}).click();await expect(grid.getByText(/Informe solicitado/)).toBeVisible()
     await goModule(page, `/organizations/${north}/jobs`)
     const pdf=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Completado'});await expect(pdf).toHaveCount(1,{timeout:60_000})
+    await assertMonitoringReflow(page,jobs)
     const pdfDownload=page.waitForEvent('download');await pdf.getByRole('button',{name:'Descargar resultado',exact:true}).click();const pdfFile=await pdfDownload;expect((await readFile(await pdfFile.path())).subarray(0,4).toString()).toBe('%PDF')
     await goModule(page, `/organizations/${north}/requests`)
     await grid.getByLabel(`Seleccionar fila ${requestId}`,{exact:true}).check()

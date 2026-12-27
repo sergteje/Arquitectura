@@ -12,6 +12,7 @@ import { canReadJobs,isActiveJob,JOBS_PAGE_SIZE,organizationJobsApi,type ScopedJ
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { jobPolling,scopedJobsFilters } from './jobsQueries'
 import { downloadBlob } from '@/shared/utils/downloadBlob'
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 
 type Notice={key:UiTextKey;problem?:OrganizationFailure['error'];error:boolean}
 type JobRow=GridRow&{Id:string;job:ScopedJob}
@@ -68,22 +69,35 @@ function JobsPanel(){
     if(!confirmed){setConfirmId(null);setNotice({key:'jobs.noLongerCancellable',error:true});return}
     void actOn(confirmed,'cancel')
   }
-  return <section aria-label={t('jobs.title')} className="space-y-3 rounded border p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t('jobs.title')}</h3><p className="text-sm text-muted-foreground">{t('jobs.description')}</p></div><Button type="button" variant="outline" disabled={query.isFetching||busy} onClick={()=>{pollWindow.current={key:'',until:0};void query.refetch()}}>{t('jobs.refresh')}</Button></div>
-    {query.isPending&&<p role="status">{t('jobs.loading')}</p>}
-    {(query.isError||failure)&&<p role="alert" className="text-sm text-destructive">{problemMessage(failure,t('jobs.loadFailed'))}</p>}
-    {list&&<>
+  return <section aria-label={t('jobs.title')} className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4">
+    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 space-y-1">
+        <h3 className="text-base font-semibold">{t('jobs.title')}</h3>
+        <p className="text-sm text-muted-foreground">{t('jobs.description')}</p>
+      </div>
+      <Button type="button" variant="outline" className="min-h-11 shrink-0 self-start sm:min-h-9"
+        disabled={query.isFetching||busy} onClick={()=>{pollWindow.current={key:'',until:0};void query.refetch()}}>{t('jobs.refresh')}</Button>
+    </div>
+    {query.isPending && <InlineFeedback tone="info" role="status">{t('jobs.loading')}</InlineFeedback>}
+    {(query.isError||failure) && <InlineFeedback tone="destructive" role="alert">{problemMessage(failure,t('jobs.loadFailed'))}</InlineFeedback>}
+    {list && <>
       <DataGrid definition={gridDefinition} data={rows} rowIdKey="Id" persistence={false} showToolbar={false} showFilters={false} showPagination={false} showViews={false} showExport={false}
         emptyTitle={t('jobs.empty')} emptyDescription={t('jobs.emptyDescription')}
-        rowActions={(row:JobRow)=><div className="flex flex-wrap gap-2 justify-end">
-          {row.job.canDownload&&<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void actOn(row.job,'download')}>{t('jobs.download')}</Button>}
-          {row.job.canCancel&&<Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmId(row.job.id)}>{t('jobs.cancel')}</Button>}
-          {row.job.state==='completed'&&!row.job.canDownload&&<span className="text-xs text-muted-foreground">{t('jobs.resultUnavailable')}</span>}
-          {row.job.state==='failed'&&<span className="text-xs text-muted-foreground">{problemMessage({code:row.job.errorCode??undefined},t('jobs.failedHint'))}</span>}
+        rowActions={(row:JobRow)=><div className="flex flex-wrap items-center justify-end gap-2">
+          {row.job.canDownload && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>void actOn(row.job,'download')}>{t('jobs.download')}</Button>}
+          {row.job.canCancel && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>setConfirmId(row.job.id)}>{t('jobs.cancel')}</Button>}
+          {row.job.state==='completed'&&!row.job.canDownload && <span className="text-xs text-muted-foreground">{t('jobs.resultUnavailable')}</span>}
+          {row.job.state==='failed' && <span className="text-xs text-destructive">{problemMessage({code:row.job.errorCode??undefined},t('jobs.failedHint'))}</span>}
         </div>}/>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status">{t('jobs.page',{page,total:list.totalCount})}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={page===1||query.isFetching||busy} onClick={()=>setPage(value=>Math.max(1,value-1))}>{t('jobs.previous')}</Button><Button type="button" variant="outline" size="sm" disabled={page*JOBS_PAGE_SIZE>=list.totalCount||query.isFetching||busy} onClick={()=>setPage(value=>value+1)}>{t('jobs.next')}</Button></div></div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-sm">
+        <span role="status" className="min-w-0 tabular-nums text-muted-foreground">{t('jobs.page',{page,total:new Intl.NumberFormat(locale).format(list.totalCount)})}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={page===1||query.isFetching||busy} onClick={()=>setPage(value=>Math.max(1,value-1))}>{t('jobs.previous')}</Button>
+          <Button type="button" variant="outline" size="sm" disabled={page*JOBS_PAGE_SIZE>=list.totalCount||query.isFetching||busy} onClick={()=>setPage(value=>value+1)}>{t('jobs.next')}</Button>
+        </div>
+      </div>
     </>}
-    {notice&&<p role={notice.error?'alert':'status'} className="text-sm">{problemMessage(notice.problem,t(notice.key))}</p>}
+    {notice && <InlineFeedback role={notice.error?'alert':'status'} tone={!notice.error?'success':notice.key==='jobs.cancelUnconfirmed'||notice.key==='jobs.noLongerCancellable'?'warning':'destructive'}>{problemMessage(notice.problem,t(notice.key))}</InlineFeedback>}
     <ConfirmDialog isOpen={confirmId!==null} isDark={resolvedTheme==='dark'} isPending={busy} title={t('jobs.cancelTitle')} description={t('jobs.cancelDescription')} confirmLabel={t('jobs.confirmCancel')} cancelLabel={t('common.close')} closeOnConfirm={false} onOpenChange={open=>{if(!open&&!busy)setConfirmId(null)}} onConfirm={confirm}/>
   </section>
 }

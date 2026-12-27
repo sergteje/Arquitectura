@@ -1,6 +1,7 @@
 import {test,expect,type Page,type Locator} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import { goModule,fixtureEnabled,login,register,sql,type OrganizationFixtureAccount} from './fixtures/organizationFixture'
+import { assertMonitoringReflow } from './fixtures/monitoringLayout'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 const api='http://localhost:8080'
@@ -41,6 +42,7 @@ test('real workflow: submit, segregated approval, same-key recover, execute/reje
       COMMIT TRANSACTION;`)
     await login(page,creator);await selectOrganization(page,north);await goModule(page, `/organizations/${north}/requests`);await createRequest(page,subject)
     let dialog=await openRequest(page,subject);const id=await identity(dialog)
+    await assertMonitoringReflow(page,dialog.getByRole('region',{name:'Acciones del flujo'}))
     await dialog.getByLabel('Asunto').fill('Unsaved draft');await expect(dialog.getByRole('button',{name:'Enviar solicitud',exact:true})).toBeDisabled();await dialog.getByLabel('Asunto').fill(subject)
     await confirmAction(page,dialog,'Enviar solicitud');await expect(dialog.getByText(/Transición confirmada: Enviada/)).toBeVisible();await expect(dialog.getByRole('region',{name:'Historial de la solicitud'}).getByText('Envío',{exact:true})).toBeVisible();await expect(dialog.getByRole('button',{name:'Aprobar solicitud',exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Rechazar solicitud',exact:true})).toHaveCount(0);await closeDetail(page,dialog)
     await login(review,reviewer);await selectOrganization(review,north);await goModule(review, `/organizations/${north}/requests`);dialog=await openRequest(review,subject);await expect(dialog.getByLabel('Asunto')).toBeDisabled();await expect(dialog.getByLabel('Notas')).toHaveCount(0)
@@ -51,7 +53,7 @@ test('real workflow: submit, segregated approval, same-key recover, execute/reje
       if(first){first=false;key=currentKey;body=currentBody;const result=await route.fetch();committed=result.status()===200;if(committed)await route.abort('failed');else await route.fulfill({response:result})}
       else{replaySame=Boolean(key&&currentKey===key&&currentBody===body);await route.continue()}
     })
-    await confirmAction(review,dialog,'Aprobar solicitud');await expect(dialog.getByRole('button',{name:'Recuperar el mismo recibo',exact:true})).toBeVisible();expect(committed).toBe(true);await expect(dialog.getByRole('button',{name:'Rechazar solicitud',exact:true})).toBeDisabled();await dialog.getByRole('button',{name:'Recuperar el mismo recibo',exact:true}).click();await expect(dialog.getByText(/Transición confirmada: Aprobada/)).toBeVisible();expect(replaySame).toBe(true)
+    await confirmAction(review,dialog,'Aprobar solicitud');await expect(dialog.getByRole('button',{name:'Recuperar el mismo recibo',exact:true})).toBeVisible();await expect(dialog.getByText(/No se pudo confirmar la operación/)).toHaveAttribute('data-feedback-tone','warning');expect(committed).toBe(true);await expect(dialog.getByRole('button',{name:'Rechazar solicitud',exact:true})).toBeDisabled();await dialog.getByRole('button',{name:'Recuperar el mismo recibo',exact:true}).click();await expect(dialog.getByText(/Transición confirmada: Aprobada/)).toBeVisible();expect(replaySame).toBe(true)
     const history=dialog.getByRole('region',{name:'Historial de la solicitud'});await expect(history.getByText('Aprobación',{exact:true})).toHaveCount(1);await expect(dialog.getByRole('button',{name:'Ejecutar solicitud',exact:true})).toHaveCount(0);await closeDetail(review,dialog)
     await login(run,executor);await selectOrganization(run,north);await goModule(run, `/organizations/${north}/requests`);dialog=await openRequest(run,subject);await expect(dialog.getByRole('button',{name:'Aprobar solicitud',exact:true})).toHaveCount(0);await confirmAction(run,dialog,'Ejecutar solicitud');await expect(dialog.getByText(/Transición confirmada: Ejecutada/)).toBeVisible();await expect(dialog.getByRole('region',{name:'Historial de la solicitud'}).getByText('Ejecución',{exact:true})).toHaveCount(1);await expect(dialog.getByRole('button',{name:'Ejecutar solicitud',exact:true})).toHaveCount(0);await closeDetail(run,dialog)
     sql(`IF (SELECT COUNT(*) FROM dbo.LabRequestAudit WHERE OrganizationId=${north} AND RequestId=${id} AND ChangeType='approved')<>1 THROW 51000,'Replay duplicated audit',1; IF NOT EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=${north} AND RequestId=${id} AND State='executed') THROW 51000,'Execution not persisted',1;`)
