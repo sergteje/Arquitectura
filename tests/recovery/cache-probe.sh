@@ -9,7 +9,7 @@ primary='http://127.0.0.1:8080'
 secondary='http://127.0.0.1:8082'
 base="$secondary"
 wait_ready "$(date +%s%3N)" peer_initial_health_ms
-[[ "$(docker inspect --format '{{.Id}}' "$peer")" != "$(docker inspect --format '{{.Id}}' "$(docker compose ps -q api)")" ]]
+[[ "$(docker inspect --format '{{.Id}}' "$peer")" != "$(docker inspect --format '{{.Id}}' arquitectura-api)" ]]
 [[ "$(docker inspect --format '{{.State.Running}}' "$peer")" == true ]]
 scope
 record two_hosts_same_signed_scope true
@@ -115,7 +115,7 @@ record sql_exact_committed_value true
 
 # No process-local marker: restart A with B still live, then restart B with A live.
 docker compose stop -t 0 api
-assert_stopped api
+[[ "$(docker inspect --format '{{.State.Running}}' arquitectura-api)" == false ]]
 base="$secondary"
 assert_detail "$item"; scope
 base="$primary"
