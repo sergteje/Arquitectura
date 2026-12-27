@@ -9,7 +9,7 @@ export interface DataGridGroupMenuProps {
 }
 
 const selectClass =
-  'h-9 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 export function DataGridGroupMenu({ label = t('grid.groupBy'), className }: DataGridGroupMenuProps) {
   useUiLocale()
@@ -44,8 +44,8 @@ export function DataGridGroupMenu({ label = t('grid.groupBy'), className }: Data
   }
 
   return (
-    <div className={cn('inline-flex flex-wrap items-center gap-2', className)}>
-      <label className="inline-flex items-center gap-2 text-sm">
+    <div className={cn('inline-flex min-w-0 max-w-full flex-wrap items-center gap-2', className)}>
+      <label className="inline-flex min-w-0 max-w-full items-center gap-2 text-sm">
         <span className="sr-only">{label}</span>
         <select
           aria-label={label}
@@ -64,7 +64,7 @@ export function DataGridGroupMenu({ label = t('grid.groupBy'), className }: Data
       {groupBy.slice(1).map((key, offset) => {
         const index = offset + 1
         return (
-          <span key={index} className="inline-flex items-center gap-1">
+          <span key={index} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1">
             <select
               aria-label={t('grid.groupLevel', { n: index + 1 })}
               className={selectClass}

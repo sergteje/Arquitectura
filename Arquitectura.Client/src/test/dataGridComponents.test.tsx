@@ -211,8 +211,8 @@ describe('DataGrid components', () => {
     expect(screen.getByRole('columnheader', { name: 'ID' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Summary' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument()
-    expect(screen.getByText('Warm')).toHaveAttribute('data-status-variant', 'success')
-    expect(screen.getByText('Cold')).toHaveAttribute('data-status-variant', 'secondary')
+    expect(screen.getByText('Warm day')).toHaveAttribute('data-status-variant', 'success')
+    expect(screen.getByText('Cold day')).toHaveAttribute('data-status-variant', 'secondary')
     expect(screen.getByRole('button', { name: 'Edit 1' })).toBeInTheDocument()
     expect(container.querySelector('td[data-column-key="Id"]')).toHaveTextContent('1')
 

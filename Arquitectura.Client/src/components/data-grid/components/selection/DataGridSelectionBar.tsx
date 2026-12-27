@@ -18,14 +18,14 @@ export function DataGridSelectionBar({ className }: DataGridSelectionBarProps) {
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-2 text-sm',
+        'flex min-w-0 flex-wrap items-center gap-2 text-sm text-accent-foreground',
         className,
       )}
       role="status"
       aria-live="polite"
     >
       <span className="font-semibold">{t('grid.selected', { count: grid.selectedRowCount })}</span>
-      <span className="text-xs text-muted-foreground">
+      <span className="text-xs text-accent-foreground">
         {grid.allMatchingSelected ? t('grid.allMatching') : t('grid.explicitSelection')}
       </span>
       {!grid.allMatchingSelected && grid.data && grid.data.totalCount > grid.selectedRowCount

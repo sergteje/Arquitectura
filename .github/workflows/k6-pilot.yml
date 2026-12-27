@@ -2,6 +2,17 @@ name: k6 disposable HTTP pilot
 # Source-built k6 pinned to upstream signed security-fix commit; no published vulnerable binary.
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Bounded HTTP profile (pilot is the existing smoke+ramp)
+        type: choice
+        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, plan, mixed, contention, all]
+        default: pilot
+      rows:
+        description: Exact disposable Weather fixture cardinality
+        type: choice
+        options: ['100000','1000000','10000000']
+        default: '100000'
 permissions:
   contents: read
 concurrency:
@@ -24,17 +35,23 @@ jobs:
           if-no-files-found: error
   http:
     needs: database
+    strategy:
+      fail-fast: false
+      matrix:
+        rows: ${{ fromJSON(format('[{0}]', inputs.rows)) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     services:
       sql:
         image: mcr.microsoft.com/mssql/server:2025-latest
         env:
           ACCEPT_EULA: Y
           MSSQL_SA_PASSWORD: CiOnly!Password42
+          MSSQL_MEMORY_LIMIT_MB: 4096
         ports:
           - 1433:1433
         options: >-
+          --memory 6g --cpus 2
           --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
           --health-interval 10s --health-timeout 5s --health-retries 15
       redis:
@@ -49,6 +66,9 @@ jobs:
       SQLCMDPASSWORD: CiOnly!Password42
       Redis__Connection: localhost:6379
       RateLimiting__read__PermitLimit: 10000
+      RateLimiting__write__PermitLimit: 1000
+      LAB_ROWS: ${{ matrix.rows }}
+      LAB_PROFILE: ${{ inputs.profile }}
       K6_NO_USAGE_REPORT: 'true'
       K6_DISPOSABLE_LAB: '1'
       NO_PROXY: 127.0.0.1,localhost
@@ -96,20 +116,42 @@ jobs:
           bash tests/load/audit-k6.sh binary "$RUNNER_TEMP/k6-results/k6-build-info.txt" "$RUNNER_TEMP/k6-results"
           sha256sum "$RUNNER_TEMP/k6" > "$RUNNER_TEMP/k6-results/k6.sha256"
           "$RUNNER_TEMP/k6" version
-      - name: Deploy disposable database and verify 100,000 Weather rows
-        run: |
-          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
-          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
-          docker exec -i -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -C -d Arquitectura -b -r1 < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
-          docker exec -i -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -C -d Arquitectura -b -r1 -v Rows=100000 < Arquitectura.Database/Benchmarks/Fixture.sql
-          docker exec -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -C -d Arquitectura -b -r1 \
-            -Q "IF (SELECT COUNT(*) FROM dbo.WeatherForecasts) <> 100000 OR (SELECT COUNT(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0) <> 4000 OR NOT EXISTS (SELECT 1 FROM dbo.TableDefinitions WHERE TableKey='WeatherForecasts' AND IsActive=1) THROW 51000, 'Invalid k6 fixture', 1;"
-      - name: Run API, synthetic account fixture, smoke and bounded HTTP load
+      - name: Deploy, bound and verify disposable dataset
         run: |
           set -euo pipefail
+          export CI_SQL_CONTAINER="${{ job.services.sql.id }}"
+          [[ "$LAB_ROWS" =~ ^(100000|1000000|10000000)$ ]]
+          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|mixed|contention|all)$ ]]
+          if [[ "$LAB_PROFILE" == contention && "$LAB_ROWS" != 100000 ]]; then echo 'Controlled contention proof requires 100k'; exit 1; fi
+          if [[ "$LAB_PROFILE" == plan && "$LAB_ROWS" != 10000000 ]]; then echo 'Plan diagnostic requires 10M'; exit 1; fi
+          if [[ "$LAB_PROFILE" == pilot && "$LAB_ROWS" != 100000 ]]; then
+            echo "Pilot is the original 100k fixture; choose smoke/scale/another profile for larger sizes"
+            exit 1
+          fi
+          available=$(df -Pk / | tail -1 | awk '{print $4}')
+          memory=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+          printf 'disk_available_kib=%s\nmem_available_kib=%s\n' "$available" "$memory" | tee "$RUNNER_TEMP/k6-results/preflight.txt"
+          [[ "$available" -ge 12582912 && "$memory" -ge 4194304 ]] || { echo "Disposable resource preflight failed"; exit 1; }
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+          seed_start=$(date +%s%3N)
+          timeout --kill-after=5s 600s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 -t 540 -v Rows="$LAB_ROWS" < tests/load/weather-scale-fixture.sql | tee "$RUNNER_TEMP/k6-results/fixture.txt"
+          printf "fixture_elapsed_ms=%s\n" "$(( $(date +%s%3N) - seed_start ))" | tee -a "$RUNNER_TEMP/k6-results/fixture.txt"
+          docker exec -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 \
+            -Q "IF NOT EXISTS (SELECT 1 FROM dbo.TableDefinitions WHERE TableKey='WeatherForecasts' AND IsActive=1) THROW 51000, 'Invalid k6 grid seed', 1;"
+          df -Pk / | tail -1 | awk '{print "post_fixture_disk_available_kib="$4}' | tee -a "$RUNNER_TEMP/k6-results/preflight.txt"
+          [[ $(df -Pk / | tail -1 | awk '{print $4}') -ge 2097152 ]]
+      - name: Run API, synthetic account fixture and bounded HTTP profiles
+        run: |
+          set -euo pipefail
+          export CI_SQL_CONTAINER="${{ job.services.sql.id }}"
+          # SqlClient's default per-command deadline, without modifying application runtime configuration.
+          export ConnectionStrings__DefaultConnection="$ConnectionStrings__DefaultConnection;Command Timeout=15;Application Name=ArquitecturaK6Lab"
+          printf 'sql_command_timeout_seconds=15\nhttp_observation_ceiling_seconds=20\n' > "$RUNNER_TEMP/k6-results/timeouts.txt"
           export Jwt__Key="$(openssl rand -hex 32)"
           echo "::add-mask::$Jwt__Key"
           dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
@@ -143,14 +185,86 @@ jobs:
               INSERT dbo.OrganizationMemberships (OrganizationId,UserId,IsActive) VALUES ($LAB_ALLOWED_ORG,$actor_id,1);
               COMMIT TRANSACTION;"
           mkdir -p "$RUNNER_TEMP/k6-results"
+          jq -nc --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --argjson rows "$LAB_ROWS" --arg profile "$LAB_PROFILE" \
+            '{sha:$sha,runId:$run,attempt:$attempt,rows:$rows,profile:$profile,sqlCommandTimeoutSeconds:15,httpDeadlineSeconds:20}' > "$RUNNER_TEMP/k6-results/manifest.json"
+          # Existing smoke and legacy ramp remain available independently at fixed input sizes.
           cd "$RUNNER_TEMP/k6-results"
-          for mode in smoke load; do
-            LAB_MODE="$mode" "$RUNNER_TEMP/k6" run --no-usage-report "$GITHUB_WORKSPACE/tests/load/weather-grid.k6.js"
-          done
+          outcome=0
+          run_profile() {
+            LAB_MODE="$1" LAB_STAGE=main bash "$GITHUB_WORKSPACE/tests/load/run-weather-read-profile.sh" || outcome=1
+          }
+          run_breakpoint() {
+            for vus in 1 2 5 10 20 40; do
+              if LAB_MODE=breakpoint LAB_STAGE="step-$vus" LAB_STEP_VUS="$vus" bash "$GITHUB_WORKSPACE/tests/load/run-weather-read-profile.sh"; then
+                printf 'step-%s success\n' "$vus" | tee -a "$RUNNER_TEMP/k6-results/breakpoint-boundary.txt"
+              else
+                summary="$RUNNER_TEMP/k6-results/breakpoint-step-$vus.json"
+                if [[ -s "$summary" ]] && jq -e '(.metrics.lab_rate_limited.values.count // 0)>0 and (.metrics.lab_unexpected_response.values.rate // 1)==0 and (.metrics.lab_invalid_payload.values.rate // 1)==0' "$summary" >/dev/null; then
+                  printf 'stop at %s VUs: observed 429; experiment ended, not capacity proof\n' "$vus" | tee -a "$RUNNER_TEMP/k6-results/breakpoint-boundary.txt"
+                else
+                  printf 'stop at %s VUs: anomaly or unavailable proof\n' "$vus" | tee -a "$RUNNER_TEMP/k6-results/breakpoint-boundary.txt"
+                  outcome=1
+                fi
+                return
+              fi
+            done
+            echo 'Reached explicit cap 40 VUs, no observed stop; not proof of saturation.' | tee -a "$RUNNER_TEMP/k6-results/breakpoint-boundary.txt"
+          }
+          run_plan() {
+            # One discrete SQL diagnostic, not an HTTP workload or a changed application timeout.
+            # Known synthetic data/SP only; raw result and actual XML contain no credentials.
+            if ! timeout --kill-after=3s 60s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -I -b -r1 -t 25 -y 0 \
+              < "$GITHUB_WORKSPACE/tests/load/weather-plan-probe.sql" > "$RUNNER_TEMP/k6-results/grid-plan-diagnostic.log" 2>&1; then
+              echo 'Bounded plan probe did not complete'; outcome=1
+            fi
+          }
+          run_mixed() {
+            if ! docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -b -r1 < "$GITHUB_WORKSPACE/tests/load/weather-mixed-tenant-setup.sql"; then
+              echo 'Mixed scoped fixture setup failed'
+              outcome=1
+              return
+            fi
+            require=0
+            if LAB_MODE=mixed LAB_STAGE=main bash "$GITHUB_WORKSPACE/tests/load/run-weather-read-profile.sh"; then
+              require=1
+            else
+              outcome=1
+            fi
+            # Reconcile the exact synthetic tenant even if k6 or telemetry failed.
+            docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -b -r1 -v RequireReceipt="$require" < "$GITHUB_WORKSPACE/tests/load/weather-mixed-tenant-cleanup.sql" \
+              | tee "$RUNNER_TEMP/k6-results/mixed-tenant-cleanup.txt" || outcome=1
+          }
+          run_contention() {
+            for probe in deadlock timeout; do
+              if K6_CONTENTION_CASE="$probe" K6_API_LOG="$RUNNER_TEMP/k6-api.log" bash "$GITHUB_WORKSPACE/tests/load/sql-contention-probe.sh"; then
+                printf '%s: measured proof succeeded\n' "$probe" | tee -a "$RUNNER_TEMP/k6-results/contention-cases.txt"
+              else
+                printf '%s: proof failed, no result asserted\n' "$probe" | tee -a "$RUNNER_TEMP/k6-results/contention-cases.txt"
+                outcome=1
+              fi
+            done
+          }
+          case "$LAB_PROFILE" in
+            pilot) run_profile smoke; run_profile legacy-ramp ;;
+            all) run_profile smoke; run_profile rampup; run_profile load; run_profile stress; run_breakpoint; run_profile spike; run_profile soak; run_profile scale ;;
+            breakpoint) run_breakpoint ;;
+            plan) run_plan ;;
+            mixed) run_mixed ;;
+            contention) run_contention ;;
+            *) run_profile "$LAB_PROFILE" ;;
+          esac
+          # Verify exact seed and no synthetic contention/mixed fixtures remain, including failed experiments.
+          docker exec -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 -Q "DECLARE @total bigint=(SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts), @zero bigint=(SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0); IF @total<>$LAB_ROWS OR @zero<>$LAB_ROWS/25 OR EXISTS(SELECT 1 FROM dbo.WeatherForecasts WHERE Summary LIKE N'k6-mixed-%' OR Summary=N'k6-timeout-probe') OR OBJECT_ID(N'dbo.K6ContentionProbe',N'U') IS NOT NULL OR OBJECT_ID(N'dbo.K6ContentionBarrier',N'U') IS NOT NULL THROW 51000,'Fixture changed during bounded profiles',1; SELECT @total AS total,@zero AS zero_temperature;" | tee "$RUNNER_TEMP/k6-results/fixture-after.txt"
+          exit "$outcome"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: k6-pilot-metrics
+          name: k6-pilot-metrics-${{ matrix.rows }}
           path: ${{ runner.temp }}/k6-results/
           retention-days: 7
           if-no-files-found: error

@@ -23,7 +23,7 @@ export function DataGridSearch({
   }
 
   return (
-    <div className={cn('relative flex items-center', className)}>
+    <div className={cn('relative flex min-w-0 flex-1 items-center sm:flex-initial', className)}>
       <Search
         className="pointer-events-none absolute left-2.5 h-4 w-4 text-muted-foreground"
         aria-hidden="true"
@@ -34,7 +34,7 @@ export function DataGridSearch({
         placeholder={placeholder}
         value={grid.query.search}
         onChange={(event) => grid.setSearch(event.target.value)}
-        className="h-9 w-64 pl-8 pr-8"
+        className="h-9 w-full min-w-0 pl-8 pr-9 sm:w-64"
       />
       {grid.query.search !== '' && (
         <Button

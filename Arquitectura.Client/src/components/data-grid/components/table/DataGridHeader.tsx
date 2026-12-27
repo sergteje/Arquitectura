@@ -6,6 +6,7 @@ import { useDataGridContext } from '../../core/DataGridContext'
 import { SelectionCheckbox } from '../selection/SelectionCheckbox'
 import { ColumnResizer } from './ColumnResizer'
 import { useGridTableInstance } from './GridTableContext'
+import { gridAuxiliaryPin, gridColumnPin, gridVisibleColumns } from './columnPinLayout'
 
 export interface DataGridHeaderProps {
   showSelection?: boolean
@@ -23,7 +24,9 @@ export function DataGridHeader({
   useUiLocale()
   const grid = useDataGridContext()
   const table = useGridTableInstance()
-  const visibleColumns = table.getVisibleLeafColumns()
+  const visibleColumns = gridVisibleColumns(table)
+  const selectionPin = gridAuxiliaryPin(table, 'start', true)
+  const actionsPin = gridAuxiliaryPin(table, 'end', true)
   const pageItems = grid.data?.items ?? []
   const pageRowIds = pageItems.map((row, index) => grid.getRowId(row, index))
   const selectedOnPage = pageRowIds.filter(
@@ -33,10 +36,10 @@ export function DataGridHeader({
   const somePageSelected = selectedOnPage > 0 && !allPageSelected
 
   return (
-    <TableHeader className={cn('sticky top-0 z-10 bg-card shadow-sm', className)}>
+    <TableHeader className={cn('sticky top-0 z-10 bg-muted text-foreground shadow-sm', className)}>
       <TableRow className="hover:bg-transparent">
         {showSelection && (
-          <TableHead className="w-10">
+          <TableHead {...selectionPin?.attributes} style={selectionPin?.style} className={cn("w-10", selectionPin?.className)}>
             <SelectionCheckbox
               checked={allPageSelected}
               indeterminate={somePageSelected}
@@ -62,27 +65,30 @@ export function DataGridHeader({
               : 'none'
             : undefined
           const width = grid.visual.columnSizing[column.id] ?? definition?.width ?? undefined
+          const pin = gridColumnPin(table, column.id, true)
 
           return (
             <TableHead
               key={column.id}
               aria-label={title}
               aria-sort={ariaSort}
-              style={width ? { width: `${width}px` } : undefined}
+              {...pin?.attributes}
+              style={{ ...(width ? { width: `${width}px` } : undefined), ...pin?.style }}
               className={cn(
-                'relative',
+                'relative pr-3 text-foreground',
                 definition?.alignment === 'right' && 'text-right',
                 definition?.alignment === 'center' && 'text-center',
+                pin?.className,
               )}
             >
               {sortable ? (
                 <button
                   type="button"
                   onClick={() => grid.toggleSort(column.id)}
-                  className="inline-flex items-center gap-1 font-medium hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                  className="inline-flex min-h-6 items-center gap-1 rounded-sm font-medium hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={t('grid.sortBy', { column: title })}
                 >
-                  <span>{title}</span>
+                  <span className="text-pretty">{title}</span>
                   {sortEntry ? (
                     sortEntry.desc ? (
                       <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -101,7 +107,7 @@ export function DataGridHeader({
           )
         })}
         {showActions && (
-          <TableHead className="text-right">{actionsLabel}</TableHead>
+          <TableHead {...actionsPin?.attributes} style={actionsPin?.style} className={cn("text-right", actionsPin?.className)}>{actionsLabel}</TableHead>
         )}
       </TableRow>
     </TableHeader>

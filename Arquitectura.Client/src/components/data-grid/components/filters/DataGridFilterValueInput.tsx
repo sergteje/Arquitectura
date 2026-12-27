@@ -11,9 +11,9 @@ export interface DataGridFilterValueInputProps {
 }
 
 const selectClass =
-  'h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 const inputClass =
-  'h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-9 max-w-full rounded-md border border-input bg-card px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 function inputType(column: GridColumnDefinition): string {
   const dataType = column.dataType.toLowerCase()
@@ -59,7 +59,7 @@ export function DataGridFilterValueInput({
   if (normalized === 'between') {
     const values = Array.isArray(value) ? value : ['', '']
     return (
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
         <input
           type={type}
           aria-label={t('grid.from', { column: column.title })}

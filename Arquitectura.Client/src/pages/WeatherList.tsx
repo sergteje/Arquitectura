@@ -57,9 +57,9 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
     .map((row) => Number(row.TemperatureC))
     .filter((temperature) => Number.isFinite(temperature))
 
-  const stats = items.length > 0
+  const stats = items.length > 0 && grid.query.groupBy.length === 0 && temperatures.length > 0
     ? [
-        { title: 'Total', value: formatNumberValue(grid.data?.totalCount ?? items.length), icon: Cloud },
+        { title: t('weather.total'), value: formatNumberValue(grid.data?.totalCount ?? items.length), icon: Cloud },
         {
           title: t('weather.average'),
           value: `${formatNumberValue(Math.round(temperatures.reduce((acc, value) => acc + value, 0) / Math.max(temperatures.length, 1)))}°C`,
@@ -118,7 +118,7 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
                   size="icon"
                   aria-label={t('common.edit')}
                   title={t('common.edit')}
-                  className="h-8 w-8 text-blue-600 hover:bg-slate-100 dark:text-blue-400 dark:hover:bg-white/10"
+                  className="h-8 w-8 text-info hover:bg-info-muted hover:text-info"
                   onClick={() => onEdit(forecast)}
                 >
                   <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -130,7 +130,7 @@ function WeatherGridContent({ onCreate, onEdit, onDelete, isDark }: WeatherGridC
                   name="delete"
                   aria-label={t('common.delete')}
                   title={t('common.delete')}
-                  className="h-8 w-8 text-slate-500 hover:bg-red-50 hover:text-red-500 dark:text-slate-400 dark:hover:bg-red-500/10"
+                  className="h-8 w-8 text-muted-foreground hover:bg-destructive-muted hover:text-destructive"
                   disabled={!isWeatherVersion(forecast.version)}
                   onClick={() => onDelete(forecast)}
                 >

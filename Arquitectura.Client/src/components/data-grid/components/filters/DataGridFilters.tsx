@@ -67,7 +67,7 @@ export function DataGridFilters({
 
   return (
     <div
-      className={cn('flex flex-wrap items-center gap-2', className)}
+      className={cn('flex min-w-0 flex-wrap items-center gap-2', className)}
       role="region"
       aria-label={t('grid.filters')}
     >
@@ -79,16 +79,16 @@ export function DataGridFilters({
           return (
             <span
               key={filter.id}
-              className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-xs"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-border bg-accent px-2 text-xs text-accent-foreground"
             >
-              {showEditor ? <button type="button" className="font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              {showEditor ? <button type="button" className="min-h-6 min-w-0 wrap-anywhere rounded-full px-1 text-left font-medium underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={t('grid.editFilter', { column: label })} onClick={() => { setEditingId(filter.id); setDraft({ ...filter }) }}>
                 {label}: {operatorLabel(filter.operator)}{formattedValue !== '' ? ` ${formattedValue}` : ''}
               </button> : <span>{label}: {operatorLabel(filter.operator)}{formattedValue !== '' ? ` ${formattedValue}` : ''}</span>}
               <button
                 type="button"
                 aria-label={t('grid.removeFilter', { column: label })}
-                className="rounded-full p-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => grid.removeFilter(filter.id)}
               >
                 <X className="h-3 w-3" aria-hidden="true" />
@@ -125,7 +125,7 @@ export function DataGridFilters({
 
       {showEditor && draft && draftColumn && (
         <form
-          className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/30 p-2"
+          className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2"
           onSubmit={(event) => {
             event.preventDefault()
             submit()
