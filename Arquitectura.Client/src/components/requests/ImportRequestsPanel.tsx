@@ -26,6 +26,15 @@ type State =
   | ({ kind: 'commitFailed'; failure: Failure } & Review)
   | { kind: 'committed'; receipt: ImportReceipt }
 
+const importSteps = ['import.step.file', 'import.step.preview', 'import.step.commit', 'import.step.receipt'] as const satisfies readonly UiTextKey[]
+const actionClass = 'h-auto min-h-11 w-full whitespace-normal text-center sm:min-h-9 sm:w-auto'
+const notice = {
+  info: 'rounded-lg bg-info-muted p-3 text-sm text-info break-words',
+  warning: 'rounded-lg bg-warning-muted p-3 text-sm text-warning break-words',
+  error: 'rounded-lg bg-destructive-muted p-3 text-sm text-destructive break-words',
+  success: 'rounded-lg bg-success-muted p-4 text-sm text-success break-words',
+} as const
+
 function failureText(failure: Failure, fallback: UiTextKey, uncertain: UiTextKey) {
   if (!failure) return t(uncertain)
   if (failure.kind === 'invalidResponse') return t('import.invalidResponse')
@@ -166,70 +175,95 @@ function AuthorizedImport({ scope }: { scope: OrganizationScope }) {
   const review = state.kind === 'review' || state.kind === 'commitFailed' || state.kind === 'committing' ? state : null
   const canChoose = state.kind === 'idle' || state.kind === 'uploadFailed'
 
-  return <section aria-labelledby={titleId} className="space-y-4 rounded-lg border p-4">
-    <h3 id={titleId} className="font-semibold">{t('import.title')}</h3>
-    <p className="text-sm text-muted-foreground">{t('import.description')}</p>
+  // Presentation only: an existing state (or the open confirmation) selects a step.
+  const step = state.kind === 'committed' ? 3
+    : confirmation !== null || state.kind === 'committing' || state.kind === 'commitFailed' ? 2
+      : review || state.kind === 'uploading' || state.kind === 'previewing' || state.kind === 'previewFailed' ? 1 : 0
+
+  return <section aria-labelledby={titleId} className="min-w-0 space-y-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-5">
+    <header className="space-y-1">
+      <h3 id={titleId} className="text-xl font-semibold tracking-tight">{t('import.title')}</h3>
+      <p className="text-sm text-muted-foreground">{t('import.description')}</p>
+    </header>
+    <ol aria-label={t('import.steps')} className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+      {importSteps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}
+        className={`flex min-w-0 items-center gap-2 rounded-lg border p-2 text-sm ${index === step
+          ? 'border-primary bg-secondary font-semibold text-secondary-foreground' : 'bg-background text-muted-foreground'}`}>
+        <span aria-hidden className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${index === step
+          ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>{index + 1}</span>
+        <span className="min-w-0 break-words">{t(label)}</span>
+      </li>)}
+    </ol>
     <input ref={inputRef} type="file" hidden aria-label={t('import.chooseFile')} accept=".csv,.xlsx"
       onChange={event => {
         choose(event.target.files?.[0])
         event.target.value = ''
       }} />
-    {canChoose && <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>{t('import.chooseFile')}</Button>
-      <Button type="button" disabled={!file} onClick={() => void upload()}>{t('import.previewAction')}</Button>
+    {canChoose && <div className="min-w-0 space-y-3 rounded-lg border border-dashed border-input bg-background p-3">
+      {file && <p className="rounded-md bg-muted p-2 text-sm break-all tabular-nums">{t('import.fileSelected', { name: file.name, size: file.size })}</p>}
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button type="button" variant="outline" className={actionClass} onClick={() => inputRef.current?.click()}>{t('import.chooseFile')}</Button>
+        <Button type="button" className={actionClass} disabled={!file} onClick={() => void upload()}>{t('import.previewAction')}</Button>
+      </div>
     </div>}
-    {file && <p className="text-sm break-all">{t('import.fileSelected', { name: file.name, size: file.size })}</p>}
-    {fileError && <p role="alert" className="text-destructive">{t(fileError)}</p>}
-    {state.kind === 'idle' && state.cancelled && <p role="status">{t('import.cancelled')}</p>}
-    {state.kind === 'uploading' && <p role="status">{t('import.uploading')}</p>}
-    {state.kind === 'previewing' && <p role="status">{t('import.previewing')}</p>}
-    {isCancelable && <Button type="button" variant="outline" onClick={cancel}>{t('import.cancel')}</Button>}
-    {state.kind === 'uploadFailed' && <p role="alert">{failureText(state.failure, 'import.uploadFailed', 'import.uploadUnconfirmed')}</p>}
-    {state.kind === 'previewFailed' && <div className="space-y-2">
-      <p role="alert">{failureText(state.failure, 'import.previewFailed', 'import.previewFailed')}</p>
-      {canRetry(state.failure) && <Button type="button" variant="outline" onClick={() => void recheck(state.source)}>
-        {t('import.recheckPreview')}
-      </Button>}
-      <Button type="button" variant="outline" onClick={reset}>{t('import.newFile')}</Button>
+    {fileError && <p role="alert" className={notice.error}>{t(fileError)}</p>}
+    {state.kind === 'idle' && state.cancelled && <p role="status" className={notice.info}>{t('import.cancelled')}</p>}
+    {state.kind === 'uploading' && <p role="status" className={notice.info}>{t('import.uploading')}</p>}
+    {state.kind === 'previewing' && <p role="status" className={notice.info}>{t('import.previewing')}</p>}
+    {isCancelable && <Button type="button" variant="outline" className={actionClass} onClick={cancel}>{t('import.cancel')}</Button>}
+    {state.kind === 'uploadFailed' && <p role="alert" className={notice.error}>{failureText(state.failure, 'import.uploadFailed', 'import.uploadUnconfirmed')}</p>}
+    {state.kind === 'previewFailed' && <div className="space-y-3">
+      <p role="alert" className={notice.error}>{failureText(state.failure, 'import.previewFailed', 'import.previewFailed')}</p>
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {canRetry(state.failure) && <Button type="button" variant="outline" className={actionClass} onClick={() => void recheck(state.source)}>
+          {t('import.recheckPreview')}
+        </Button>}
+        <Button type="button" variant="outline" className={actionClass} onClick={reset}>{t('import.newFile')}</Button>
+      </div>
     </div>}
 
-    {review && <div className="space-y-3">
-      <h4 className="font-semibold">{t('import.reviewTitle')}</h4>
-      <p className="text-sm break-all">{t('import.fileName', { name: review.source.fileName })}</p>
-      <p className="text-sm">{t('import.expires', { date: formatDateTimeValue(review.preview.expiresAt) })}</p>
-      <details className="text-xs"><summary>{t('import.checksum')}</summary><code className="break-all">{review.preview.sha256Hex}</code></details>
-      <div className="flex flex-wrap gap-4 text-sm">
-        <span>{t('import.rows', { count: review.preview.rows.length })}</span>
-        <span>{t('import.errorRows', { count: review.preview.rows.filter(row => row.issues.some(issue => issue.severity === 'error')).length })}</span>
-        <span>{t('import.warningRows', { count: review.preview.rows.filter(row => row.issues.some(issue => issue.severity === 'warning')).length })}</span>
-      </div>
+    {review && <div className="min-w-0 space-y-4 rounded-xl border bg-background p-3 sm:p-4">
+      <header className="min-w-0 space-y-1">
+        <h4 className="font-semibold">{t('import.reviewTitle')}</h4>
+        <p className="text-sm break-all">{t('import.fileName', { name: review.source.fileName })}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">{t('import.expires', { date: formatDateTimeValue(review.preview.expiresAt) })}</p>
+      </header>
+      <details className="rounded-lg border bg-card p-3 text-xs">
+        <summary className="min-h-11 cursor-pointer rounded-sm py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-6 sm:py-1">{t('import.checksum')}</summary>
+        <code className="mt-2 block break-all text-muted-foreground">{review.preview.sha256Hex}</code>
+      </details>
+      <ul className="grid min-w-0 gap-2 text-sm font-medium tabular-nums sm:grid-cols-3">
+        <li className="rounded-lg bg-muted p-3">{t('import.rows', { count: review.preview.rows.length })}</li>
+        <li className="rounded-lg bg-destructive-muted p-3 text-destructive">{t('import.errorRows', { count: review.preview.rows.filter(row => row.issues.some(issue => issue.severity === 'error')).length })}</li>
+        <li className="rounded-lg bg-warning-muted p-3 text-warning">{t('import.warningRows', { count: review.preview.rows.filter(row => row.issues.some(issue => issue.severity === 'warning')).length })}</li>
+      </ul>
       <ImportPreviewTable preview={review.preview} />
       {state.kind === 'review' && <>
-        {!review.preview.canCommit && <p role="status">{t('import.commitBlocked')}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={!review.preview.canCommit} onClick={() => setConfirmation(review)}>{t('import.commitAction')}</Button>
-          <Button type="button" variant="outline" onClick={() => void recheck(review.source)}>{t('import.recheckPreview')}</Button>
-          <Button type="button" variant="outline" onClick={reset}>{t('import.newFile')}</Button>
+        {!review.preview.canCommit && <p role="status" className={notice.warning}>{t('import.commitBlocked')}</p>}
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <Button type="button" className={actionClass} disabled={!review.preview.canCommit} onClick={() => setConfirmation(review)}>{t('import.commitAction')}</Button>
+          <Button type="button" variant="outline" className={actionClass} onClick={() => void recheck(review.source)}>{t('import.recheckPreview')}</Button>
+          <Button type="button" variant="outline" className={actionClass} onClick={reset}>{t('import.newFile')}</Button>
         </div>
       </>}
-      {state.kind === 'committing' && <p role="status">{t('import.committing')}</p>}
-      {state.kind === 'commitFailed' && <div className="space-y-2">
-        <p role="alert">{failureText(state.failure, 'import.commitFailed', 'import.commitUnconfirmed')}</p>
-        <div className="flex flex-wrap gap-2">
-          {canRetry(state.failure) && <Button type="button" onClick={() => setConfirmation(review)}>{t('import.retryCommit')}</Button>}
-          {state.failure?.status !== 404 && <Button type="button" variant="outline" onClick={() => void recheck(review.source)}>{t('import.recheckPreview')}</Button>}
+      {state.kind === 'committing' && <p role="status" className={notice.info}>{t('import.committing')}</p>}
+      {state.kind === 'commitFailed' && <div className="space-y-3">
+        <p role="alert" className={notice.error}>{failureText(state.failure, 'import.commitFailed', 'import.commitUnconfirmed')}</p>
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {canRetry(state.failure) && <Button type="button" className={actionClass} onClick={() => setConfirmation(review)}>{t('import.retryCommit')}</Button>}
+          {state.failure?.status !== 404 && <Button type="button" variant="outline" className={actionClass} onClick={() => void recheck(review.source)}>{t('import.recheckPreview')}</Button>}
           {/* A failed/uncertain commit cannot trigger a new upload accidentally. */}
-          {state.failure?.status === 404 && <Button type="button" variant="outline" onClick={reset}>{t('import.newFile')}</Button>}
+          {state.failure?.status === 404 && <Button type="button" variant="outline" className={actionClass} onClick={reset}>{t('import.newFile')}</Button>}
         </div>
       </div>}
     </div>}
-    {state.kind === 'committed' && <div className="space-y-2">
-      <div role="status">
-      <h4 className="font-medium">{t('import.receiptTitle')}</h4>
-      <p>{t('import.receiptCount', { count: state.receipt.requestCount })}</p>
-      <p>{t('import.committedAt', { date: formatDateTimeValue(state.receipt.committedAt) })}</p>
+    {state.kind === 'committed' && <div className="space-y-3">
+      <div role="status" className={notice.success}>
+        <h4 className="font-semibold">{t('import.receiptTitle')}</h4>
+        <p className="mt-1 text-lg font-semibold tabular-nums">{t('import.receiptCount', { count: state.receipt.requestCount })}</p>
+        <p className="mt-1 tabular-nums">{t('import.committedAt', { date: formatDateTimeValue(state.receipt.committedAt) })}</p>
       </div>
-      <Button type="button" variant="outline" onClick={reset}>{t('import.newFile')}</Button>
+      <Button type="button" variant="outline" className={actionClass} onClick={reset}>{t('import.newFile')}</Button>
     </div>}
 
     <ConfirmDialog isOpen={confirmation !== null} isDark={resolvedTheme === 'dark'} isPending={false}
