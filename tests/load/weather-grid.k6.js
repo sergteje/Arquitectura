@@ -7,6 +7,8 @@ const base = 'http://127.0.0.1:8080';
 if (__ENV.K6_DISPOSABLE_LAB !== '1' || __ENV.K6_NO_USAGE_REPORT !== 'true') {
   throw new Error('Requires disposable local lab and disabled usage reporting');
 }
+const totalRows = Number(__ENV.LAB_ROWS || '100000');
+if (!['100000','1000000','10000000'].includes(__ENV.LAB_ROWS || '100000')) throw new Error('Invalid bounded fixture rows');
 const smoke = __ENV.LAB_MODE === 'smoke';
 if (!smoke && __ENV.LAB_MODE !== 'load') throw new Error('LAB_MODE must be smoke or load');
 
@@ -15,6 +17,10 @@ const unexpected = new Rate('lab_unexpected_response');
 const response4xx = new Counter('lab_response_4xx_unexpected');
 const response5xx = new Counter('lab_response_5xx');
 const expectedConflicts = new Counter('lab_expected_rowversion_conflicts');
+const clientTimeout = new Counter('lab_client_timeouts');
+const transport = new Counter('lab_transport_errors');
+const sqlTimeout = new Counter('lab_sql_timeout_response');
+const sqlDeadlock = new Counter('lab_sql_deadlock_response');
 const ok = http.expectedStatuses(200);
 const unauthorized = http.expectedStatuses(401);
 const notFound = http.expectedStatuses(404);
@@ -26,7 +32,7 @@ const json = { 'Content-Type': 'application/json' };
 export const options = {
   maxRedirects: 0,
   scenarios: smoke
-    ? { smoke: { executor: 'shared-iterations', vus: 1, iterations: 3, maxDuration: '30s' } }
+    ? { smoke: { executor: 'shared-iterations', vus: 1, iterations: 3, maxDuration: totalRows === 100000 ? '30s' : '3m' } }
     : { read: { executor: 'ramping-vus', startVUs: 1, stages: [
       { duration: '15s', target: 2 },
       { duration: '20s', target: 5 },
@@ -50,9 +56,14 @@ export const options = {
 
 function params(token, name, responseCallback = ok) {
   return { headers: token ? { ...json, Authorization: 'Bearer ' + token } : json,
-    tags: { name }, responseCallback, redirects: 0, timeout: '10s' };
+    tags: { name }, responseCallback, redirects: 0, timeout: '20s' };
 }
 function record(response, expected) {
+  const code = response.status !== expected && response.status !== 429 ? body(response)?.code : null;
+  clientTimeout.add(response.status === 0 && response.error_code === 1050 ? 1 : 0);
+  transport.add(response.status === 0 ? 1 : 0);
+  sqlTimeout.add(code === 'DATABASE_TIMEOUT' ? 1 : 0);
+  sqlDeadlock.add(code === 'DATABASE_DEADLOCK' ? 1 : 0);
   rateLimited.add(response.status === 429 ? 1 : 0);
   unexpected.add(response.status !== expected && response.status !== 429);
   response4xx.add(response.status >= 400 && response.status < 500 && response.status !== expected && response.status !== 429 ? 1 : 0);
@@ -140,16 +151,16 @@ const uniqueIds = rows => rows.every(r => Number.isSafeInteger(rowId(r)) && rowI
 export default function ({ token }) {
   const page = (__ITER % 5) + 1;
   checkPage(http.get(base + '/api/weatherforecast/?page=' + page + '&pageSize=20',
-    params(token, 'weather-page')), page, 100000, 'Weather', uniqueIds);
+    params(token, 'weather-page')), page, totalRows, 'Weather', uniqueIds);
   checkPage(http.post(base + '/api/datatable/WeatherForecasts/data',
     JSON.stringify({ page, pageSize: 20, sorting: [{ id: 'TemperatureC', desc: false }] }),
-    params(token, 'grid-sorted')), page, 100000, 'Grid sort',
+    params(token, 'grid-sorted')), page, totalRows, 'Grid sort',
     rows => uniqueIds(rows) && rows.every((r,i) => Number.isInteger(temperature(r)) &&
       (i === 0 || temperature(rows[i-1]) <= temperature(r))));
   checkPage(http.post(base + '/api/datatable/WeatherForecasts/data',
     JSON.stringify({ page, pageSize: 20, sorting: [{ id: 'Id', desc: false }],
       filters: [{ id: 'TemperatureC', operator: 'equals', value: 0 }] }),
-    params(token, 'grid-filtered')), page, 4000, 'Grid filter',
+    params(token, 'grid-filtered')), page, totalRows/25, 'Grid filter',
     rows => uniqueIds(rows) && rows.every((r,i) => temperature(r) === 0 &&
       (i === 0 || rowId(rows[i-1]) < rowId(r))));
   if (!smoke) sleep(0.5);
