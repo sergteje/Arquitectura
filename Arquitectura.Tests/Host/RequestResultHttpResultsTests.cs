@@ -140,6 +140,14 @@ public class RequestResultHttpResultsTests
     }
 
     [Fact]
+    public void RequestError_ToProblemHttpResult_NullIsExceptionalProgrammerMisuse()
+    {
+        Action invoke = () => RequestResultHttpResults.ToProblemHttpResult(null!);
+
+        invoke.Should().Throw<ArgumentNullException>().WithParameterName("requestError");
+    }
+
+    [Fact]
     public async Task RequestError_ToProblemHttpResult_WithValidationErrors_RendersTheErrorsMember()
     {
         var errors = new ValidationErrors([new ValidationIssue("Request.Email", "required", "NotEmpty")]);
