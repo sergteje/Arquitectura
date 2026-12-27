@@ -231,6 +231,29 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
     await resizer.focus()
     await resizer.press('ArrowRight')
     await expect(resizer).toHaveAttribute('aria-valuenow', String(size + 10))
+
+    // Native pointer capture follows the drag outside the separator; cancelling
+    // the same pointer must stop the resize even before the mouse is released.
+    await resizer.evaluate(node => node.addEventListener('pointerdown', event => {
+      node.setAttribute('data-proof-pointer', String((event as PointerEvent).pointerId))
+    }, { once: true }))
+    const box = await resizer.boundingBox()
+    expect(box).not.toBeNull()
+    const x = box!.x + box!.width / 2
+    const y = box!.y + box!.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x + 10, y)
+      await expect(resizer).toHaveAttribute('aria-valuenow', String(size + 20))
+      const pointerId = Number(await resizer.getAttribute('data-proof-pointer'))
+      expect(pointerId).toBeGreaterThan(0)
+      await resizer.dispatchEvent('pointercancel', { pointerId })
+      await page.mouse.move(x + 20, y)
+      await expect(resizer).toHaveAttribute('aria-valuenow', String(size + 20))
+    } finally {
+      await page.mouse.up()
+    }
     await assertPinGeometry(table, ['Date', 'CreatedAt'], ['TemperatureC', 'UpdatedAt'])
 
     const row = grid.locator('tbody tr[data-grid-row-id]').first()
@@ -275,4 +298,45 @@ test('real pinned columns stay put at both edges through scroll, resize, hide an
   } finally {
     sql("DELETE dbo.WeatherForecasts WHERE Summary LIKE N'" + prefix + " %'")
   }
+})
+
+test.describe('selection hit area on touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('real grid selection remains usable from the label edge on mobile', async ({ page }) => {
+    const account = await register()
+    const prefix = 'TouchGrid ' + randomUUID()
+    const values = Array.from({ length: 24 }, (_, i) =>
+      "('2027-01-15'," + (i + 1) + ",N'" + prefix + ' ' + (i + 1) + "')")
+    sql('INSERT dbo.WeatherForecasts([Date],TemperatureC,Summary) VALUES ' + values.join(','))
+    try {
+      await login(page, account)
+      await goModule(page, '/laboratory/weather')
+      const grid = page.locator('[data-data-grid="WeatherForecasts"]')
+      await grid.getByLabel('Buscar', { exact: true }).fill(prefix)
+      await expect(grid.getByText('24 filas', { exact: true })).toBeVisible()
+      const row = grid.getByLabel(/^Seleccionar fila /).first()
+      const label = row.locator('..')
+      const pageCheckbox = grid.getByLabel('Seleccionar todas las filas de la página', { exact: true })
+      const mobile = await label.boundingBox()
+      expect(mobile?.width).toBeGreaterThanOrEqual(40)
+      expect(mobile?.height).toBeGreaterThanOrEqual(40)
+      await label.tap({ position: { x: 2, y: 2 } })
+      await expect(row).toBeChecked()
+      await expect(pageCheckbox).toHaveAttribute('aria-checked', 'mixed')
+      await grid.getByRole('button', { name: 'Seleccionar todas las 24 filas coincidentes' }).click()
+      await expect(row).toBeDisabled()
+      await label.tap({ position: { x: 2, y: 2 } })
+      await expect(row).toBeChecked()
+      await expect(grid.getByText('24 seleccionadas', { exact: true })).toBeVisible()
+      await grid.getByRole('button', { name: 'Borrar selección' }).click()
+      await expect(row).not.toBeChecked()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      const desktop = await label.boundingBox()
+      expect(desktop?.width).toBeGreaterThanOrEqual(32)
+      expect(desktop?.height).toBeGreaterThanOrEqual(32)
+    } finally {
+      sql("DELETE dbo.WeatherForecasts WHERE Summary LIKE N'" + prefix + " %'")
+    }
+  })
 })

@@ -39,7 +39,7 @@ export function DataGridHeader({
     <TableHeader className={cn('sticky top-0 z-10 bg-muted text-foreground shadow-sm', className)}>
       <TableRow className="hover:bg-transparent">
         {showSelection && (
-          <TableHead {...selectionPin?.attributes} style={selectionPin?.style} className={cn("w-10", selectionPin?.className)}>
+          <TableHead {...selectionPin?.attributes} style={selectionPin?.style} className={cn("w-10 p-0!", selectionPin?.className)}>
             <SelectionCheckbox
               checked={allPageSelected}
               indeterminate={somePageSelected}
