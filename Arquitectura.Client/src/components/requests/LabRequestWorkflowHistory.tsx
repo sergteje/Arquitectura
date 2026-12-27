@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { HistoryPager } from '@/shared/components/HistoryPager'
 import { organizationQueryKey,useOrganizationScope } from '@/components/organizations/organizationScope'
 import { t,useUiLocale } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
-import { getWorkflowHistory,WORKFLOW_HISTORY_PAGE_SIZE } from '@/services/labRequestWorkflowApi'
+import { getWorkflowHistory,WORKFLOW_HISTORY_PAGE_SIZE,WORKFLOW_HISTORY_MAX_PAGE } from '@/services/labRequestWorkflowApi'
 
 /** A bounded timeline of the actual authorized audit projection, never synthesized from UI state. */
 export function LabRequestWorkflowHistory({requestId}:{requestId:string}){
@@ -13,7 +14,6 @@ export function LabRequestWorkflowHistory({requestId}:{requestId:string}){
   const history=!query.isError&&!query.isFetching&&query.data?.ok?query.data.value:null
   const error=query.data?.ok===false?query.data.error:undefined
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
-  const number=new Intl.NumberFormat(locale)
   return <section aria-label={t('workflow.history.title')} className="space-y-2 border rounded p-3">
     <h4 className="font-medium">{t('workflow.history.title')}</h4>
     {query.isFetching&&<p role="status" className="text-sm">{t('workflow.history.loading')}</p>}
@@ -26,7 +26,9 @@ export function LabRequestWorkflowHistory({requestId}:{requestId:string}){
           <time className="text-xs text-muted-foreground" dateTime={item.occurredAtUtc}>{date.format(new Date(item.occurredAtUtc))}</time>
         </li>)}
       </ol>}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t('workflow.history.page',{page,total:number.format(history.totalCount)})}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={page===1} onClick={()=>setPage(value=>Math.max(1,value-1))}>{t('workflow.history.previous')}</Button><Button type="button" variant="outline" size="sm" disabled={page*WORKFLOW_HISTORY_PAGE_SIZE>=history.totalCount} onClick={()=>setPage(value=>value+1)}>{t('workflow.history.next')}</Button></div></div>
+      <HistoryPager label={t('workflow.history.title')} page={page} totalCount={history.totalCount}
+        pageSize={WORKFLOW_HISTORY_PAGE_SIZE} maxPage={WORKFLOW_HISTORY_MAX_PAGE}
+        onPageChange={next=>{if(scope.isCurrent())setPage(next)}}/>
     </>}
     {query.isError||error?<Button type="button" variant="outline" size="sm" disabled={query.isFetching} onClick={()=>void query.refetch()}>{t('labRequests.reload')}</Button>:null}
   </section>

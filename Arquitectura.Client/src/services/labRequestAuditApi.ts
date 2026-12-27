@@ -7,6 +7,7 @@ import type { WorkflowHistoryAction } from './labRequestWorkflowApi'
 export const auditActions:readonly WorkflowHistoryAction[]=['created','updated','submitted','approved','rejected','executed']
 const states:readonly LabRequestState[]=['draft','submitted','approved','rejected','executed']
 export const auditPageSize=20
+export const auditMaxPage=1_000_000
 export interface AuditFilter {requestId:string;actorId:string;action:WorkflowHistoryAction|''}
 interface AuditItem {auditId:string;requestId:string;actorUserId:number;action:WorkflowHistoryAction;previousState:LabRequestState|null;state:LabRequestState;previousLineCount:number|null;lineCount:number;occurredAtUtc:string}
 export interface AuditPage {items:AuditItem[];page:number;pageSize:number;totalCount:number}
@@ -30,7 +31,7 @@ export function parseAuditPage(raw:unknown,page:number,filter:AuditFilter):Audit
   return {items,page,pageSize:auditPageSize,totalCount:dto.totalCount}
 }
 export async function listRequestAudit(scope:OrganizationScope,filter:AuditFilter,page:number,signal:AbortSignal):Promise<OrganizationResult<AuditPage>> {
-  if(!scope.isCurrent()||!canReadRequestAudit(scope.permissions)||!validAuditFilter(filter)||!boundedNumber(page,1,1000000))return organizationFailure('invalidRequest')
+  if(!scope.isCurrent()||!canReadRequestAudit(scope.permissions)||!validAuditFilter(filter)||!boundedNumber(page,1,auditMaxPage))return organizationFailure('invalidRequest')
   const query=new URLSearchParams({page:String(page),pageSize:String(auditPageSize)})
   if(filter.requestId)query.set('requestId',filter.requestId)
   if(filter.actorId)query.set('actorUserId',filter.actorId)
