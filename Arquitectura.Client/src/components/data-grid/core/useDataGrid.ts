@@ -16,7 +16,6 @@ import { defaultRendererRegistry, type RendererRegistry } from '../renderers'
 import { useGridData, useGridDefinition, useGridPreferences, useGridAdapter } from '../hooks'
 import {
   createEngineColumns,
-  clearFilters as clearFilterEntries,
   addOrUpdateFilter,
   clearSelection as clearSelectionState,
   createRowIdGetter,
@@ -27,24 +26,21 @@ import {
   setRowSelection,
   setRowsSelection,
   toggleRowSelection as toggleSelectionState,
-  toggleSortEntry,
   type ToggleSortOptions,
 } from '../engine'
 import { useDebouncedValue } from '../utils'
 import { resolveSelectedExportKey, resolveSelectedExportIdentity, type SelectedExportIdentity } from '../engine/selectionEngine'
 import {
-  arePreferencesEqual,
   preferencesFromState,
-  reconcilePreferences,
   useGridPersistenceManager,
   type GridPersistenceOption,
 } from '../persistence'
 import {
   clampPageSize,
   copyFilterGroup,
+  copyFilters,
   createDefaultQueryState,
   createDefaultVisualState,
-  normalizeGroupBy,
   toGridQueryRequest,
   type GridQueryState,
   type GridSelectionState,
@@ -52,6 +48,16 @@ import {
   type GridViewState,
   type GridVisualState,
 } from './state'
+import {
+  applyGridView,
+  clearQueryFilters,
+  reconcileGridState,
+  resolveQueryGroupBy,
+  selectionScopeKey,
+  setQuerySorting,
+  toggleQuerySort,
+  type GridInternalState,
+} from './stateTransitions'
 
 export interface UseDataGridOptions<TData extends GridRow = GridRow> {
   tableKey?: string
@@ -121,14 +127,6 @@ export interface UseDataGridResult<TData extends GridRow = GridRow> {
   getChildRows?: UseDataGridOptions<TData>['getChildRows']
   setActiveView: (view: GridView | null) => void
   applyView: (view: GridView) => void
-}
-
-interface GridInternalState {
-  query: GridQueryState
-  visual: GridVisualState
-  definitionKey: string | null
-  preferencesKey: string | null
-  preferencesRevision: number
 }
 
 function normalizeProvidedData<TData extends GridRow>(
@@ -228,64 +226,22 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   const [allMatching, setAllMatching] = useState(false)
   const [view, setView] = useState<GridViewState>({ activeViewId: null, activeViewName: null })
 
-  const definitionChanged =
-    resolvedDefinition !== null && internalState.definitionKey !== definitionKey
-  const preferencesEventChanged =
-    resolvedDefinition !== null
-    && hasPreferencesEvent
-    && preferencesKey !== null
-    && internalState.preferencesKey !== preferencesKey
-
-  if (resolvedDefinition && (definitionChanged || preferencesEventChanged)) {
-    const reconciled = resolvedPreferences
-      ? reconcilePreferences(resolvedPreferences, resolvedDefinition)
-      : null
-    let nextQuery = internalState.query
-    let nextVisual = internalState.visual
-
-    if (definitionChanged) {
-      nextQuery = createDefaultQueryState(resolvedDefinition, reconciled, initialQuery)
-      nextVisual = createDefaultVisualState(resolvedDefinition, reconciled, initialVisual)
-    } else if (preferencesEventChanged) {
-      if (reconciled) {
-        const current = preferencesFromState(
-          internalState.visual,
-          internalState.query,
-          resolvedDefinition,
-        )
-        if (!arePreferencesEqual(current, reconciled)) {
-          nextQuery = {
-            ...internalState.query,
-            page: 1,
-            pageSize: reconciled.pageSize,
-            sorting: reconciled.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
-          }
-          nextVisual = createDefaultVisualState(resolvedDefinition, reconciled)
-        }
-      } else {
-        nextQuery = createDefaultQueryState(resolvedDefinition, null, initialQuery)
-        nextVisual = createDefaultVisualState(resolvedDefinition, null, initialVisual)
-      }
-    }
-
-    setInternalState({
-      ...internalState,
-      query: nextQuery,
-      visual: nextVisual,
-      definitionKey,
-      preferencesKey: hasPreferencesEvent
-        ? preferencesKey
-        : definitionChanged
-          ? null
-          : internalState.preferencesKey,
-    })
+  const reconciledState = reconcileGridState(internalState, {
+    resolvedDefinition,
+    definitionKey,
+    resolvedPreferences,
+    preferencesKey,
+    hasPreferencesEvent,
+    initialQuery,
+    initialVisual,
+  })
+  if (reconciledState !== internalState) {
+    setInternalState(reconciledState)
   }
 
   const query = internalState.query
   const visual = internalState.visual
-  // The page is intentionally excluded: explicit identities survive paging, not changed criteria.
-  const scope = JSON.stringify([tableKey, definitionKey, rowIdKey, data === undefined, enabled, query.search, query.filters,
-    query.filterGroup ?? null, query.groupBy, query.sorting, query.pageSize])
+  const scope = selectionScopeKey(tableKey, definitionKey, rowIdKey, data === undefined, enabled, query)
   const scopeChanged = selectionScope !== scope
   const selection = scopeChanged ? { rowSelection: {} } : storedSelection
   const allMatchingSelected = !scopeChanged && allMatching
@@ -298,12 +254,6 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   const setQuery = useCallback(
     (updater: (previous: GridQueryState) => GridQueryState) => {
       setInternalState((previous) => ({ ...previous, query: updater(previous.query) }))
-    },
-    [],
-  )
-  const setVisual = useCallback(
-    (updater: (previous: GridVisualState) => GridVisualState) => {
-      setInternalState((previous) => ({ ...previous, visual: updater(previous.visual) }))
     },
     [],
   )
@@ -377,45 +327,19 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   }, [setQuery])
 
   const setSorting = useCallback((sorting: GridSortEntry[]) => {
-    setQueryAndTouchPreferences((previous) => {
-      const nextSorting = previous.groupBy.length > 0
-        ? sorting.filter((entry) => previous.groupBy.includes(entry.id))
-        : sorting
-      return {
-        ...previous,
-        page: 1,
-        sorting: nextSorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
-      }
-    })
+    setQueryAndTouchPreferences((previous) => setQuerySorting(previous, sorting))
   }, [setQueryAndTouchPreferences])
 
   const toggleSort = useCallback((columnKey: string, toggleOptions?: ToggleSortOptions) => {
-    setQueryAndTouchPreferences((previous) => {
-      if (previous.groupBy.length > 0 && !previous.groupBy.includes(columnKey)) {
-        return previous
-      }
-      return {
-        ...previous,
-        page: 1,
-        sorting: toggleSortEntry(previous.sorting, columnKey, toggleOptions),
-      }
-    })
+    setQueryAndTouchPreferences((previous) => toggleQuerySort(previous, columnKey, toggleOptions))
   }, [setQueryAndTouchPreferences])
 
   const setFilters = useCallback((filters: GridFilterEntry[]) => {
-    setQuery((previous) => ({
-      ...previous,
-      page: 1,
-      filters: filters.map((entry) => ({ ...entry })),
-    }))
+    setQuery((previous) => ({ ...previous, page: 1, filters: copyFilters(filters) }))
   }, [setQuery])
 
   const setFilterGroup = useCallback((group: GridFilterGroup | null) => {
-    setQuery((previous) => ({
-      ...previous,
-      page: 1,
-      filterGroup: group ? copyFilterGroup(group) : null,
-    }))
+    setQuery((previous) => ({ ...previous, page: 1, filterGroup: group ? copyFilterGroup(group) : null }))
   }, [setQuery])
 
   const addFilter = useCallback((filter: GridFilterEntry) => {
@@ -426,13 +350,7 @@ export function useDataGrid<TData extends GridRow = GridRow>(
     }))
   }, [setQuery])
 
-  const updateFilter = useCallback((filter: GridFilterEntry) => {
-    setQuery((previous) => ({
-      ...previous,
-      page: 1,
-      filters: addOrUpdateFilter(previous.filters, filter),
-    }))
-  }, [setQuery])
+  const updateFilter = addFilter
 
   const removeFilter = useCallback((id: string) => {
     setQuery((previous) => ({
@@ -443,28 +361,13 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   }, [setQuery])
 
   const clearFilters = useCallback(() => {
-    setQuery((previous) => ({
-      ...previous,
-      page: 1,
-      filters: clearFilterEntries(),
-      ...(previous.filterGroup ? { filterGroup: null } : {}),
-    }))
+    setQuery(clearQueryFilters)
   }, [setQuery])
 
   const setGroupBy = useCallback((columnKeys: string[]) => {
-    const normalized = normalizeGroupBy(columnKeys)
-    if (normalized.length > 0 && resolvedDefinition) {
-      const known = new Set(resolvedDefinition.columns.map((column) => column.key.toLowerCase()))
-      if (normalized.some((key) => !known.has(key.toLowerCase()))) {
-        return
-      }
-    }
-    setQuery((previous) => ({
-      ...previous,
-      page: 1,
-      sorting: [],
-      groupBy: normalized,
-    }))
+    const groupBy = resolveQueryGroupBy(columnKeys, resolvedDefinition)
+    if (groupBy === null) return
+    setQuery((previous) => ({ ...previous, page: 1, sorting: [], groupBy }))
   }, [resolvedDefinition, setQuery])
 
   const setColumnVisibility = useCallback(
@@ -633,119 +536,9 @@ export function useDataGrid<TData extends GridRow = GridRow>(
   const applyView = useCallback(
     (nextView: GridView) => {
       setView({ activeViewId: nextView.id, activeViewName: nextView.name })
-      const configuration = nextView.configuration ?? {}
-      const hasQueryOverrides =
-        configuration.filters !== undefined
-        || configuration.filterGroup !== undefined
-        || configuration.search !== undefined
-        || configuration.sorting !== undefined
-        || configuration.groupBy !== undefined
-        || configuration.pageSize !== undefined
-        || configuration.density !== undefined
-        || configuration.columns !== undefined
-
-      if (hasQueryOverrides) {
-        setQuery((previous) => {
-          const next = { ...previous }
-          let resetsPage = false
-          if (configuration.filters !== undefined && configuration.filters !== null) {
-            next.filters = configuration.filters.map((entry) => ({ ...entry }))
-            resetsPage = true
-          }
-          if (configuration.filterGroup !== undefined || (configuration.filters != null && previous.filterGroup)) {
-            next.filterGroup = configuration.filterGroup ? copyFilterGroup(configuration.filterGroup) : null
-            resetsPage = true
-          }
-          if (configuration.search !== undefined) {
-            next.search = configuration.search ?? ''
-            resetsPage = true
-          }
-          if (configuration.sorting !== undefined && configuration.sorting !== null) {
-            next.sorting = configuration.sorting.map((entry) => ({ id: entry.id, desc: entry.desc }))
-            resetsPage = true
-          }
-          if (configuration.groupBy !== undefined) {
-            const groupBy = normalizeGroupBy(configuration.groupBy)
-            next.groupBy = groupBy
-            if (next.groupBy.length > 0) {
-              next.sorting = next.sorting.filter((entry) => next.groupBy.includes(entry.id))
-            }
-            resetsPage = true
-          }
-          if (configuration.pageSize !== undefined && configuration.pageSize !== null) {
-            next.pageSize = clampPageSize(configuration.pageSize, resolvedDefinition)
-            resetsPage = true
-          }
-          if (resetsPage) {
-            next.page = 1
-          }
-          return next
-        })
-      }
-
-      if (configuration.columns !== undefined || configuration.density !== undefined) {
-        setVisual((previous) => {
-          const next: GridVisualState = {
-            ...previous,
-            columnVisibility: { ...previous.columnVisibility },
-            columnSizing: { ...previous.columnSizing },
-            columnPinning: {
-              left: [...previous.columnPinning.left],
-              right: [...previous.columnPinning.right],
-            },
-          }
-
-          if (configuration.columns !== undefined && configuration.columns !== null) {
-            const known = new Map(
-              (resolvedDefinition?.columns ?? []).map((column) => [column.key, column]),
-            )
-            const sortedColumns = [...configuration.columns].sort(
-              (left, right) => left.order - right.order,
-            )
-            const orderedKeys = sortedColumns
-              .map((preference) => preference.key)
-              .filter((key) => known.size === 0 || known.has(key))
-            for (const columnKey of previous.columnOrder) {
-              if (!orderedKeys.includes(columnKey) && (known.size === 0 || known.has(columnKey))) {
-                orderedKeys.push(columnKey)
-              }
-            }
-            next.columnOrder = orderedKeys
-
-            for (const preference of configuration.columns) {
-              const column = known.get(preference.key)
-              if (known.size > 0 && !column) {
-                continue
-              }
-              next.columnVisibility[preference.key] = column?.alwaysVisible
-                ? true
-                : preference.visible
-              if (preference.width !== null && preference.width !== undefined) {
-                next.columnSizing[preference.key] = preference.width
-              }
-              next.columnPinning.left = next.columnPinning.left.filter(
-                (item) => item !== preference.key,
-              )
-              next.columnPinning.right = next.columnPinning.right.filter(
-                (item) => item !== preference.key,
-              )
-              if (preference.pinned === 'left' && (column?.pinnable ?? true)) {
-                next.columnPinning.left.push(preference.key)
-              } else if (preference.pinned === 'right' && (column?.pinnable ?? true)) {
-                next.columnPinning.right.push(preference.key)
-              }
-            }
-          }
-
-          if (configuration.density !== undefined && configuration.density !== null) {
-            next.density = configuration.density
-          }
-
-          return next
-        })
-      }
+      setInternalState((previous) => applyGridView(previous, nextView.configuration ?? {}, resolvedDefinition))
     },
-    [resolvedDefinition, setQuery, setVisual],
+    [resolvedDefinition],
   )
 
   const setActiveView = useCallback(

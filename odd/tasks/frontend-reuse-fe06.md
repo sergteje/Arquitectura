@@ -1,0 +1,14 @@
+# LAB3 FE-06 — reuse with demonstrated consumers
+
+Issue [#268](https://github.com/sergteje/Arquitectura/issues/268), roadmap #231. No ERP business module, dependency, backend/API contract, or DataGrid engine change.
+
+| Capability | Actual consumers and decision |
+| --- | --- |
+| Exact selection | #271 (FE-03) and #277 (FE-04b): `SelectField` in WorkContextSelection/Administration, OrganizationSettingsPanel (company or branch), and DocumentSeriesPanel (year). Native string values preserve BIGINT identities; option lists, empty semantics, parent/child invalidation, availability and permissions remain in their owners. No business-selector wrapper because it would only rename props or improperly share domain queries. |
+| Exact editable decimals | #274: `DecimalField` in RequestLinesEditor and CustomValueFields. Controlled string contract fixes native text/decimal input; price/quantity and signed optional custom-field draft rules remain separate (including comma vs point, scale and currencies). Existing calculations and line/editor semantics remain local. See [decimal slice](frontend-decimal-fe06.md). |
+| History controls | #275: `HistoryPager` in LabRequestWorkflowHistory and OrganizationAuditPanel. Controlled page, size, total, cap, status/keyboard-accessible buttons and localized counts. The consumer retains its own query, filter and scope. Both server validators and SQL procedures cap the page at 1,000,000; direct API guards and pager controls now match (workflow previously allowed Int32 max). |
+| Blob download | Reuse FE-02 #269's `downloadBlob` in Jobs and Trace; no additional helper. |
+
+Deferred intentionally: generic header/lines editor (only requests has that contract), workflow action/receipt orchestration (specific state and permissions), a generic history/audit transport (different authorization/filter/response contracts), and universal business selectors or schema-driven forms (domain-specific options/validation, no second equivalent use). Reconsider when an actual second consumer demonstrates the same contract; do not introduce sales, purchases, fiscal rules or placeholder modules into the laboratory.
+
+Validation: #271/#277 exercise the scoped selection and settings/series consumers, exact IDs, dependencies between selected options, permissions, localization and cancellation. #274 exercises both exact decimal consumers, JPY/KWD, partial and invalid drafts, keyboard and localized errors, including the real editor browser flow. #275 adds eight Vitest cases and a real disposable browser/SQL fixture of 21 events, verifying 20+1 pages in both history/audit, a reset filter, page caps, exact scope and denial/late result isolation. The isolated first pager candidate passed 324 Vitest and 47 Playwright; the final combined master candidate must pass all exact CI/architecture/security gates before merge. No floor or gate adjustment, no production deployment or branch deletion.

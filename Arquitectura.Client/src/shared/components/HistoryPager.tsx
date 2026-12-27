@@ -1,0 +1,23 @@
+import { Button } from '@/components/ui/button'
+import { t, useUiLocale } from '@/lib/uiText'
+
+interface Props {
+  label: string
+  page: number
+  totalCount: number
+  pageSize: number
+  maxPage: number
+  onPageChange: (page: number) => void
+}
+
+/** Controlled pager for a bounded event projection; the feature owns its query and permissions. */
+export function HistoryPager({ label, page, totalCount, pageSize, maxPage, onPageChange }: Props) {
+  const number = new Intl.NumberFormat(useUiLocale())
+  return <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+    <span role="status">{t('workflow.history.page', { page: number.format(page), total: number.format(totalCount) })}</span>
+    <div className="flex gap-2">
+      <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>{t('workflow.history.previous')}</Button>
+      <Button type="button" variant="outline" size="sm" disabled={page >= maxPage || page * pageSize >= totalCount} onClick={() => onPageChange(page + 1)}>{t('workflow.history.next')}</Button>
+    </div>
+  </nav>
+}

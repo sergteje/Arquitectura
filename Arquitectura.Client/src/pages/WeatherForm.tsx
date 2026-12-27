@@ -24,10 +24,10 @@ import { useTheme } from '@/lib/theme'
 const forecastSchema = z.object({
   date: z.string().min(1, 'i18n:weather.dateRequired'),
   temperatureC: z.number().min(-100, 'i18n:weather.temperatureRange').max(100, 'i18n:weather.temperatureRange'),
-  summary: z.string().max(500, 'i18n:weather.summaryLimit').default(''),
+  summary: z.string().max(500, 'i18n:weather.summaryLimit'),
 })
 
-type ForecastFormData = z.infer<typeof forecastSchema>
+type ForecastFormData = z.output<typeof forecastSchema>
 
 interface WeatherFormProps {
   forecast?: WeatherForecast | null
@@ -40,6 +40,9 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   useUiLocale()
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
+  const inputClass = isDark
+    ? 'bg-slate-800 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500'
+    : 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
   const isEditing = !!forecast
   const createMutation = useCreateForecast()
   const updateMutation = useUpdateForecast()
@@ -50,8 +53,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   const isPending = createMutation.isPending || updateMutation.isPending || reloading
 
   const form = useForm<ForecastFormData>({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    resolver: zodResolver(forecastSchema) as any,
+    resolver: zodResolver(forecastSchema),
     defaultValues: {
       date: forecast?.date || new Date().toISOString().split('T')[0],
       temperatureC: forecast?.temperatureC ?? 20,
@@ -143,11 +145,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
                 <Input 
                   type="date" 
                   {...field} 
-                  className={`${
-                    isDark 
-                      ? 'bg-slate-800 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500' 
-                      : 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-                  }`}
+                  className={inputClass}
                 />
               </FormControl>
               <FormMessage />
@@ -168,11 +166,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
                   type="number"
                   value={field.value ?? ''}
                   onChange={(e) => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
-                  className={`${
-                    isDark 
-                      ? 'bg-slate-800 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500' 
-                      : 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-                  }`}
+                  className={inputClass}
                 />
               </FormControl>
               <FormMessage />
@@ -193,11 +187,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
                   type="text"
                   placeholder={t('weather.summaryPlaceholder')}
                   {...field}
-                  className={`${
-                    isDark 
-                      ? 'bg-slate-800 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500' 
-                      : 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-                  }`}
+                  className={inputClass}
                 />
               </FormControl>
               <FormMessage />

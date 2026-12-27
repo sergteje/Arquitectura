@@ -1,3 +1,4 @@
+import { record } from '@/shared/api/decoders'
 import { runInOrganization,type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure,organizationSuccess,parsePositiveBigintText,requestSessionResult,type OrganizationResult } from './organizationsApi'
 import { isVersion,isDocumentNumber,type LabRequest,type LabRequestState } from './labRequestsApi'
@@ -35,7 +36,6 @@ export function createWorkflowIntent(scope:OrganizationScope,record:LabRequest,a
   if(!validKey(key))return organizationFailure('invalidRequest')
   return organizationSuccess(Object.freeze({lease:scope,requestId:record.requestId,action,version:record.version,key}))
 }
-function record(value:unknown):Record<string,unknown>|null{return typeof value==='object'&&value!==null&&!Array.isArray(value)?value as Record<string,unknown>:null}
 export function parseWorkflowReceipt(value:unknown,intent:WorkflowIntent):WorkflowReceipt|null {
   const row=record(value);const target=rules[intent.action]?.target;const occurred=intent.action==='submit'?row?.submittedAtUtc:row?.transitionedAtUtc
   if(!row||!target||row.organizationId!==intent.lease.organizationId||row.requestId!==intent.requestId||row.state!==target||!isVersion(row.version)||row.version.toUpperCase()===intent.version.toUpperCase()||typeof occurred!=='string'||!Number.isFinite(Date.parse(occurred)))return null
@@ -59,6 +59,7 @@ export type WorkflowHistoryAction='created'|'updated'|'submitted'|'approved'|'re
 export interface WorkflowHistoryItem {action:WorkflowHistoryAction;previousState:LabRequestState|null;state:LabRequestState;occurredAtUtc:string}
 export interface WorkflowHistoryPage {items:WorkflowHistoryItem[];totalCount:number;page:number;pageSize:number}
 export const WORKFLOW_HISTORY_PAGE_SIZE=20
+export const WORKFLOW_HISTORY_MAX_PAGE=1_000_000
 const historyRules:Readonly<Record<WorkflowHistoryAction,readonly [LabRequestState|null,LabRequestState]>>={
   created:[null,'draft'],updated:['draft','draft'],submitted:['draft','submitted'],approved:['submitted','approved'],rejected:['submitted','rejected'],executed:['approved','executed'],
 }
@@ -76,7 +77,7 @@ export function parseWorkflowHistory(value:unknown,page:number,pageSize:number):
   return {items,totalCount:row.totalCount,page,pageSize}
 }
 export function getWorkflowHistory(scope:OrganizationScope,requestId:string,page:number,pageSize:number,signal:AbortSignal):Promise<OrganizationResult<WorkflowHistoryPage>>{
-  if(!scope.isCurrent()||!parsePositiveBigintText(requestId)||!Number.isSafeInteger(page)||page<1||page>2147483647||!Number.isInteger(pageSize)||pageSize<1||pageSize>50||!scope.permissions.some(grant=>grant==='requests.read'||grant==='requests.read.own'))return Promise.resolve(organizationFailure('invalidRequest'))
+  if(!scope.isCurrent()||!parsePositiveBigintText(requestId)||!Number.isSafeInteger(page)||page<1||page>WORKFLOW_HISTORY_MAX_PAGE||!Number.isInteger(pageSize)||pageSize<1||pageSize>50||!scope.permissions.some(grant=>grant==='requests.read'||grant==='requests.read.own'))return Promise.resolve(organizationFailure('invalidRequest'))
   return runInOrganization(scope,async s=>{
     const result=await requestSessionResult(`/api/organizations/${scope.organizationId}/lab-requests/${requestId}/history?page=${page}&pageSize=${pageSize}`,scope.sessionEpoch,s)
     if(!result.ok)return result

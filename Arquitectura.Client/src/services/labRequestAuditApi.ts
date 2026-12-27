@@ -1,3 +1,4 @@
+import { record, isBoundedInteger as boundedNumber } from '@/shared/api/decoders'
 import { runInOrganization,type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure,organizationSuccess,parsePositiveBigintText,requestSessionResult,type OrganizationResult } from './organizationsApi'
 import type { LabRequestState } from './labRequestsApi'
@@ -6,6 +7,7 @@ import type { WorkflowHistoryAction } from './labRequestWorkflowApi'
 export const auditActions:readonly WorkflowHistoryAction[]=['created','updated','submitted','approved','rejected','executed']
 const states:readonly LabRequestState[]=['draft','submitted','approved','rejected','executed']
 export const auditPageSize=20
+export const auditMaxPage=1_000_000
 export interface AuditFilter {requestId:string;actorId:string;action:WorkflowHistoryAction|''}
 interface AuditItem {auditId:string;requestId:string;actorUserId:number;action:WorkflowHistoryAction;previousState:LabRequestState|null;state:LabRequestState;previousLineCount:number|null;lineCount:number;occurredAtUtc:string}
 export interface AuditPage {items:AuditItem[];page:number;pageSize:number;totalCount:number}
@@ -15,8 +17,6 @@ export function canReadRequestAudit(grants:readonly string[]) {
 export function validAuditFilter(filter:AuditFilter) {
   return (!filter.requestId||!!parsePositiveBigintText(filter.requestId))&&(!filter.actorId||(/^[1-9][0-9]{0,9}$/.test(filter.actorId)&&Number(filter.actorId)<=2147483647))&&(!filter.action||auditActions.includes(filter.action))
 }
-function record(value:unknown):Record<string,unknown>|null{return typeof value==='object'&&value!==null&&!Array.isArray(value)?value as Record<string,unknown>:null}
-function boundedNumber(value:unknown,min:number,max:number):value is number{return typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max}
 function state(value:unknown):value is LabRequestState{return typeof value==='string'&&states.includes(value as LabRequestState)}
 function action(value:unknown):value is WorkflowHistoryAction{return typeof value==='string'&&auditActions.includes(value as WorkflowHistoryAction)}
 export function parseAuditPage(raw:unknown,page:number,filter:AuditFilter):AuditPage|null {
@@ -31,7 +31,7 @@ export function parseAuditPage(raw:unknown,page:number,filter:AuditFilter):Audit
   return {items,page,pageSize:auditPageSize,totalCount:dto.totalCount}
 }
 export async function listRequestAudit(scope:OrganizationScope,filter:AuditFilter,page:number,signal:AbortSignal):Promise<OrganizationResult<AuditPage>> {
-  if(!scope.isCurrent()||!canReadRequestAudit(scope.permissions)||!validAuditFilter(filter)||!boundedNumber(page,1,1000000))return organizationFailure('invalidRequest')
+  if(!scope.isCurrent()||!canReadRequestAudit(scope.permissions)||!validAuditFilter(filter)||!boundedNumber(page,1,auditMaxPage))return organizationFailure('invalidRequest')
   const query=new URLSearchParams({page:String(page),pageSize:String(auditPageSize)})
   if(filter.requestId)query.set('requestId',filter.requestId)
   if(filter.actorId)query.set('actorUserId',filter.actorId)

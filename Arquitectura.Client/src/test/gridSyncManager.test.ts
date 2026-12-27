@@ -371,6 +371,125 @@ describe('GridPersistenceManager', () => {
     manager.dispose()
   })
 
+  it('does not publish an obsolete local save after a newer cross-tab edit during the cache write', async () => {
+    const bus = createFakeBroadcastBus()
+    const first = createManager({ remoteProvider: null, createBroadcastChannel: bus.factory })
+    const second = createManager({ remoteProvider: null, createBroadcastChannel: bus.factory })
+    const writeStarted = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const save = first.preferencesProvider.save.bind(first.preferencesProvider)
+    vi.spyOn(first.preferencesProvider, 'save').mockImplementationOnce(async (record) => {
+      writeStarted.resolve()
+      await release.promise
+      await save(record)
+    })
+    try {
+      const older = first.manager.savePreferences(preferences({ density: 'compact' }))
+      await writeStarted.promise
+      await second.manager.savePreferences(preferences({ density: 'spacious' }))
+      expect(first.manager.getCachedRecord()?.preferences.density).toBe('spacious')
+      release.resolve()
+      await older
+
+      expect(second.manager.getCachedRecord()?.preferences.density).toBe('spacious')
+      expect(second.externalEvents).toEqual([])
+      await vi.waitFor(() => {
+        expect(first.preferencesProvider.value?.preferences.density).toBe('spacious')
+        expect(second.preferencesProvider.value?.preferences.density).toBe('spacious')
+      })
+    } finally {
+      release.resolve()
+      first.manager.dispose()
+      second.manager.dispose()
+    }
+  })
+
+  it('does not publish an obsolete remote save or synced state after a newer cross-tab pending edit during the cache write', async () => {
+    const bus = createFakeBroadcastBus()
+    const remote = createRemoteMock()
+    const otherRemote = createRemoteMock()
+    remote.save.mockResolvedValue({
+      schemaVersion: 1,
+      revision: 1,
+      updatedAt: null,
+      preferences: preferences({ density: 'compact' }),
+    })
+    const first = createManager({ remoteProvider: remote, debounceMs: 60_000, createBroadcastChannel: bus.factory })
+    const second = createManager({ remoteProvider: otherRemote, debounceMs: 60_000, createBroadcastChannel: bus.factory })
+    const writeStarted = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    try {
+      await first.manager.savePreferences(preferences({ density: 'compact' }))
+      const save = first.preferencesProvider.save.bind(first.preferencesProvider)
+      vi.spyOn(first.preferencesProvider, 'save').mockImplementationOnce(async (record) => {
+        writeStarted.resolve()
+        await release.promise
+        await save(record)
+      })
+      const flushing = first.manager.flush()
+      await writeStarted.promise
+      await second.manager.savePreferences(preferences({ density: 'spacious' }))
+      expect(first.manager.getCachedRecord()).toMatchObject({ pending: true, preferences: { density: 'spacious' } })
+      release.resolve()
+      await expect(flushing).resolves.toBe(true)
+
+      expect(first.manager.getSyncState().status).toBe('pending')
+      expect(second.manager.getSyncState().status).toBe('pending')
+      expect(second.externalEvents).toEqual(['broadcast:0'])
+      await vi.waitFor(() => {
+        expect(first.preferencesProvider.value).toMatchObject({ pending: true, preferences: { density: 'spacious' } })
+        expect(second.preferencesProvider.value).toMatchObject({ pending: true, preferences: { density: 'spacious' } })
+      })
+      expect(remote.save).toHaveBeenCalledTimes(1)
+      expect(otherRemote.save).not.toHaveBeenCalled()
+    } finally {
+      release.resolve()
+      first.manager.dispose()
+      second.manager.dispose()
+    }
+  })
+
+  it.each(['save', 'flush'] as const)('still schedules the newer local edit after an obsolete %s cache write', async (source) => {
+    vi.useFakeTimers()
+    const remote = createRemoteMock()
+    remote.save.mockImplementation(async (saved, revision) => ({
+      schemaVersion: 1, revision: revision + 1, updatedAt: null, preferences: saved,
+    }))
+    const { manager, preferencesProvider } = createManager({ remoteProvider: remote, debounceMs: 100 })
+    const writeStarted = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    try {
+      if (source === 'flush') await manager.savePreferences(preferences({ density: 'compact' }))
+      const save = preferencesProvider.save.bind(preferencesProvider)
+      vi.spyOn(preferencesProvider, 'save').mockImplementationOnce(async (record) => {
+        writeStarted.resolve()
+        await release.promise
+        await save(record)
+      })
+      const older = source === 'flush'
+        ? manager.flush()
+        : manager.savePreferences(preferences({ density: 'compact' }))
+      await writeStarted.promise
+      const newer = manager.savePreferences(preferences({ density: 'spacious' }))
+      release.resolve()
+      await Promise.all([older, newer])
+
+      expect(manager.getSyncState().status).toBe('pending')
+      expect(preferencesProvider.value).toMatchObject({ pending: true, preferences: { density: 'spacious' } })
+      await vi.advanceTimersByTimeAsync(100)
+      await manager.flush()
+      const expected = source === 'flush'
+        ? [['compact', 0], ['spacious', 1]]
+        : [['spacious', 0]]
+      expect(remote.save.mock.calls.map(([record, revision]) => [record.density, revision])).toEqual(expected)
+      expect(preferencesProvider.value).toMatchObject({ pending: false, preferences: { density: 'spacious' } })
+      expect(manager.getSyncState().status).toBe('synced')
+    } finally {
+      release.resolve()
+      manager.dispose()
+    }
+  })
+
   it('propagates preferences across tabs without loops', async () => {
     const bus = createFakeBroadcastBus()
     const first = createManager({
