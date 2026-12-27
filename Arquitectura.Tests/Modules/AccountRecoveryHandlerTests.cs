@@ -60,6 +60,7 @@ public sealed class AccountRecoveryHandlerTests
         Assert.False(AccountToken.IsWellFormed(null));
         Assert.False(AccountToken.IsWellFormed("short"));
         Assert.False(AccountToken.IsWellFormed(new string('G', 64)));
+        Assert.False(AccountToken.IsWellFormed(new string('A', 63) + 'G')); // Every character must be hexadecimal.
         Assert.True(AccountToken.Hash(first) != first && AccountToken.Hash(first) != AccountToken.Hash(second));
     }
 }
