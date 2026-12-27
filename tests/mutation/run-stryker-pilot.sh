@@ -27,6 +27,15 @@ case "$scope" in
       Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
       Arquitectura.Tests/Modules/{OrganizationAccessTests,OrganizationRbacTests,WorkContextTests}.cs)
     ;;
+  auth-credentials)
+    config=tests/mutation/stryker-auth-credentials.json
+    test_classes=(Arquitectura.Tests.Modules.PasswordHasherTests Arquitectura.Tests.Modules.LoginCommandHandlerTests
+      Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests Arquitectura.Tests.Modules.AccountRecoveryHandlerTests)
+    scope_files=(Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs
+      Modules/Auth/Modules.Auth/Services/{RefreshTokenHash,AccountRecovery}.cs
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Arquitectura.Tests/Modules/{PasswordHasherTests,LoginCommandHandlerTests,ChangePasswordCommandHandlerTests,AccountRecoveryHandlerTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
