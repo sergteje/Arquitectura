@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 import type { DataGridBulkSelection } from '../components/selection'
 import { DataGridLayout } from '../components/layout/DataGridLayout'
 import type { GridRow } from '../types/grid'
@@ -48,7 +49,7 @@ export function DataGrid<TData extends GridRow = GridRow>({
 
   return (
     <DataGridProvider value={grid}>
-      <div className={className} data-data-grid={grid.definition?.tableKey ?? undefined}>
+      <div className={cn('min-w-0 max-w-full', className)} data-data-grid={grid.definition?.tableKey ?? undefined}>
         {children ?? (
           <DataGridLayout
             onRowActivate={onRowActivate as ((row: Record<string, unknown>) => void) | undefined}

@@ -25,7 +25,7 @@ export function DataGridDensityMenu({ label = t('grid.density'), className }: Da
         aria-label={label}
         value={grid.visual.density}
         onChange={(event) => grid.setDensity(event.target.value as GridDensity)}
-        className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         {densityOptions().map((option) => (
           <option key={option.value} value={option.value}>
