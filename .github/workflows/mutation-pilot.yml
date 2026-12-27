@@ -7,8 +7,6 @@ on:
         type: choice
         options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts, lab-request-service-validation]
         default: numerics
-  push:
-    branches: [feat/mutation-lab-service-326] # temporary exact proof trigger
 permissions:
   contents: read
 concurrency:
@@ -16,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mutation:
-    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/mutation-lab-service-326'))
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -30,12 +28,12 @@ jobs:
             11.0.101
       - name: Verify pinned tool and run isolated allowlisted shard
         env:
-          MUTATION_SCOPE: ${{ github.event_name == 'push' && 'lab-request-service-validation' || inputs.scope }}
+          MUTATION_SCOPE: ${{ inputs.scope }}
         run: bash tests/mutation/run-stryker-pilot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: stryker-${{ github.event_name == 'push' && 'lab-request-service-validation' || inputs.scope }}-pilot
+          name: stryker-${{ inputs.scope }}-pilot
           path: ${{ runner.temp }}/stryker-pilot-report/
           if-no-files-found: warn
           retention-days: 7
