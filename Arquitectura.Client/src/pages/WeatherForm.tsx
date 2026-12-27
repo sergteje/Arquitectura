@@ -19,7 +19,7 @@ import { isWeatherConflict, isWeatherMissing, isWeatherVersion, useCreateForecas
 import type { WeatherForecast, CreateForecastRequest } from '@/services/weatherApi'
 import { Loader2, Calendar, Thermometer, Cloud } from 'lucide-react'
 import { toast } from 'sonner'
-import { PendingButton } from '@/components/ui/pending-button'
+import { FormActions } from '@/shared/ui/formActions'
 
 const forecastSchema = z.object({
   date: z.string().min(1, 'i18n:weather.dateRequired'),
@@ -192,17 +192,11 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
             </Button>
           </div>
         )}
-        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
-          <PendingButton type="submit" pending={isPending} disabled={conflict || missing}
-            className="max-sm:min-h-11"
-          >
+        <FormActions primaryFirst secondaryLabel={t('common.cancel')} onSecondary={onCancel} secondaryDisabled={isPending}
+          primary={{pending:isPending,disabled:conflict||missing,label:<>
             {isPending && <Loader2 aria-hidden="true" className="mr-2 size-4 motion-safe:animate-spin" />}
             {isEditing ? t('weather.update') : t('weather.create')}
-          </PendingButton>
-          <Button type="button" variant="outline" onClick={onCancel} disabled={isPending} className="max-sm:min-h-11">
-            {t('common.cancel')}
-          </Button>
-        </div>
+          </>}}/>
       </form>
     </Form>
   )
