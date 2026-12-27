@@ -306,6 +306,8 @@ Primero FE-00 completo; después FE-NAV (#240) como primera entrega visual. FE-0
 
 **Aceptación LAB3 (FE-07):** el conjunto funcional se ha integrado y validado en `master` `7d2c44aab793509cc3ecfc33e787dfb4ef3028f5`. Véase el [informe de aceptación](docs/frontend-lab3-acceptance.md) con comparativa, consumidores reales, regresiones y CI exacta. La organización modular sigue siendo incremental (72 excepciones legacy exactas, sin ciclos registrados); el [rediseño visual LAB4 #267](https://github.com/sergteje/Arquitectura/issues/267) es una ola posterior con un único vídeo integral al terminar.
 
+**Aceptación LAB4 (UI-05):** [informe de aceptación visual y demo integral](docs/frontend-lab4-acceptance.md), fuente funcional `651dfdaedcca5194d09451906677473c6710ff8f`, correcciones #305/#306, comparación BEFORE/AFTER de fixtures reales y entrega privada de la única demo solicitada. Evidencia acotada, no certificación WCAG ni SLO de producción.
+
 ## 14. Resultado esperado para el futuro ERP
 
 Cuando se diseñe el ERP definitivo, las nuevas áreas deberán construir sus casos de uso sobre una base técnica predecible: permisos con autoridad del servidor, formularios y selectores reutilizables, operaciones asíncronas seguras, datos exactos, tablas avanzadas, localización, contratos Result/ROP y observabilidad. Así evitamos repetir infraestructura de pantalla en cada módulo sin convertir el laboratorio en una copia prematura del ERP.
