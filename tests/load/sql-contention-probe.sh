@@ -13,6 +13,9 @@ set +x
   && "$LAB_EMAIL" =~ ^k6-[0-9a-f]+@example[.]invalid$ && "$K6_API_LOG" == "$RUNNER_TEMP/k6-api.log" \
   && -f "$K6_API_LOG" ]] || { echo 'Controlled probe requires the exact disposable CI fixture' >&2; exit 1; }
 
+case_name="${K6_CONTENTION_CASE:-}"
+[[ "$case_name" == deadlock || "$case_name" == timeout ]] || { echo 'Choose exact contention case: deadlock or timeout' >&2; exit 1; }
+
 base=http://127.0.0.1:8080
 scratch="$(mktemp -d "$RUNNER_TEMP/k6-contention.XXXXXX")"
 mkdir -p "$RUNNER_TEMP/k6-results"
@@ -24,8 +27,6 @@ worker_a=''
 worker_b=''
 blocker_pid=''
 http_pid=''
-worker_a_fd=''
-worker_b_fd=''
 
 sql() {
   docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
@@ -36,14 +37,11 @@ cleanup_on_exit() {
   local result=$?
   trap - EXIT
   set +e
-  # EOF makes an incomplete sqlcmd session exit and roll back its open transaction.
-  [[ -z "$worker_a_fd" ]] || exec {worker_a_fd}>&-
-  [[ -z "$worker_b_fd" ]] || exec {worker_b_fd}>&-
   for pid in "$worker_a" "$worker_b" "$blocker_pid" "$http_pid"; do
     [[ -z "$pid" ]] || wait "$pid" >/dev/null 2>&1
   done
   if [[ "$table_created" == true ]]; then
-    sql -Q "DROP TABLE IF EXISTS dbo.K6ContentionProbe;" >/dev/null 2>&1
+    sql -Q "DROP TABLE IF EXISTS dbo.K6ContentionBarrier; DROP TABLE IF EXISTS dbo.K6ContentionProbe;" >/dev/null 2>&1
   fi
   if [[ -n "$fixture_id" && "$cleanup_started" == false && -n "$token" ]]; then
     # Best-effort failure cleanup: only delete after a fresh read of our exact marker/id.
@@ -63,106 +61,73 @@ cleanup_on_exit() {
 }
 trap cleanup_on_exit EXIT
 
+if [[ "$case_name" == deadlock ]]; then
 sql -Q "
 SET NOCOUNT ON; SET XACT_ABORT ON;
 IF DB_NAME()<>N'Arquitectura' OR NOT EXISTS(SELECT 1 FROM dbo.Organizations WHERE Id=9007199254740993 AND Name=N'K6 allowed')
     THROW 51000,'Disposable organization missing.',1;
-IF OBJECT_ID(N'dbo.K6ContentionProbe',N'U') IS NOT NULL THROW 51000,'Contention table must not exist.',1;
+IF OBJECT_ID(N'dbo.K6ContentionProbe',N'U') IS NOT NULL OR OBJECT_ID(N'dbo.K6ContentionBarrier',N'U') IS NOT NULL
+    THROW 51000,'Contention tables must not exist.',1;
+BEGIN TRANSACTION;
 CREATE TABLE dbo.K6ContentionProbe (Id INT NOT NULL PRIMARY KEY CLUSTERED, CounterValue INT NOT NULL);
-INSERT dbo.K6ContentionProbe(Id,CounterValue) VALUES (1,0),(2,0);" >"$scratch/create.log" 2>&1 \
+INSERT dbo.K6ContentionProbe(Id,CounterValue) VALUES (1,0),(2,0);
+CREATE TABLE dbo.K6ContentionBarrier (Id INT NOT NULL PRIMARY KEY CLUSTERED, Ready BIT NOT NULL);
+INSERT dbo.K6ContentionBarrier(Id,Ready) VALUES (1,0),(2,0);
+COMMIT TRANSACTION;" >"$scratch/create.log" 2>&1 \
   || { echo 'Could not create disposable contention fixture' >&2; exit 1; }
 table_created=true
 graph_since="$(sql -Q "SET NOCOUNT ON; SELECT CONVERT(VARCHAR(33),SYSUTCDATETIME(),126);" | tr -d '[:space:]')"
 [[ "$graph_since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,7})?$ ]]
 
-# Two persistent sqlcmd sessions, explicit shell rendezvous after both first writes.
-# Each GO ends a batch, not the transaction/session. FIFO writers close on all paths.
-mkfifo "$scratch/deadlock-a.in" "$scratch/deadlock-b.in"
-exec {worker_a_fd}<>"$scratch/deadlock-a.in"
-exec {worker_b_fd}<>"$scratch/deadlock-b.in"
-(
-  exec {worker_a_fd}>&- {worker_b_fd}>&-
-  # stderr/stdout kept private; RAISERROR NOWAIT gives the shell a flushed marker.
-  sql -i /dev/stdin <"$scratch/deadlock-a.in" >/dev/null
-) >"$scratch/deadlock-a.log" 2>&1 &
-worker_a=$!
-(
-  exec {worker_a_fd}>&- {worker_b_fd}>&-
-  sql -i /dev/stdin <"$scratch/deadlock-b.in" >/dev/null
-) >"$scratch/deadlock-b.log" 2>&1 &
-worker_b=$!
-
-first_write() {
-  local fd=$1 name=$2 first=$3 delta=$4 priority=$5
-  cat >&"$fd" <<SQL
+# Both workers signal via a separate two-row disposable coordination table after
+# their first write. READUNCOMMITTED is intentional ONLY for the peer test marker:
+# a dirty Ready=1 witnesses the other transaction reaching its rendezvous.
+# It is not business data and does not establish a deadlock or successful commit.
+deadlock_worker() {
+  local name=$1 first=$2 second=$3 delta=$4 priority=$5
+  sql -Q "
 SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 20000; SET DEADLOCK_PRIORITY $priority;
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
-DECLARE @Session INT=@@SPID;
-RAISERROR('$name|session|%d',0,1,@Session) WITH NOWAIT;
-BEGIN TRANSACTION;
-DECLARE @Held INT;
-SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$first;
-IF @Held IS NULL THROW 51000,'Probe row missing.',1;
-UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$first;
-IF @@ROWCOUNT<>1 THROW 51000,'Probe update did not own exactly one row.',1;
-RAISERROR('$name|first-write',0,1) WITH NOWAIT;
-GO
-SQL
-}
-second_write() {
-  local fd=$1 name=$2 second=$3 delta=$4
-  cat >&"$fd" <<SQL
+SELECT CONCAT('$name|session|',@@SPID);
 BEGIN TRY
-    IF @@TRANCOUNT<>1 THROW 51000,'Persistent transaction missing.',1;
+    BEGIN TRANSACTION;
     DECLARE @Held INT;
+    SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$first;
+    IF @Held IS NULL THROW 51000,'Probe row missing.',1;
+    UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$first;
+    IF @@ROWCOUNT<>1 THROW 51000,'Probe update did not own exactly one row.',1;
+    UPDATE dbo.K6ContentionBarrier WITH(ROWLOCK) SET Ready=1 WHERE Id=$first;
+    IF @@ROWCOUNT<>1 THROW 51000,'Barrier row missing.',1;
+    SELECT '$name|first-write';
+    DECLARE @Deadline DATETIME2=DATEADD(SECOND,10,SYSUTCDATETIME());
+    WHILE NOT EXISTS(SELECT 1 FROM dbo.K6ContentionBarrier WITH(READUNCOMMITTED,FORCESEEK) WHERE Id=$second AND Ready=1)
+    BEGIN
+        IF SYSUTCDATETIME()>@Deadline THROW 51000,'Peer rendezvous not observed.',1;
+        WAITFOR DELAY '00:00:00.100';
+    END;
+    SELECT '$name|peer-observed';
     SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$second;
     IF @Held IS NULL THROW 51000,'Probe row missing.',1;
     UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$second;
     IF @@ROWCOUNT<>1 THROW 51000,'Probe update did not own exactly one row.',1;
     COMMIT TRANSACTION;
-    RAISERROR('$name|commit',0,1) WITH NOWAIT;
+    SELECT '$name|commit';
 END TRY
 BEGIN CATCH
     DECLARE @Error INT=ERROR_NUMBER();
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
     IF @Error<>1205
     BEGIN
-        RAISERROR('$name|unexpected-sql-number|%d',0,1,@Error) WITH NOWAIT;
+        SELECT CONCAT('$name|unexpected-sql-number|',@Error);
         THROW;
     END;
-    RAISERROR('$name|victim|1205',0,1) WITH NOWAIT;
-END CATCH;
-GO
-:QUIT
-SQL
+    SELECT '$name|victim|1205';
+END CATCH;"
 }
-first_write "$worker_a_fd" A 1 10 LOW
-first_write "$worker_b_fd" B 2 20 HIGH
-observed_both=false
-for i in $(seq 1 100); do
-  if grep -Fxq 'A|first-write' "$scratch/deadlock-a.log" &&
-     grep -Fxq 'B|first-write' "$scratch/deadlock-b.log"; then
-    observed_both=true
-    break
-  fi
-  sleep 0.1
-done
-# No second write unless the actual first writes in both open transactions succeeded.
-if [[ "$observed_both" != true ]]; then
-  for name in A B; do
-    log="$scratch/deadlock-${name,,}.log"
-    grep -E "^${name}[|]first-write$" "$log" >&2 || true
-    sed -nE 's/^Msg ([0-9]+),.*$/sql-number|\1/p' "$log" >&2
-  done
-  echo 'Both first writes were not observed; no controlled deadlock attempted' >&2
-  exit 1
-fi
-echo 'Both first writes observed; releasing controlled opposite-key updates.'
-second_write "$worker_a_fd" A 2 10
-second_write "$worker_b_fd" B 1 20
-exec {worker_a_fd}>&-
-exec {worker_b_fd}>&-
-worker_a_fd='';worker_b_fd=''
+deadlock_worker A 1 2 10 LOW >"$scratch/deadlock-a.log" 2>&1 &
+worker_a=$!
+deadlock_worker B 2 1 20 HIGH >"$scratch/deadlock-b.log" 2>&1 &
+worker_b=$!
 a_status=0; b_status=0
 wait "$worker_a" || a_status=$?
 wait "$worker_b" || b_status=$?
@@ -171,7 +136,7 @@ if [[ "$a_status" != 0 || "$b_status" != 0 ]]; then
   # Only bounded categorical stage/number evidence; never print raw SQL log lines.
   for name in A B; do
     log="$scratch/deadlock-${name,,}.log"
-    grep -E "^${name}[|](first-write|commit|victim[|]1205|unexpected-sql-number[|]-?[0-9]+)$" "$log" >&2 || true
+    grep -E "^${name}[|](first-write|peer-observed|commit|victim[|]1205|unexpected-sql-number[|]-?[0-9]+)$" "$log" >&2 || true
     sed -nE 's/^Msg ([0-9]+),.*$/sql-number|\1/p' "$log" >&2
   done
   echo 'Controlled workers failed (not a measured deadlock)' >&2
@@ -187,6 +152,8 @@ sql -Q "
 SET NOCOUNT ON;
 IF (SELECT COUNT(*) FROM dbo.K6ContentionProbe WHERE CounterValue=20)<>2
    OR (SELECT COUNT(*) FROM dbo.K6ContentionProbe)<>2
+   OR NOT EXISTS(SELECT 1 FROM dbo.K6ContentionBarrier WHERE Id=1 AND Ready=0)
+   OR NOT EXISTS(SELECT 1 FROM dbo.K6ContentionBarrier WHERE Id=2 AND Ready=1)
    THROW 51000,'Deadlock victim rollback/survivor commit not confirmed.',1;
 SELECT 'fixture_rollback_verified';" | grep -Fxq 'fixture_rollback_verified'
 
@@ -220,9 +187,14 @@ END;" | tr -d '[:space:]')"
   sleep 2
 done
 [[ "$graph" == 'graph|2|2|victim-matched' ]] || { echo 'Exact fixture deadlock graph not observed' >&2; exit 1; }
-sql -Q "SET NOCOUNT ON; DROP TABLE dbo.K6ContentionProbe; IF OBJECT_ID(N'dbo.K6ContentionProbe',N'U') IS NOT NULL THROW 51000,'Contention cleanup failed.',1;" >/dev/null
+sql -Q "SET NOCOUNT ON; DROP TABLE dbo.K6ContentionBarrier; DROP TABLE dbo.K6ContentionProbe; IF OBJECT_ID(N'dbo.K6ContentionProbe',N'U') IS NOT NULL OR OBJECT_ID(N'dbo.K6ContentionBarrier',N'U') IS NOT NULL THROW 51000,'Contention cleanup failed.',1;" >/dev/null
 table_created=false
+jq -n '{controlledDeadlock:{sqlNumber:1205,victims:1,commits:1,rollbackVerified:true,barrierRollbackVerified:true,graph:{fixture:"dbo.K6ContentionProbe",processes:2,fixtureKeyResources:2,victimMatchesWorker:true},httpPath:false},
+    note:"Separate deterministic SQL proof; CAS409 and ordinary workload counters are distinct."}' \
+  >"$RUNNER_TEMP/k6-results/sql-deadlock.json"
 echo 'Controlled SQL1205: one victim, one commit, rollback verified, exact fixture graph observed.'
+exit 0
+fi
 
 # The separate API proof uses the real repository and SqlClient command timeout configured in CI.
 # Auth/response bodies stay in memory or scratch (never the results directory).
@@ -240,8 +212,8 @@ fixture_id="$(jq -er 'select(.summary=="k6-timeout-probe")|.id|select(type=="num
 version="$(jq -er 'select(.temperatureC==-30)|.version|select(type=="string" and test("^[a-fA-F0-9]{16}$"))' "$scratch/create.json")"
 [[ "$create_status" == 201 && "$fixture_id" =~ ^[1-9][0-9]{0,9}$ ]]
 url="$base/api/weatherforecast/$fixture_id"
-sql -Q "
-SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 10000; SET CONTEXT_INFO 0x4B36544F;
+sql -H K6TimeoutBlocker -Q "
+SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 10000;
 BEGIN TRANSACTION;
 DECLARE @Held INT;
 SELECT @Held=Id FROM dbo.WeatherForecasts WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$fixture_id AND Summary=N'k6-timeout-probe';
@@ -259,7 +231,10 @@ blocker_pid=$!
 # Observe the blocker before sending the only contested API write.
 blocker_session=''
 for i in $(seq 1 40); do
-  blocker_session="$(sed -nE 's/^blocker-held[|]([0-9]+)$/\1/p' "$scratch/blocker.log")"
+  blocker_session="$(sql -Q "
+SET NOCOUNT ON;
+SELECT s.session_id FROM sys.dm_exec_sessions s JOIN sys.dm_exec_requests r ON r.session_id=s.session_id
+WHERE s.host_name=N'K6TimeoutBlocker' AND s.open_transaction_count=1 AND r.wait_type=N'WAITFOR';" | tr -d '[:space:]')"
   [[ "$blocker_session" =~ ^[1-9][0-9]*$ ]] && break
   sleep 0.3
 done
@@ -313,8 +288,7 @@ jq -e '.code=="WEATHERFORECAST_NOT_FOUND"' "$scratch/absent-body" >/dev/null
 fixture_id=''
 # One classified HTTP request, log occurrences separately (do not claim a retry from log lines).
 jq -n --arg elapsed "$elapsed" --arg waitType "$observed_wait" --argjson logOccurrences "$((after_number-before_number))" \
-  '{controlledDeadlock:{sqlNumber:1205,victims:1,commits:1,rollbackVerified:true,graph:{fixture:"dbo.K6ContentionProbe",processes:2,fixtureKeyResources:2,victimMatchesWorker:true},httpPath:false},
-    controlledCommandTimeout:{sqlNumber:-2,httpStatus:504,errorCode:"DATABASE_TIMEOUT",sqlCommandTimeoutSeconds:15,httpDeadlineSeconds:20,elapsedSeconds:($elapsed|tonumber),observedWaitType:$waitType,sqlNumberLogOccurrences:$logOccurrences,apiRequests:1,unchangedVersionAndValue:true,cleanupVerified:true},
+  '{controlledCommandTimeout:{sqlNumber:-2,httpStatus:504,errorCode:"DATABASE_TIMEOUT",sqlCommandTimeoutSeconds:15,httpDeadlineSeconds:20,elapsedSeconds:($elapsed|tonumber),observedWaitType:$waitType,sqlNumberLogOccurrences:$logOccurrences,apiRequests:1,unchangedVersionAndValue:true,cleanupVerified:true},
     note:"Controlled scenarios run separately; CAS409 and ordinary workload counters are distinct. Lock wait proof does not establish disk-latency causality."}' \
-  >"$RUNNER_TEMP/k6-results/sql-contention.json"
+  >"$RUNNER_TEMP/k6-results/sql-timeout.json"
 echo 'Controlled API timeout: SQL -2, received DATABASE_TIMEOUT/504, observed lock wait, unchanged row and cleanup verified.'
