@@ -97,10 +97,14 @@ jobs:
           docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
             -Q "INSERT dbo.WeatherForecasts ([Date], TemperatureC, Summary) VALUES ('20260101', 42, N'CI upgrade sentinel')"
-          weather_before=$(docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 -h -1 -W \
-            -Q "SET NOCOUNT ON; SELECT CONCAT(Id,':',CONVERT(varchar(18),[Version],1)) FROM dbo.WeatherForecasts WHERE Summary=N'CI upgrade sentinel' AND TemperatureC=42 AND [Date]='20260101';" | tr -d '\r')
-          [[ "$weather_before" =~ ^[0-9]+:0[xX][0-9a-fA-F]{16}$ ]] || { echo 'Missing Weather upgrade receipt'; exit 1; }
+          capture_weather_receipt() {
+            docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 -w 65535 -h -1 -s '|' -W \
+              -Q "SET NOCOUNT ON; SELECT Id,CONVERT(varchar(16),[Version],2) FROM dbo.WeatherForecasts WHERE Summary=N'CI upgrade sentinel' AND TemperatureC=42 AND [Date]='20260101';" \
+              | tr -d '\r' | awk -F'|' 'NF==2 { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); if ($1 ~ /^[0-9]+$/ && $2 ~ /^[0-9a-fA-F]+$/ && length($2)==16) print $1 ":" toupper($2) }'
+          }
+          weather_before=$(capture_weather_receipt)
+          [[ "$weather_before" =~ ^[0-9]+:[0-9A-F]{16}$ ]] || { echo 'Missing unique Weather upgrade receipt'; exit 1; }
           docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
           INSERT dbo.TableDefinitions(TableKey,DisplayName,IsActive) VALUES(N'GridUpgradeSentinel',N'Upgrade fixture',0);
@@ -132,10 +136,9 @@ jobs:
           GO
           SQL
           sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
-          weather_after=$(docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 -h -1 -W \
-            -Q "SET NOCOUNT ON; SELECT CONCAT(Id,':',CONVERT(varchar(18),[Version],1)) FROM dbo.WeatherForecasts WHERE Summary=N'CI upgrade sentinel' AND TemperatureC=42 AND [Date]='20260101';" | tr -d '\r')
+          weather_after=$(capture_weather_receipt)
           test "$weather_before" = "$weather_after" || { echo 'Weather upgrade changed identity or rowversion'; exit 1; }
+          echo 'Weather upgrade preserved sentinel identity, data and rowversion'
           docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
             < tests/load/weather-index-shape.sql
