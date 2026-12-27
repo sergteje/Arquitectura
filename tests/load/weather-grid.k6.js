@@ -12,6 +12,8 @@ if (!smoke && __ENV.LAB_MODE !== 'load') throw new Error('LAB_MODE must be smoke
 
 const rateLimited = new Counter('lab_rate_limited');
 const unexpected = new Rate('lab_unexpected_response');
+const response4xx = new Counter('lab_response_4xx_unexpected');
+const response5xx = new Counter('lab_response_5xx');
 const ok = http.expectedStatuses(200);
 const unauthorized = http.expectedStatuses(401);
 const notFound = http.expectedStatuses(404);
@@ -49,6 +51,8 @@ function params(token, name, responseCallback = ok) {
 function record(response, expected) {
   rateLimited.add(response.status === 429 ? 1 : 0);
   unexpected.add(response.status !== expected && response.status !== 429);
+  response4xx.add(response.status >= 400 && response.status < 500 && response.status !== expected && response.status !== 429 ? 1 : 0);
+  response5xx.add(response.status >= 500 ? 1 : 0);
   return response.status === expected;
 }
 function body(response) {
@@ -63,6 +67,10 @@ export function setup() {
   if (!check(login, { 'fixture login succeeds': r => record(r, 200) && typeof session?.accessToken === 'string' }))
     fail('Disposable fixture login failed');
   const token = session.accessToken;
+  // The SQL DACPAC does not include grid metadata seed; preflight verifies the real setup.
+  const definition = http.get(base + '/api/datatable/WeatherForecasts/definition', params(token, 'grid-definition'));
+  if (!check(definition, { 'Weather grid metadata is available': r => record(r, 200) }))
+    fail('Disposable Weather grid definition missing; run the existing metadata seed');
   if (smoke) {
     const unauth = http.get(base + '/api/weatherforecast/?page=1&pageSize=20', params(null, 'auth-negative', unauthorized));
     if (!check(unauth, { 'anonymous request denied': r => record(r, 401) })) fail('Anonymous read unexpectedly allowed');
@@ -78,6 +86,7 @@ function checkPage(response, page, total, name, rowCheck) {
   const value = body(response);
   const successful = record(response, 200);
   check(response, {
+    [name + ' HTTP status ' + response.status + ' (expect 200)']: () => successful,
     [name + ' returns requested page and valid rows']: () => successful &&
       value?.page === page && value?.pageSize === 20 && value?.totalCount === total &&
       Array.isArray(value.items) && value.items.length === 20 && rowCheck(value.items),
@@ -108,6 +117,9 @@ export default function ({ token }) {
 }
 
 export function handleSummary(data) {
-  // Summary is aggregate metrics only; no request/response data or session material.
-  return { [smoke ? 'k6-smoke.json' : 'k6-load.json']: JSON.stringify(data, null, 2) };
+  // k6 includes setup_data (our short-lived synthetic JWT) in the raw object.
+  // Explicit allowlist prevents publishing setup_data, response bodies, or session material.
+  const safe = { root_group: data.root_group, metrics: data.metrics,
+    durationMs: data.state?.testRunDurationMs };
+  return { [smoke ? 'k6-smoke.json' : 'k6-load.json']: JSON.stringify(safe, null, 2) };
 }
