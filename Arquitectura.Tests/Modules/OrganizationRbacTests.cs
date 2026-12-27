@@ -67,6 +67,8 @@ public sealed class OrganizationRbacTests
         var repository = new Mock<IOrganizationRbacRepository>(MockBehavior.Strict);
         var rbac = new OrganizationRbac(Actor(true, 42), repository.Object);
         (await rbac.RequireAsync(null, ManageRoles, token)).ShouldFail().Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
+        (await rbac.RequireAsync(0, ManageRoles, token)).ShouldFail().Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
+        (await rbac.PermissionsAsync(0, token)).ShouldFail().Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
         (await rbac.RequireAsync(1, "organizations.*", token)).ShouldFail().Code.Should().Be("ORGANIZATION_FORBIDDEN");
         repository.VerifyNoOtherCalls();
     }
