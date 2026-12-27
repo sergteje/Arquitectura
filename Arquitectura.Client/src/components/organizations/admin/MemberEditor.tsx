@@ -27,7 +27,7 @@ export function MemberEditor({ roles, rolesReady, onAccessChanged, invalidate }:
     event.preventDefault()
     if (!ready || !member || !allowed(member.roleIds)) return
     await action.execute(signal => api.setMember(scope.organizationId, scope.sessionEpoch, signal, member.userId, isActive, isActive ? selected : []),
-      () => { setEditing(null); onAccessChanged() }, invalidate)
+      () => { setEditing(null); onAccessChanged() }, invalidate, onAccessChanged)
   }
   return <section className="space-y-3" aria-label={t('organization.adminMembers')}>
     <h3 className="font-medium">{t('organization.adminMembers')}</h3>

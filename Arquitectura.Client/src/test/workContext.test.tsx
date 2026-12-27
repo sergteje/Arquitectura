@@ -171,10 +171,13 @@ describe('work context scoped UI', () => {
     const response = Promise.withResolvers<Response>()
     let context = base
     let reads = 0
+    let holdFreshRead = false
+    const freshRead = Promise.withResolvers<Response>()
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
       if (path(url).endsWith('/work-context')) {
         if (init?.method === 'POST') return response.promise
         reads++
+        if (holdFreshRead) return freshRead.promise
       }
       return Promise.resolve(defaultResponse(path(url), context))
     })
@@ -189,7 +192,13 @@ describe('work context scoped UI', () => {
     expect(post?.[1]?.signal?.aborted).toBe(true)
     // The server can commit despite client cancellation; the old draft disappeared in its authoritative projection.
     context = { ...base, drafts: [], assignments: [{ ...selected, requestId: draft }] }
+    holdFreshRead = true
     fireEvent.click(screen.getByRole('button', { name: t('work.title') }))
+    await waitFor(() => expect(reads).toBeGreaterThan(readsBeforeClose))
+    expect(screen.queryByLabelText(t('work.branch'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('work.assign') })).not.toBeInTheDocument()
+    holdFreshRead = false
+    await act(async () => freshRead.resolve(json(context)))
     expect(await screen.findByLabelText(t('work.branch'))).toHaveValue(branch)
     expect(await screen.findByText(/Branch \/ Center/)).toBeVisible()
     expect(screen.getByRole('button', { name: t('work.assign') })).toBeDisabled()
@@ -200,6 +209,7 @@ describe('work context scoped UI', () => {
     await waitFor(() => expect(reads).toBeGreaterThan(readsAfterReopen))
     expect(posts()).toHaveLength(1)
     expect(screen.queryByText(t('work.saved'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('work.failed'))).not.toBeInTheDocument()
   })
 
   it('does not expose administrative writes without grants and fails closed on malformed context', async () => {

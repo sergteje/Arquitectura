@@ -49,7 +49,7 @@ export function RoleEditor({ roles, ready, onAccessChanged, invalidate }: {
     event.preventDefault()
     if (!ready || !name.trim()) return
     await action.execute(signal => api.setRole(scope.organizationId, scope.sessionEpoch, signal, editing, name, permissions),
-      () => { clear(); onAccessChanged() }, invalidate)
+      () => { clear(); onAccessChanged() }, invalidate, onAccessChanged)
   }
   return <section className="space-y-3" aria-label={t('organization.adminRoles')}>
     <h3 className="font-medium">{t('organization.adminRoles')}</h3>

@@ -71,17 +71,25 @@ export function createDefaultQueryState(
     page: initial?.page ?? 1,
     pageSize: clampPageSize(pageSize, definition),
     search: initial?.search ?? '',
-    sorting: sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
-    filters: (initial?.filters ?? []).map((entry) => ({ ...entry })),
+    sorting: copySorting(sorting),
+    filters: copyFilters(initial?.filters ?? []),
     ...(initial?.filterGroup ? { filterGroup: copyFilterGroup(initial.filterGroup) } : {}),
     groupBy: normalizeGroupBy(initial?.groupBy),
   }
 }
 
+export function copyFilters(filters: readonly GridFilterEntry[]): GridFilterEntry[] {
+  return filters.map((entry) => ({ ...entry }))
+}
+
+export function copySorting(sorting: readonly GridSortEntry[]): GridSortEntry[] {
+  return sorting.map((entry) => ({ id: entry.id, desc: entry.desc }))
+}
+
 export function copyFilterGroup(group: GridFilterGroup): GridFilterGroup {
   return {
     operator: group.operator,
-    filters: group.filters.map((entry) => ({ ...entry })),
+    filters: copyFilters(group.filters),
     groups: group.groups.map(copyFilterGroup),
   }
 }
@@ -171,8 +179,8 @@ export function toGridQueryRequest(
     page: Math.max(1, query.page),
     pageSize: Math.max(1, query.pageSize),
     search: search === '' ? null : search,
-    sorting: query.sorting.map((entry) => ({ id: entry.id, desc: entry.desc })),
-    filters: query.filters.map((entry) => ({ ...entry })),
+    sorting: copySorting(query.sorting),
+    filters: copyFilters(query.filters),
     ...(query.filterGroup ? { filterGroup: copyFilterGroup(query.filterGroup) } : {}),
     groupBy: query.groupBy.length > 0 ? [...query.groupBy] : null,
   }

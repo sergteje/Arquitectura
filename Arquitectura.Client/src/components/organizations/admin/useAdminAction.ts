@@ -12,10 +12,11 @@ export function useAdminAction() {
   const [notice, setNotice] = useState<ActionNotice>(null)
 
   async function execute<T>(request: (signal: AbortSignal) => Promise<OrganizationResult<T>>,
-    onSaved?: (value: T) => void, invalidate?: InvalidateAdminProjection): Promise<void> {
+    onSaved?: (value: T) => void, invalidate?: InvalidateAdminProjection, onDetachedSettlement?: () => void): Promise<void> {
     const signal = operation.start()
     if (!signal) return
     setNotice(null)
+    let savedDelivered = false
     try {
       // A server write may commit after abort; reopening must start from a fresh projection.
       invalidate?.('none')
@@ -23,13 +24,18 @@ export function useAdminAction() {
       if (!operation.current(signal)) return
       if (!result.ok) { setNotice(result); return }
       setNotice('saved')
+      savedDelivered = true
       onSaved?.(result.value)
     } catch {
       if (operation.current(signal)) setNotice('unconfirmed')
     } finally {
-      operation.finish(signal)
+      const live = operation.finish(signal)
       // Metadata belongs to the lease, not to the lifetime of the editor that dispatched the write.
-      if (scope.isCurrent()) invalidate?.('active')
+      if (scope.isCurrent()) {
+        invalidate?.('active')
+        // A detached role/member write could have changed the actor's current grants.
+        if (!live && !savedDelivered) onDetachedSettlement?.()
+      }
     }
   }
 
