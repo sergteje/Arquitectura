@@ -1,11 +1,13 @@
 name: Stryker mutation pilot
 on:
+  push:
+    branches: [feat/mutation-weather-core-328]
   workflow_dispatch:
     inputs:
       scope:
         description: Fixed isolated mutation shard
         type: choice
-        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts, lab-request-workflow, auth-declarations]
+        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts, lab-request-workflow, auth-declarations, weather-core]
         default: numerics
 permissions:
   contents: read
@@ -14,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mutation:
-    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/mutation-weather-core-328'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -28,12 +30,12 @@ jobs:
             11.0.101
       - name: Verify pinned tool and run isolated allowlisted shard
         env:
-          MUTATION_SCOPE: ${{ inputs.scope }}
+          MUTATION_SCOPE: ${{ github.event_name == 'push' && 'weather-core' || inputs.scope }}
         run: bash tests/mutation/run-stryker-pilot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: stryker-${{ inputs.scope }}-pilot
+          name: stryker-${{ github.event_name == 'push' && 'weather-core' || inputs.scope }}-pilot
           path: ${{ runner.temp }}/stryker-pilot-report/
           if-no-files-found: warn
           retention-days: 7
