@@ -91,7 +91,9 @@ public sealed class OrganizationInvitationTests
             SHA256.HashData(Encoding.UTF8.GetBytes("organization-invitation:v1:" + issued.Token))),
             "Repository received an incorrect purpose hash.");
         Assert.False(CryptographicOperations.FixedTimeEquals(firstHash!, secondHash!), "Distinct invitations reused a hash.");
-        Assert.False(issued.ToString().Contains(issued.Token, StringComparison.Ordinal), "Issued DTO exposed secret in diagnostic text.");
+        var issuedDiagnostic = issued.ToString();
+        Assert.False(issuedDiagnostic.Contains(issued.Token, StringComparison.Ordinal), "Issued DTO exposed secret in diagnostic text.");
+        issuedDiagnostic.Should().Contain(invitationId).And.Contain(org.ToString()).And.Contain("token redacted");
         issued.InvitationId.Should().Be(invitationId);
         issued.OrganizationId.Should().Be(org.ToString());
         (await new ListOrganizationInvitationsHandler(issuer).Handle(new(org), token)).ShouldSucceed().Single().InvitationId.Should().Be(invitationId);
@@ -102,7 +104,9 @@ public sealed class OrganizationInvitationTests
                 It.Is<byte[]>(hash => CryptographicOperations.FixedTimeEquals(hash, firstHash!)), token))
             .ReturnsAsync(Result<OrganizationContextDto>.Success(new(org.ToString())));
         var acceptance = new AcceptOrganizationInvitationRequest(issued.Token);
-        Assert.False(acceptance.ToString().Contains(issued.Token, StringComparison.Ordinal), "Acceptance DTO exposed token in diagnostic text.");
+        var acceptanceDiagnostic = acceptance.ToString();
+        Assert.False(acceptanceDiagnostic.Contains(issued.Token, StringComparison.Ordinal), "Acceptance DTO exposed token in diagnostic text.");
+        acceptanceDiagnostic.Should().Contain("Invitation acceptance").And.Contain("token redacted");
         (await new AcceptOrganizationInvitationHandler(new OrganizationInvitations(Actor(true, 43), recipient.Object))
             .Handle(new(org, acceptance), token)).ShouldSucceed().OrganizationId.Should().Be(org.ToString());
         issuerRepo.VerifyAll();
