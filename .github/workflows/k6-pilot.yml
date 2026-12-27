@@ -13,6 +13,9 @@ on:
         type: choice
         options: ['100000','1000000','10000000']
         default: '100000'
+  # Temporary controlled-only proof; never merged.
+  push:
+    branches: [lab/k6-controlled-final-proof-292]
 permissions:
   contents: read
 concurrency:
@@ -38,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rows: ${{ fromJSON(format('[{0}]', inputs.rows)) }}
+        rows: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('[{0}]', inputs.rows)) || fromJSON('[100000]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -68,7 +71,7 @@ jobs:
       RateLimiting__read__PermitLimit: 10000
       RateLimiting__write__PermitLimit: 1000
       LAB_ROWS: ${{ matrix.rows }}
-      LAB_PROFILE: ${{ inputs.profile }}
+      LAB_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'contention-proof' }}
       K6_NO_USAGE_REPORT: 'true'
       K6_DISPOSABLE_LAB: '1'
       NO_PROXY: 127.0.0.1,localhost
@@ -121,7 +124,7 @@ jobs:
           set -euo pipefail
           export CI_SQL_CONTAINER="${{ job.services.sql.id }}"
           [[ "$LAB_ROWS" =~ ^(100000|1000000|10000000)$ ]]
-          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|all)$ ]]
+          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|all|contention-proof)$ ]]
           if [[ "$LAB_PROFILE" == plan && "$LAB_ROWS" != 10000000 ]]; then echo 'Plan diagnostic requires 10M'; exit 1; fi
           if [[ "$LAB_PROFILE" == pilot && "$LAB_ROWS" != 100000 ]]; then
             echo "Pilot is the original 100k fixture; choose smoke/scale/another profile for larger sizes"
@@ -219,11 +222,22 @@ jobs:
               echo 'Bounded plan probe did not complete'; outcome=1
             fi
           }
+          run_contention_proof() {
+            for probe in deadlock timeout; do
+              if K6_CONTENTION_CASE="$probe" K6_API_LOG="$RUNNER_TEMP/k6-api.log" bash "$GITHUB_WORKSPACE/tests/load/sql-contention-probe.sh"; then
+                printf '%s: measured proof succeeded\n' "$probe" | tee -a "$RUNNER_TEMP/k6-results/contention-cases.txt"
+              else
+                printf '%s: proof failed, no result asserted\n' "$probe" | tee -a "$RUNNER_TEMP/k6-results/contention-cases.txt"
+                outcome=1
+              fi
+            done
+          }
           case "$LAB_PROFILE" in
             pilot) run_profile smoke; run_profile legacy-ramp ;;
             all) run_profile smoke; run_profile rampup; run_profile load; run_profile stress; run_breakpoint; run_profile spike; run_profile soak; run_profile scale ;;
             breakpoint) run_breakpoint ;;
             plan) run_plan ;;
+            contention-proof) run_contention_proof ;;
             *) run_profile "$LAB_PROFILE" ;;
           esac
           # Verify a read-only workload did not mutate the fixture, including failed experiments.
