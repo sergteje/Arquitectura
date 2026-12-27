@@ -85,7 +85,7 @@ test('authenticated component suite uses real shared controls, localized states 
   await expect(states.getByText('Registros cargados correctamente.')).toBeVisible()
   await expect(states.getByRole('cell', { name: '67,50', exact: true })).toBeVisible()
 
-  await page.getByLabel('Idioma').selectOption('en-US')
+  await page.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en-US')
   await expect(page.getByRole('heading', { name: 'Component suite' })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Simple example table' })).toBeVisible()
   await expect(page.getByRole('cell', { name: '67.50', exact: true })).toBeVisible()

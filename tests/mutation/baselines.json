@@ -1140,6 +1140,124 @@
         "Commands/DTOs and shared session claim are contract projections; repository/JWT are ports, enum outcome mapping and opaque session behavior checked with existing handler/in-memory tests. InternalsVisibleTo validated by compilation and internal PasswordHasher access. Not a guarantee that every DTO is redacted.",
         "No actual SQL/CAS, SMTP, JWT implementation, production credential or infrastructure mutation; Auth core accounting only."
       ]
+    },
+    {
+      "scope": "lab-request-service-validation",
+      "proofCommit": "edcc9f2eef2f94b75765f848e6530b9d0ee674d7",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DocumentSeriesTests": 18,
+        "Arquitectura.Tests.Modules.LabCustomFieldServiceTests": 1,
+        "Arquitectura.Tests.Modules.LabRequestHistoryTests": 3,
+        "Arquitectura.Tests.Modules.LabRequestTests": 9
+      },
+      "baselineTests": 31,
+      "selected": [
+        {
+          "testCases": 31,
+          "discovered": 1484
+        }
+      ],
+      "durationSeconds": 74.4952306,
+      "counts": {
+        "Killed": 164,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 5,
+        "Ignored": 7
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestAuditHandlers.cs",
+          "counts": {
+            "Killed": 37,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "75828fa2743bab17d831f1cfc553ef1f461c3b10"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestHandlers.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "7c00360d7fa7717b2dfbb4e9f2c309396cb21532"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestService.cs",
+          "counts": {
+            "Killed": 46,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 5,
+            "Ignored": 0
+          },
+          "blobSha": "5a9c1cba4289f00668f97550a0a494cef8e70cac"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestValidators.cs",
+          "counts": {
+            "Killed": 81,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 6
+          },
+          "blobSha": "b5c1364c565090555c6dd6b702046bf59ad2c9e3"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DocumentSeriesTests.cs",
+          "reportedTestCases": 18,
+          "blobSha": "d8420bf18d4869335f8deae201c6cd7e53729e19"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabCustomFieldServiceTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "01e5ec448fce7dbb8f87ddc9c0018393755d072f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestHistoryTests.cs",
+          "reportedTestCases": 3,
+          "blobSha": "842d2f99f23514af55206a13285ebc8d26751252"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "22c3d4408d894254cd56a43590b79f01557ea79d"
+        }
+      ],
+      "score": {
+        "detected": 164,
+        "valid": 164,
+        "percent": 100
+      },
+      "issue": 326,
+      "status": "accepted",
+      "run": {
+        "id": 52143422847,
+        "attempt": 1,
+        "jobId": 161237441531,
+        "artifactId": 17988998237,
+        "artifactSha256": "508a4b5cf890bbb715968051477e073219d531c0139c6da86906ade0f599306b",
+        "artifactBytes": 720371,
+        "artifactExpiresAt": "2027-01-03T17:17:21Z"
+      },
+      "limitations": [
+        "Only four LabRequests core files, fixed direct validators and strict-mock service classes; DocumentSeries class includes direct IsDocumentNumber call, no Organizations mutation.",
+        "LabRequestHandlers reviewed zero generated mutants, no per-file score. Real SQL authorization/CAS/transaction/locking not mutated; CompileError and Ignored retained outside denominator."
+      ]
     }
   ]
 }
