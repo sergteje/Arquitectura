@@ -684,6 +684,100 @@
         "Only account recovery handlers and three validators, fixed selected classes; no SQL/SMTP/replay infrastructure mutation.",
         "CompileError and Ignored retained outside denominator; no whole-Auth or repository score."
       ]
+    },
+    {
+      "scope": "lab-pricing-custom-fields",
+      "proofCommit": "2b93dcd27e75aa0784104c53be46f7e67b32d33f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabCustomFieldRulesTests": 6,
+        "Arquitectura.Tests.Numerics.LabRequestPricingTests": 7,
+        "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests": 10,
+        "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests": 22
+      },
+      "baselineTests": 45,
+      "selected": [
+        {
+          "testCases": 45,
+          "discovered": 1457
+        }
+      ],
+      "durationSeconds": 69.725921,
+      "counts": {
+        "Killed": 183,
+        "Survived": 4,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 9,
+        "Ignored": 5
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabCustomFieldRules.cs",
+          "counts": {
+            "Killed": 149,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 9,
+            "Ignored": 1
+          },
+          "blobSha": "22c958666d2a42a2045e2b0e421cdcd542ede4c7"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestPricingRules.cs",
+          "counts": {
+            "Killed": 34,
+            "Survived": 3,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "bbd85d30bb1353a92637437e72ad5014a08851f8"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabCustomFieldRulesTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "8f9e3856c728cd2da0d9036728766fcb6df0e49f"
+        },
+        {
+          "path": "Arquitectura.Tests/Numerics/LabRequestPricingTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "29977a4e2ccfa177d110825189e5567075aa8aea"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/LabCustomFieldRepositoryTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "c35a7c31ab59dfeb65edc4cd96b3b5fe20ec0f10"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/LabRequestRepositoryContractTests.cs",
+          "reportedTestCases": 22,
+          "blobSha": "b6380f1a403770e262086c653a48e5183dc45745"
+        }
+      ],
+      "score": {
+        "detected": 183,
+        "valid": 187,
+        "percent": 97.86096256684492
+      },
+      "issue": 324,
+      "status": "accepted",
+      "run": {
+        "id": 52130046768,
+        "attempt": 1,
+        "jobId": 161194495883,
+        "artifactId": 17984416270,
+        "artifactSha256": "189a812d528b3ea6cf03581c05f2b9b872427c884ba8523a2b427457b366946d",
+        "artifactBytes": 727993,
+        "artifactExpiresAt": "2027-01-03T15:29:08Z"
+      },
+      "limitations": [
+        "Only two LabRequests core files, fixed direct and mock DbConnection projection classes; no real SQL, schema lock, transaction or CAS mutation.",
+        "Four observed equivalent survivors retained in valid denominator; CompileError and Ignored excluded. No whole-module or repository score."
+      ]
     }
   ]
 }
