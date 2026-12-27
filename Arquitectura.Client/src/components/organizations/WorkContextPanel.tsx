@@ -20,8 +20,9 @@ function ContextEditor() {
     catch { return emptySelection }
   })
   const [message, setMessage] = useState<'work.saved' | 'work.failed' | null>(null)
-  const query = useOrganizationQuery(['work-context'], readWorkContext)
-  const data = query.data?.ok ? query.data.value : null
+  const query = useOrganizationQuery(['work-context'], readWorkContext, { refetchOnMount: 'always' })
+  const data = query.isFetchedAfterMount && !query.isError && query.data?.ok ? query.data.value : null
+  const pending = operation.pending || query.isFetching
   const admin = scope.permissions.includes('organizations.roles.manage')
   const writer = ['requests.read', 'requests.write'].every(code => scope.permissions.includes(code))
 
@@ -31,27 +32,35 @@ function ContextEditor() {
   }
 
   async function mutate(action: WorkContextMutation) {
+    if (!data || query.isFetching) return
     const signal = operation.start()
     if (!signal) return
     setMessage(null)
+    const filters = organizationQueryFilters(scope, ['work-context'])
     try {
+      void client.invalidateQueries({ ...filters, refetchType: 'none' })
       const result = await runInOrganization(scope, combined => mutateWorkContext(scope, combined, action), signal)
-      if (!operation.current(signal)) return
-      setMessage(result.ok ? 'work.saved' : 'work.failed')
-      await client.invalidateQueries(organizationQueryFilters(scope, ['work-context']))
+      if (operation.current(signal)) setMessage(result.ok ? 'work.saved' : 'work.failed')
     } catch {
       if (operation.current(signal)) setMessage('work.failed')
-    } finally { operation.finish(signal) }
+    } finally {
+      try {
+        // Even a canceled POST may have committed; refresh the exact lease after settlement.
+        if (scope.isCurrent()) await client.invalidateQueries(filters)
+      } catch {
+        if (operation.current(signal)) setMessage('work.failed')
+      } finally { operation.finish(signal) }
+    }
   }
 
   return <section className="space-y-3">
     {data ? <WorkContextSelection data={data} selected={selected} onChange={change} /> : <div>
-      <p role={query.isPending ? 'status' : 'alert'}>{t(query.isPending ? 'organization.loading' : 'work.failed')}</p>
-      <Button onClick={() => void query.refetch()}>{t('organization.refresh')}</Button>
+      <p role={query.isFetching || query.isPending ? 'status' : 'alert'}>{t(query.isFetching || query.isPending ? 'organization.loading' : 'work.failed')}</p>
+      <Button onClick={() => void query.refetch()} disabled={query.isFetching}>{t('organization.refresh')}</Button>
     </div>}
     {/* Keep draft/admin controls' local state over locale-key refetches, without displaying stale server data. */}
-    <WorkContextAssignments data={data} selected={selected} writable={writer} pending={operation.pending} mutate={mutate} />
-    {admin && <WorkContextAdministration data={data} pending={operation.pending} mutate={mutate} />}
+    <WorkContextAssignments data={data} selected={selected} writable={writer} pending={pending} mutate={mutate} />
+    {admin && <WorkContextAdministration data={data} pending={pending} mutate={mutate} />}
     {data && <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>{t('organization.refresh')}</Button>}
     {data && message && <p role={message === 'work.failed' ? 'alert' : 'status'}>{t(message)}</p>}
   </section>

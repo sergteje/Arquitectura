@@ -5,14 +5,18 @@ import { organizationAdministrationApi as api, type OrganizationRole } from '@/s
 import { useOrganizationQuery, useOrganizationScope } from '../organizationScope'
 import { ActionFeedback, QueryFeedback } from './AdminFeedback'
 import { RoleChoices } from './RoleChoices'
-import { useAdminAction } from './useAdminAction'
+import { useAdminAction, type InvalidateAdminProjection } from './useAdminAction'
 
-export function MemberEditor({ roles, refresh }: { roles: readonly OrganizationRole[]; refresh: () => void }) {
+export function MemberEditor({ roles, rolesReady, onAccessChanged, invalidate }: {
+  roles: readonly OrganizationRole[]; rolesReady: boolean; onAccessChanged: () => void; invalidate: InvalidateAdminProjection
+}) {
   const scope = useOrganizationScope()
   useUiLocale()
   const action = useAdminAction()
-  const query = useOrganizationQuery(['members'], (_, signal) => api.members(scope.organizationId, scope.sessionEpoch, signal))
-  const members = query.data?.ok ? query.data.value : []
+  const query = useOrganizationQuery(['members'], (_, signal) => api.members(scope.organizationId, scope.sessionEpoch, signal), { refetchOnMount: 'always' })
+  const available = query.isFetchedAfterMount && !query.isError && query.data?.ok === true
+  const members = available && query.data?.ok ? query.data.value : []
+  const ready = rolesReady && available && !query.isFetching
   const [editing, setEditing] = useState<number | null>(null)
   const [isActive, setActive] = useState(true)
   const [selected, setSelected] = useState<string[]>([])
@@ -21,14 +25,14 @@ export function MemberEditor({ roles, refresh }: { roles: readonly OrganizationR
   const member = members.find(row => row.userId === editing)
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!member || !allowed(member.roleIds)) return
+    if (!ready || !member || !allowed(member.roleIds)) return
     await action.execute(signal => api.setMember(scope.organizationId, scope.sessionEpoch, signal, member.userId, isActive, isActive ? selected : []),
-      () => { setEditing(null); refresh() })
+      () => { setEditing(null); onAccessChanged() }, invalidate)
   }
   return <section className="space-y-3" aria-label={t('organization.adminMembers')}>
     <h3 className="font-medium">{t('organization.adminMembers')}</h3>
     <QueryFeedback query={query} />
-    {query.data?.ok && members.length === 0 && <p className="text-sm">{t('organization.adminNoMembers')}</p>}
+    {available && members.length === 0 && <p className="text-sm">{t('organization.adminNoMembers')}</p>}
     <ul className="space-y-2">
       {members.map(row => <li key={row.userId} className="rounded border p-2 flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -36,7 +40,7 @@ export function MemberEditor({ roles, refresh }: { roles: readonly OrganizationR
           <p className="text-xs text-muted-foreground">{row.isActive ? t('organization.adminActive') : t('organization.adminInactive')}</p>
           <p className="text-xs">{row.roleIds.map(id => roles.find(role => role.roleId === id)?.name ?? id).join(' · ') || t('organization.adminNoRoles')}</p>
         </div>
-        <Button type="button" size="sm" variant="outline" disabled={!allowed(row.roleIds) || action.pending}
+        <Button type="button" size="sm" variant="outline" disabled={!allowed(row.roleIds) || !ready || action.pending}
           aria-label={t('organization.adminEditMember', { id: row.userId })}
           onClick={() => { action.clearNotice(); setEditing(row.userId); setActive(row.isActive); setSelected(row.roleIds) }}>
           {t('common.edit')}
@@ -52,7 +56,7 @@ export function MemberEditor({ roles, refresh }: { roles: readonly OrganizationR
       </label>
       <RoleChoices roles={roles} selected={selected} disabled={!isActive || action.pending} label={t('organization.adminMemberRoles')} onChange={setSelected} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={action.pending}>{t('organization.adminSaveMember')}</Button>
+        <Button type="submit" disabled={!ready || action.pending}>{t('organization.adminSaveMember')}</Button>
         <Button type="button" variant="outline" disabled={action.pending} onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
       </div>
     </form>}

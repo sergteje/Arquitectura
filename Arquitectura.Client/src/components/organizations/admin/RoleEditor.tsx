@@ -6,7 +6,7 @@ import { organizationPermissionLabel } from '@/lib/organizationPermissionLabels'
 import { organizationAdministrationApi as api, type OrganizationRole } from '@/services/organizationAdministrationApi'
 import { useOrganizationScope } from '../organizationScope'
 import { ActionFeedback } from './AdminFeedback'
-import { useAdminAction } from './useAdminAction'
+import { useAdminAction, type InvalidateAdminProjection } from './useAdminAction'
 
 function PermissionChoices({ values, selected, disabled, onChange }: {
   values: readonly string[]
@@ -34,7 +34,9 @@ function PermissionChoices({ values, selected, disabled, onChange }: {
   </fieldset>
 }
 
-export function RoleEditor({ roles, refresh }: { roles: readonly OrganizationRole[]; refresh: () => void }) {
+export function RoleEditor({ roles, ready, onAccessChanged, invalidate }: {
+  roles: readonly OrganizationRole[]; ready: boolean; onAccessChanged: () => void; invalidate: InvalidateAdminProjection
+}) {
   const scope = useOrganizationScope()
   useUiLocale()
   const action = useAdminAction()
@@ -45,9 +47,9 @@ export function RoleEditor({ roles, refresh }: { roles: readonly OrganizationRol
   function clear() { setEditing(null); setName(''); setPermissions([]) }
   async function save(event: FormEvent) {
     event.preventDefault()
-    if (!name.trim()) return
+    if (!ready || !name.trim()) return
     await action.execute(signal => api.setRole(scope.organizationId, scope.sessionEpoch, signal, editing, name, permissions),
-      () => { clear(); refresh() })
+      () => { clear(); onAccessChanged() }, invalidate)
   }
   return <section className="space-y-3" aria-label={t('organization.adminRoles')}>
     <h3 className="font-medium">{t('organization.adminRoles')}</h3>
@@ -58,7 +60,7 @@ export function RoleEditor({ roles, refresh }: { roles: readonly OrganizationRol
         return <li key={role.roleId} className="rounded border p-2 flex flex-wrap items-start justify-between gap-2">
           <div><p className="font-medium">{role.name}</p>
             <p className="text-xs text-muted-foreground break-words">{role.permissions.map(code => { const label = organizationPermissionLabel(code); return label ? `${label} (${code})` : code }).join(' · ') || t('organization.noPermissions')}</p></div>
-          <Button type="button" size="sm" variant="outline" disabled={!allowed || action.pending}
+          <Button type="button" size="sm" variant="outline" disabled={!allowed || !ready || action.pending}
             aria-label={t('organization.adminEditRole', { name: role.name })}
             onClick={() => { action.clearNotice(); setEditing(role.roleId); setName(role.name); setPermissions(role.permissions) }}>
             {t('common.edit')}
@@ -72,7 +74,7 @@ export function RoleEditor({ roles, refresh }: { roles: readonly OrganizationRol
         value={name} disabled={action.pending} onChange={event => setName(event.target.value)} />
       <PermissionChoices values={scope.permissions} selected={permissions} disabled={action.pending} onChange={setPermissions} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={action.pending || !name.trim()}>{editing ? t('organization.adminSaveRole') : t('organization.adminCreateRole')}</Button>
+        <Button type="submit" disabled={!ready || action.pending || !name.trim()}>{editing ? t('organization.adminSaveRole') : t('organization.adminCreateRole')}</Button>
         {editing && <Button type="button" variant="outline" disabled={action.pending} onClick={clear}>{t('common.cancel')}</Button>}
       </div>
       <ActionFeedback notice={action.notice} />

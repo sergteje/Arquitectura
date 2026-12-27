@@ -128,12 +128,14 @@ export async function runInOrganization<T>(
   }
 }
 
-export function useOrganizationQuery<T>(key: QueryKey, load: (scope: OrganizationScope, signal: AbortSignal) => Promise<T>) {
+export function useOrganizationQuery<T>(key: QueryKey, load: (scope: OrganizationScope, signal: AbortSignal) => Promise<T>,
+  options?: { refetchOnMount: 'always' }) {
   const scope = useOrganizationScope()
   const locale = useUiLocale()
   return useQuery({
     queryKey: organizationQueryKey(scope, key, locale),
     queryFn: ({ signal }) => runInOrganization(scope, combined => load(scope, combined), signal),
     retry: false,
+    ...options,
   })
 }

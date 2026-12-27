@@ -167,24 +167,39 @@ describe('work context scoped UI', () => {
     ])
   })
 
-  it('aborts a late mutation when the panel closes in the same organization', async () => {
+  it('refreshes a committed assignment after same-scope close/reopen before late transport settlement', async () => {
     const response = Promise.withResolvers<Response>()
+    let context = base
+    let reads = 0
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
-      if (path(url).endsWith('/work-context') && init?.method === 'POST') return response.promise
-      return Promise.resolve(defaultResponse(path(url)))
+      if (path(url).endsWith('/work-context')) {
+        if (init?.method === 'POST') return response.promise
+        reads++
+      }
+      return Promise.resolve(defaultResponse(path(url), context))
     })
     await open()
     await selectContext()
     fireEvent.click(screen.getByRole('button', { name: t('work.assign') }))
-    await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => path(url).endsWith('/work-context') && init?.method === 'POST')).toBe(true))
-    const post = fetch.mock.calls.find(([url, init]) => path(url).endsWith('/work-context') && init?.method === 'POST')
+    const posts = () => fetch.mock.calls.filter(([url, init]) => path(url).endsWith('/work-context') && init?.method === 'POST')
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    const post = posts()[0]
+    const readsBeforeClose = reads
     fireEvent.click(screen.getByRole('button', { name: t('work.title') }))
     expect(post?.[1]?.signal?.aborted).toBe(true)
-    await act(async () => response.resolve(json({ ...base, assignments: [{ ...selected, requestId: draft }] })))
+    // The server can commit despite client cancellation; the old draft disappeared in its authoritative projection.
+    context = { ...base, drafts: [], assignments: [{ ...selected, requestId: draft }] }
     fireEvent.click(screen.getByRole('button', { name: t('work.title') }))
     expect(await screen.findByLabelText(t('work.branch'))).toHaveValue(branch)
+    expect(await screen.findByText(/Branch \/ Center/)).toBeVisible()
+    expect(screen.getByRole('button', { name: t('work.assign') })).toBeDisabled()
+    expect(screen.queryByRole('option', { name: 'Draft' })).not.toBeInTheDocument()
+    expect(reads).toBeGreaterThan(readsBeforeClose)
+    const readsAfterReopen = reads
+    await act(async () => response.resolve(json(context)))
+    await waitFor(() => expect(reads).toBeGreaterThan(readsAfterReopen))
+    expect(posts()).toHaveLength(1)
     expect(screen.queryByText(t('work.saved'))).not.toBeInTheDocument()
-    expect(screen.queryByText(/Branch \/ Center/)).not.toBeInTheDocument()
   })
 
   it('does not expose administrative writes without grants and fails closed on malformed context', async () => {

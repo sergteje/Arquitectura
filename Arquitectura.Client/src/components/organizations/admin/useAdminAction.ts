@@ -3,6 +3,7 @@ import type { OrganizationFailure, OrganizationResult } from '@/services/organiz
 import { runInOrganization, useOrganizationScope, useScopedOperation } from '../organizationScope'
 
 export type ActionNotice = OrganizationFailure | 'saved' | 'unconfirmed' | null
+export type InvalidateAdminProjection = (refetchType: 'none' | 'active') => void
 
 /** Each caller owns its business decisions; abort UI operations when the panel unmounts, even in the same organization. */
 export function useAdminAction() {
@@ -11,11 +12,13 @@ export function useAdminAction() {
   const [notice, setNotice] = useState<ActionNotice>(null)
 
   async function execute<T>(request: (signal: AbortSignal) => Promise<OrganizationResult<T>>,
-    onSaved?: (value: T) => void, onSettled?: () => void): Promise<void> {
+    onSaved?: (value: T) => void, invalidate?: InvalidateAdminProjection): Promise<void> {
     const signal = operation.start()
     if (!signal) return
     setNotice(null)
     try {
+      // A server write may commit after abort; reopening must start from a fresh projection.
+      invalidate?.('none')
       const result = await runInOrganization(scope, request, signal)
       if (!operation.current(signal)) return
       if (!result.ok) { setNotice(result); return }
@@ -24,7 +27,9 @@ export function useAdminAction() {
     } catch {
       if (operation.current(signal)) setNotice('unconfirmed')
     } finally {
-      if (operation.finish(signal)) onSettled?.()
+      operation.finish(signal)
+      // Metadata belongs to the lease, not to the lifetime of the editor that dispatched the write.
+      if (scope.isCurrent()) invalidate?.('active')
     }
   }
 
