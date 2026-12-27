@@ -5,26 +5,81 @@ import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organ
 // Real import E2E uses only generated accounts/documents in the disposable Integration SQL service.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
-// Verify owned surface reflow independently of the shell. Only the preview table
-// is allowed an intentional horizontal scroll region; the whole panel must fit.
+// Only the preview table may scroll horizontally; both panel and document must fit.
 async function reflow(page: Page, panel: Locator, previewRegion?: Locator) {
   const original = page.viewportSize()
   if (!original) throw new Error('Expected fixed browser viewport')
   try {
     for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(viewport)
-      await expect.poll(() => panel.evaluate(element =>
-        element.getBoundingClientRect().width <= window.innerWidth + 1 && element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+      await expect.poll(() => panel.evaluate(element => {
+        const box = element.getBoundingClientRect()
+        const doc = document.documentElement
+        return box.left >= 0 && box.right <= doc.clientWidth + 1 && element.scrollWidth <= element.clientWidth + 1
+          && doc.scrollWidth <= doc.clientWidth
+      }), { message: `Panel and document fit viewport ${viewport.width}` }).toBe(true)
       if (viewport.width === 390 && previewRegion) {
         await expect.poll(() => previewRegion.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
         await previewRegion.focus()
         await expect(previewRegion).toBeFocused()
         await previewRegion.press('ArrowRight')
         await expect.poll(() => previewRegion.evaluate(element => element.scrollLeft)).toBeGreaterThan(0)
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
         await previewRegion.evaluate(element => { element.scrollLeft = 0 })
       }
     }
   } finally { await page.setViewportSize(original) }
+}
+
+// Exercise the real preview in both system themes. The diagnostic at narrow width
+// temporarily restores the previous static containing block to establish causality,
+// then restores the corrected positioning before any functional interaction.
+async function previewReflow(page: Page, panel: Locator, state: 'invalid' | 'literal') {
+  const preview = panel.getByRole('region', { name: 'Vista previa de importación', exact: true })
+  const original = page.viewportSize()
+  if (!original) throw new Error('Expected fixed browser viewport')
+  const commit = panel.getByRole('button', { name: 'Confirmar importación', exact: true })
+  try {
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme })
+      await expect(page.locator('html')).toHaveCSS('color-scheme', theme)
+      await page.setViewportSize({ width: 390, height: 844 })
+      const geometry = await preview.evaluate(region => {
+        const measure = () => ({
+          width: document.documentElement.scrollWidth,
+          client: document.documentElement.clientWidth,
+          inner: region.scrollWidth,
+          innerClient: region.clientWidth,
+          issues: [...region.querySelectorAll<HTMLElement>('tbody .sr-only')].map(code => ({
+            right: Math.round(code.getBoundingClientRect().right),
+            anchored: code.offsetParent === region,
+            offsetParent: code.offsetParent?.tagName,
+          })),
+        })
+        const corrected = measure()
+        const previous = region.style.position
+        try {
+          region.style.position = 'static'
+          const baseline = measure()
+          return { corrected, baseline }
+        } finally { region.style.position = previous }
+      })
+      console.log(`Import preview geometry ${state}/${theme}: ${JSON.stringify(geometry)}`)
+      expect(geometry.baseline.width).toBeGreaterThan(geometry.baseline.client)
+      expect(geometry.baseline.issues.some(issue => !issue.anchored && issue.right > geometry.baseline.client)).toBe(true)
+      expect(geometry.corrected.width).toBe(geometry.corrected.client)
+      expect(geometry.corrected.issues.length).toBeGreaterThan(0)
+      expect(geometry.corrected.issues.every(issue => issue.anchored)).toBe(true)
+      expect(geometry.corrected.inner).toBeGreaterThan(geometry.corrected.innerClient)
+      await reflow(page, panel, preview)
+      await expect(commit).toBeVisible()
+      if (state === 'invalid') await expect(commit).toBeDisabled()
+      else await expect(commit).toBeEnabled()
+    }
+  } finally {
+    await page.emulateMedia({ colorScheme: null })
+    await page.setViewportSize(original)
+  }
 }
 
 test('organization import previews invalid/literal rows, discards old scope and commits only reviewed source', async ({ page }) => {
@@ -86,6 +141,7 @@ test('organization import previews invalid/literal rows, discards old scope and 
     await expect(panel.getByText('El texto es obligatorio.')).toBeVisible()
     await expect(steps.locator('[aria-current=step]')).toHaveText(/Revisión/)
     await expect(panel.getByRole('button', { name: 'Confirmar importación', exact: true })).toBeDisabled()
+    await previewReflow(page, panel, 'invalid')
     sql(`IF EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId IN (${ids})) THROW 51000, 'Preview wrote a request',1;`)
 
     // The old preview cannot cross organizations, and the second membership cannot import.
@@ -107,7 +163,7 @@ test('organization import previews invalid/literal rows, discards old scope and 
     await expect(panel.getByText('=literal', { exact: true })).toBeVisible()
     await expect(panel.getByText('Texto con aspecto de fórmula; se conserva como texto literal.')).toBeVisible()
     await expect(steps.locator('[aria-current=step]')).toHaveText(/Revisión/)
-    await reflow(page, panel, panel.getByRole('region', { name: 'Vista previa de importación', exact: true }))
+    await previewReflow(page, panel, 'literal')
     sql(`IF EXISTS (SELECT 1 FROM dbo.LabRequests WHERE OrganizationId IN (${ids})) THROW 51000, 'Valid preview wrote before confirmation',1;`)
 
     await panel.getByRole('button', { name: 'Confirmar importación', exact: true }).click()
