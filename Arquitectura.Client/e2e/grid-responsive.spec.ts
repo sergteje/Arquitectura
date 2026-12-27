@@ -321,11 +321,19 @@ test.describe('selection hit area on touch', () => {
       await expect(page).toHaveURL(url => url.pathname === '/laboratory/weather' && !url.search)
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       const grid = page.locator('[data-data-grid="WeatherForecasts"]')
+      const searched = page.waitForResponse(response => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/api/datatable/WeatherForecasts/data'
+        && response.request().postDataJSON().search === prefix)
       await grid.getByLabel('Buscar', { exact: true }).fill(prefix)
+      const response = await searched
+      expect(response.ok()).toBe(true)
+      await response.finished()
       await expect(grid.getByText('24 filas', { exact: true })).toBeVisible()
       const row = grid.getByLabel(/^Seleccionar fila /).first()
       const label = row.locator('..')
       const pageCheckbox = grid.getByLabel('Seleccionar todas las filas de la página', { exact: true })
+      await expect(row).toBeEnabled()
+      await expect(pageCheckbox).toBeEnabled()
       const mobile = await label.boundingBox()
       expect(mobile?.width).toBeGreaterThanOrEqual(40)
       expect(mobile?.height).toBeGreaterThanOrEqual(40)
