@@ -99,16 +99,7 @@ export const legacyEdges: Exception[] = [
   ]),
 ]
 
-export const legacyCycles: Exception[] = [
-  ...withReason('Language catalog parity imports the key type in reverse; colocate the key contract when migrating i18n.', [
-    'type lib/uiText.en.ts -> lib/uiText.ts',
-    'value lib/uiText.ts -> lib/uiText.en.ts',
-  ]),
-  ...withReason('Request pricing and API share a pricing DTO and exact-decimal validation; colocate the contract during the feature migration.', [
-    'type components/requests/linePricing.ts -> services/labRequestsApi.ts',
-    'value services/labRequestsApi.ts -> components/requests/linePricing.ts',
-  ]),
-]
+export const legacyCycles: Exception[] = []
 
 // New public collaborations require an exact type/value edge and a reason.
 export const publicCollaborations: Exception[] = []

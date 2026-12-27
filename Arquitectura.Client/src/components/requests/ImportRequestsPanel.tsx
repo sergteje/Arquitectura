@@ -6,7 +6,7 @@ import { useTheme } from '@/lib/theme'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
 import { formatDateTimeValue } from '@/components/data-grid/utils/format'
-import { organizationQueryKey, useOrganizationScope, type OrganizationScope } from '@/components/organizations/organizationScope'
+import { organizationQueryFilters, useOrganizationScope, type OrganizationScope } from '@/components/organizations/organizationScope'
 import { type OrganizationFailure } from '@/services/organizationsApi'
 import {
   canImportRequests, importContentType, MAX_IMPORT_BYTES, requestImportsApi,
@@ -40,12 +40,8 @@ function canRetry(failure: Failure) {
 
 function invalidateRequests(client: QueryClient, scope: OrganizationScope) {
   // All language-specific variants for the current lease, never the global Weather client.
-  const prefix = organizationQueryKey(scope, []).slice(0, -1)
-  void client.invalidateQueries({
-    queryKey: prefix,
-    predicate: query => query.queryKey[prefix.length + 1] === 'lab-requests'
-      || (query.queryKey[prefix.length + 1] === 'grids' && query.queryKey[prefix.length + 2] === 'LabRequests'),
-  })
+  void client.invalidateQueries(organizationQueryFilters(scope, ['lab-requests']))
+  void client.invalidateQueries(organizationQueryFilters(scope, ['grids', 'LabRequests']))
 }
 
 function AuthorizedImport({ scope }: { scope: OrganizationScope }) {
