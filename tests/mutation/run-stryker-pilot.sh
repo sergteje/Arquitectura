@@ -67,6 +67,16 @@ case "$scope" in
       Arquitectura.Tests/Numerics/LabRequestPricingTests.cs Arquitectura.Tests/Modules/LabCustomFieldRulesTests.cs
       Arquitectura.Tests/Persistence/{LabRequestRepositoryContractTests,LabCustomFieldRepositoryTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs)
     ;;
+  auth-declarations)
+    config=tests/mutation/stryker-auth-declarations.json
+    test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests Arquitectura.Tests.Modules.OwnSessionHandlerTests
+      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests)
+    scope_files=(Modules/Auth/Modules.Auth/Contracts/{AuthCommands,AuthDtos}.cs
+      Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs Modules/Auth/Modules.Auth/Services/IJwtTokenService.cs
+      Modules/Auth/Modules.Auth/Properties/AssemblyInfo.cs Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,RegisterLogoutCommandHandlerTests,OwnSessionHandlerTests}.cs
+      Arquitectura.Tests/Host/{OwnSessionEndpointTests,PasswordChangeBoundaryTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
