@@ -2,8 +2,6 @@ name: k6 disposable HTTP pilot
 # Source-built k6 pinned to upstream signed security-fix commit; no published vulnerable binary.
 on:
   workflow_dispatch:
-  push:
-    branches: [lab/k6-strict-proof-252]
 permissions:
   contents: read
 concurrency:
