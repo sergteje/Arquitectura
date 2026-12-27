@@ -27,7 +27,9 @@ interface LoginResponse {
 
 type AuthMode = 'login' | 'register'
 
-export default function Login() {
+export default function Login({ destinationOnAuthentication }: {
+  destinationOnAuthentication?: (mode: AuthMode) => string
+} = {}) {
   useUiLocale()
   const [mode, setMode] = useState<AuthMode>('login')
   const [recovery, setRecovery] = useState<RecoveryMode | null>(readRecoveryLink)
@@ -86,6 +88,7 @@ export default function Login() {
       }
       const result = data as LoginResponse
       
+      const destination = destinationOnAuthentication?.('login') ?? '/'
       // Use Zustand store instead of localStorage
       login({
         user: result.user,
@@ -95,7 +98,7 @@ export default function Login() {
       })
       
       toast.success(t('app.welcomeBackUser', { name: result.user.firstName }))
-      navigate('/')
+      void navigate(destination, { replace: true })
     } catch {
       if (isCurrentSession(epoch)) toast.error(t('app.loginError'))
     } finally {
@@ -121,6 +124,7 @@ export default function Login() {
       }
       const result = data as LoginResponse
       
+      const destination = destinationOnAuthentication?.('register') ?? '/'
       // Use Zustand store instead of localStorage
       login({
         user: result.user,
@@ -130,7 +134,7 @@ export default function Login() {
       })
       
       toast.success(t('app.welcomeUser', { name: result.user.firstName }))
-      navigate('/')
+      void navigate(destination, { replace: true })
     } catch {
       if (isCurrentSession(epoch)) toast.error(t('app.registerError'))
     } finally {

@@ -27,6 +27,8 @@ public sealed class GridAccessPolicyTests
         registry.Resolve("ProtectedDataset").Should().BeNull();
         GridAccessPolicy.IsSharedColumn("WeatherForecasts", "Summary").Should().BeTrue();
         GridAccessPolicy.IsSharedColumn("WeatherForecasts", "UnapprovedColumn").Should().BeFalse();
+        GridAccessPolicy.IsSharedColumn("WeatherForecasts", "Version").Should().BeFalse();
+        GridAccessPolicy.IsSharedColumn("WeatherForecasts", "__version").Should().BeFalse();
         GridAccessPolicy.IsSharedColumn("ProtectedDataset", "Id").Should().BeFalse();
     }
 

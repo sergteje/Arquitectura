@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fixtureEnabled, fillSecret, login, register, sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled, fillSecret, login, register, sql } from './fixtures/organizationFixture'
 
 // Generated invitation tokens/passwords must never appear in traces, screenshots or video.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -36,7 +36,10 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await expect(select.locator('option', { hasText: 'Admission North-' + tag })).toHaveCount(1)
     await select.selectOption(north)
     await expect(page.getByText('Identificador: ' + north)).toBeVisible()
-    await page.getByRole('button', { name: 'Administrar empresa' }).click()
+    await goModule(page, `/organizations/${north}/admin`)
+    const adminToggle = page.getByRole('button', { name: 'Administrar empresa', exact: true })
+    await expect(adminToggle).toBeVisible()
+    if (await adminToggle.getAttribute('aria-expanded') === 'false') await adminToggle.click()
     const roles = page.getByRole('region', { name: 'Roles de empresa' })
     await roles.getByLabel('Nombre del rol').fill(readerName)
     await roles.getByRole('checkbox', { name: 'requests.read', exact: true }).check()
@@ -63,13 +66,16 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await select.selectOption(south)
     await expect(page.getByText('Identificador: ' + south)).toBeVisible()
     await expect.poll(() => page.getByLabel('Token de invitación emitido', { exact: true }).count()).toBe(0)
-    await page.getByRole('button', { name: 'Administrar empresa' }).click()
+    await goModule(page, `/organizations/${south}/admin`)
+    await expect(adminToggle).toBeVisible()
+    if (await adminToggle.getAttribute('aria-expanded') === 'false') await adminToggle.click()
     const southRoles = page.getByRole('region', { name: 'Roles de empresa' })
     await expect(southRoles).toBeVisible()
     await expect(southRoles.getByText(readerName, { exact: true })).toHaveCount(0)
 
     recipientPage = await context.newPage()
     await login(recipientPage, recipient)
+    await goModule(recipientPage, '/organizations')
     const recipientSelect = recipientPage.getByRole('combobox', { name: 'Empresa', exact: true })
     await expect(recipientPage.getByText('No tienes pertenencias activas a ninguna empresa.')).toBeVisible()
     await recipientPage.getByRole('button', { name: 'Aceptar invitación', exact: true }).click()
@@ -88,11 +94,13 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await expect(recipientSelect).toHaveValue('')
     await recipientSelect.selectOption(north)
     await expect(recipientPage.getByText('requests.read', { exact: true })).toBeVisible()
-    await expect(recipientPage.getByRole('button', { name: 'Administrar empresa' })).toHaveCount(0)
+    await expect(recipientPage.getByRole('navigation', { name: 'Menú de módulos' }).locator(`a[href="/organizations/${north}/admin"]`)).toHaveCount(0)
 
     await select.selectOption(north)
     await expect(page.getByText('Identificador: ' + north)).toBeVisible()
-    await page.getByRole('button', { name: 'Administrar empresa' }).click()
+    await goModule(page, `/organizations/${north}/admin`)
+    await expect(adminToggle).toBeVisible()
+    if (await adminToggle.getAttribute('aria-expanded') === 'false') await adminToggle.click()
     const members = page.getByRole('region', { name: 'Miembros de empresa' })
     await members.getByRole('button', { name: 'Editar miembro ' + admin.id }).click()
     await members.getByLabel('Pertenencia activa').uncheck()
@@ -109,6 +117,8 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     await expect(recipientSelect).toHaveValue('')
     await expect(recipientPage.getByText('requests.read', { exact: true })).toHaveCount(0)
     // An already consumed token never reactivates a deactivated membership.
+    await goModule(recipientPage, '/organizations')
+    await recipientPage.getByRole('button', { name: 'Aceptar invitación', exact: true }).click()
     await recipientPage.getByLabel('ID de empresa').fill(north)
     await fillSecret(recipientPage.getByLabel('Token de invitación recibido', { exact: true }), token)
     await recipientPage.getByRole('button', { name: 'Confirmar invitación' }).click()

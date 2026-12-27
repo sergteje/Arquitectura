@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
-import {fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('real scoped master/detail saves typed custom fields, protects dirty drafts and isolates schema',async({page})=>{
@@ -27,6 +27,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
       COMMIT TRANSACTION;`)
     await login(page,member)
     const selector=page.getByRole('combobox',{name:'Empresa',exact:true});await expect(selector.locator(`option[value="${north}"]`)).toHaveCount(1);await selector.selectOption(north)
+    await goModule(page, `/organizations/${north}/requests`)
     const configure=page.getByRole('button',{name:'Configurar campos personalizados',exact:true});await expect(configure).toBeVisible()
     for(const [type,label] of Object.entries(labels)){
       await configure.click();const dialog=page.getByRole('dialog',{name:'Configurar campos personalizados',exact:true})
@@ -42,8 +43,12 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0)
     const grid=page.getByRole('region',{name:'Solicitudes de laboratorio',exact:true});const row=grid.getByRole('row').filter({hasText:subject});await expect(row).toHaveCount(1)
     await row.getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel(`${labels.decimal} *`,{exact:true})).toHaveValue('99999999999999.9999');await expect(dialog.getByLabel(`${labels.boolean} *`,{exact:true})).toHaveValue('false')
-    await dialog.getByLabel('Asunto').fill('Discard draft');await page.keyboard.press('Escape');const confirm=page.getByRole('alertdialog');await expect(confirm).toBeVisible();await confirm.getByRole('button',{name:'Seguir editando'}).click();await expect(dialog.getByLabel('Asunto')).toHaveValue('Discard draft')
-    await dialog.getByLabel('Asunto').fill(updated);await dialog.getByRole('button',{name:'Pegar líneas desde Excel'}).click();await dialog.getByLabel(/Pega descripción/).fill('Second line\t0,5\t0,01');await dialog.getByRole('button',{name:'Vista previa del pegado'}).click();await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveCount(0);await dialog.getByRole('button',{name:'Añadir 1 líneas revisadas'}).click();await expect(dialog.getByText('10,00 EUR',{exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(confirm).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toBeVisible()
+    await dialog.getByLabel('Asunto').fill('Discard draft');await page.keyboard.press('Escape');const confirm=page.getByRole('alertdialog');await expect(confirm).toBeVisible();await confirm.getByRole('button',{name:'Seguir editando'}).click();await expect(confirm).toHaveCount(0)
+    // Wait until the confirmation is removed and focus has returned to the editor
+    // before replacing the draft value. Check the exact input before persisting it.
+    const subjectInput=dialog.getByLabel('Asunto');await expect(subjectInput).toHaveValue('Discard draft')
+    await subjectInput.click();await expect(subjectInput).toBeFocused();await subjectInput.selectText()
+    await subjectInput.fill(updated);await expect(subjectInput).toHaveValue(updated);await dialog.getByRole('button',{name:'Pegar líneas desde Excel'}).click();await dialog.getByLabel(/Pega descripción/).fill('Second line\t0,5\t0,01');await dialog.getByRole('button',{name:'Vista previa del pegado'}).click();await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveCount(0);await dialog.getByRole('button',{name:'Añadir 1 líneas revisadas'}).click();await expect(dialog.getByText('10,00 EUR',{exact:true})).toBeVisible();await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(confirm).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toBeVisible()
     const recordTabs=page.getByRole('navigation',{name:'Documentos abiertos',exact:true})
     await expect(recordTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(1)
     await recordTabs.getByRole('button',{name:/^Solicitud #/}).click()
@@ -83,6 +88,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await expect(dialog).toHaveCount(0)
     await expect(recordTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(2)
     await grid.getByRole('row').filter({hasText:updated}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveValue('Second line');await expect(dialog.getByLabel('Cantidad línea 2',{exact:true})).toHaveValue('0.500');await expect(dialog.getByText('10,00 EUR',{exact:true})).toBeVisible();await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveValue('Literal value');await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();await expect(dialog).toHaveCount(0)
+    await goModule(page, `/organizations/${north}/audit`)
     const audit=page.getByRole('region',{name:'Centro de auditoría'});await expect(audit).toBeVisible()
     await expect(audit.getByRole('row').filter({hasText:'Actualización'})).toHaveCount(1)
     await audit.getByRole('combobox',{name:'Acción',exact:true}).selectOption('updated');await audit.getByRole('button',{name:'Aplicar filtros'}).click()
@@ -90,7 +96,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await expect(audit.getByText('Líneas: 1',{exact:true})).toBeVisible()
     await expect(audit.getByText('Líneas: 2',{exact:true})).toBeVisible()
     await expect(audit.getByText('Private lab note')).toHaveCount(0)
-    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(audit).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
+    await selector.selectOption(south);await goModule(page, `/organizations/${south}/requests`);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(audit).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
     await grid.getByRole('row').filter({hasText:own}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Asunto')).toHaveValue(own);await expect(dialog.getByLabel('Asunto')).toBeDisabled();await expect(dialog.getByLabel('Notas')).toHaveCount(0);await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Guardar',exact:true})).toHaveCount(0)
   }finally{
     // Disposable rows only; these scoped tables own no production or user data.

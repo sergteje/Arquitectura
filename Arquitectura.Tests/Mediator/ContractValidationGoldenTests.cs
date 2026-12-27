@@ -71,7 +71,7 @@ public sealed class ContractValidationGoldenTests
                 Date = default,
                 TemperatureC = 200,
                 Summary = string.Empty,
-            })));
+            }, "0000000000000001")));
         lines.Add(Capture(
             "Weather.GetWeatherForecastQuery",
             new GetWeatherForecastQueryValidator(),

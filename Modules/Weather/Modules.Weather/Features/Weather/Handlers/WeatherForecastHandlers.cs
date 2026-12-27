@@ -4,6 +4,8 @@ using BuildingBlocks.Abstractions.Pagination;
 using Modules.Weather.Contracts;
 using Modules.Weather.Features.Weather.Mapping;
 using Modules.Weather.Persistence;
+using Modules.Weather.Features.Weather;
+using ResulTus.Extensions;
 using ResulTus;
 
 namespace Modules.Weather.Features.Weather.Handlers;
@@ -43,10 +45,12 @@ public sealed class GetWeatherForecastByIdQueryHandler(
         GetWeatherForecastByIdQuery request,
         CancellationToken cancellationToken)
     {
-        var result = await cache.GetOrSetAsync(
-            request,
-            token => repository.GetByIdAsync(request.Id, token),
-            cancellationToken);
+        var result = request.Fresh
+            ? await repository.GetByIdAsync(request.Id, cancellationToken)
+            : await cache.GetOrSetAsync(
+                request,
+                token => repository.GetByIdAsync(request.Id, token),
+                cancellationToken);
 
         return result.ToRequestResult();
     }
@@ -84,7 +88,8 @@ public sealed class UpdateWeatherForecastCommandHandler(IWeatherForecastReposito
         var entity = WeatherForecastMapper.Instance.ToDto(request.Request);
         entity.Id = request.Id;
 
-        var result = await repository.UpdateAsync(request.Id, entity, cancellationToken);
+        var result = await WeatherVersion.Parse(request.ExpectedVersion)
+            .BindAsync(async (version, token) => await repository.UpdateAsync(request.Id, entity, version, token), cancellationToken);
 
         return result.ToRequestResult();
     }
@@ -100,7 +105,8 @@ public sealed class DeleteWeatherForecastCommandHandler(IWeatherForecastReposito
         DeleteWeatherForecastCommand request,
         CancellationToken cancellationToken)
     {
-        var result = await repository.DeleteAsync(request.Id, cancellationToken);
+        var result = await WeatherVersion.Parse(request.ExpectedVersion)
+            .BindAsync(async (version, token) => await repository.DeleteAsync(request.Id, version, token), cancellationToken);
 
         return result.ToUnitRequestResult();
     }

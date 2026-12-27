@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -51,6 +51,7 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
     const grid = page.getByRole('region', { name: 'Solicitudes de laboratorio', exact: true })
     await expect(select.locator(`option[value="${north}"]`)).toHaveCount(1)
     await select.selectOption(north)
+    await goModule(page, `/organizations/${north}/requests`)
     await expect(grid.getByText(a, { exact: true })).toBeVisible()
     await expect(grid.getByText(b, { exact: true })).toBeVisible()
     await expect(grid.getByText(first, { exact: true })).toBeVisible()
@@ -66,12 +67,12 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
     await page.getByRole('button',{name:'Limpiar búsqueda'}).click()
     await page.getByRole('button',{name:'Marcar favorito: Solicitudes de laboratorio'}).click()
     await expect(page.getByRole('button',{name:'Marcar favorito: Solicitudes de laboratorio'})).toHaveAttribute('aria-pressed','true')
-    await page.getByRole('navigation',{name:'Menú de módulos'}).filter({has:page.getByRole('button',{name:'Marcar favorito: Solicitudes de laboratorio'})}).getByRole('button',{name:'Solicitudes de laboratorio',exact:true}).first().click()
-    await expect(page.getByRole('tab',{name:'Solicitudes de laboratorio'})).toHaveAttribute('aria-selected','true')
+    await goModule(page, `/organizations/${north}/requests`)
+    await expect(page.getByRole('navigation',{name:'Menú de módulos'}).locator(`a[href="/organizations/${north}/requests"]`).first()).toHaveAttribute('aria-current','page')
 
-    const scopedMenu=page.getByRole('navigation',{name:'Menú de módulos'}).filter({has:page.getByRole('button',{name:'Marcar favorito: Solicitudes de laboratorio'})})
-    await scopedMenu.getByRole('button',{name:'Indicadores',exact:true}).click()
-    await expect(page.getByRole('tab',{name:'Indicadores'})).toHaveAttribute('aria-selected','true')
+    const scopedMenu=page.getByRole('navigation',{name:'Menú de módulos'})
+    await goModule(page, `/organizations/${north}/dashboard`)
+    await expect(scopedMenu.locator(`a[href="/organizations/${north}/dashboard"]`).first()).toHaveAttribute('aria-current','page')
     const dashboard=page.getByRole('region',{name:'Indicadores',exact:true})
     await dashboard.getByLabel('Fecha inicial (UTC)').fill('2000-01-01')
     await dashboard.getByLabel('Fecha final (UTC)').fill('2000-01-02')
@@ -86,10 +87,12 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
     await expect(detail.getByText(b,{exact:true})).toBeVisible()
     await detail.getByRole('row').filter({hasText:a}).getByRole('button',{name:/Abrir solicitud /}).click()
     const original=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true})
+    await expect(page).toHaveURL(url => url.pathname === `/organizations/${north}/requests` && url.searchParams.get('requestId') === first)
     await expect(original.getByLabel('Asunto')).toHaveValue(a)
     await original.locator('form').getByRole('button',{name:'Cerrar',exact:true}).click()
     await expect(original).toHaveCount(0)
-    await expect(page.getByRole('tab',{name:'Solicitudes de laboratorio'})).toHaveAttribute('aria-selected','true')
+    await expect(scopedMenu.locator(`a[href="/organizations/${north}/requests"]`).first()).toHaveAttribute('aria-current','page')
+    await expect(page).toHaveURL(url => url.pathname === `/organizations/${north}/requests` && !url.search)
     await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
     await grid.getByLabel('Mostrar u ocultar Notas').check()
     await grid.getByRole('button', { name: 'Columnas', exact: true }).click()
@@ -115,14 +118,14 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
     expect(file).not.toContain(b)
     await select.selectOption(south)
     await expect(grid.getByText(own, { exact: true })).toBeVisible()
-    await scopedMenu.getByRole('button',{name:'Indicadores',exact:true}).click()
+    await goModule(page, `/organizations/${south}/dashboard`)
     await expect(dashboard.getByRole('button',{name:/Borrador.*1/})).toBeVisible()
     await dashboard.getByRole('button',{name:/Borrador.*1/}).click()
     await expect(detail.getByText(own,{exact:true})).toBeVisible()
     await expect(detail.getByText(other,{exact:true})).toHaveCount(0)
     await expect(detail.getByText(a,{exact:true})).toHaveCount(0)
     await dashboard.getByRole('button',{name:'Cerrar desglose'}).click()
-    await scopedMenu.getByRole('button',{name:'Solicitudes de laboratorio',exact:true}).first().click()
+    await goModule(page, `/organizations/${south}/requests`)
 
     await expect(grid.getByText(other, { exact: true })).toHaveCount(0)
     await expect(page.getByRole('button',{name:'Marcar favorito: Solicitudes de laboratorio'})).toHaveAttribute('aria-pressed','false')
@@ -140,8 +143,12 @@ test('scoped request grid keeps exact BIGINT selection, columns, views and rows 
     await expect(grid.getByRole('button', { name: `Aplicar vista ${view}` })).toHaveCount(0)
     await expect(grid.getByLabel('Compartir vista', { exact: true })).toHaveCount(0)
     await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
+    await goModule(page, '/laboratory/weather')
     await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+    await expect(grid).toHaveCount(0)
+    await expect(select).toHaveValue('')
     await select.selectOption(north)
+    await goModule(page, `/organizations/${north}/requests`)
     await expect(grid.getByText(a, { exact: true })).toBeVisible()
     await grid.getByRole('button', { name: 'Vistas', exact: true }).click()
     await expect(grid.getByRole('button', { name: `Aplicar vista ${view}` })).toBeVisible()

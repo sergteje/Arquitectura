@@ -41,8 +41,8 @@ public static class WeatherEndpoints
             .Produces<PaginatedResponse<WeatherForecastDto>>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status429TooManyRequests);
 
-        group.MapGet("/{id:int}", async (int id, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(new GetWeatherForecastByIdQuery(id), cancellationToken)).ToHttpResult())
+        group.MapGet("/{id:int}", async (int id, [FromQuery] bool? fresh, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new GetWeatherForecastByIdQuery(id, fresh == true), cancellationToken)).ToHttpResult())
             .Produces<WeatherForecastDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status429TooManyRequests);
@@ -65,21 +65,24 @@ public static class WeatherEndpoints
 
         group.MapPut("/{id:int}", async (
                 int id,
-                CreateWeatherForecastRequest request,
+                UpdateWeatherForecastRequest request,
                 ISender sender,
                 CancellationToken cancellationToken) =>
-                (await sender.Send(new UpdateWeatherForecastCommand(id, request), cancellationToken)).ToHttpResult())
+                (await sender.Send(new UpdateWeatherForecastCommand(id, request, request.ExpectedVersion), cancellationToken)).ToHttpResult())
             .RequireRateLimiting("write")
             .Produces<WeatherForecastDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status429TooManyRequests);
 
-        group.MapDelete("/{id:int}", async (int id, ISender sender, CancellationToken cancellationToken) =>
-                (await sender.Send(new DeleteWeatherForecastCommand(id), cancellationToken)).ToNoContentHttpResult())
+        group.MapDelete("/{id:int}", async (int id, [FromQuery] string? expectedVersion, ISender sender, CancellationToken cancellationToken) =>
+                (await sender.Send(new DeleteWeatherForecastCommand(id, expectedVersion), cancellationToken)).ToNoContentHttpResult())
             .RequireRateLimiting("write")
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status429TooManyRequests);
 
         return app;

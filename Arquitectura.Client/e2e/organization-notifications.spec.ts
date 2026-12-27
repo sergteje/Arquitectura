@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
-import {fixtureEnabled,login,register,sql,type OrganizationFixtureAccount} from './fixtures/organizationFixture'
+import { goModule,fixtureEnabled,login,register,sql,type OrganizationFixtureAccount} from './fixtures/organizationFixture'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 const api='http://localhost:8080'
@@ -42,6 +42,7 @@ test('real inbox wakes from durable outbox, marks read, reconnects and isolates 
       COMMIT TRANSACTION;`)
     const token=await session(member);await login(page,member)
     const selector=page.getByRole('combobox',{name:'Empresa',exact:true});await expect(selector.locator(`option[value="${north}"]`)).toHaveCount(1);await selector.selectOption(north)
+    await goModule(page, `/organizations/${north}/inbox`)
     const inbox=page.getByRole('region',{name:'Actividad de la empresa',exact:true});await expect(inbox.getByText('0 sin leer',{exact:true})).toBeVisible();await inbox.getByRole('button',{name:'Notificaciones',exact:true}).click();await expect(inbox.getByText('Avisos en tiempo real activos.',{exact:true})).toBeVisible({timeout:15_000})
     const first=await createRequest(token,north,`First ${tag}`)
     // Connected safety polling is 60 seconds; this bounded expectation proves the live wake, not a periodic catch-up.
@@ -55,7 +56,7 @@ test('real inbox wakes from durable outbox, marks read, reconnects and isolates 
     expect(tokenInUrl).toBe(false);expect(headerChecks.length).toBeGreaterThan(0);expect((await Promise.all(headerChecks)).every(Boolean)).toBe(true)
     await selector.selectOption(south);await expect(inbox.getByText('0 sin leer',{exact:true})).toBeVisible();await inbox.getByRole('button',{name:'Notificaciones',exact:true}).click();await expect(inbox.getByText('No tienes notificaciones.',{exact:true})).toBeVisible();await expect(inbox.getByText(`Solicitud ${first}`,{exact:true})).toHaveCount(0)
     const another=await browser.newContext();try{
-      const actor=await another.newPage();await login(actor,other);const otherSelector=actor.getByRole('combobox',{name:'Empresa',exact:true});await expect(otherSelector.locator(`option[value="${north}"]`)).toHaveCount(1);await otherSelector.selectOption(north);const otherInbox=actor.getByRole('region',{name:'Actividad de la empresa',exact:true});await expect(otherInbox.getByText('0 sin leer',{exact:true})).toBeVisible();await otherInbox.getByRole('button',{name:'Notificaciones',exact:true}).click();await expect(otherInbox.getByText('No tienes notificaciones.',{exact:true})).toBeVisible()
+      const actor=await another.newPage();await login(actor,other);const otherSelector=actor.getByRole('combobox',{name:'Empresa',exact:true});await expect(otherSelector.locator(`option[value="${north}"]`)).toHaveCount(1);await otherSelector.selectOption(north);await goModule(actor, `/organizations/${north}/inbox`);const otherInbox=actor.getByRole('region',{name:'Actividad de la empresa',exact:true});await expect(otherInbox.getByText('0 sin leer',{exact:true})).toBeVisible();await otherInbox.getByRole('button',{name:'Notificaciones',exact:true}).click();await expect(otherInbox.getByText('No tienes notificaciones.',{exact:true})).toBeVisible()
     }finally{await another.close()}
     await selector.selectOption(north);await expect(inbox.getByText('2 sin leer',{exact:true})).toBeVisible()
     sql(`DELETE p FROM dbo.OrganizationRolePermissions p JOIN dbo.OrganizationRoles r ON r.OrganizationId=p.OrganizationId AND r.RoleId=p.RoleId WHERE p.OrganizationId=${north} AND r.Name=N'Inbox member' AND p.PermissionCode='notifications.read.own';`)

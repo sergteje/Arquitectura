@@ -106,7 +106,7 @@ function ContextEditor(){
     {message&&<p role="status">{message}</p>}
   </section>
 }
-export function WorkContextPanel(){
-  useUiLocale();const [open,setOpen]=useState(false)
+export function WorkContextPanel({defaultOpen=false}: {defaultOpen?:boolean} = {}){
+  useUiLocale();const [open,setOpen]=useState(defaultOpen)
   return <div className="space-y-3 border rounded p-3"><Button variant="outline" onClick={()=>setOpen(!open)} aria-expanded={open}>{t('work.title')}</Button>{open&&<ContextEditor/>}</div>
 }

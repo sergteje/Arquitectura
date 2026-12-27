@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
-import {fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('links reveal only authorized requests and download a privately attached file',async({page})=>{
@@ -25,6 +25,7 @@ test('links reveal only authorized requests and download a privately attached fi
       INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,Text) SELECT OrganizationId,RequestId,1,N'Trace line' FROM dbo.LabRequests WHERE OrganizationId IN (${ids}); COMMIT TRANSACTION;`)
     await login(page,member)
     const selector=page.getByRole('combobox',{name:'Empresa',exact:true});await selector.selectOption(north)
+    await goModule(page, `/organizations/${north}/requests`)
     const grid=page.getByRole('region',{name:'Solicitudes de laboratorio',exact:true});const targetRow=grid.getByRole('row').filter({hasText:target})
     await targetRow.getByRole('button',{name:/Abrir solicitud /}).click()
     let dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true})

@@ -12,7 +12,8 @@ BEGIN
         CreatedAt,
         UpdatedAt,
         CreatedBy,
-        UpdatedBy
+        UpdatedBy,
+        Version
     FROM WeatherForecasts
     ORDER BY Id DESC
     OFFSET (CAST(@Page AS BIGINT) - 1) * @PageSize ROWS

@@ -5,8 +5,9 @@ CREATE PROCEDURE dbo.WeatherForecast_Create
     @Summary NVARCHAR(500)
 AS
 BEGIN
-    INSERT INTO WeatherForecasts (Date, TemperatureC, Summary)
-    VALUES (@Date, @TemperatureC, @Summary);
+    SET NOCOUNT ON;
 
-    SELECT SCOPE_IDENTITY() AS Id;
+    INSERT INTO dbo.WeatherForecasts (Date, TemperatureC, Summary)
+    OUTPUT inserted.Id, inserted.Version
+    VALUES (@Date, @TemperatureC, @Summary);
 END

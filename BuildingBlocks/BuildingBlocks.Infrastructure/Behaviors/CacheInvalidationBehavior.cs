@@ -16,6 +16,7 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <param name="cache">The distributed cache.</param>
 /// <param name="logger">The logger.</param>
 [ResulTus.Mediator.PipelineBehavior(40)]
+[ResulTus.Mediator.PipelineFilter(typeof(ICacheInvalidatingRequest))]
 public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     IDistributedCacheService cache,
     ILogger<CacheInvalidationBehavior<TRequest, TResponse>> logger)
