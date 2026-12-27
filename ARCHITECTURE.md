@@ -2,7 +2,8 @@
 
 Arquitectura is a **modular monolith**: a single deployable ASP.NET Core application whose code is
 divided into strongly bounded modules. This document explains the structure, the dependency rules and
-the runtime composition.
+the runtime composition. For the React client's current structure, target modular design and navigation
+contract, see [FRONTEND_ARCHITECTURE.md](FRONTEND_ARCHITECTURE.md).
 
 ## Goals
 
@@ -83,7 +84,7 @@ HTTP request
 
 ## Result pattern
 
-Results use **ResulTus 1.8.0**. A handler returns `Result<TResponse, RequestError>`; inside the handler
+Results use **ResulTus** (package versions are defined in [Directory.Packages.props](Directory.Packages.props)). A handler returns `Result<TResponse, RequestError>`; inside the handler
 the business flow composes the single-error `Result<T>` tier and `ToRequestResult` crosses into the
 mediator contract once. Failures carry a typed `Error` with a stable `Code`, a `Message` and an
 `ErrorType`, plus the structured `ValidationErrors` when the request failed validation.
