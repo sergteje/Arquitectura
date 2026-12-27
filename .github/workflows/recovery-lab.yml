@@ -2,7 +2,7 @@ name: Recovery lab
 on:
   workflow_dispatch:
   push:
-    branches: [lab/recovery-outbox-backup-proof-356-357]
+    branches: [lab/recovery-worker-proof-356]
 permissions:
   contents: read
 concurrency:
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   database:
-    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/lab/recovery-outbox-backup-proof-356-357'))
+    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/lab/recovery-worker-proof-356'))
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [outbox, backup]
+        profile: [pdf, export, import]
     needs: database
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -51,12 +51,25 @@ jobs:
       - name: Start exact development stack
         run: |
           docker compose config --quiet
-          docker compose up -d --build api
+          if [[ "$RECOVERY_PROFILE" == pdf || "$RECOVERY_PROFILE" == import ]]; then
+            cat > "$RUNNER_TEMP/recovery-documents.yml" <<'YAML'
+          services:
+            api:
+              environment:
+                - Documents__Enabled=true
+                - Documents__Reports__Enabled=true
+                - Documents__Reports__License=Community
+          YAML
+            docker compose -f docker-compose.yml -f "$RUNNER_TEMP/recovery-documents.yml" up -d --build api
+          else
+            docker compose up -d --build api
+          fi
       - name: Observe actual recovery and durable business receipts
         run: |
           case "$RECOVERY_PROFILE" in
-            outbox) bash tests/recovery/outbox-probe.sh ;;
-            backup) bash tests/recovery/backup-probe.sh ;;
+            pdf) bash tests/recovery/pdf-probe.sh ;;
+            export) bash tests/recovery/export-probe.sh ;;
+            import) bash tests/recovery/import-probe.sh ;;
             *) exit 1 ;;
           esac
       - name: Upload safe evidence only
