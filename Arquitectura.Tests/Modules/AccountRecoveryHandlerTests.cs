@@ -63,4 +63,35 @@ public sealed class AccountRecoveryHandlerTests
         Assert.False(AccountToken.IsWellFormed(new string('A', 63) + 'G')); // Every character must be hexadecimal.
         Assert.True(AccountToken.Hash(first) != first && AccountToken.Hash(first) != AccountToken.Hash(second));
     }
+
+    [Fact]
+    public async Task CancelledVerificationRequestNeverQueuesDelivery()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        var requests = new Mock<IAccountRecoveryRequests>(MockBehavior.Strict);
+        var handler = new RequestEmailVerificationCommandHandler(requests.Object);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await handler.Handle(new RequestEmailVerificationCommand(1, Guid.NewGuid()), cancellation.Token));
+        requests.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CancelledVerifyEmailNeverConsumesVerifier()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        var requests = new Mock<IAccountRecoveryRequests>(MockBehavior.Strict);
+        requests.SetupGet(x => x.Enabled).Returns(true);
+        var repository = new Mock<IUserRepository>(MockBehavior.Strict);
+        var handler = new VerifyEmailCommandHandler(repository.Object, requests.Object);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await handler.Handle(new VerifyEmailCommand(new VerifyEmailRequest(AccountToken.Generate())), cancellation.Token));
+        requests.VerifyAll();
+        requests.VerifyNoOtherCalls();
+        repository.VerifyNoOtherCalls();
+    }
+
 }

@@ -40,11 +40,12 @@ case "$scope" in
     config=tests/mutation/stryker-auth-recovery-validation.json
     test_classes=(Arquitectura.Tests.Modules.AccountRecoveryHandlerTests Arquitectura.Tests.Mediator.ContractValidationGoldenTests
       Arquitectura.Tests.Host.AccountRecoveryEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests
-      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.IdentityCompositionTests)
+      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.IdentityCompositionTests
+      Arquitectura.Tests.Modules.AuthContractValidatorTests)
     scope_files=(Modules/Auth/Modules.Auth/Features/Auth/Handlers/AccountRecoveryHandlers.cs
       Modules/Auth/Modules.Auth/Features/Auth/Validators/{AuthValidators,AccountRecoveryValidators,OwnSessionValidators}.cs
       Modules/Auth/Modules.Auth/Modules.Auth.csproj
-      Arquitectura.Tests/Modules/AccountRecoveryHandlerTests.cs Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
+      Arquitectura.Tests/Modules/{AccountRecoveryHandlerTests,AuthContractValidatorTests}.cs Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
       Arquitectura.Tests/Host/{AccountRecoveryEndpointTests,PasswordChangeBoundaryTests,OwnSessionEndpointTests,IdentityCompositionTests}.cs)
     ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
