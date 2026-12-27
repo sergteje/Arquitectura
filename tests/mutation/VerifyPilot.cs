@@ -53,6 +53,11 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Features/LabRequestValidators.cs", "Features/LabRequestService.cs", "Features/LabRequestHandlers.cs", "Features/LabRequestAuditHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestTests", "Arquitectura.Tests.Modules.LabRequestHistoryTests",
             "Arquitectura.Tests.Modules.LabCustomFieldServiceTests", "Arquitectura.Tests.Modules.DocumentSeriesTests" }),
+    "weather-core" => ("Modules/Weather/Modules.Weather",
+        new[] { "Features/Weather/Validators/WeatherForecastValidators.cs", "Features/Weather/WeatherVersion.cs",
+            "Features/Weather/Handlers/WeatherForecastHandlers.cs", "Features/Weather/Mapping/WeatherForecastMapper.cs" },
+        new[] { "Arquitectura.Tests.Modules.WeatherCommandValidatorTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests",
+            "Arquitectura.Tests.Modules.WeatherForecastMapperTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
