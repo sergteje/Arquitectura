@@ -89,7 +89,8 @@ offline() {
     exec setpriv --reuid "$1" --regid "$2" --clear-groups env -i HOME="$3" PATH="$4" DOTNET_ROOT="$5" DOTNET_CLI_HOME="$3" NUGET_PACKAGES="$6" NUGET_HTTP_CACHE_PATH="$7" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 CI=true "${@:8}"
   ' bash "$(id -u)" "$(id -g)" "$tmp/home" "$PATH" "${DOTNET_ROOT:?}" "$NUGET_PACKAGES" "$NUGET_HTTP_CACHE_PATH" "$@"
 }
-offline "$tmp/tool/dotnet-stryker" --version | tee "$out/stryker-version.txt"
+dotnet tool list --tool-path "$tmp/tool" | tee "$out/stryker-version.txt"
+grep -E "^dotnet-stryker[[:space:]]+5\.2\.0[[:space:]]" "$out/stryker-version.txt"
 offline dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --no-restore --filter-class Arquitectura.Tests.Numerics.ScaledNumberTests --report-xunit-xml --results-directory "$out/baseline"
 (
   cd Arquitectura.Tests
