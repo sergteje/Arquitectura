@@ -9,27 +9,29 @@ export function WorkContextSelection({ data, selected, onChange }: {
   useUiLocale()
   const { branches, centers, periods, valid } = selectionOptions(data, selected)
   const change = (key: keyof Selection, value: string) => onChange(changeSelection(selected, key, value))
-  return <>
+  return <div className="min-w-0 space-y-4 rounded-lg border bg-card p-4">
     <p className="text-sm text-muted-foreground">{t('work.scopeDescription')}</p>
-    <div className="flex flex-wrap gap-3">
-      <SelectField label={t('work.branch')} value={selected.branchId} onChange={event => change('branchId', event.target.value)}>
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('work.branch')} value={selected.branchId} onChange={event => change('branchId', event.target.value)}>
         <option value="">{t('work.select')}</option>
         {branches.map(item => <option key={item.branchId} value={item.branchId}>{item.name}</option>)}
       </SelectField>
-      <SelectField label={t('work.center')} value={selected.workCenterId} onChange={event => change('workCenterId', event.target.value)}>
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('work.center')} value={selected.workCenterId} onChange={event => change('workCenterId', event.target.value)}>
         <option value="">{t('work.select')}</option>
         {centers.map(item => <option key={item.workCenterId} value={item.workCenterId}>{item.name}</option>)}
       </SelectField>
-      <SelectField label={t('work.year')} value={selected.fiscalYearId} onChange={event => change('fiscalYearId', event.target.value)}>
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('work.year')} value={selected.fiscalYearId} onChange={event => change('fiscalYearId', event.target.value)}>
         <option value="">{t('work.select')}</option>
         {data.years.map(item => <option key={item.fiscalYearId} value={item.fiscalYearId}>{item.name}</option>)}
       </SelectField>
-      <SelectField label={t('work.period')} value={selected.periodId} onChange={event => change('periodId', event.target.value)}>
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('work.period')} value={selected.periodId} onChange={event => change('periodId', event.target.value)}>
         <option value="">{t('work.select')}</option>
         {periods.map(item => <option key={item.periodId} value={item.periodId}>{item.name}{item.isClosed && ' · ' + t('work.closed')}</option>)}
       </SelectField>
-      <TextField label={t('work.date')} type="date" value={selected.documentDate} onChange={event => change('documentDate', event.target.value)} />
+      <TextField fieldClassName="min-w-0" className="min-w-0 max-sm:min-h-11" label={t('work.date')} type="date" value={selected.documentDate} onChange={event => change('documentDate', event.target.value)} />
     </div>
-    <p role="status">{t(valid ? 'work.valid' : 'work.incomplete')}</p>
-  </>
+    <p role="status" className={valid ? 'rounded-md bg-success-muted p-3 text-sm text-success' : 'rounded-md bg-info-muted p-3 text-sm text-info'}>
+      {t(valid ? 'work.valid' : 'work.incomplete')}
+    </p>
+  </div>
 }
