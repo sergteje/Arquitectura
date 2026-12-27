@@ -1,8 +1,6 @@
 name: Recovery lab
 on:
   workflow_dispatch:
-  push:
-    branches: [lab/recovery-outbox-backup-proof-356-357]
 permissions:
   contents: read
 concurrency:
@@ -10,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   database:
-    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/lab/recovery-outbox-backup-proof-356-357'))
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
