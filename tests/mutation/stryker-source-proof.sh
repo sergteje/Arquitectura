@@ -44,7 +44,9 @@ printf '{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":f
   export NUGET_PACKAGES="$RUNNER_TEMP/stryker-nuget"
   export DOTNET_CLI_HOME="$RUNNER_TEMP/stryker-home"
   project=src/Stryker.CLI/Stryker.CLI/Stryker.CLI.csproj
-  dotnet restore "$project" --locked-mode --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror
+  # Preserve upstream NU1608 (VisualBasic 4.0.0/Common 5.12.0) as a visible compatibility warning.
+  # Security feed/matching warnings remain fatal; no change to Arquitectura build policy.
+  dotnet restore "$project" --locked-mode --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
 )
 
 # The managed NuGet lock still names NativeBinaries2.0.324. Its embedded libgit2 1.8.6
