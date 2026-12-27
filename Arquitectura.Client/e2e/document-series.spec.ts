@@ -1,3 +1,4 @@
+import { expectResponsiveRegion } from './fixtures/layoutAssertions'
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
@@ -64,6 +65,9 @@ test('configure fiscal series and issue actual request number on submission', as
     await panel.getByRole('button',{name:'Actualizar serie',exact:true}).click()
     await expect(panel.getByText('Último número emitido: 1')).toBeVisible()
     await expect(panel.getByRole('button',{name:'Guardar serie'})).toBeDisabled()
+    await expectResponsiveRegion(page, panel)
+    await expect(panel.getByLabel('Prefijo (1–12 letras mayúsculas, dígitos o guiones)')).toHaveValue('LAB')
+    await expect(panel.getByLabel('Prefijo (1–12 letras mayúsculas, dígitos o guiones)')).toBeDisabled()
     sql(`IF NOT EXISTS(SELECT 1 FROM dbo.LabRequestNumbers WHERE OrganizationId=${org} AND DocumentNumber='LAB-000001') THROW 51000,'number not committed',1;`)
   } finally {
     sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;

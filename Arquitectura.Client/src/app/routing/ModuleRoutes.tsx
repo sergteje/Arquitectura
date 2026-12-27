@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import { t, useUiLocale } from '@/lib/uiText'
-import { useTheme } from '@/lib/theme'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { OrganizationAdmin, WorkContextPanel, OrganizationSettingsPanel, ConfiguredImportRequestsPanel,
   DocumentSeriesPanel, OrganizationInvitationAcceptance, useOrganizationScope, parsePositiveBigintText,
@@ -11,8 +10,9 @@ import { OrganizationInbox, signalRInboxWakeTransport } from '@/modules/notifica
 import { OrganizationJobsPanel } from '@/modules/jobs'
 import { WeatherList, WeatherForm, type WeatherForecast } from '@/modules/weather'
 import type { FormStatus } from '@/components/common'
-import { canReadRequests, scopedPath, type ScopedRouteId } from './navigation'
+import { canReadRequests, globalRoutes, globalPath, scopedPath, type ScopedRouteId } from './navigation'
 import { useOpenRequest } from './requestNavigation'
+import { ArrowRight, Building2, CloudSun } from 'lucide-react'
 
 export interface WorkspaceOutletContext {
   epoch: number
@@ -27,9 +27,25 @@ const clean: FormStatus = { dirty: false, saving: false }
 
 export function HomeRoute() {
   useUiLocale()
-  return <section className="rounded-lg border bg-card p-5 space-y-3">
-    <h1 className="text-xl font-semibold">{t('nav.home')}</h1>
-    <p className="text-sm text-muted-foreground">{t('organization.description')}</p>
+  return <section className="space-y-4">
+    <header>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('nav.home')}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{t('organization.description')}</p>
+    </header>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {globalRoutes.filter(route => route.id !== 'home').map(route => {
+        const Icon = route.id === 'organization' ? Building2 : CloudSun
+        return <Link key={route.id} to={globalPath(route.id)}
+          className="group flex min-w-0 items-start gap-3 rounded-lg border bg-card p-4 hover:border-primary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground"><Icon className="size-5" aria-hidden="true"/></span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">{t(route.labelKey)}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t(route.id === 'organization' ? 'organization.description' : 'organization.weatherGlobal')}</p>
+          </div>
+          <ArrowRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true"/>
+        </Link>
+      })}
+    </div>
   </section>
 }
 
@@ -45,7 +61,6 @@ export function OrganizationsRoute() {
 
 export function WeatherRoute() {
   useUiLocale()
-  const { resolvedTheme } = useTheme()
   const { onStatusChange, requestLeave, clearLeave } = useOutletContext<WorkspaceOutletContext>()
   const [modalOpen, setModalOpen] = useState(false)
   const [selectedForecast, setSelectedForecast] = useState<WeatherForecast | null>(null)
@@ -75,12 +90,12 @@ export function WeatherRoute() {
     <p className="text-sm text-muted-foreground">{t('organization.weatherGlobal')}</p>
     <WeatherList onCreate={() => open(null)} onEdit={open}/>
     <Dialog open={modalOpen} onOpenChange={opened => { if (!opened) cancel() }}>
-      <DialogContent className={resolvedTheme === 'dark' ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-300'}>
+      <DialogContent>
         <DialogHeader>
-          <DialogTitle className={resolvedTheme === 'dark' ? 'text-white' : 'text-slate-950'}>
+          <DialogTitle>
             {t(isEdit ? 'weather.editForecast' : 'weather.newForecast')}
           </DialogTitle>
-          <DialogDescription className={resolvedTheme === 'dark' ? 'text-slate-400' : 'text-slate-700'}>
+          <DialogDescription>
             {t(isEdit ? 'weather.editDescription' : 'weather.createDescription')}
           </DialogDescription>
         </DialogHeader>

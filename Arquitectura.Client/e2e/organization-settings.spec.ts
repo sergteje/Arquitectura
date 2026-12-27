@@ -1,3 +1,4 @@
+import { expectResponsiveRegion } from './fixtures/layoutAssertions'
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
@@ -34,6 +35,9 @@ test('company settings and branch overrides remain scoped and import follows its
     await expect(panel.getByText('Valores efectivos: importación Sí, tamaño de página 20.')).toBeVisible()
     await panel.getByLabel('Importación de solicitudes habilitada').selectOption('false')
     await panel.getByLabel('Tamaño de página predeterminado (10–100)').fill('50')
+    await expectResponsiveRegion(page, panel)
+    await expect(panel.getByLabel('Importación de solicitudes habilitada')).toHaveValue('false')
+    await expect(panel.getByLabel('Tamaño de página predeterminado (10–100)')).toHaveValue('50')
     await panel.getByRole('button', { name: 'Guardar configuración' }).click()
     await expect(panel.getByText('Valores efectivos: importación No, tamaño de página 50.')).toBeVisible()
     await panel.getByLabel('Ámbito de configuración').selectOption({ label: branchName })

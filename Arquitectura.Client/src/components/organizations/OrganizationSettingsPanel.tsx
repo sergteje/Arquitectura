@@ -38,15 +38,17 @@ function SettingsForm({ row, onSaved }: { row: Settings; onSaved: () => void }) 
     } catch { if (!controller.signal.aborted && scope.isCurrent()) setError('transport') }
     finally { if (operation.current === controller) { operation.current = null; setBusy(false) } }
   }
-  return <form className="space-y-3" onSubmit={event => {event.preventDefault(); void save()}}>
-    <SelectField label={t('settings.importEnabled')} value={enabled} onChange={event => setEnabled(event.target.value)} disabled={busy}>
-      <option value="">{t('settings.inherit')}</option><option value="true">{t('settings.yes')}</option><option value="false">{t('settings.no')}</option>
-    </SelectField>
-    <TextField label={t('settings.defaultPageSize')} type="number" min={10} max={100} value={pageSize}
-      onChange={event => setPageSize(event.target.value)} placeholder={t('settings.inherit')} disabled={busy}/>
-    <p>{t('settings.effective', { enabled: t(row.effectiveImportEnabled ? 'settings.yes' : 'settings.no'), size: row.effectiveDefaultPageSize })}</p>
-    <PendingButton type="submit" pending={busy} disabled={!valid}>{t('settings.save')}</PendingButton>
-    {error && <p role="alert">{error === 'transport' ? t('settings.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('settings.saveFailed'))}</p>}
+  return <form className="min-w-0 space-y-4 border-t pt-4" onSubmit={event => {event.preventDefault(); void save()}}>
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('settings.importEnabled')} value={enabled} onChange={event => setEnabled(event.target.value)} disabled={busy}>
+        <option value="">{t('settings.inherit')}</option><option value="true">{t('settings.yes')}</option><option value="false">{t('settings.no')}</option>
+      </SelectField>
+      <TextField fieldClassName="min-w-0" className="tabular-nums max-sm:min-h-11" label={t('settings.defaultPageSize')} type="number" min={10} max={100} value={pageSize}
+        onChange={event => setPageSize(event.target.value)} placeholder={t('settings.inherit')} disabled={busy}/>
+    </div>
+    <p className="rounded-md bg-info-muted p-3 text-sm text-info tabular-nums">{t('settings.effective', { enabled: t(row.effectiveImportEnabled ? 'settings.yes' : 'settings.no'), size: row.effectiveDefaultPageSize })}</p>
+    <PendingButton type="submit" pending={busy} disabled={!valid} className="h-auto whitespace-normal max-sm:min-h-11 max-sm:w-full">{t('settings.save')}</PendingButton>
+    {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error === 'transport' ? t('settings.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('settings.saveFailed'))}</p>}
   </form>
 }
 
@@ -63,16 +65,18 @@ function SettingsManagement() {
     void client.invalidateQueries(scopeGridFilters(scope, ['grids', 'LabRequests', 'definition']))
     void client.invalidateQueries(organizationQueryFilters(scope, ['settings-branches']))
   }
-  return <section className="space-y-3 rounded border p-4" aria-label={t('settings.title')}>
-    <h3 className="font-semibold">{t('settings.title')}</h3>
-    <p>{t('settings.description')}</p>
-    <SelectField label={t('settings.scope')} value={branchId ?? ''} onChange={event => setBranchId(event.target.value || null)}>
-      <option value="">{t('settings.company')}</option>
-      {branches.data?.ok && branches.data.value.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-    </SelectField>
-    <Button type="button" variant="outline" onClick={refresh}>{t('settings.refresh')}</Button>
-    {settings.isPending && <p role="status">{t('settings.loading')}</p>}
-    {(settings.isError || settings.data?.ok === false) && <p role="alert">{t('settings.loadFailed')}</p>}
+  return <section className="min-w-0 space-y-4 rounded-lg border bg-card p-4" aria-label={t('settings.title')}>
+    <h3 className="text-base font-semibold">{t('settings.title')}</h3>
+    <p className="text-sm text-muted-foreground">{t('settings.description')}</p>
+    <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('settings.scope')} value={branchId ?? ''} onChange={event => setBranchId(event.target.value || null)}>
+        <option value="">{t('settings.company')}</option>
+        {branches.data?.ok && branches.data.value.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+      </SelectField>
+      <Button type="button" variant="outline" onClick={refresh} className="h-auto whitespace-normal max-sm:min-h-11">{t('settings.refresh')}</Button>
+    </div>
+    {settings.isPending && <p role="status" className="text-sm text-muted-foreground">{t('settings.loading')}</p>}
+    {(settings.isError || settings.data?.ok === false) && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('settings.loadFailed')}</p>}
     {current && <SettingsForm key={(current.branchId ?? 'company') + current.version} row={current} onSaved={refresh} />}
   </section>
 }
@@ -85,9 +89,9 @@ export function OrganizationSettingsPanel() {
 function ConfiguredImport() {
   useUiLocale()
   const settings = useOrganizationQuery(settingsKey(null), (scope, signal) => organizationSettingsApi.fetch(scope, null, signal))
-  if (settings.isPending) return <p role="status">{t('settings.loading')}</p>
-  if (!settings.data?.ok || settings.isError) return <p role="alert">{t('settings.loadFailed')}</p>
-  if (!settings.data.value.effectiveImportEnabled) return <p role="status">{t('settings.importDisabled')}</p>
+  if (settings.isPending) return <p role="status" className="text-sm text-muted-foreground">{t('settings.loading')}</p>
+  if (!settings.data?.ok || settings.isError) return <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('settings.loadFailed')}</p>
+  if (!settings.data.value.effectiveImportEnabled) return <p role="status" className="rounded-md bg-warning-muted p-3 text-sm text-warning">{t('settings.importDisabled')}</p>
   return <ImportRequestsPanel/>
 }
 
