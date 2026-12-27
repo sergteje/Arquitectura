@@ -63,7 +63,7 @@ export function parseWorkContext(value: unknown): WorkContext | null {
       isRecord(row) && isId(row.branchId) && isId(row.workCenterId) && isName(row.name)))
     || !(Array.isArray(years) && years.every(isYear))
     || !(Array.isArray(periods) && periods.every((row): row is Period =>
-      isYear(row) && isRecord(row) && isId(row.periodId) && typeof row.isClosed === 'boolean'))
+      isRecord(row) && isId(row.periodId) && typeof row.isClosed === 'boolean' && isYear(row)))
     || !(Array.isArray(drafts) && drafts.every((row): row is Draft =>
       isRecord(row) && isId(row.requestId) && isName(row.subject) && typeof row.version === 'string' && /^[a-f0-9]{16}$/i.test(row.version)))
     || !(Array.isArray(assignments) && assignments.every((row): row is Assignment =>
