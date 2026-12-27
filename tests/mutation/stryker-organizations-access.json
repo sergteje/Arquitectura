@@ -1,0 +1,30 @@
+{
+  "stryker-config": {
+    "project": "Modules.Organizations.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.OrganizationAccessTests|ClassName=Arquitectura.Tests.Modules.OrganizationRbacTests|ClassName=Arquitectura.Tests.Modules.WorkContextTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Features/OrganizationAccess.cs",
+      "**/Features/OrganizationRbac.cs",
+      "**/Features/OrganizationRbacHandlers.cs",
+      "**/Features/WorkContext.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
