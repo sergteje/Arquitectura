@@ -101,6 +101,32 @@ public class ResultHttpResultsTests
     }
 
     [Fact]
+    public async Task ToCreatedHttpResult_OnSuccess_Returns201WithValueAndLocation()
+    {
+        var result = ResultHttpResults.ToCreatedHttpResult(Result<int>.Success(7), "/api/weatherforecast/7");
+        var context = new DefaultHttpContext { RequestServices = Services };
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+
+        await result.ExecuteAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status201Created);
+        context.Response.Headers.Location.ToString().Should().Be("/api/weatherforecast/7");
+        Encoding.UTF8.GetString(body.ToArray()).Should().Be("7");
+    }
+
+    [Fact]
+    public async Task ToAcceptedHttpResult_OnSuccess_Returns202WithValue()
+    {
+        var result = ResultHttpResults.ToAcceptedHttpResult(Result<int>.Success(42));
+
+        var (statusCode, body) = await ExecuteAsync(result);
+
+        statusCode.Should().Be(StatusCodes.Status202Accepted);
+        body.Should().Be("42");
+    }
+
+    [Fact]
     public async Task ToNoContentHttpResult_OnSuccess_Returns204()
     {
         var result = ResultHttpResults.ToNoContentHttpResult(Result.Success());
