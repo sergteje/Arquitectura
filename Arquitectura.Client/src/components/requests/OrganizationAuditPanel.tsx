@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { HistoryPager } from '@/shared/components/HistoryPager'
 import { organizationQueryKey,useOrganizationScope } from '@/components/organizations/organizationScope'
 import { t,useUiLocale } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
-import { auditActions,auditPageSize,canReadRequestAudit,listRequestAudit,validAuditFilter,type AuditFilter } from '@/services/labRequestAuditApi'
+import { auditActions,auditPageSize,auditMaxPage,canReadRequestAudit,listRequestAudit,validAuditFilter,type AuditFilter } from '@/services/labRequestAuditApi'
 
 const empty:AuditFilter={requestId:'',actorId:'',action:''}
 export function OrganizationAuditPanel(){
@@ -31,6 +32,7 @@ function AuditPanel(){
     {query.isFetching&&<p role="status">{t('workflow.history.loading')}</p>}
     {(error||query.isError)&&<p role="alert">{problemMessage(error,t('audit.error'))}</p>}
     {result&&<>{result.items.length===0?<p>{t('audit.empty')}</p>:<div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr>{(['request','actor','action','before','after'] as const).map(col=><th key={col} scope="col" className="p-2">{t(`audit.${col}`)}</th>)}</tr></thead><tbody className="divide-y">{result.items.map(item=><tr key={item.auditId}><td className="p-2 font-mono">{item.requestId}</td><td className="p-2">{item.actorUserId}</td><td className="p-2">{t(`workflow.history.action.${item.action}`)}<br/><time dateTime={item.occurredAtUtc}>{date.format(new Date(item.occurredAtUtc))}</time></td><td className="p-2">{item.previousState===null?t('audit.absent'):t(`labRequests.${item.previousState}`)}{item.previousLineCount!==null&&<div>{t('audit.lines')}: {item.previousLineCount}</div>}</td><td className="p-2">{t(`labRequests.${item.state}`)}<div>{t('audit.lines')}: {item.lineCount}</div></td></tr>)}</tbody></table></div>}
-      <div className="flex gap-2 items-center"><Button type="button" variant="outline" disabled={page===1} onClick={()=>setPage(value=>value-1)}>{t('workflow.history.previous')}</Button><span>{t('workflow.history.page',{page,total:result.totalCount})}</span><Button type="button" variant="outline" disabled={page>=1000000||page*auditPageSize>=result.totalCount} onClick={()=>setPage(value=>value+1)}>{t('workflow.history.next')}</Button></div></>}
+      <HistoryPager label={t('audit.title')} page={page} totalCount={result.totalCount} pageSize={auditPageSize}
+        maxPage={auditMaxPage} onPageChange={next=>{if(scope.isCurrent())setPage(next)}}/></>}
   </section>
 }
