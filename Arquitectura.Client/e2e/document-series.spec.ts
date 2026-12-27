@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
+import { goModule, fixtureEnabled, login, register, sql } from './fixtures/organizationFixture'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -40,6 +40,7 @@ test('configure fiscal series and issue actual request number on submission', as
       COMMIT TRANSACTION;`)
     await login(page, admin)
     await page.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption(org)
+    await goModule(page, `/organizations/${org}/document-series`)
     const panel = page.getByRole('region', { name: 'Series de documentos', exact: true })
     await expect(panel).toBeVisible()
     await panel.getByLabel('Ejercicio de la serie').selectOption({ label: 'FY 2027' })
@@ -48,6 +49,7 @@ test('configure fiscal series and issue actual request number on submission', as
     await panel.getByRole('button', { name: 'Guardar serie' }).click()
     expect((await saved).status()).toBe(200)
     await expect(panel.getByLabel('Prefijo (1–12 letras mayúsculas, dígitos o guiones)')).toHaveValue('LAB')
+    await goModule(page, `/organizations/${org}/requests`)
     const grid = page.getByRole('region',{name:'Solicitudes de laboratorio',exact:true})
     await grid.getByRole('row').filter({ hasText: subject }).getByRole('button', { name: /Abrir solicitud / }).click()
     const detail = page.getByRole('dialog',{name:'Detalle de solicitud',exact:true})
@@ -57,6 +59,8 @@ test('configure fiscal series and issue actual request number on submission', as
     await expect(detail.getByText('LAB-000001',{exact:true})).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(detail).toHaveCount(0)
+    await goModule(page, `/organizations/${org}/document-series`)
+    await panel.getByLabel('Ejercicio de la serie').selectOption({ label: 'FY 2027' })
     await panel.getByRole('button',{name:'Actualizar serie',exact:true}).click()
     await expect(panel.getByText('Último número emitido: 1')).toBeVisible()
     await expect(panel.getByRole('button',{name:'Guardar serie'})).toBeDisabled()

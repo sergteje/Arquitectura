@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { goModule } from './fixtures/organizationFixture'
 import { randomUUID } from 'node:crypto'
 
 test('isolates private views and preferences after automatic logout in the same SPA', async ({ page }) => {
@@ -10,6 +11,8 @@ test('isolates private views and preferences after automatic logout in the same 
     await page.getByLabel('Correo electrónico').fill(`session-${randomUUID()}@example.invalid`)
     await page.getByLabel('Contraseña').fill('Browser-fixture!42')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
+    await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
+    await goModule(page, '/laboratory/weather')
     await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
   }
 

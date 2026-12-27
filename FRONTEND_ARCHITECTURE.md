@@ -43,6 +43,18 @@ La estructura agrupa ya muchos componentes por funcionalidad, pero parte de la i
 
 Referencia de partida: #235 está integrada. En este master las 18 referencias directas de ResulTus estaban al día, su CI fue 7/7 y la cobertura combinada 91,24%. Las versiones se consultan en [Directory.Packages.props](Directory.Packages.props), no en una cifra mantenida a mano. El frontend no ha sido migrado aún a la estructura objetivo.
 
+### Navegación FE-NAV (#240)
+
+La evolución de navegación usa el router de datos existente y un registry tipado de destinos. Inicio (`/`) es neutral; Pronósticos (`/laboratory/weather`) queda global y autenticado; el selector y aceptación de invitación se pueden usar en `/organizations`; las páginas empresariales están bajo `/organizations/:organizationId` y se agrupan por operaciones, administración y seguimiento. Solo se monta el destino activo y autorizado; los favoritos guardan identificadores de navegación, no datos del módulo. No se crean áreas ficticias del ERP.
+
+El identificador de empresa en la URL es una intención, nunca una autorización: se exige BIGINT canónico, pertenencia vigente y resolución fresca de permisos, antes de montar el scope y su outlet. Dentro de la misma empresa se conserva el lease y QueryClient existente; cambiar de empresa o salir de scope desmonta el contenido, invalida el lease anterior y rechaza resultados tardíos. Un rechazo no se reactiva automáticamente al recuperar una pertenencia. El servidor sigue siendo autoridad.
+
+El shell mantiene una sola guarda de edición para navegación de router, Back/Forward y formularios sucios; los diálogos locales usan la guarda manual existente. Los enlaces a solicitudes contienen únicamente el identificador canónico, incluidos Ctrl/Cmd+K y desgloses de indicadores. En la primera apertura sin sesión se puede conservar una única intención interna reconocida en memoria hasta autenticar y verificar el destino, nunca tokens, datos, persistencia de auth ni selección heredada de otra cuenta. Registro, logout o reemplazo de cuenta vuelven a Inicio.
+
+FE-00D (#245) ya ejecuta la comprobación de dependencias y ciclos con el parser/resolutor TypeScript en Vitest. FE-NAV retira las excepciones exactas extinguidas por la nueva composición, sin añadir permisos globales.
+
+La línea base FE-00A que sigue es histórica: refleja el estado de referencia previo a FE-NAV, no una comparación artificial de esta implementación. Las referencias a la ausencia de guard y las rutas antiguas pertenecen a ese commit de partida.
+
 ### Línea base FE-00A
 
 Medición de los ficheros `.ts`/`.tsx` de `Arquitectura.Client/src` en el commit indicado (se excluyen `src/test` y `*.test.ts[x]`; líneas físicas, no LOC lógico):
@@ -60,7 +72,7 @@ Medición de los ficheros `.ts`/`.tsx` de `Arquitectura.Client/src` en el commit
 
 Las cifras de #231 (39a77d8) quedan como referencia histórica. Este tamaño no es un objetivo de reducción por sí solo: interesa la responsabilidad, testabilidad y reutilización real.
 
-- `App.tsx` concentra dos rutas actuales: `/login` y `/*` protegido. La sección de organización y Pronósticos se componen en un `WorkspaceShell` global; bajo `OrganizationWorkspace` hay otro shell compacto con destinos por permisos. Son estados de selección locales, no rutas independientes. FE-NAV (#240) evolucionará esta composición existente.
+- En el commit de referencia, `App.tsx` concentraba dos rutas: `/login` y `/*` protegido. La sección de organización y Pronósticos se componen en un `WorkspaceShell` global; bajo `OrganizationWorkspace` hay otro shell compacto con destinos por permisos. Son estados de selección locales, no rutas independientes. FE-NAV (#240) evolucionará esta composición existente.
 - `tsconfig.json`, `vite.config.ts` y `vitest.config.ts` resuelven `@/` a `src/`. ESLint plano usa `typescript-eslint`, reglas de hooks y react-refresh. No hay un guard específico de dependencias de módulos.
 - Inventario textual preliminar de imports/exports locales (alias, relativos y literales): 726 aristas TS/TSX distintas resueltas; la única ruta no TS/TSX detectada fue `./index.css` de `main.tsx`. Dos componentes fuertemente conexos de dos archivos (dependencias de tipo en una dirección): `uiText.ts` ↔ `uiText.en.ts` y `linePricing.ts` ↔ `labRequestsApi.ts`. Es deuda estructural de tipos, no prueba de ciclo de ejecución. La medición es diagnóstica, no un parser ni un gate de CI; FE-00D utilizará el resolutor TypeScript. No se diagnostica ausencia global de ciclos dinámicos a partir de esta búsqueda.
 
