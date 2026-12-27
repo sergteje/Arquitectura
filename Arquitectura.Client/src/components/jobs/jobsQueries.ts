@@ -1,11 +1,10 @@
-import { organizationQueryKey, type OrganizationScope } from '@/components/organizations/organizationScope'
+import { organizationQueryFilters, type OrganizationScope } from '@/components/organizations/organizationScope'
 import type { QueryFilters } from '@tanstack/react-query'
 import { isActiveJob,type ScopedJob } from '@/services/organizationJobsApi'
 
 /** Scope prefix excludes locale so a mutation invalidates every localized jobs page. */
 export function scopedJobsFilters(scope:OrganizationScope):QueryFilters {
-  const prefix=organizationQueryKey(scope,[]).slice(0,-1)
-  return {queryKey:prefix,predicate:query=>query.queryKey[prefix.length+1]==='jobs'}
+  return organizationQueryFilters(scope, ['jobs'])
 }
 
 export interface JobPollWindow { key:string; until:number }

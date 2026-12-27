@@ -1,16 +1,17 @@
-import { useEffect,useMemo,useRef,useState } from 'react'
+import { useMemo,useRef,useState } from 'react'
 import { useQuery,useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/common'
 import { DataGrid } from '@/components/data-grid'
 import type { GridColumnDefinition,GridDefinition,GridRow } from '@/components/data-grid/types'
-import { organizationQueryKey,useOrganizationScope } from '@/components/organizations/organizationScope'
+import { organizationQueryKey,useOrganizationScope,useScopedOperation } from '@/components/organizations/organizationScope'
 import { t,translate,useUiLocale,type UiLocale,type UiTextKey } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
 import { useTheme } from '@/lib/theme'
 import { canReadJobs,isActiveJob,JOBS_PAGE_SIZE,organizationJobsApi,type ScopedJob } from '@/services/organizationJobsApi'
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { jobPolling,scopedJobsFilters } from './jobsQueries'
+import { downloadBlob } from '@/shared/utils/downloadBlob'
 
 type Notice={key:UiTextKey;problem?:OrganizationFailure['error'];error:boolean}
 type JobRow=GridRow&{Id:string;job:ScopedJob}
@@ -21,11 +22,6 @@ function definition(locale:UiLocale):GridDefinition{
   const label=(key:UiTextKey)=>translate(locale,key)
   return {tableKey:'OrganizationJobs',title:label('jobs.title'),description:null,definitionVersion:1,defaultPageSize:JOBS_PAGE_SIZE,maxPageSize:JOBS_PAGE_SIZE,defaultDensity:'comfortable',capabilities:{globalSearch:false,columnReorder:false,columnResize:false,columnVisibility:false,columnPinning:false,selection:false,export:false},columns:[column('Reference',label('jobs.reference'),1),column('Type',label('jobs.type'),2),column('Format',label('jobs.format'),3),column('State',label('jobs.state'),4),column('CreatedAt',label('jobs.createdAt'),5,'datetime'),column('ExpiresAt',label('jobs.expiresAt'),6,'datetime')]}
 }
-function saveBlob(blob:Blob,fileName:string){
-  const url=URL.createObjectURL(blob)
-  const anchor=document.createElement('a');anchor.href=url;anchor.download=fileName;document.body.appendChild(anchor)
-  try{anchor.click()}finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-}
 /** The local visual grid only displays a single already authorized server page; no local persistence. */
 export function OrganizationJobsPanel(){
   const scope=useOrganizationScope()
@@ -34,8 +30,8 @@ export function OrganizationJobsPanel(){
 }
 function JobsPanel(){
   const locale=useUiLocale();const scope=useOrganizationScope();const client=useQueryClient();const {resolvedTheme}=useTheme()
-  const [page,setPage]=useState(1);const [confirmId,setConfirmId]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<Notice|null>(null)
-  const op=useRef<AbortController|null>(null);useEffect(()=>()=>{op.current?.abort()},[])
+  const [page,setPage]=useState(1);const [confirmId,setConfirmId]=useState<string|null>(null);const [notice,setNotice]=useState<Notice|null>(null)
+  const {start,current,finish,pending:busy}=useScopedOperation(scope)
   const pollWindow=useRef({key:'',until:0})
   const query=useQuery({queryKey:organizationQueryKey(scope,['jobs',page,JOBS_PAGE_SIZE],locale),queryFn:({signal})=>organizationJobsApi.list(scope,page,JOBS_PAGE_SIZE,signal),retry:false,staleTime:0,refetchOnWindowFocus:'always',refetchOnReconnect:'always',refetchInterval:query=>{
     if(query.state.status==='error')return false
@@ -49,23 +45,23 @@ function JobsPanel(){
   const rows:JobRow[]=(list?.items??[]).map(job=>({Id:`${job.kind}:${job.id}`,Reference:job.id.slice(0,8),Type:t(`jobs.kind.${job.kind}`),Format:job.format.toUpperCase(),State:t(`jobs.state.${job.state}`),CreatedAt:job.createdAt,ExpiresAt:job.expiresAt,job}))
   const confirmed=list?.items.find(job=>job.kind==='pdf-report'&&job.id===confirmId&&job.canCancel&&isActiveJob(job.state))
   async function actOn(job:ScopedJob,action:'cancel'|'download'){
-    if(op.current||!scope.isCurrent())return
-    const controller=new AbortController();op.current=controller;setBusy(true);setNotice(null)
+    const signal=start();if(!signal)return
+    setNotice(null)
     try{
       if(action==='cancel'){
-        const result=await organizationJobsApi.cancel(scope,job,controller.signal)
-        if(!scope.isCurrent()||controller.signal.aborted)return
+        const result=await organizationJobsApi.cancel(scope,job,signal)
+        if(!current(signal))return
         if(result.ok)setNotice({key:'jobs.cancelled',error:false})
         else if(result.error.kind==='invalidResponse'||(result.error.status??0)>=500)setNotice({key:'jobs.cancelUnconfirmed',error:true})
         else setNotice({key:'jobs.actionFailed',problem:result.error,error:true})
       }else{
-        const result=await organizationJobsApi.download(scope,job,controller.signal)
-        if(!scope.isCurrent()||controller.signal.aborted)return
-        if(result.ok)saveBlob(result.value.blob,result.value.fileName)
+        const result=await organizationJobsApi.download(scope,job,signal)
+        if(!current(signal))return
+        if(result.ok)downloadBlob(result.value.blob,result.value.fileName)
         else setNotice({key:'jobs.downloadFailed',problem:result.error,error:true})
       }
-    }catch{if(scope.isCurrent()&&!controller.signal.aborted)setNotice({key:action==='cancel'?'jobs.cancelUnconfirmed':'jobs.downloadFailed',error:true})}
-    finally{if(op.current===controller){op.current=null;if(scope.isCurrent()&&!controller.signal.aborted){setBusy(false);setConfirmId(null);void client.invalidateQueries(scopedJobsFilters(scope))}}}
+    }catch{if(current(signal))setNotice({key:action==='cancel'?'jobs.cancelUnconfirmed':'jobs.downloadFailed',error:true})}
+    finally{if(finish(signal)){setConfirmId(null);void client.invalidateQueries(scopedJobsFilters(scope))}}
   }
   function confirm(){
     // The job may finish while the user is deciding. Never dispatch a stale action.
