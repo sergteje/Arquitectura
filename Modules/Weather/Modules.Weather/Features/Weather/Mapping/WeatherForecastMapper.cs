@@ -5,6 +5,8 @@ namespace Modules.Weather.Features.Weather.Mapping;
 
 /// <summary>Compile-time mapping from weather request payloads to forecast DTOs.</summary>
 [Mapper]
+[MapStrictSource(true)]
+[MapStrictTarget(true)]
 public partial class WeatherForecastMapper
 {
     /// <summary>Shared stateless mapper instance.</summary>
