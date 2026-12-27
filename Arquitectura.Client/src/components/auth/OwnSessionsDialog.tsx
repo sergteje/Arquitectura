@@ -140,26 +140,26 @@ export function OwnSessionsDialog({ onClose }: Props) {
           <DialogTitle>{t('sessions.title')}</DialogTitle>
           <DialogDescription>{t('sessions.description')}</DialogDescription>
         </DialogHeader>
-        {loading && <p role="status">{t('sessions.loading')}</p>}
-        {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
+        {loading && <p role="status" className="text-sm text-muted-foreground">{t('sessions.loading')}</p>}
+        {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
         {!loading && sessions.length > 0 && (
-          <ul aria-label={t('sessions.title')} className="space-y-2 max-h-80 overflow-y-auto">
+          <ul aria-label={t('sessions.title')} className="max-h-80 space-y-2 overflow-y-auto p-0.5">
             {sessions.map(session => (
-              <li key={session.id} className="flex items-center justify-between gap-2 rounded-md border p-3">
-                <div>
-                  <p className="font-medium">{session.isCurrent ? t('sessions.current') : t('sessions.device', { id: session.id.slice(-8) })}</p>
+              <li key={session.id} className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="break-words font-medium">{session.isCurrent ? t('sessions.current') : t('sessions.device', { id: session.id.slice(-8) })}</p>
                   <p className="text-sm text-muted-foreground">{t('sessions.expires', {
                     date: formatExpiry(session.expiresAt, locale),
                   })}</p>
                 </div>
-                <Button variant="outline" size="sm" disabled={pending}
+                <Button variant="outline" size="sm" disabled={pending} className="shrink-0 max-sm:min-h-11"
                   aria-label={t('sessions.revokeSession', { id: session.isCurrent ? t('sessions.current') : t('sessions.device', { id: session.id.slice(-8) }) })}
                   onClick={() => setConfirmation({ kind: 'individual', session })}>{t('sessions.revoke')}</Button>
               </li>
             ))}
           </ul>
         )}
-        <DialogFooter className="flex-wrap gap-2">
+        <DialogFooter className="border-t pt-4">
           <Button type="button" variant="outline" disabled={pending || loading || !sessions.some(s => !s.isCurrent)}
             onClick={() => setConfirmation({ kind: 'others' })}>{t('sessions.revokeOthers')}</Button>
           <Button type="button" variant="destructive" disabled={pending || loading || sessions.length === 0}
@@ -175,7 +175,8 @@ export function OwnSessionsDialog({ onClose }: Props) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel disabled={pending}>{t('common.cancel')}</AlertDialogCancel>
-              <AlertDialogAction disabled={pending} onClick={event => {
+              <AlertDialogAction disabled={pending} aria-busy={pending}
+                className="bg-destructive-action text-destructive-foreground hover:bg-destructive-hover" onClick={event => {
                 event.preventDefault()
                 void revoke()
               }}>{t('sessions.confirm')}</AlertDialogAction>

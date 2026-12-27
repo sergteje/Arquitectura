@@ -76,29 +76,29 @@ export function AccountRecoveryPanel({ mode, onBack }: Props) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {!done ? (
-        <form className="space-y-4" onSubmit={submit} noValidate>
+        <form className="min-w-0 space-y-4" onSubmit={submit} noValidate>
           <p className="text-sm text-muted-foreground">{t(mode.kind === 'forgot' ? 'auth.recoveryDescription'
             : mode.kind === 'reset' ? 'auth.resetDescription' : 'auth.verificationDescription')}</p>
           {mode.kind === 'forgot' && (
-            <TextField id="recovery-email" label={t('app.email')} name="email" type="email" autoComplete="email" required maxLength={255} />
+            <TextField id="recovery-email" label={t('app.email')} name="email" type="email" autoComplete="email" required maxLength={255} className="max-sm:min-h-11" />
           )}
           {mode.kind === 'reset' && (
-            <fieldset disabled={pending} className="space-y-4">
-              <TextField id="recovery-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
-              <TextField id="recovery-confirm" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required />
+            <fieldset disabled={pending} className="min-w-0 space-y-4">
+              <TextField id="recovery-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" minLength={8} required className="max-sm:min-h-11" />
+              <TextField id="recovery-confirm" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required className="max-sm:min-h-11" />
             </fieldset>
           )}
-          {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
-          <PendingButton type="submit" className="w-full" pending={pending}>{t(mode.kind === 'forgot'
+          {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
+          <PendingButton type="submit" className="h-auto min-h-9 w-full whitespace-normal max-sm:min-h-11" pending={pending}>{t(mode.kind === 'forgot'
             ? 'auth.sendResetLink' : mode.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail')}</PendingButton>
         </form>
       ) : (
-        <p role="status">{t(mode.kind === 'forgot' ? 'auth.recoveryAccepted'
+        <p role="status" className="rounded-md bg-success-muted p-3 text-sm text-success">{t(mode.kind === 'forgot' ? 'auth.recoveryAccepted'
           : mode.kind === 'reset' ? 'auth.passwordResetDone' : 'auth.emailVerified')}</p>
       )}
-      <Button type="button" className="w-full" variant="outline" disabled={pending} onClick={onBack}>{t('auth.backToLogin')}</Button>
+      <Button type="button" className="h-auto min-h-9 w-full whitespace-normal max-sm:min-h-11" variant="outline" disabled={pending} onClick={onBack}>{t('auth.backToLogin')}</Button>
     </div>
   )
 }

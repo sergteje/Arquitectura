@@ -102,14 +102,14 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
           <DialogTitle>{t('auth.changePassword')}</DialogTitle>
           <DialogDescription>{t('auth.passwordDescription')}</DialogDescription>
         </DialogHeader>
-        <form ref={formRef} onSubmit={submit} className="space-y-4" noValidate>
-          <fieldset disabled={pending} className="space-y-4">
-            <TextField id="current-password" label={t('auth.currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required />
-            <TextField id="new-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
-            <TextField id="confirm-password" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} />
+        <form ref={formRef} onSubmit={submit} className="min-w-0 space-y-4" noValidate>
+          <fieldset disabled={pending} className="min-w-0 space-y-4">
+            <TextField id="current-password" label={t('auth.currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required className="max-sm:min-h-11" />
+            <TextField id="new-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" required minLength={8} className="max-sm:min-h-11" />
+            <TextField id="confirm-password" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} className="max-sm:min-h-11" />
           </fieldset>
-          {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
-          <DialogFooter>
+          {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
+          <DialogFooter className="border-t pt-4">
             <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <PendingButton type="submit" pending={pending} pendingLabel={t('auth.saving')}>{t('auth.changePassword')}</PendingButton>
           </DialogFooter>
