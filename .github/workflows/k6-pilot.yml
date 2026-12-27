@@ -6,7 +6,7 @@ on:
       profile:
         description: Bounded HTTP profile (pilot is the existing smoke+ramp)
         type: choice
-        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, plan, all]
+        options: [pilot, smoke, rampup, load, stress, spike, soak, soak-long, breakpoint, scale, plan, mixed, all]
         default: pilot
       rows:
         description: Exact disposable Weather fixture cardinality
@@ -121,7 +121,7 @@ jobs:
           set -euo pipefail
           export CI_SQL_CONTAINER="${{ job.services.sql.id }}"
           [[ "$LAB_ROWS" =~ ^(100000|1000000|10000000)$ ]]
-          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|all)$ ]]
+          [[ "$LAB_PROFILE" =~ ^(pilot|smoke|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|plan|mixed|all)$ ]]
           if [[ "$LAB_PROFILE" == plan && "$LAB_ROWS" != 10000000 ]]; then echo 'Plan diagnostic requires 10M'; exit 1; fi
           if [[ "$LAB_PROFILE" == pilot && "$LAB_ROWS" != 100000 ]]; then
             echo "Pilot is the original 100k fixture; choose smoke/scale/another profile for larger sizes"
@@ -219,16 +219,35 @@ jobs:
               echo 'Bounded plan probe did not complete'; outcome=1
             fi
           }
+          run_mixed() {
+            if ! docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -b -r1 < "$GITHUB_WORKSPACE/tests/load/weather-mixed-tenant-setup.sql"; then
+              echo 'Mixed scoped fixture setup failed'
+              outcome=1
+              return
+            fi
+            require=0
+            if LAB_MODE=mixed LAB_STAGE=main bash "$GITHUB_WORKSPACE/tests/load/run-weather-read-profile.sh"; then
+              require=1
+            else
+              outcome=1
+            fi
+            # Reconcile the exact synthetic tenant even if k6 or telemetry failed.
+            docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -d Arquitectura -b -r1 -v RequireReceipt="$require" < "$GITHUB_WORKSPACE/tests/load/weather-mixed-tenant-cleanup.sql" \
+              | tee "$RUNNER_TEMP/k6-results/mixed-tenant-cleanup.txt" || outcome=1
+          }
           case "$LAB_PROFILE" in
             pilot) run_profile smoke; run_profile legacy-ramp ;;
             all) run_profile smoke; run_profile rampup; run_profile load; run_profile stress; run_breakpoint; run_profile spike; run_profile soak; run_profile scale ;;
             breakpoint) run_breakpoint ;;
             plan) run_plan ;;
+            mixed) run_mixed ;;
             *) run_profile "$LAB_PROFILE" ;;
           esac
-          # Verify a read-only workload did not mutate the fixture, including failed experiments.
+          # Verify exact seed and no mixed fixture rows remain, including failed experiments.
           docker exec -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -C -d Arquitectura -b -r1 -Q "DECLARE @total bigint=(SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts), @zero bigint=(SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0); IF @total<>$LAB_ROWS OR @zero<>$LAB_ROWS/25 THROW 51000,'Fixture changed during bounded profiles',1; SELECT @total AS total,@zero AS zero_temperature;" | tee "$RUNNER_TEMP/k6-results/fixture-after.txt"
+            -S localhost -U sa -C -d Arquitectura -b -r1 -Q "DECLARE @total bigint=(SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts), @zero bigint=(SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0); IF @total<>$LAB_ROWS OR @zero<>$LAB_ROWS/25 OR EXISTS(SELECT 1 FROM dbo.WeatherForecasts WHERE Summary LIKE N'k6-mixed-%') THROW 51000,'Fixture changed during bounded profiles',1; SELECT @total AS total,@zero AS zero_temperature;" | tee "$RUNNER_TEMP/k6-results/fixture-after.txt"
           exit "$outcome"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
