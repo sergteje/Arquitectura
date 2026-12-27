@@ -61,6 +61,10 @@ describe('scoped jobs contract',()=>{
     expect(String(fetch.mock.calls[0][0])).toContain(`/api/documents/${orgId}/reports/${requestId}`);expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({locale:'en-US'})
     expect(await organizationJobsApi.generatePdf(scope,'9007199254740993.0','es-ES',signal)).toEqual(organizationFailure('invalidRequest'));expect(fetch).toHaveBeenCalledTimes(1)
   })
+  it('rejects a PDF state array instead of coercing it to a valid state',async()=>{
+    const {scope}=fixture();const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValue(json({...pdfStatus,state:['Pending'],documentId:null},202))
+    expect(await organizationJobsApi.generatePdf(scope,requestId,'es-ES',new AbortController().signal)).toEqual(organizationFailure('invalidResponse'));expect(fetch).toHaveBeenCalledTimes(1)
+  })
   it('refreshes grid status and refuses a forged download URL; gets only fixed authorized route',async()=>{
     const {scope}=fixture();const fetch=vi.spyOn(globalThis,'fetch').mockResolvedValueOnce(json({requestId:gridId,status:'Completed',downloadUrl:'https://outside.invalid/private'}));const signal=new AbortController().signal
     expect(await organizationJobsApi.download(scope,completed,signal)).toEqual(organizationFailure('http',409,'EXPORT_NOT_READY'));expect(fetch).toHaveBeenCalledTimes(1)

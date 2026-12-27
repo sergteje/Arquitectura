@@ -1,10 +1,12 @@
-import {cleanup,fireEvent,render,screen} from '@testing-library/react'
+import {act,cleanup,fireEvent,render,screen} from '@testing-library/react'
 import {afterEach,describe,expect,it} from 'vitest'
 import {useState} from 'react'
 import {RequestLinesEditor} from '@/components/requests/RequestLinesEditor'
+import {CustomValueFields,type CustomDraft} from '@/components/requests/CustomValueFields'
+import {setUiLocale} from '@/lib/uiText'
 import {calculatePricing,decimalToScaled,parseScaledInteger,parsePastedLines,toPricingInput,type DraftLine} from '@/components/requests/linePricing'
 
-afterEach(cleanup)
+afterEach(()=>{cleanup();setUiLocale('es-ES')})
 describe('exact pricing and line editor',()=>{
   it('keeps canonical strings beyond JS safe integer, rounds ties, and detects overflow',()=>{
     expect(decimalToScaled('90071992547409,93',2)).toBe('9007199254740993')
@@ -39,4 +41,73 @@ describe('exact pricing and line editor',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Subir línea 2'}))
     expect(screen.getByLabelText('Línea 1')).toHaveValue('Excel row')
   })
+  it('reuses an exact decimal draft without sharing the two owners’ validation or losing keyboard navigation',()=>{
+    setUiLocale('es-ES')
+    function Fixture(){
+      const [lines,setLines]=useState<DraftLine[]>([
+        {text:'First',quantity:'1',price:'0'},
+        {text:'Second',quantity:'1',price:'0'},
+      ])
+      const [currency,setCurrency]=useState('EUR')
+      const [values,setValues]=useState<CustomDraft>({'1':null})
+      return <>
+        <RequestLinesEditor prefix="exact" lines={lines} currency={currency} pricingLocked={false}
+          writable showErrors onLines={setLines} onCurrency={setCurrency}/>
+        <CustomValueFields schema={{schemaVersion:'0000000000000001',fields:[
+          {fieldId:'1',label:'Campo decimal',type:'decimal',required:false,options:[]},
+        ]}} values={values} onChange={(id,value)=>setValues(items=>({...items,[id]:value}))}
+          disabled={false} showErrors/>
+      </>
+    }
+    render(<Fixture/>)
+    const price=screen.getByLabelText('Precio unitario línea 1')
+    const quantity=screen.getByLabelText('Cantidad línea 1')
+    const custom=screen.getByLabelText('Campo decimal')
+    expect(price).toHaveAttribute('type','text')
+    expect(custom).toHaveAttribute('inputmode','decimal')
+    expect(price).toHaveAttribute('maxlength','23')
+    expect(custom).toHaveAttribute('maxlength','20')
+
+    // Scale 2 may exceed JS safe integer, but no field converts the draft to a number.
+    fireEvent.change(price,{target:{value:'90071992547409,93'}})
+    expect(price).toHaveValue('90071992547409,93')
+    expect(price).toHaveAttribute('aria-invalid','false')
+    expect(screen.getAllByText('90071992547409,93 EUR',{exact:true})).toHaveLength(2)
+    fireEvent.change(custom,{target:{value:'90071992547409,93'}})
+    expect(custom).toHaveValue('90071992547409,93')
+    expect(custom).toHaveAttribute('aria-invalid','true')
+    fireEvent.change(custom,{target:{value:'99999999999999.9999'}})
+    expect(custom).toHaveValue('99999999999999.9999')
+    expect(custom).toHaveAttribute('aria-invalid','false')
+    expect(custom).toHaveAccessibleDescription('Usa punto decimal y hasta cuatro decimales.')
+
+    // Invalid/empty partial drafts remain visible; one group alert describes both amounts.
+    fireEvent.change(price,{target:{value:''}})
+    expect(price).toHaveValue('')
+    expect(quantity).toHaveAttribute('aria-invalid','true')
+    expect(price).toHaveAccessibleDescription(/Cantidad positiva, precio no negativo/)
+    expect(quantity).toHaveAccessibleDescription(/Cantidad positiva, precio no negativo/)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+    const currency=screen.getByLabelText('Moneda')
+    fireEvent.change(currency,{target:{value:'KWD'}})
+    fireEvent.change(price,{target:{value:'1.125'}})
+    expect(price).toHaveAttribute('aria-invalid','false')
+    expect(price).not.toHaveAttribute('aria-describedby')
+    fireEvent.change(currency,{target:{value:'JPY'}})
+    expect(price).toHaveValue('1.125')
+    expect(price).toHaveAttribute('aria-invalid','true')
+    fireEvent.change(price,{target:{value:'1'}})
+    expect(price).toHaveAttribute('aria-invalid','false')
+    fireEvent.keyDown(price,{key:'ArrowDown',altKey:true})
+    expect(screen.getByLabelText('Precio unitario línea 2')).toHaveFocus()
+
+    act(()=>setUiLocale('en-US'))
+    expect(price).toHaveValue('1')
+    expect(custom).toHaveAccessibleDescription(/decimal/i)
+    fireEvent.change(custom,{target:{value:''}})
+    expect(custom).toHaveValue('')
+    expect(custom).toHaveAttribute('aria-invalid','false')
+  })
+
 })
