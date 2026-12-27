@@ -1,6 +1,6 @@
 import { localizedError } from '@/lib/problem'
 import { useUiLocale, t } from '@/lib/uiText'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Bookmark, Star } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { DataTableRestAdapter } from '../../adapters/rest/dataTableRestAdapter'
 import { useDataGridContext } from '../../core/DataGridContext'
+import { gridPopupClass, useGridPopup } from '../toolbar/useGridPopup'
 import {
   useCreateGridView,
   useDeleteGridView,
@@ -41,23 +42,12 @@ export function DataGridViewMenu({
   const deleteView = useDeleteGridView(tableKey, { adapter })
   const setDefaultView = useSetDefaultGridView(tableKey, { adapter })
 
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown, onBlur } = useGridPopup()
   const [newName, setNewName] = useState('')
   const [newIsShared, setNewIsShared] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
-  const containerRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [open])
 
   if (!tableKey) {
     return null
@@ -142,18 +132,17 @@ export function DataGridViewMenu({
     <div
       ref={containerRef}
       className={cn('relative', className)}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          setOpen(false)
-        }
-      }}
+      onKeyDown={onKeyDown}
+      onBlur={onBlur}
     >
       <Button
+        ref={triggerRef}
         type="button"
         variant="outline"
         size="sm"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((previous) => !previous)}
       >
         <Bookmark className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -162,9 +151,12 @@ export function DataGridViewMenu({
 
       {open && (
         <div
+          ref={panelRef}
+          id={id}
+          tabIndex={-1}
           role="dialog"
           aria-label={t('grid.views')}
-          className="absolute right-0 z-50 mt-1 w-80 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
+          className={cn(gridPopupClass, 'w-80 p-3')}
         >
           {viewsQuery.isLoading && <p className="text-sm text-muted-foreground">{t('grid.loadingViews')}</p>}
 
@@ -184,7 +176,7 @@ export function DataGridViewMenu({
                         aria-label={t('grid.renameView', { name: view.name })}
                         value={editName}
                         onChange={(event) => setEditName(event.target.value)}
-                        className="h-8 w-40"
+                        className="h-8 w-40 min-w-0 max-w-full"
                       />
                       <Button type="submit" size="sm" disabled={editName.trim() === ''}>{t('grid.saveName')}
                       </Button>
@@ -202,7 +194,7 @@ export function DataGridViewMenu({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="h-8"
+                        className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere text-left"
                         aria-label={t('grid.applyView', { name: view.name })}
                         onClick={() => grid.applyView(view)}
                       >
@@ -249,7 +241,7 @@ export function DataGridViewMenu({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-8 text-red-600 dark:text-red-400"
+                            className="h-8 text-destructive"
                             aria-label={t('grid.deleteView', { name: view.name })}
                             onClick={() => deleteView.mutate(view.id)}
                           >{t('common.delete')}
@@ -274,13 +266,13 @@ export function DataGridViewMenu({
               handleCreate()
             }}
           >
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
               <Input
                 aria-label={t('grid.newViewName')}
                 placeholder={t('grid.viewName')}
                 value={newName}
                 onChange={(event) => setNewName(event.target.value)}
-                className="h-8"
+                className="h-8 min-w-0 flex-1"
               />
               <Button
                 type="submit"
@@ -299,7 +291,7 @@ export function DataGridViewMenu({
           </form>
 
           {error && (
-            <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+            <p role="alert" className="mt-2 wrap-anywhere text-xs text-destructive">
               {error}
             </p>
           )}

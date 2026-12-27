@@ -1,3 +1,4 @@
+import { expectResponsiveRegion } from './fixtures/layoutAssertions'
 import { test,expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { goModule, fixtureEnabled,login,register,sql } from './fixtures/organizationFixture'
@@ -55,6 +56,12 @@ test('work context creates branch and fiscal calendar and assigns a draft',async
     await page.getByRole('combobox',{name:'Período',exact:true}).selectOption({label:'Enero'})
     await page.getByLabel('Fecha documental').fill('2027-01-03')
     await expect(page.getByText('Contexto operativo válido')).toBeVisible()
+    const selectedBeforeResize = await Promise.all(['Delegación','Centro','Ejercicio','Período'].map(name =>
+      page.getByRole('combobox',{name,exact:true}).inputValue()))
+    await expectResponsiveRegion(page, contextToggle.locator('..'))
+    expect(await Promise.all(['Delegación','Centro','Ejercicio','Período'].map(name =>
+      page.getByRole('combobox',{name,exact:true}).inputValue()))).toEqual(selectedBeforeResize)
+    await expect(page.getByLabel('Fecha documental')).toHaveValue('2027-01-03')
     await page.getByRole('combobox',{name:'Borrador',exact:true}).selectOption({label:'Documento de prueba'})
     await page.getByRole('button',{name:'Asignar contexto al borrador'}).click()
     await expect(page.getByText(/Solicitud con contexto #/)).toContainText('Madrid / Centro')

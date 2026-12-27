@@ -1,7 +1,8 @@
 import { useState,type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { DecimalField } from '@/components/ui/fields'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import { Label } from '@/components/ui/label'
+import { DecimalField, SelectField, TextField } from '@/components/ui/fields'
 import { t,useUiLocale } from '@/lib/uiText'
 import { calculatePricing,currencies,currencyScale,formatScaled,toPricingInput,parsePastedLines,type DraftLine } from './linePricing'
 
@@ -43,44 +44,61 @@ export function RequestLinesEditor({prefix,lines,currency,pricingLocked,writable
     setPreview(valid?result:null);setPasteInvalid(!valid)
   }
   const validTexts=lines.length>=1&&lines.length<=50&&lines.every(line=>line.text.trim().length>0&&line.text.length<=200)
-  return <fieldset className="space-y-2 border rounded p-3"><legend className="font-medium px-1">{t('labRequests.lines')}</legend>
-    {(writable||currency)&&<div className="flex flex-wrap gap-2 items-center"><label htmlFor={prefix+'-currency'}>{t('lineEditor.currency')}</label>
-      <select id={prefix+'-currency'} className="border rounded p-2 bg-background" value={currency} disabled={!writable||pricingLocked}
-        onChange={event=>{onCurrency(event.target.value);setPreview(null)}}>
-        {!pricingLocked&&<option value="">{t('lineEditor.unpriced')}</option>}{currencies.map(code=><option key={code}>{code}</option>)}
-      </select>
+  const invalidTexts=showErrors&&!validTexts
+  const textErrorId=prefix+'-text-error'
+  return <fieldset className="min-w-0 space-y-3 rounded-lg border p-3 sm:p-4">
+    <legend className="px-1 text-base font-semibold">{t('labRequests.lines')}</legend>
+    {(writable||currency)&&<SelectField id={prefix+'-currency'} label={t('lineEditor.currency')} fieldClassName="min-w-0 sm:max-w-56" className="max-sm:min-h-11"
+      value={currency} disabled={!writable||pricingLocked} onChange={event=>{onCurrency(event.target.value);setPreview(null)}}>
+      {!pricingLocked&&<option value="">{t('lineEditor.unpriced')}</option>}{currencies.map(code=><option key={code}>{code}</option>)}
+    </SelectField>}
+    <div className="min-w-0 space-y-3">
+      {lines.map((line,index)=>{
+        const invalidText = invalidTexts && (!line.text.trim() || line.text.length > 200)
+        return <div key={index} className="min-w-0 space-y-3 rounded-lg border bg-card p-3">
+          <TextField id={`${prefix}-line-${index}`} label={t('labRequests.line',{number:index+1})} fieldClassName="min-w-0"
+            className="max-sm:min-h-11" value={line.text} maxLength={200} aria-invalid={invalidText} aria-describedby={invalidText?textErrorId:undefined}
+            onKeyDown={event=>keyboard(event,index,'line')} onChange={event=>change(index,'text',event.target.value)}/>
+          {writable&&<div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="icon" className="max-sm:size-11" aria-label={t('lineEditor.moveUp',{number:index+1})} disabled={index===0} onClick={()=>move(index,-1)}><ArrowUp aria-hidden="true" className="size-4"/></Button>
+            <Button type="button" variant="outline" size="icon" className="max-sm:size-11" aria-label={t('lineEditor.moveDown',{number:index+1})} disabled={index===lines.length-1} onClick={()=>move(index,1)}><ArrowDown aria-hidden="true" className="size-4"/></Button>
+            <Button type="button" variant="outline" size="sm" className="h-auto whitespace-normal max-sm:min-h-11" disabled={lines.length>=50} onClick={()=>onLines([...lines.slice(0,index+1),{...line},...lines.slice(index+1)])}>{t('lineEditor.duplicate',{number:index+1})}</Button>
+            <Button type="button" variant="outline" size="sm" className="h-auto whitespace-normal max-sm:min-h-11" disabled={lines.length<=1} onClick={()=>onLines(lines.filter((_,i)=>i!==index))}>{t('labRequests.removeLine',{number:index+1})}</Button>
+          </div>}
+          {currency&&<div className="grid min-w-0 gap-3 sm:grid-cols-3">
+            <DecimalField id={`${prefix}-quantity-${index}`} label={t('lineEditor.quantity',{number:index+1})} fieldClassName="min-w-0"
+              className="min-w-0 text-right tabular-nums max-sm:min-h-11" maxLength={23} value={line.quantity} onKeyDown={event=>keyboard(event,index,'quantity')}
+              aria-invalid={invalidAmounts} aria-describedby={invalidAmounts?amountErrorId:undefined} onValueChange={value=>change(index,'quantity',value)} />
+            <DecimalField id={`${prefix}-price-${index}`} label={t('lineEditor.price',{number:index+1})} fieldClassName="min-w-0"
+              className="min-w-0 text-right tabular-nums max-sm:min-h-11" maxLength={23} value={line.price} onKeyDown={event=>keyboard(event,index,'price')}
+              aria-invalid={invalidAmounts} aria-describedby={invalidAmounts?amountErrorId:undefined} onValueChange={value=>change(index,'price',value)} />
+            <div className="min-w-0 self-end rounded-md bg-muted p-2 text-right">
+              <span className="block text-xs text-muted-foreground">{t('lineEditor.lineTotal')}</span>
+              <output className="block break-all text-sm font-semibold tabular-nums">{totals?format(totals.lines[index]):'—'}</output>
+            </div>
+          </div>}
+        </div>
+      })}
+    </div>
+    {currency&&<div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 rounded-lg bg-accent p-3 font-semibold text-accent-foreground">
+      <span>{t('lineEditor.total')}</span><output className="min-w-0 break-all text-right tabular-nums" aria-live="polite">{totals?format(totals.total):'—'}</output>
     </div>}
-    {lines.map((line,index)=><div key={index} className="space-y-1 border-b pb-2">
-      <label htmlFor={`${prefix}-line-${index}`} className="text-sm">{t('labRequests.line',{number:index+1})}</label>
-      <div className="flex flex-wrap gap-2"><Input id={`${prefix}-line-${index}`} className="flex-1 min-w-40" value={line.text} maxLength={200} aria-invalid={showErrors&&!line.text.trim()} onKeyDown={event=>keyboard(event,index,'line')} onChange={event=>change(index,'text',event.target.value)}/>
-      {writable&&<><Button type="button" variant="outline" aria-label={t('lineEditor.moveUp',{number:index+1})} disabled={index===0} onClick={()=>move(index,-1)}>↑</Button>
-        <Button type="button" variant="outline" aria-label={t('lineEditor.moveDown',{number:index+1})} disabled={index===lines.length-1} onClick={()=>move(index,1)}>↓</Button>
-        <Button type="button" variant="outline" disabled={lines.length>=50} onClick={()=>onLines([...lines.slice(0,index+1),{...line},...lines.slice(index+1)])}>{t('lineEditor.duplicate',{number:index+1})}</Button>
-        <Button type="button" variant="outline" disabled={lines.length<=1} onClick={()=>onLines(lines.filter((_,i)=>i!==index))}>{t('labRequests.removeLine',{number:index+1})}</Button></>}
-      </div>
-      {currency&&<div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
-        <DecimalField id={`${prefix}-quantity-${index}`} label={t('lineEditor.quantity',{number:index+1})} fieldClassName="space-y-1"
-          maxLength={23} value={line.quantity} onKeyDown={event=>keyboard(event,index,'quantity')}
-          aria-invalid={invalidAmounts} aria-describedby={invalidAmounts?amountErrorId:undefined}
-          onValueChange={value=>change(index,'quantity',value)} />
-        <DecimalField id={`${prefix}-price-${index}`} label={t('lineEditor.price',{number:index+1})} fieldClassName="space-y-1"
-          maxLength={23} value={line.price} onKeyDown={event=>keyboard(event,index,'price')}
-          aria-invalid={invalidAmounts} aria-describedby={invalidAmounts?amountErrorId:undefined}
-          onValueChange={value=>change(index,'price',value)} />
-        <div className="self-end"><span className="block text-sm">{t('lineEditor.lineTotal')}</span><output>{totals?format(totals.lines[index]):'—'}</output></div>
-      </div>}
-    </div>)}
-    {currency&&<div className="font-semibold">{t('lineEditor.total')} <output aria-live="polite">{totals?format(totals.total):'—'}</output></div>}
-    {showErrors&&!validTexts&&<p role="alert" className="text-sm text-destructive">{t('labRequests.linesInvalid')}</p>}
+    {invalidTexts&&<p id={textErrorId} role="alert" className="text-sm text-destructive">{t('labRequests.linesInvalid')}</p>}
     {invalidAmounts&&<p id={amountErrorId} role="alert" className="text-sm text-destructive">{t('lineEditor.invalidAmounts')}</p>}
-    {writable&&<div className="flex gap-2"><Button type="button" variant="outline" disabled={lines.length>=50} onClick={()=>onLines([...lines,emptyLine()])}>{t('labRequests.addLine')}</Button>
-      <Button type="button" variant="outline" onClick={()=>{setPasteOpen(!pasteOpen);setPreview(null);setPasteInvalid(false)}}>{t('lineEditor.paste')}</Button></div>}
-    {writable&&pasteOpen&&<div className="space-y-2 border rounded p-2"><label htmlFor={prefix+'-paste'}>{t(currency?'lineEditor.pastePriced':'lineEditor.pasteText')}</label>
-      <textarea id={prefix+'-paste'} className="w-full border rounded p-2 bg-background" value={paste} maxLength={25000} onChange={event=>{setPaste(event.target.value);setPreview(null);setPasteInvalid(false)}}/>
-      <Button type="button" variant="outline" onClick={makePreview}>{t('lineEditor.preview')}</Button>
-      {pasteInvalid&&<p role="alert">{t('lineEditor.pasteInvalid')}</p>}
-      {preview&&<><ul className="list-disc pl-5">{preview.map((line,index)=><li key={index}>{line.text}{currency&&(' · '+line.quantity+' × '+line.price)}</li>)}</ul>
-        <Button type="button" disabled={lines.length+preview.length>50} onClick={()=>{if(currency&&!toPricingInput(currency,[...lines,...preview])){setPasteInvalid(true);setPreview(null);return}onLines([...lines,...preview]);setPaste('');setPreview(null);setPasteOpen(false)}}>{t('lineEditor.apply',{count:preview.length})}</Button></>}
+    {writable&&<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <Button type="button" variant="outline" className="max-sm:min-h-11" disabled={lines.length>=50} onClick={()=>onLines([...lines,emptyLine()])}>{t('labRequests.addLine')}</Button>
+      <Button type="button" variant="outline" className="h-auto whitespace-normal max-sm:min-h-11" onClick={()=>{setPasteOpen(!pasteOpen);setPreview(null);setPasteInvalid(false)}}>{t('lineEditor.paste')}</Button>
+    </div>}
+    {writable&&pasteOpen&&<div className="min-w-0 space-y-3 rounded-lg bg-muted p-3">
+      <Label htmlFor={prefix+'-paste'}>{t(currency?'lineEditor.pastePriced':'lineEditor.pasteText')}</Label>
+      <textarea id={prefix+'-paste'} className="min-h-24 w-full resize-y rounded-md border border-input bg-card p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        value={paste} maxLength={25000} onChange={event=>{setPaste(event.target.value);setPreview(null);setPasteInvalid(false)}}/>
+      <Button type="button" variant="outline" className="h-auto whitespace-normal max-sm:min-h-11" onClick={makePreview}>{t('lineEditor.preview')}</Button>
+      {pasteInvalid&&<p role="alert" className="rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('lineEditor.pasteInvalid')}</p>}
+      {preview&&<>
+        <ul className="min-w-0 list-disc space-y-1 rounded-md bg-card py-3 pl-7 pr-3 text-sm">{preview.map((line,index)=><li className="break-words tabular-nums" key={index}>{line.text}{currency&&(' · '+line.quantity+' × '+line.price)}</li>)}</ul>
+        <Button type="button" className="h-auto whitespace-normal max-sm:min-h-11" disabled={lines.length+preview.length>50} onClick={()=>{if(currency&&!toPricingInput(currency,[...lines,...preview])){setPasteInvalid(true);setPreview(null);return}onLines([...lines,...preview]);setPaste('');setPreview(null);setPasteOpen(false)}}>{t('lineEditor.apply',{count:preview.length})}</Button>
+      </>}
     </div>}
   </fieldset>
 }

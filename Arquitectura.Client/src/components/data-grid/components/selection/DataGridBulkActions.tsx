@@ -31,7 +31,7 @@ export function DataGridBulkActions({ children, className }: DataGridBulkActions
     <div
       role="region"
       aria-label={t('grid.bulkActions')}
-      className={cn('inline-flex items-center gap-2', className)}
+      className={cn('inline-flex min-w-0 max-w-full flex-wrap items-center gap-2', className)}
     >
       {content}
     </div>

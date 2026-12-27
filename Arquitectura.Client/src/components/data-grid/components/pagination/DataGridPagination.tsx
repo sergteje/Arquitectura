@@ -34,10 +34,10 @@ export function DataGridPagination({
   return (
     <nav
       aria-label={t('grid.pagination')}
-      className={cn('flex flex-wrap items-center justify-between gap-2 text-sm', className)}
+      className={cn('flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5 text-sm', className)}
     >
       <span className="text-muted-foreground">{t('grid.rows', { count: data.totalCount })}</span>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
@@ -48,7 +48,7 @@ export function DataGridPagination({
         >
           <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />{t('grid.previous')}
         </Button>
-        <span aria-live="polite">
+        <span aria-live="polite" className="font-medium tabular-nums">
           {t('grid.page', { page: grid.query.page, total: totalPages })}
         </span>
         <Button
@@ -66,7 +66,7 @@ export function DataGridPagination({
         <span className="text-muted-foreground">{t('grid.rowsPerPage')}</span>
         <select
           aria-label={t('grid.rowsPerPage')}
-          className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           value={data.pageSize}
           onChange={(event) => grid.setPageSize(Number(event.target.value))}
         >

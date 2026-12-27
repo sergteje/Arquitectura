@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { PendingButton } from '@/components/ui/pending-button'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { organizationAdministrationApi as api, type OrganizationRole } from '@/services/organizationAdministrationApi'
@@ -29,35 +30,35 @@ export function MemberEditor({ roles, rolesReady, onAccessChanged, invalidate }:
     await action.execute(signal => api.setMember(scope.organizationId, scope.sessionEpoch, signal, member.userId, isActive, isActive ? selected : []),
       () => { setEditing(null); onAccessChanged() }, invalidate, onAccessChanged)
   }
-  return <section className="space-y-3" aria-label={t('organization.adminMembers')}>
-    <h3 className="font-medium">{t('organization.adminMembers')}</h3>
+  return <section className="min-w-0 space-y-4 rounded-lg border bg-card p-4" aria-label={t('organization.adminMembers')}>
+    <h3 className="text-base font-semibold">{t('organization.adminMembers')}</h3>
     <QueryFeedback query={query} />
-    {available && members.length === 0 && <p className="text-sm">{t('organization.adminNoMembers')}</p>}
-    <ul className="space-y-2">
-      {members.map(row => <li key={row.userId} className="rounded border p-2 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="font-medium">{t('organization.adminMemberId', { id: row.userId })}</p>
-          <p className="text-xs text-muted-foreground">{row.isActive ? t('organization.adminActive') : t('organization.adminInactive')}</p>
-          <p className="text-xs">{row.roleIds.map(id => roles.find(role => role.roleId === id)?.name ?? id).join(' · ') || t('organization.adminNoRoles')}</p>
+    {available && members.length === 0 && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{t('organization.adminNoMembers')}</p>}
+    <ul className="divide-y border-t">
+      {members.map(row => <li key={row.userId} className="flex min-w-0 flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="break-words font-medium">{t('organization.adminMemberId', { id: row.userId })}</p>
+          <p className={row.isActive ? 'text-sm text-success' : 'text-sm text-muted-foreground'}>{row.isActive ? t('organization.adminActive') : t('organization.adminInactive')}</p>
+          <p className="break-words text-[0.8125rem] text-muted-foreground">{row.roleIds.map(id => roles.find(role => role.roleId === id)?.name ?? id).join(' · ') || t('organization.adminNoRoles')}</p>
         </div>
-        <Button type="button" size="sm" variant="outline" disabled={!allowed(row.roleIds) || !ready || action.pending}
+        <Button type="button" size="sm" variant="outline" className="shrink-0 max-sm:min-h-11" disabled={!allowed(row.roleIds) || !ready || action.pending}
           aria-label={t('organization.adminEditMember', { id: row.userId })}
           onClick={() => { action.clearNotice(); setEditing(row.userId); setActive(row.isActive); setSelected(row.roleIds) }}>
           {t('common.edit')}
         </Button>
       </li>)}
     </ul>
-    {member && allowed(member.roleIds) && <form className="space-y-2 border rounded p-3" onSubmit={save}>
+    {member && allowed(member.roleIds) && <form className="min-w-0 space-y-3 border-t pt-4" onSubmit={save}>
       <h4 className="font-medium text-sm">{t('organization.adminEditMember', { id: member.userId })}</h4>
-      <label className="flex gap-2 items-center text-sm">
-        <input type="checkbox" checked={isActive} disabled={action.pending}
+      <label className="flex min-h-9 items-center gap-2 rounded-md bg-muted p-2 text-sm max-sm:min-h-11">
+        <input type="checkbox" className="size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" checked={isActive} disabled={action.pending}
           onChange={event => { setActive(event.target.checked); if (!event.target.checked) setSelected([]) }} />
         {t('organization.adminMembershipActive')}
       </label>
       <RoleChoices roles={roles} selected={selected} disabled={!isActive || action.pending} label={t('organization.adminMemberRoles')} onChange={setSelected} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={!ready || action.pending}>{t('organization.adminSaveMember')}</Button>
-        <Button type="button" variant="outline" disabled={action.pending} onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <PendingButton type="submit" pending={action.pending} disabled={!ready} className="h-auto whitespace-normal max-sm:min-h-11">{t('organization.adminSaveMember')}</PendingButton>
+        <Button type="button" variant="outline" disabled={action.pending} className="max-sm:min-h-11" onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
       </div>
     </form>}
     <ActionFeedback notice={action.notice} />
