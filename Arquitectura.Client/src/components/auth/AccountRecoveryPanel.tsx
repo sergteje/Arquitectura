@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { TextField } from '@/components/ui/fields'
+import { PendingButton } from '@/components/ui/pending-button'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
@@ -82,26 +82,17 @@ export function AccountRecoveryPanel({ mode, onBack }: Props) {
           <p className="text-sm text-muted-foreground">{t(mode.kind === 'forgot' ? 'auth.recoveryDescription'
             : mode.kind === 'reset' ? 'auth.resetDescription' : 'auth.verificationDescription')}</p>
           {mode.kind === 'forgot' && (
-            <div className="space-y-2">
-              <Label htmlFor="recovery-email">{t('app.email')}</Label>
-              <Input id="recovery-email" name="email" type="email" autoComplete="email" required maxLength={255} />
-            </div>
+            <TextField id="recovery-email" label={t('app.email')} name="email" type="email" autoComplete="email" required maxLength={255} />
           )}
           {mode.kind === 'reset' && (
             <fieldset disabled={pending} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="recovery-password">{t('auth.newPassword')}</Label>
-                <Input id="recovery-password" name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="recovery-confirm">{t('auth.confirmPassword')}</Label>
-                <Input id="recovery-confirm" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required />
-              </div>
+              <TextField id="recovery-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+              <TextField id="recovery-confirm" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required />
             </fieldset>
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
-          <Button type="submit" className="w-full" disabled={pending}>{t(mode.kind === 'forgot'
-            ? 'auth.sendResetLink' : mode.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail')}</Button>
+          <PendingButton type="submit" className="w-full" pending={pending}>{t(mode.kind === 'forgot'
+            ? 'auth.sendResetLink' : mode.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail')}</PendingButton>
         </form>
       ) : (
         <p role="status">{t(mode.kind === 'forgot' ? 'auth.recoveryAccepted'

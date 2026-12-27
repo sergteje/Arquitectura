@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { scopeGridFilters } from '@/components/data-grid/adapters/query/gridQueryKeys'
 import { Button } from '@/components/ui/button'
+import { TextField, SelectField } from '@/components/ui/fields'
+import { PendingButton } from '@/components/ui/pending-button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { problemMessage } from '@/lib/problem'
 import type { OrganizationFailure } from '@/services/organizationsApi'
@@ -37,17 +39,13 @@ function SettingsForm({ row, onSaved }: { row: Settings; onSaved: () => void }) 
     finally { if (operation.current === controller) { operation.current = null; setBusy(false) } }
   }
   return <form className="space-y-3" onSubmit={event => {event.preventDefault(); void save()}}>
-    <label className="flex flex-col gap-1">{t('settings.importEnabled')}
-      <select className="rounded border bg-background p-2" value={enabled} onChange={event => setEnabled(event.target.value)} disabled={busy}>
-        <option value="">{t('settings.inherit')}</option><option value="true">{t('settings.yes')}</option><option value="false">{t('settings.no')}</option>
-      </select>
-    </label>
-    <label className="flex flex-col gap-1">{t('settings.defaultPageSize')}
-      <input type="number" min={10} max={100} value={pageSize} onChange={event => setPageSize(event.target.value)}
-        placeholder={t('settings.inherit')} className="rounded border bg-background p-2" disabled={busy}/>
-    </label>
+    <SelectField label={t('settings.importEnabled')} value={enabled} onChange={event => setEnabled(event.target.value)} disabled={busy}>
+      <option value="">{t('settings.inherit')}</option><option value="true">{t('settings.yes')}</option><option value="false">{t('settings.no')}</option>
+    </SelectField>
+    <TextField label={t('settings.defaultPageSize')} type="number" min={10} max={100} value={pageSize}
+      onChange={event => setPageSize(event.target.value)} placeholder={t('settings.inherit')} disabled={busy}/>
     <p>{t('settings.effective', { enabled: t(row.effectiveImportEnabled ? 'settings.yes' : 'settings.no'), size: row.effectiveDefaultPageSize })}</p>
-    <Button type="submit" disabled={!valid || busy}>{t('settings.save')}</Button>
+    <PendingButton type="submit" pending={busy} disabled={!valid}>{t('settings.save')}</PendingButton>
     {error && <p role="alert">{error === 'transport' ? t('settings.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('settings.saveFailed'))}</p>}
   </form>
 }
@@ -70,12 +68,10 @@ function SettingsManagement() {
   return <section className="space-y-3 rounded border p-4" aria-label={t('settings.title')}>
     <h3 className="font-semibold">{t('settings.title')}</h3>
     <p>{t('settings.description')}</p>
-    <label className="flex flex-col gap-1">{t('settings.scope')}
-      <select className="rounded border bg-background p-2" value={branchId ?? ''} onChange={event => setBranchId(event.target.value || null)}>
-        <option value="">{t('settings.company')}</option>
-        {branches.data?.ok && branches.data.value.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
-      </select>
-    </label>
+    <SelectField label={t('settings.scope')} value={branchId ?? ''} onChange={event => setBranchId(event.target.value || null)}>
+      <option value="">{t('settings.company')}</option>
+      {branches.data?.ok && branches.data.value.map(branch => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+    </SelectField>
     <Button type="button" variant="outline" onClick={refresh}>{t('settings.refresh')}</Button>
     {settings.isPending && <p role="status">{t('settings.loading')}</p>}
     {(settings.isError || settings.data?.ok === false) && <p role="alert">{t('settings.loadFailed')}</p>}

@@ -1,12 +1,13 @@
-import {useEffect,useRef,useState} from 'react'
+import {useState} from 'react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
-import {useOrganizationScope} from '@/components/organizations/organizationScope'
+import {useOrganizationScope,useScopedOperation} from '@/components/organizations/organizationScope'
 import {t,useUiLocale} from '@/lib/uiText'
 import {labRequestTraceApi,type Attachment,type LinkKind,type RequestTrace} from '@/services/labRequestTraceApi'
 import {labRequestsApi,type LabRequest} from '@/services/labRequestsApi'
 import {parsePositiveBigintText,type OrganizationFailure} from '@/services/organizationsApi'
 import {problemMessage} from '@/lib/problem'
+import {downloadBlob} from '@/shared/utils/downloadBlob'
 
 /** Explicit expansion avoids fetching additional private records until requested. */
 export function LabRequestTracePanel({record}:{record:LabRequest}){
@@ -19,45 +20,44 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
   const [kind,setKind]=useState<LinkKind>('related')
   const [target,setTarget]=useState<LabRequest|null>(null)
   const [file,setFile]=useState<File|null>(null)
-  const [busy,setBusy]=useState(false);const [failure,setFailure]=useState<OrganizationFailure['error']|'transport'|null>(null)
-  const operation=useRef<AbortController|null>(null)
-  useEffect(()=>()=>operation.current?.abort(),[])
+  const [failure,setFailure]=useState<OrganizationFailure['error']|'transport'|null>(null)
+  const {start,current,finish,pending:busy}=useScopedOperation(scope)
   async function run(action:(signal:AbortSignal)=>Promise<void>){
-    if(operation.current||!scope.isCurrent())return
-    const controller=new AbortController();operation.current=controller;setBusy(true);setFailure(null)
-    try{await action(controller.signal)}catch{if(scope.isCurrent()&&!controller.signal.aborted)setFailure('transport')}
-    finally{if(operation.current===controller){operation.current=null;if(scope.isCurrent()&&!controller.signal.aborted)setBusy(false)}}
+    const signal=start();if(!signal)return
+    setFailure(null)
+    try{await action(signal)}catch{if(current(signal))setFailure('transport')}
+    finally{finish(signal)}
   }
   async function load(id:string,signal:AbortSignal){
     const detail=await labRequestsApi.get(scope,id,signal)
+    if(!current(signal))return
     if(!detail.ok){setFailure(detail.error);return}
     const result=await labRequestTraceApi.read(scope,id,signal)
-    if(!scope.isCurrent()||signal.aborted)return
+    if(!current(signal))return
     if(!result.ok){setFailure(result.error);return}
     setFocus(detail.value);setTrace(result.value);setTarget(null);setOtherId('');setFile(null)
   }
   function show(){setOpen(true);void run(signal=>load(record.requestId,signal))}
   function lookup(){void run(async signal=>{
     const result=await labRequestsApi.get(scope,otherId,signal)
-    if(!scope.isCurrent()||signal.aborted)return
+    if(!current(signal))return
     if(!result.ok){setFailure(result.error);return}setTarget(result.value)
   })}
   function link(){if(!target||!trace)return;void run(async signal=>{
     const result=await labRequestTraceApi.link(scope,focus.requestId,target.requestId,kind,trace.version,target.version,signal)
-    if(!scope.isCurrent()||signal.aborted)return
+    if(!current(signal))return
     if(!result.ok){setFailure(result.error);return}setTrace(result.value);setTarget(null);setOtherId('')
   })}
   function attach(){if(!file||!trace)return;void run(async signal=>{
     const result=await labRequestTraceApi.attach(scope,focus.requestId,trace.version,file,signal)
-    if(!scope.isCurrent()||signal.aborted)return
+    if(!current(signal))return
     if(!result.ok){setFailure(result.error);return}setTrace(result.value);setFile(null)
   })}
   function download(doc:Attachment){void run(async signal=>{
     const result=await labRequestTraceApi.download(scope,doc,signal)
-    if(!scope.isCurrent()||signal.aborted)return
+    if(!current(signal))return
     if(!result.ok){setFailure(result.error);return}
-    const url=URL.createObjectURL(result.value);const a=document.createElement('a');a.href=url;a.download=doc.fileName
-    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
+    downloadBlob(result.value,doc.fileName)
   })}
   return <section className="space-y-2 border rounded p-3" aria-label={t('trace.title')}>
     <Button type="button" variant="outline" aria-expanded={open} disabled={busy} onClick={()=>open?setOpen(false):show()}>{t('trace.title')}</Button>

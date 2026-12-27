@@ -1,4 +1,4 @@
-import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
+import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react'
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {OrganizationScopeContext,type OrganizationScope} from '@/components/organizations/organizationScope'
 import {LabRequestTracePanel} from '@/components/requests/LabRequestTracePanel'
@@ -20,6 +20,18 @@ function view(){
 }
 afterEach(()=>{cleanup();vi.restoreAllMocks();setUiLocale('es-ES')})
 describe('trace operational scope',()=>{
+  it('does not continue loading trace or show a result after the panel unmounts',async()=>{
+    const deferred=Promise.withResolvers<Awaited<ReturnType<typeof labRequestsApi.get>>>()
+    const get=vi.spyOn(labRequestsApi,'get').mockReturnValue(deferred.promise)
+    const read=vi.spyOn(labRequestTraceApi,'read').mockResolvedValue(organizationSuccess(trace))
+    const {unmount}=view()
+    fireEvent.click(screen.getByRole('button',{name:'Trazabilidad y adjuntos'}))
+    await waitFor(()=>expect(get).toHaveBeenCalledOnce())
+    unmount()
+    expect(get.mock.calls[0][2]?.aborted).toBe(true)
+    await act(async()=>deferred.resolve(organizationSuccess(fixture)))
+    expect(read).not.toHaveBeenCalled()
+  })
   it('keeps reading a closed context but does not offer source mutations',async()=>{
     vi.spyOn(labRequestsApi,'get').mockResolvedValue(organizationSuccess(fixture))
     vi.spyOn(labRequestTraceApi,'read').mockResolvedValue(organizationSuccess({...trace,canLink:false,canAttach:false}))

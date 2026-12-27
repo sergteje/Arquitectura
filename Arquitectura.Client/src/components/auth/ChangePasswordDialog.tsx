@@ -2,8 +2,8 @@ import { useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { TextField } from '@/components/ui/fields'
+import { PendingButton } from '@/components/ui/pending-button'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
@@ -104,23 +104,14 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
         </DialogHeader>
         <form ref={formRef} onSubmit={submit} className="space-y-4" noValidate>
           <fieldset disabled={pending} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="current-password">{t('auth.currentPassword')}</Label>
-              <Input id="current-password" name="currentPassword" type="password" autoComplete="current-password" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="new-password">{t('auth.newPassword')}</Label>
-              <Input id="new-password" name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password">{t('auth.confirmPassword')}</Label>
-              <Input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} />
-            </div>
+            <TextField id="current-password" label={t('auth.currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required />
+            <TextField id="new-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" required minLength={8} />
+            <TextField id="confirm-password" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} />
           </fieldset>
           {error && <p role="alert" className="text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
-            <Button type="submit" disabled={pending}>{pending ? t('auth.saving') : t('auth.changePassword')}</Button>
+            <PendingButton type="submit" pending={pending} pendingLabel={t('auth.saving')}>{t('auth.changePassword')}</PendingButton>
           </DialogFooter>
         </form>
       </DialogContent>
