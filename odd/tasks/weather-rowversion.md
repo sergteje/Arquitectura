@@ -35,3 +35,12 @@ without a version cannot be reused.
   fresh version; stale delete refresh and fresh successful delete. Existing CRUD/selection/export
   regressions retained, CSV/XLSX tests include non-exported `__version` metadata.
 - CI exact head required before merge. No lowered gates, no force push, no branch deletion.
+
+Initial CI Build exposed CS1501 (`Result.Success(value)` is not the generic factory). Corrected to
+`Result<T>.Success/Failure` on new generic paths. Frontend was green on initial head. Independent review
+caught E2E pagination risk: both browsers now search the unique summary before interacting with the row.
+
+Review additionally identified stale visible rows after a 404 mutation. Both 404 and 409 invalidate
+the existing grid query, without retrying the mutation. Unit UI regression checks each status.
+Missing edit (404) displays a distinct inline message, keeps the draft intact and blocks further writes.
+The two-browser scenario also removes a record while the other editor stays open, then asserts 404 and draft retention.

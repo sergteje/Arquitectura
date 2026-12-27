@@ -518,6 +518,7 @@ export const en = {
   "weather.updated": "Forecast updated successfully",
   "weather.updateFailed": "Could not update the forecast",
   "weather.conflictDraft": "The forecast changed since you opened it. Your draft is preserved. Cancel or discard the draft and reload before saving.",
+  "weather.missingDraft": "The forecast no longer exists. Your draft is preserved. Cancel editing.",
   "weather.discardAndReload": "Discard draft and reload",
   "weather.reloadFailed": "Could not reload the forecast",
   "weather.deleteConflict": "The forecast changed. It was not deleted; review the refreshed row.",

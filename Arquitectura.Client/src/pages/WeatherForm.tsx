@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { isWeatherConflict, isWeatherVersion, useCreateForecast, useUpdateForecast, weatherApi } from '@/services/weatherApi'
+import { isWeatherConflict, isWeatherMissing, isWeatherVersion, useCreateForecast, useUpdateForecast, weatherApi } from '@/services/weatherApi'
 import type { WeatherForecast, CreateForecastRequest } from '@/services/weatherApi'
 import { Loader2, Calendar, Thermometer, Cloud } from 'lucide-react'
 import { toast } from 'sonner'
@@ -45,6 +45,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   const updateMutation = useUpdateForecast()
   const [version, setVersion] = useState(forecast?.version ?? '')
   const [conflict, setConflict] = useState(isEditing && !isWeatherVersion(version))
+  const [missing, setMissing] = useState(false)
   const [reloading, setReloading] = useState(false)
   const isPending = createMutation.isPending || updateMutation.isPending || reloading
 
@@ -64,7 +65,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   }, [isDirty, isPending, onStatusChange])
 
   const onSubmit = form.handleSubmit(async (data) => {
-    if (isPending || conflict || (isEditing && !isWeatherVersion(version))) return
+    if (isPending || conflict || missing || (isEditing && !isWeatherVersion(version))) return
     const requestData: CreateForecastRequest = {
       date: data.date,
       temperatureC: data.temperatureC,
@@ -82,6 +83,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
           },
           onError: (error: Error) => {
             if (isWeatherConflict(error)) setConflict(true)
+            if (isWeatherMissing(error)) setMissing(true)
             toast.error(t('weather.updateFailed'), {
               description: localizedError(error),
             })
@@ -113,7 +115,12 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
       form.reset({ date: current.date, temperatureC: current.temperatureC, summary: current.summary })
       setVersion(current.version)
       setConflict(false)
+      setMissing(false)
     } catch (error) {
+      if (isWeatherMissing(error)) {
+        setMissing(true)
+        setConflict(false)
+      }
       toast.error(t('weather.reloadFailed'), { description: localizedError(error) })
     } finally {
       setReloading(false)
@@ -200,7 +207,10 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
 
         </fieldset>
         <FormStatusMessage dirty={isDirty} saving={isPending} />
-        {conflict && (
+        {missing && (
+          <p className="rounded-md border border-amber-500 p-3" role="alert">{t('weather.missingDraft')}</p>
+        )}
+        {conflict && !missing && (
           <div className="space-y-2 rounded-md border border-amber-500 p-3" role="alert">
             <p>{t('weather.conflictDraft')}</p>
             <Button type="button" variant="outline" disabled={isPending} onClick={() => void reload()}>
@@ -211,7 +221,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
         <div className="flex gap-3 pt-3">
           <Button 
             type="submit" 
-            disabled={isPending || conflict} 
+            disabled={isPending || conflict || missing} 
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white border-0"
           >
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

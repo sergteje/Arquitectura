@@ -120,10 +120,10 @@ public sealed class WeatherForecastRepository(
 
         return updated.Bind(outcome => outcome.Status switch
         {
-            0 when outcome.Version is { Length: 8 } version => Result.Success(WithVersion(id, entity, version)),
-            1 => Result.Failure<WeatherForecastDto>(WeatherErrors.ForecastNotFound(id)),
-            2 => Result.Failure<WeatherForecastDto>(WeatherErrors.ForecastConflict(id)),
-            _ => Result.Failure<WeatherForecastDto>(WeatherErrors.WriteError())
+            0 when outcome.Version is { Length: 8 } version => Result<WeatherForecastDto>.Success(WithVersion(id, entity, version)),
+            1 => Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastNotFound(id)),
+            2 => Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastConflict(id)),
+            _ => Result<WeatherForecastDto>.Failure(WeatherErrors.WriteError())
         });
     }
 

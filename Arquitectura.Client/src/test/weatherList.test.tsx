@@ -214,4 +214,29 @@ describe('WeatherList migration', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(7, '000000000000ABCD', expect.any(Number)))
   })
+
+  it.each([404, 409])('refreshes the grid after a rejected delete (%s) without retrying it', async (status) => {
+    vi.spyOn(DataTableRestAdapter.prototype, 'getDefinition').mockResolvedValue(definition)
+    vi.spyOn(DataTableRestAdapter.prototype, 'getPreferences').mockResolvedValue({
+      schemaVersion: 1, revision: 0, updatedAt: null, preferences: null,
+    })
+    const getData = vi.spyOn(DataTableRestAdapter.prototype, 'getData').mockResolvedValue(data)
+    vi.spyOn(DataTableRestAdapter.prototype, 'listViews').mockResolvedValue([])
+    const deleted = vi.spyOn(weatherApi, 'delete').mockRejectedValue(Object.assign(new Error('Rejected'), { status }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={client}>
+        <WeatherList onCreate={vi.fn()} onEdit={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    await screen.findByText('Sunny day')
+    const before = getData.mock.calls.length
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }))
+    await waitFor(() => expect(getData.mock.calls.length).toBeGreaterThan(before))
+    expect(deleted).toHaveBeenCalledTimes(1)
+    expect(deleted).toHaveBeenCalledWith(7, '000000000000ABCD', expect.any(Number))
+  })
 })

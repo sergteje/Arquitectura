@@ -89,7 +89,7 @@ public sealed class WeatherForecastHandlerTests
         const int id = 42;
         var repository = new Mock<IWeatherForecastRepository>(MockBehavior.Strict);
         repository.Setup(x => x.UpdateAsync(id, It.IsAny<WeatherForecastDto>(), It.IsAny<byte[]>(), token))
-            .ReturnsAsync(Result.Failure<WeatherForecastDto>(WeatherErrors.ForecastConflict(id)));
+            .ReturnsAsync(Result<WeatherForecastDto>.Failure(WeatherErrors.ForecastConflict(id)));
         repository.Setup(x => x.DeleteAsync(id, It.IsAny<byte[]>(), token))
             .ReturnsAsync(Result.Failure(WeatherErrors.ForecastConflict(id)));
 
@@ -128,7 +128,7 @@ public sealed class WeatherForecastHandlerTests
         const int id = 42;
         var forecast = new WeatherForecastDto { Id = id, Version = Version };
         var repository = new Mock<IWeatherForecastRepository>(MockBehavior.Strict);
-        repository.Setup(x => x.GetByIdAsync(id, token)).ReturnsAsync(Result.Success(forecast));
+        repository.Setup(x => x.GetByIdAsync(id, token)).ReturnsAsync(Result<WeatherForecastDto>.Success(forecast));
         var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
 
         var result = await new GetWeatherForecastByIdQueryHandler(repository.Object, cache.Object)

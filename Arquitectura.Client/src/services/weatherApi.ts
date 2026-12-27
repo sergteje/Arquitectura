@@ -35,8 +35,16 @@ export function isWeatherVersion(value: unknown): value is string {
   return typeof value === 'string' && value.length === 16 && /^[0-9a-f]{16}$/i.test(value)
 }
 
+function weatherErrorStatus(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined
+}
+
 export function isWeatherConflict(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'status' in error && error.status === 409
+  return weatherErrorStatus(error) === 409
+}
+
+export function isWeatherMissing(error: unknown): boolean {
+  return weatherErrorStatus(error) === 404
 }
 
 // API functions
@@ -123,7 +131,7 @@ export function useUpdateForecast() {
     mutationFn: ({ id, data }: { id: number; data: UpdateForecastRequest }) =>
       weatherApi.update(id, data, epoch),
     onError: (error) => {
-      if (isWeatherConflict(error)) {
+      if (isWeatherConflict(error) || isWeatherMissing(error)) {
         queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
       }
     },
@@ -139,7 +147,7 @@ export function useDeleteForecast() {
   return useMutation({
     mutationFn: ({ id, version }: Pick<WeatherForecast, 'id' | 'version'>) => weatherApi.delete(id, version, epoch),
     onError: (error) => {
-      if (isWeatherConflict(error)) {
+      if (isWeatherConflict(error) || isWeatherMissing(error)) {
         queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
       }
     },

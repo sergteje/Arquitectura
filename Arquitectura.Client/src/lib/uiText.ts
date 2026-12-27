@@ -551,6 +551,7 @@ export const es = {
   "weather.updated": "Pronóstico actualizado correctamente",
   "weather.updateFailed": "No se pudo actualizar el pronóstico",
   "weather.conflictDraft": "El pronóstico cambió desde que lo abriste. Se conserva tu borrador. Cancela o descarta los cambios y recarga antes de guardar.",
+  "weather.missingDraft": "El pronóstico ya no existe. Se conserva tu borrador. Cancela la edición.",
   "weather.discardAndReload": "Descartar borrador y recargar",
   "weather.reloadFailed": "No se pudo recargar el pronóstico",
   "weather.deleteConflict": "El pronóstico cambió. No se eliminó; revisa la fila actualizada.",
