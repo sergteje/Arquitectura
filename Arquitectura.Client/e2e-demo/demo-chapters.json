@@ -1,0 +1,76 @@
+{
+  "sourceFrontend": "621a14b39855b9990978cd26b8544154d4ef96c3",
+  "expectedScenarioCount": 7,
+  "chapters": [
+    {
+      "id": "01",
+      "title": "Catálogo y acciones",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Catálogo y acciones"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Campos y validación",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Campos y validación"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Diálogos menús y notificaciones",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Diálogos menús y notificaciones"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Estados semánticos y densidad",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Estados semánticos y densidad"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Tarjetas tabla e indicadores",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Tarjetas tabla e indicadores"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "Patrones compuestos",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Patrones compuestos"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "title": "Tema idioma y adaptación móvil",
+      "cases": [
+        {
+          "file": "component-suite.demo.ts",
+          "title": "Tema idioma y adaptación móvil"
+        }
+      ]
+    }
+  ]
+}

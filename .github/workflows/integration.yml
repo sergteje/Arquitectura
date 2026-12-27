@@ -285,6 +285,32 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Record verified component suite (recording-only branch)
+        if: success() && github.repository == 'sergteje/Arquitectura' && github.event_name == 'pull_request' && github.head_ref == 'demo/component-suite-367'
+        timeout-minutes: 25
+        working-directory: Arquitectura.Client
+        env:
+          AUTH_RECOVERY_E2E_SQL_CONTAINER: ${{ job.services.sql.id }}
+          RUN_ORG_BROWSER_INTEGRATION: "1"
+          CI_SQL_CONTAINER: ${{ job.services.sql.id }}
+          RUN_LAB_DEMO: "1"
+          DEMO_MASTER_SHA: "621a14b39855b9990978cd26b8544154d4ef96c3"
+          DEMO_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$DEMO_MASTER_SHA" = "$DEMO_PR_BASE_SHA"
+          npm run test:e2e -- --config playwright.demo.config.ts
+          node e2e-demo/validate-demo.mjs
+      - name: Upload verified suite recording
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success() && github.repository == 'sergteje/Arquitectura' && github.event_name == 'pull_request' && github.head_ref == 'demo/component-suite-367'
+        with:
+          name: component-suite-367-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            Arquitectura.Client/demo-results/**/recordings/*.webm
+            Arquitectura.Client/demo-results/**/scenes.jsonl
+            Arquitectura.Client/demo-results/demo-summary.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
