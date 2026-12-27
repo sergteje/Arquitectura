@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Plus, Settings2, X } from 'lucide-react'
+import { Plus, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { RecordTabs } from '@/shared/ui/recordTabs'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { parsePositiveBigintText } from '@/services/organizationsApi'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
@@ -74,16 +75,10 @@ export function LabRequestsWorkspace({ requestId, onOpenRequest, onCloseRequest,
     else closeLocal()
   }
   function recordTabs(inDialog = false) {
-    return view.documents.length > 0 && <nav aria-label={t('workspace.recordTabs')} className="flex min-w-0 flex-wrap gap-2">
-      {view.documents.map(id => <span key={id} className={`inline-flex min-w-0 max-w-full items-stretch rounded-lg border ${activeRequest === id
-        ? 'border-primary bg-accent text-accent-foreground' : 'bg-card text-card-foreground'}`}>
-        <button type="button" className={`min-h-11 min-w-0 break-words px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-9 ${inDialog ? 'rounded-lg' : 'rounded-l-lg'} ${activeRequest === id ? 'font-semibold' : ''}`}
-          aria-current={activeRequest === id ? 'page' : undefined} onClick={() => openRecord(id)}>{t('workspace.recordTab', { id })}</button>
-        {!inDialog && <button type="button" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-lg border-l px-2 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-9 sm:min-w-9"
-          aria-label={t('workspace.closeRecord', { id })}
-          onClick={() => requestLeave(() => setView(previous => ({ ...previous, documents: previous.documents.filter(value => value !== id) })))}><X aria-hidden className="size-4"/></button>}
-      </span>)}
-    </nav>
+    return <RecordTabs label={t('workspace.recordTabs')} records={view.documents} active={activeRequest}
+      recordLabel={id=>t('workspace.recordTab',{id})} onOpen={openRecord}
+      closeLabel={id=>t('workspace.closeRecord',{id})}
+      onClose={inDialog ? undefined : id=>requestLeave(()=>setView(previous=>({...previous,documents:previous.documents.filter(value=>value!==id)})))}/>
   }
   const isSchema = local === 'schema'
   const canCreate = canWriteRequests(scope.permissions)
