@@ -1,8 +1,26 @@
-import {test,expect} from '@playwright/test'
+import {test,expect,type Locator,type Page} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
+
+async function expectResponsiveDialog(page:Page,dialog:Locator){
+  const previous=page.viewportSize()
+  if(!previous)throw new Error('Expected measurable viewport')
+  try{
+    for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:1440,height:900}]){
+      await page.setViewportSize(viewport)
+      await expect(dialog).toBeVisible()
+      await expect.poll(async()=>{
+        const box=await dialog.boundingBox()
+        return !!box&&box.x>=0&&box.y>=0&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1
+          &&await dialog.evaluate(element=>element.scrollWidth<=element.clientWidth+1)
+          &&await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)
+      },{message:'Request dialog fits '+viewport.width}).toBe(true)
+      await expect(dialog).toHaveCSS('overflow-y','auto')
+    }
+  }finally{await page.setViewportSize(previous)}
+}
 test('real scoped master/detail saves typed custom fields, protects dirty drafts and isolates schema',async({page})=>{
   test.skip(!fixtureEnabled,'Requires disposable Integration SQL service');test.setTimeout(180_000)
   const member=await register();const administrator=await register();const tag=randomUUID().replaceAll('-','')
@@ -31,14 +49,32 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     const configure=page.getByRole('button',{name:'Configurar campos personalizados',exact:true});await expect(configure).toBeVisible()
     for(const [type,label] of Object.entries(labels)){
       await configure.click();const dialog=page.getByRole('dialog',{name:'Configurar campos personalizados',exact:true})
+      if(type==='text'){
+        await dialog.getByRole('button',{name:'Guardar',exact:true}).click()
+        await expect(dialog.getByLabel('Etiqueta del campo')).toHaveAccessibleDescription('Introduce una etiqueta de 1 a 120 caracteres.')
+      }
       await dialog.getByLabel('Etiqueta del campo').fill(label);await dialog.getByLabel('Tipo del campo').selectOption(type);await dialog.getByLabel('Campo obligatorio').check()
-      if(type==='enum'){await dialog.getByRole('button',{name:'Añadir opción'}).click();await dialog.getByLabel('Código de opción 1').fill('approved');await dialog.getByLabel('Etiqueta de opción 1').fill('Approved literal')}
+      if(type==='enum'){
+        await dialog.getByRole('button',{name:'Añadir opción'}).click()
+        await dialog.getByLabel('Código de opción 1').fill('approved')
+        await dialog.getByLabel('Etiqueta de opción 1').fill('Approved literal')
+        await expectResponsiveDialog(page,dialog)
+        await expect(dialog.getByLabel('Código de opción 1')).toHaveValue('approved')
+        await expect(dialog.getByLabel('Etiqueta de opción 1')).toHaveValue('Approved literal')
+      }
       await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0)
     }
     await page.getByRole('button',{name:'Nueva solicitud',exact:true}).click();let dialog=page.getByRole('dialog',{name:'Nueva solicitud',exact:true})
     await dialog.getByLabel('Asunto').fill(subject);await dialog.getByLabel('Notas').fill('Private lab note');await dialog.getByLabel('Línea 1',{exact:true}).fill('First line')
     await dialog.getByLabel('Moneda',{exact:true}).selectOption('EUR');await dialog.getByLabel('Cantidad línea 1',{exact:true}).fill('1,25');await dialog.getByLabel('Precio unitario línea 1',{exact:true}).fill('7,99');await expect(dialog.getByText('9,99 EUR',{exact:true})).toHaveCount(2)
+    const lineField=dialog.getByLabel('Línea 1',{exact:true})
+    await lineField.fill('')
     await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog.getByText('El valor no cumple la configuración del campo.')).toHaveCount(5)
+    await expect(lineField).toHaveAttribute('aria-invalid','true')
+    await expect(lineField).toHaveAccessibleDescription(/.+/)
+    await lineField.fill('First line')
+    await expect(lineField).toHaveAttribute('aria-invalid','false')
+    await expect(lineField).not.toHaveAttribute('aria-describedby',/.+/)
     const decimalField=dialog.getByLabel(`${labels.decimal} *`,{exact:true})
     await expect(decimalField).toHaveAttribute('aria-invalid','true')
     await expect(decimalField).toHaveAccessibleDescription('Usa punto decimal y hasta cuatro decimales. El valor no cumple la configuración del campo.')
@@ -52,6 +88,15 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await dialog.getByLabel(`${labels.text} *`,{exact:true}).fill('Literal value');await dialog.getByLabel(`${labels.decimal} *`,{exact:true}).fill('99999999999999.9999');await dialog.getByLabel(`${labels.boolean} *`,{exact:true}).selectOption('false');await dialog.getByLabel(`${labels.date} *`,{exact:true}).fill('2028-02-29');await dialog.getByLabel(`${labels.enum} *`,{exact:true}).selectOption('approved')
     await expect(decimalField).toHaveAttribute('aria-invalid','false')
     await expect(decimalField).toHaveAccessibleDescription('Usa punto decimal y hasta cuatro decimales.')
+    await expectResponsiveDialog(page,dialog)
+    await expect(dialog.getByLabel('Asunto')).toHaveValue(subject)
+    await expect(dialog.getByLabel('Moneda',{exact:true})).toHaveValue('EUR')
+    await expect(dialog.getByLabel('Cantidad línea 1',{exact:true})).toHaveValue('1,25')
+    await expect(priceField).toHaveValue('7,99')
+    await expect(decimalField).toHaveValue('99999999999999.9999')
+    await expect(dialog.getByLabel(`${labels.boolean} *`,{exact:true})).toHaveValue('false')
+    await expect(dialog.getByLabel(`${labels.date} *`,{exact:true})).toHaveValue('2028-02-29')
+    await expect(dialog.getByText('9,99 EUR',{exact:true})).toHaveCount(2)
     await dialog.getByRole('button',{name:'Guardar',exact:true}).click();await expect(dialog).toHaveCount(0)
     const grid=page.getByRole('region',{name:'Solicitudes de laboratorio',exact:true});const row=grid.getByRole('row').filter({hasText:subject});await expect(row).toHaveCount(1)
     await row.getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel(`${labels.decimal} *`,{exact:true})).toHaveValue('99999999999999.9999');await expect(dialog.getByLabel(`${labels.boolean} *`,{exact:true})).toHaveValue('false')
