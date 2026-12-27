@@ -921,6 +921,88 @@
         "Explicit nameof-based recovery and own-session ToString redaction and ErrorFactory declarations have actual contract/Result tests; zero generated does not measure redaction or all generated error APIs.",
         "No SQL/SMTP/replay/JWT implementation mutation or whole-Auth score. CompileError and Ignored retained outside denominator."
       ]
+    },
+    {
+      "scope": "lab-request-workflow",
+      "proofCommit": "4f8acd361d2989598ead94f1a2d98a9b948a6b19",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabRequestSubmissionTests": 11,
+        "Arquitectura.Tests.Modules.LabRequestTransitionTests": 16
+      },
+      "baselineTests": 27,
+      "selected": [
+        {
+          "testCases": 27,
+          "discovered": 1473
+        }
+      ],
+      "durationSeconds": 53.8626101,
+      "counts": {
+        "Killed": 83,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 13,
+        "Ignored": 4
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestSubmission.cs",
+          "counts": {
+            "Killed": 27,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 7,
+            "Ignored": 1
+          },
+          "blobSha": "0eafbc0d5d0738af628ff293a6cdfa9c71c8f09d"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestTransition.cs",
+          "counts": {
+            "Killed": 56,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 6,
+            "Ignored": 3
+          },
+          "blobSha": "645489d50708a6de244aaa60a6c6034937e39b33"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestSubmissionTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "d0f65ce5a010f24abb1375cd7a63d300066d35d7"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestTransitionTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "031579b6ea2fdb78dde73367dd7b00782b9b3871"
+        }
+      ],
+      "score": {
+        "detected": 83,
+        "valid": 83,
+        "percent": 100
+      },
+      "issue": 325,
+      "status": "accepted",
+      "run": {
+        "id": 52138827429,
+        "attempt": 1,
+        "jobId": 161222692593,
+        "artifactId": 17988395591,
+        "artifactSha256": "e7b0d228fb731ebcb09fdb68517fbefda01c8a3429335255a52a285b2baa27fe",
+        "artifactBytes": 706279,
+        "artifactExpiresAt": "2027-01-03T16:39:29Z"
+      },
+      "limitations": [
+        "Only two LabRequests core files, exact two strict-mock in-process test classes; no SQL unit of work/CAS/idempotent receipt/lock/atomicity or whole workflow mutation claim.",
+        "CompileError and Ignored retained outside denominator; no whole-module or repository score."
+      ]
     }
   ]
 }
