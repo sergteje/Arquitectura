@@ -8,7 +8,13 @@ sqlcmd() {
   timeout --kill-after=3s "$((deadline+5))s" docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
     -S localhost -U sa -C -l 5 -d Arquitectura -I -b -r1 -t "$deadline" "$@"
 }
-index=IX_WeatherForecasts_LabAB_TemperatureC_Id
+case "${LAB_AB_CANDIDATE:-}" in
+  cover) index=IX_WeatherForecasts_LabAB_TemperatureC_Id
+         include_sql=' INCLUDE([Date],Summary,CreatedAt,UpdatedAt,CreatedBy,UpdatedBy,[Version])' ;;
+  narrow) index=IX_WeatherForecasts_LabAB_TemperatureC_Id_Narrow
+          include_sql='' ;;
+  *) echo 'Unknown disposable A/B candidate'; exit 1 ;;
+esac
 fixture_guard="IF DB_NAME()<>N'Arquitectura' OR (SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts)<>10000000 OR (SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0)<>400000 OR (SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE Summary IS NULL)<>100000 THROW 51000,'Invalid disposable 10M fixture',1;"
 base_guard="IF (SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts') AND index_id>0)<>1 OR NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts') AND index_id=1 AND is_primary_key=1 AND type=1) THROW 51000,'Expected only clustered PK',1;"
 sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard $base_guard SELECT @@VERSION AS sql_version; SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/initial.txt"
@@ -99,7 +105,7 @@ phase() {
 }
 phase A1 3
 started=$(date +%s%3N)
-sqlcmd 300 -Q "SET NOCOUNT ON; $fixture_guard $base_guard CREATE NONCLUSTERED INDEX [$index] ON dbo.WeatherForecasts(TemperatureC ASC,Id ASC) INCLUDE([Date],Summary,CreatedAt,UpdatedAt,CreatedBy,UpdatedBy,[Version]) WITH (MAXDOP=2,SORT_IN_TEMPDB=OFF);" > "$AB_RESULTS/index-build.txt" 2>&1
+sqlcmd 300 -Q "SET NOCOUNT ON; $fixture_guard $base_guard CREATE NONCLUSTERED INDEX [$index] ON dbo.WeatherForecasts(TemperatureC ASC,Id ASC) $include_sql WITH (MAXDOP=2,SORT_IN_TEMPDB=OFF);" > "$AB_RESULTS/index-build.txt" 2>&1
 printf 'index_build_wall_ms=%s\n' "$(( $(date +%s%3N) - started ))" >> "$AB_RESULTS/index-build.txt"
 phase B 6
 sqlcmd 60 -Q "SET NOCOUNT ON; $fixture_guard DROP INDEX [$index] ON dbo.WeatherForecasts; $base_guard" > "$AB_RESULTS/index-drop.txt" 2>&1

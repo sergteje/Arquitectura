@@ -1,6 +1,12 @@
 name: Weather 10M index A-B laboratory
 on:
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Disposable Weather index design
+        type: choice
+        options: [cover, narrow]
+        default: narrow
   push:
     branches: [feat/weather-index-ab-300] # temporary proof trigger; remove before merge
 permissions:
@@ -41,6 +47,7 @@ jobs:
       - name: Run isolated direct SQL comparison
         env:
           WEATHER_INDEX_AB_DISPOSABLE: '1'
+          LAB_AB_CANDIDATE: ${{ github.event_name == 'push' && 'narrow' || inputs.candidate }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/weather-index-ab"
@@ -79,8 +86,9 @@ jobs:
           disk=$(df -Pk / | tail -1 | awk '{print $4}')
           printf 'post_fixture_disk_available_kib=%s\n' "$disk" >> "$AB_RESULTS/preflight.txt"
           [[ "$disk" -ge 6291456 ]] || { echo 'Insufficient space for candidate index'; exit 1; }
-          jq -nc --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
-            '{sha:$sha,runId:$run,attempt:$attempt,rows:10000000,sqlCommandTimeoutSeconds:15,planDiagnosticTimeoutSeconds:25,httpMeasured:false,phases:["A1","B","A2"]}' > "$AB_RESULTS/manifest.json"
+          [[ "$LAB_AB_CANDIDATE" =~ ^(cover|narrow)$ ]]
+          jq -nc --arg candidate "$LAB_AB_CANDIDATE" --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{candidate:$candidate,sha:$sha,runId:$run,attempt:$attempt,rows:10000000,sqlCommandTimeoutSeconds:15,planDiagnosticTimeoutSeconds:25,httpMeasured:false,phases:["A1","B","A2"]}' > "$AB_RESULTS/manifest.json"
           bash tests/load/run-weather-index-ab.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
