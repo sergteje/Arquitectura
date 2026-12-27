@@ -3,49 +3,93 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
-const string testClass = "Arquitectura.Tests.Numerics.ScaledNumberTests";
-string[] files = ["Currency.cs", "Money.cs", "Quantity.cs", "ScaledInteger.cs"];
-string[] statuses = ["Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "Ignored"];
-if (args.Length != 1) throw new ArgumentException("Expected report directory");
+if (args.Length != 3) throw new ArgumentException("Expected report directory, allowlisted shard and trusted archive root");
 var output = Path.GetFullPath(args[0]);
+var scope = args[1];
+var (projectDirectory, relativeFiles, testClasses) = scope switch
+{
+    "numerics" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Numerics/Currency.cs", "Numerics/Money.cs", "Numerics/Quantity.cs", "Numerics/ScaledInteger.cs" },
+        new[] { "Arquitectura.Tests.Numerics.ScaledNumberTests" }),
+    "http-results" => ("BuildingBlocks/BuildingBlocks.AspNetCore",
+        new[] { "ResultStatus.cs", "ResultHttpResults.cs", "RequestResultHttpResults.cs" },
+        new[] { "Arquitectura.Tests.Host.ResultHttpResultsTests", "Arquitectura.Tests.Host.RequestResultHttpResultsTests" }),
+    _ => throw new ArgumentException("Unknown mutation shard")
+};
+if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
+    throw new InvalidDataException("Scope evidence does not match the selected shard");
+var expectedRoot = Path.GetFullPath(projectDirectory, Path.GetFullPath(args[2]));
+var files = relativeFiles.Select(file => Path.GetFileName(file)).ToArray();
+string[] statuses = ["Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "Ignored"];
 
-// Run the unmutated test class with the unchanged xUnit/MTP runner first.
-var xml = Directory.GetFiles(Path.Combine(output, "baseline"), "*.xml", SearchOption.AllDirectories);
-var tests = xml.SelectMany(path => XDocument.Load(path).Descendants("test")).ToArray();
-if (tests.Length == 0 || tests.Any(test =>
-    (string?)test.Attribute("type") != testClass || (string?)test.Attribute("result") != "Pass"))
-    throw new InvalidDataException("Baseline did not run only passing ScaledNumberTests");
+// Run exactly the unmutated class(es) with the unchanged xUnit/MTP runner.
+var baselinePath = Path.Combine(output, "baseline");
+var xml = Directory.GetFiles(baselinePath, "*.xml", SearchOption.AllDirectories);
+if (xml.Length != testClasses.Length)
+    throw new InvalidDataException("Expected exactly one xUnit XML report per baseline class");
+var baselineCounts = testClasses.ToDictionary(testClass => testClass, _ => 0);
+var tests = new HashSet<(string Class, string Name)>();
+foreach (var path in xml)
+{
+    var expectedClass = Path.GetFileName(Path.GetDirectoryName(path));
+    if (expectedClass is null || !baselineCounts.ContainsKey(expectedClass) || baselineCounts[expectedClass] != 0)
+        throw new InvalidDataException("Unexpected or duplicate baseline class directory");
+    foreach (var test in XDocument.Load(path).Descendants("test"))
+    {
+        var name = (string?)test.Attribute("name");
+        if ((string?)test.Attribute("type") != expectedClass || (string?)test.Attribute("result") != "Pass"
+            || string.IsNullOrEmpty(name) || !tests.Add((expectedClass, name)))
+            throw new InvalidDataException("Baseline must contain only unique passing cases of the selected class");
+        baselineCounts[expectedClass]++;
+    }
+}
+if (baselineCounts.Values.Any(count => count == 0))
+    throw new InvalidDataException("One or more selected baseline classes did not run");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
 var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll");
 if (selected.Count == 0 || selected.Any(match =>
-    int.Parse(match.Groups["selected"].Value) != tests.Length ||
-    int.Parse(match.Groups["total"].Value) <= tests.Length))
-    throw new InvalidDataException($"Cannot verify Stryker selected exactly {tests.Length} baseline test cases");
+    int.Parse(match.Groups["selected"].Value) != tests.Count ||
+    int.Parse(match.Groups["total"].Value) <= tests.Count))
+    throw new InvalidDataException($"Cannot verify Stryker selected exactly {tests.Count} baseline test cases");
 
 var reportPath = Directory.GetFiles(Path.Combine(output, "mutations"), "mutation-report.json", SearchOption.AllDirectories).Single();
+var htmlPath = Directory.GetFiles(Path.Combine(output, "mutations"), "mutation-report.html", SearchOption.AllDirectories).Single();
+if (new FileInfo(htmlPath).Length == 0)
+    throw new InvalidDataException("Empty HTML mutation report");
 using var report = JsonDocument.Parse(File.ReadAllText(reportPath));
+var reportedRoot = report.RootElement.GetProperty("projectRoot").GetString();
+if (reportedRoot is null || Path.GetFullPath(reportedRoot) != expectedRoot)
+    throw new InvalidDataException("Mutation report project root does not match selected project");
+var expectedPaths = relativeFiles.ToHashSet(StringComparer.Ordinal);
+var observedPaths = new HashSet<string>(StringComparer.Ordinal);
 var counts = statuses.ToDictionary(status => status, _ => 0);
 var perFile = files.ToDictionary(file => file, _ => statuses.ToDictionary(status => status, _ => 0));
 var examples = new Dictionary<string, object>();
 foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
 {
+    var path = Path.GetRelativePath(expectedRoot, Path.GetFullPath(entry.Name)).Replace('\\', '/');
+    if (path == ".." || path.StartsWith("../", StringComparison.Ordinal) || !File.Exists(Path.Combine(expectedRoot, path)))
+        throw new InvalidDataException("Mutation report escaped the exact project root: " + entry.Name);
+    var inScope = expectedPaths.Contains(path);
+    if (inScope && !observedPaths.Add(path))
+        throw new InvalidDataException("Duplicate scoped report file: " + path);
     if (!entry.Value.TryGetProperty("mutants", out var mutants) || mutants.ValueKind != JsonValueKind.Array)
-        continue;
-    var file = Path.GetFileName(entry.Name.Replace('\\', '/'));
+        throw new InvalidDataException("Missing mutants array: " + path);
+    var file = Path.GetFileName(path);
     foreach (var mutant in mutants.EnumerateArray())
     {
         var status = mutant.GetProperty("status").GetString() ?? "";
         if (!counts.ContainsKey(status)) throw new InvalidDataException("Unexpected or unfinished mutant status: " + status);
-        if (!perFile.TryGetValue(file, out var fileCounts))
+        if (!inScope)
         {
-            if (status != "Ignored") throw new InvalidDataException("Mutation escaped scoped numerics files: " + entry.Name);
+            if (status != "Ignored") throw new InvalidDataException("Mutation escaped scoped files: " + entry.Name);
             continue;
         }
         counts[status]++;
-        fileCounts[status]++;
+        perFile[file][status]++;
         if (status is "Killed" or "Survived")
         {
             examples.TryAdd(status + ":" + file, new
@@ -59,9 +103,14 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
         }
     }
 }
-if (perFile.Values.Any(file => file.Where(kv => kv.Key is not "Ignored").Sum(kv => kv.Value) == 0)
-    || counts["Killed"] == 0)
-    throw new InvalidDataException("No real killed mutant or one of four files did not participate");
+if (!expectedPaths.SetEquals(observedPaths))
+    throw new InvalidDataException("One or more scoped files are absent from the report");
+// Preserve the proven numerics participation gate. For the new HTTP shard, a
+// forwarding-only file may legitimately have no significant mutants; report
+// zero honestly instead of guessing a score or dropping it from the ledger.
+if (scope == "numerics" && (perFile.Values.Any(file => file.Where(kv => kv.Key is not "Ignored").Sum(kv => kv.Value) == 0)
+    || counts["Killed"] == 0))
+    throw new InvalidDataException("No real killed mutant or one of four numerics files did not participate");
 
 var detected = counts["Killed"] + counts["Timeout"];
 var total = detected + counts["Survived"] + counts["NoCoverage"];
@@ -69,7 +118,10 @@ var summary = new
 {
     source = File.ReadAllText(Path.Combine(output, "checkout.sha")).Trim(),
     tool = "dotnet-stryker 5.2.0",
-    baselineTests = tests.Length,
+    scope,
+    scopeFiles = relativeFiles,
+    baselineByClass = baselineCounts,
+    baselineTests = tests.Count,
     strykerSelected = selected.Select(match => new
     {
         testCases = int.Parse(match.Groups["selected"].Value),
@@ -77,7 +129,7 @@ var summary = new
     }).Distinct().ToArray(),
     counts,
     perFile,
-    score = 100d * detected / total,
+    score = total == 0 ? (double?)null : 100d * detected / total,
     examples
 };
 var json = JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true });
