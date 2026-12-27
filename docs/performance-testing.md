@@ -19,7 +19,7 @@ En toda PR se conservan las puertas ordinarias de compilación, tests, arquitect
 | Contención controlada | Dos transacciones reproducibles que generan SQL1205 y verifican víctima/commit/rollback; una prueba independiente de comando SQL bloqueado y timeout, observando la respuesta real de API y estado intacto. No confundir una prueba inducida con un incidente del workload normal. |
 | Scale + plan | Volumen físico comprobado, consultas superficiales/profundas, filtros, ordenación, agregaciones, exportaciones y escritura según el módulo. Capturar planes reales y comparar cambios propuestos. |
 
-La guía ejecutable del laboratorio actual es [k6-lab.md](k6-lab.md) y [k6-profiles.md](k6-profiles.md). Los perfiles de Weather son ejemplos verificables, no endpoints/umbrales universales del futuro ERP.
+La guía ejecutable del laboratorio actual es [k6-lab.md](k6-lab.md) y [k6-profiles.md](k6-profiles.md). Los perfiles de Weather son ejemplos verificables, no endpoints/umbrales universales del futuro ERP. El opt-in endurance (#358) combina 15 minutos de lectura y mezcla sostenida/escala acotadas con series temporales reales; no sustituye resistencia de horas bajo carga representativa del ERP.
 
 ## Datos representativos y aislamiento
 

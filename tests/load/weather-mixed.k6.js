@@ -4,7 +4,7 @@ import { check, fail, sleep } from 'k6';
 import { Counter, Rate } from 'k6/metrics';
 
 const base = 'http://127.0.0.1:8080';
-if (__ENV.K6_DISPOSABLE_LAB !== '1' || __ENV.K6_NO_USAGE_REPORT !== 'true' || __ENV.LAB_MODE !== 'mixed') {
+if (__ENV.K6_DISPOSABLE_LAB !== '1' || __ENV.K6_NO_USAGE_REPORT !== 'true' || !['mixed', 'mixed-long'].includes(__ENV.LAB_MODE)) {
   throw new Error('Requires disposable local mixed lab with usage reporting disabled');
 }
 if (!['100000', '1000000', '10000000'].includes(__ENV.LAB_ROWS)) throw new Error('Unsupported disposable scale');
@@ -12,14 +12,16 @@ if (__ENV.LAB_ALLOWED_ORG !== '9007199254740993' || __ENV.LAB_DENIED_ORG !== '90
   throw new Error('Requires exact disposable organization fixtures');
 }
 const rows = Number(__ENV.LAB_ROWS);
+const long = __ENV.LAB_MODE === 'mixed-long';
+if (long && rows !== 1000000) throw new Error('Mixed-long requires exact 1M fixture');
 const org = __ENV.LAB_ALLOWED_ORG;
 const deniedOrg = __ENV.LAB_DENIED_ORG;
 const writerVus = 2;
-const writerIterations = 8;
-const casIterations = 3;
+const writerIterations = long ? 24 : 8;
+const casIterations = long ? 12 : 3;
 const maxTransient = writerVus + 1; // one own row per writer and one separate CAS contender
 const readerVus = 4;
-const readDuration = '30s';
+const readDuration = long ? '300s' : '30s';
 const timeout = '20s'; // SQL command timeout is 15 s in the disposable host, not a production default.
 const json = { 'Content-Type': 'application/json' };
 const ok = http.expectedStatuses(200);
@@ -63,11 +65,13 @@ export const options = {
   // Static endpoint names rather than dynamic row URLs keep cardinality bounded.
   systemTags: ['status', 'method', 'name', 'scenario', 'group', 'check', 'expected_response', 'error_code'],
   scenarios: {
-    read: { executor: 'constant-vus', exec: 'readIteration', vus: readerVus, duration: readDuration, gracefulStop: '10s' },
+    read: { executor: 'constant-vus', exec: 'readIteration', vus: readerVus, duration: readDuration, gracefulStop: long ? '60s' : '10s' },
     write: { executor: 'per-vu-iterations', exec: 'writeIteration', vus: writerVus,
-      iterations: writerIterations, maxDuration: '90s', gracefulStop: '10s' },
+      iterations: writerIterations, maxDuration: long ? '360s' : '90s', gracefulStop: long ? '60s' : '10s' },
     cas: { executor: 'shared-iterations', exec: 'casIteration', vus: 1,
-      iterations: casIterations, maxDuration: '90s', gracefulStop: '10s' },
+      iterations: casIterations, maxDuration: long ? '360s' : '90s', gracefulStop: long ? '60s' : '10s' },
+    ...(long ? { replay: { executor: 'shared-iterations', exec: 'replayIteration', vus: 1, iterations: 1,
+      startTime: '60s', maxDuration: '90s', gracefulStop: '20s' } } : {}),
   },
   summaryTrendStats: ['min','med','p(95)','p(99)','max','count'],
   thresholds: {
@@ -171,9 +175,11 @@ export function setup() {
   const anonymous = observe(http.get(base + '/api/weatherforecast/?page=1&pageSize=20', params(null, 'anonymous-denied', unauthorized)), 401);
   requireCheck(anonymous.successful, 'anonymous read denied');
   tenantIsolation(token);
-  verifyIdempotency(token);
+  if (!long) verifyIdempotency(token);
   return { token, date: new Date(Date.now() + 86400000).toISOString().slice(0,10) };
 }
+
+export function replayIteration({ token }) { verifyIdempotency(token); }
 
 function checkReadPage(result, page, min, max, rowCheck, label) {
   const value = result.value;
@@ -256,7 +262,7 @@ export function writeIteration({ token,date }) {
     expected=update.value;
   } finally { cleanup(token,fixture,expected,'mixed'); }
   writerCycles.add(1);
-  sleep(1);
+  sleep(long ? 10 : 1);
 }
 
 export function casIteration({ token,date }) {
@@ -282,12 +288,12 @@ export function casIteration({ token,date }) {
     expected=winning;
   } finally { cleanup(token,fixture,expected,'cas'); }
   casCycles.add(1);
-  sleep(2);
+  sleep(long ? 20 : 2);
 }
 
 export function handleSummary(data) {
   // Never publish setup_data (token), raw request/response, dynamic URLs or headers.
-  return { 'k6-mixed.json': JSON.stringify({
+  return { ['k6-' + __ENV.LAB_MODE + '.json']: JSON.stringify({
     fixtureRows:rows, sqlCommandTimeoutSeconds:15, httpDeadlineSeconds:20,
     workload:{readerVus,readDuration,writerVus,writerIterations,casIterations,maxTransient},
     root_group:data.root_group, metrics:data.metrics, durationMs:data.state?.testRunDurationMs,
