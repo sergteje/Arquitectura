@@ -1,9 +1,7 @@
 name: Stryker isolated patched-source proof
-# TEMPORARY isolated experiment. Not eligible for merge into master.
+# Archived isolated experiment: host-library audit blocks execution. Not eligible for merge into master.
 on:
   workflow_dispatch:
-  push:
-    branches: [lab/stryker-source-proof-251]
 permissions:
   contents: read
 concurrency:
