@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ "${K6_DISPOSABLE_LAB:-}" == 1 && "${K6_NO_USAGE_REPORT:-}" == true ]]
 [[ "${LAB_ROWS:-}" =~ ^(100000|1000000|10000000)$ ]]
-[[ "${LAB_MODE:-}" =~ ^(smoke|legacy-ramp|rampup|load|stress|spike|soak|soak-long|breakpoint|scale)$ ]]
+[[ "${LAB_MODE:-}" =~ ^(smoke|legacy-ramp|rampup|load|stress|spike|soak|soak-long|breakpoint|scale|mixed)$ ]]
 [[ "${LAB_STAGE:-}" =~ ^(main|step-1|step-2|step-5|step-10|step-20|step-40)$ ]]
 [[ "${CI_SQL_CONTAINER:-}" =~ ^[0-9a-f]{12,64}$ ]]
 results="$RUNNER_TEMP/k6-results"
@@ -51,6 +51,8 @@ command_mode="$LAB_MODE"
 if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp ]]; then
   script=weather-grid.k6.js
   [[ "$LAB_MODE" == smoke ]] || command_mode=load
+elif [[ "$LAB_MODE" == mixed ]]; then
+  script=weather-mixed.k6.js
 fi
 LAB_MODE="$command_mode" "$RUNNER_TEMP/k6" run --no-usage-report "$GITHUB_WORKSPACE/tests/load/$script" > "$RUNNER_TEMP/k6-$LAB_MODE-$LAB_STAGE.log" 2>&1 &
 k6pid=$!
@@ -111,7 +113,7 @@ cat "$prefix-before-xe.txt" "$prefix-after-xe.txt"
 cat "$prefix-api-categories.txt"
 printf '%s\n' "$rc" > "$prefix-k6-exit-code.txt"
 summary="$prefix.json"
-if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp ]]; then
+if [[ "$LAB_MODE" == smoke || "$LAB_MODE" == legacy-ramp || "$LAB_MODE" == mixed ]]; then
   original="$results/k6-$command_mode.json"
   if [[ -s "$original" ]]; then
     jq --arg profile "$LAB_MODE" --arg stage "$LAB_STAGE" --argjson rows "$LAB_ROWS" '.+{profile:$profile,stage:$stage,rows:$rows}' "$original" > "$summary"
