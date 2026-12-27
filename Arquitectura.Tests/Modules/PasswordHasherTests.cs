@@ -46,10 +46,27 @@ public class PasswordHasherTests
         PasswordHasher.NeedsRehash(PasswordHasher.Hash("Password1!")).Should().BeFalse();
     }
 
+    [Fact]
+    public void NeedsRehash_AcceptsOlderPbkdf2AndRequiresUpgrade()
+    {
+        // Bounded synthetic historical verifier; do not lower production cost.
+        const int olderIterations = 1_000;
+        var password = Guid.NewGuid().ToString("N");
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var key = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password), salt,
+            olderIterations, HashAlgorithmName.SHA256, 32);
+        var older = $"PBKDF2${olderIterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(key)}";
+
+        PasswordHasher.Verify(password, older).Should().BeTrue();
+        PasswordHasher.NeedsRehash(older).Should().BeTrue("a valid older verifier must be upgraded on login");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("not-a-valid-hash")]
     [InlineData("PBKDF2$bad$parts")]
+    [InlineData("PBKDF2$1000$!$AA==")]
+    [InlineData("PBKDF2$1000$AA==$!")]
     public void Verify_WithMalformedHash_ReturnsFalse(string hash)
     {
         PasswordHasher.Verify("Password1!", hash).Should().BeFalse();
