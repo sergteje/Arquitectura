@@ -84,6 +84,54 @@ public sealed class OrganizationJobPanelTests
     }
 
     [Fact]
+    public async Task PreCanceledRequestsNeverAuthorizeOrReadJobs()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await Panel.ListAsync(1,1,20,source.Token);
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            await Panel.CancelPdfAsync(1,_id,source.Token);
+        });
+
+        Assert.Empty(_permissions.Invocations);
+        Assert.Empty(_repository.Invocations);
+    }
+
+    [Theory]
+    [InlineData(1,1)]
+    [InlineData(1_000_000,100)]
+    public async Task InclusivePageBoundariesReachRepository(int page,int size)
+    {
+        Allow(OrganizationPermissionCodes.ReadJobs);
+        var expected=new OrganizationJobPage([Row()],page,size,1);
+        _repository.Setup(x=>x.ListAsync(1,7,page,size,Token)).ReturnsAsync(Result<OrganizationJobPage>.Success(expected));
+
+        var result=await Panel.ListAsync(1,page,size,Token);
+
+        Assert.True(result.TryGetValue(out var value));
+        Assert.Equal(expected,value);
+        _repository.Verify(x=>x.ListAsync(1,7,page,size,Token),Times.Once);
+    }
+
+    [Fact]
+    public async Task ZeroActorNeverAuthorizesOrReadsJobs()
+    {
+        _current.SetupGet(x=>x.UserId).Returns(0);
+
+        AssertFailure(await Panel.ListAsync(1,1,20,Token),CommonErrors.AuthRequired().Code);
+        var cancel=await Panel.CancelPdfAsync(1,_id,Token);
+        Assert.True(cancel.TryGetError(out var error));
+        Assert.Equal(CommonErrors.AuthRequired().Code,error.Code);
+        Assert.Empty(_permissions.Invocations);
+        Assert.Empty(_repository.Invocations);
+    }
+
+    [Fact]
     public void JobErrorsUseFixedCodes()
     {
         Assert.Equal("ORGANIZATION_JOBS_INVALID",OrganizationJobErrors.Invalid().Code);
