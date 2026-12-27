@@ -11,6 +11,7 @@ type FieldProps = {
   fieldClassName?: string
   labelClassName?: string
   'aria-describedby'?: string
+  'aria-invalid'?: boolean
 }
 
 type ControlProps = {
@@ -21,7 +22,7 @@ type ControlProps = {
 
 /** Field semantics only. Values, parsing, validation and submit remain in the owning form. */
 function Field({ id, label, hint, error, fieldClassName, labelClassName,
-  'aria-describedby': description, children }: FieldProps & { children: (props: ControlProps) => ReactNode }) {
+  'aria-describedby': description, 'aria-invalid': invalid, children }: FieldProps & { children: (props: ControlProps) => ReactNode }) {
   const generated = useId()
   const controlId = id ?? generated
   const hintId = hint ? controlId + '-hint' : undefined
@@ -31,35 +32,47 @@ function Field({ id, label, hint, error, fieldClassName, labelClassName,
   return (
     <div className={cn('space-y-2', fieldClassName)}>
       <Label htmlFor={controlId} className={labelClassName}>{label}</Label>
-      {children({ id: controlId, 'aria-invalid': Boolean(error), 'aria-describedby': describedBy })}
+      {children({ id: controlId, 'aria-invalid': Boolean(error) || Boolean(invalid), 'aria-describedby': describedBy })}
       {hint && <p id={hintId} className="text-xs text-muted-foreground">{hint}</p>}
       {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
   )
 }
 
-type TextFieldProps = FieldProps & Omit<ComponentProps<typeof Input>, keyof FieldProps | 'aria-invalid'>
+type TextFieldProps = FieldProps & Omit<ComponentProps<typeof Input>, keyof FieldProps>
 
 /** Also accepts native date/password/number types; decimal quantities can remain exact strings. */
 export function TextField({ id, label, hint, error, fieldClassName, labelClassName,
-  'aria-describedby': description, ...input }: TextFieldProps) {
+  'aria-describedby': description, 'aria-invalid': invalid, ...input }: TextFieldProps) {
   return (
-    <Field {...{ id, label, hint, error, fieldClassName, labelClassName }} aria-describedby={description}>
+    <Field {...{ id, label, hint, error, fieldClassName, labelClassName }} aria-describedby={description} aria-invalid={invalid}>
       {control => <Input {...input} {...control} />}
     </Field>
   )
 }
 
-type SelectFieldProps = FieldProps & Omit<ComponentProps<'select'>, keyof FieldProps | 'aria-invalid'>
+type SelectFieldProps = FieldProps & Omit<ComponentProps<'select'>, keyof FieldProps>
 
 export function SelectField({ id, label, hint, error, fieldClassName, labelClassName,
-  'aria-describedby': description, className, ...select }: SelectFieldProps) {
+  'aria-describedby': description, 'aria-invalid': invalid, className, ...select }: SelectFieldProps) {
   return (
-    <Field {...{ id, label, hint, error, fieldClassName, labelClassName }} aria-describedby={description}>
+    <Field {...{ id, label, hint, error, fieldClassName, labelClassName }} aria-describedby={description} aria-invalid={invalid}>
       {control => <select {...select} {...control} className={cn(
         'h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}/>}
     </Field>
   )
+}
+
+type DecimalFieldProps = Omit<TextFieldProps, 'type' | 'inputMode' | 'value' | 'defaultValue' | 'onChange'> & {
+  value: string
+  onValueChange: (value: string) => void
+}
+
+/** Controlled exact decimal draft: never coerce, normalize, or reject partial text.
+ * The owning domain still decides precision, separator, sign and validity. */
+export function DecimalField({ value, onValueChange, ...props }: DecimalFieldProps) {
+  return <TextField {...props} type="text" inputMode="decimal"
+    value={value} onChange={event => onValueChange(event.target.value)} />
 }

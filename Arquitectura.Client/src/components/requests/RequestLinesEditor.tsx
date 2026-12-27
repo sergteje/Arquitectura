@@ -1,6 +1,7 @@
 import { useState,type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DecimalField } from '@/components/ui/fields'
 import { t,useUiLocale } from '@/lib/uiText'
 import { calculatePricing,currencies,currencyScale,formatScaled,toPricingInput,parsePastedLines,type DraftLine } from './linePricing'
 
@@ -14,6 +15,8 @@ export function RequestLinesEditor({prefix,lines,currency,pricingLocked,writable
   const [paste,setPaste]=useState(''),[preview,setPreview]=useState<DraftLine[]|null>(null),[pasteInvalid,setPasteInvalid]=useState(false),[pasteOpen,setPasteOpen]=useState(false)
   const pricing=currency?toPricingInput(currency,lines):null
   const totals=pricing?calculatePricing(currency,pricing.lines):null
+  const invalidAmounts=showErrors&&Boolean(currency)&&!totals
+  const amountErrorId=prefix+'-amount-error'
   const scale=currencyScale(currency)??0
   const separator=locale==='es-ES'?',':'.'
   const format=(value:string)=>formatScaled(value,scale,separator)+' '+currency
@@ -56,14 +59,20 @@ export function RequestLinesEditor({prefix,lines,currency,pricingLocked,writable
         <Button type="button" variant="outline" disabled={lines.length<=1} onClick={()=>onLines(lines.filter((_,i)=>i!==index))}>{t('labRequests.removeLine',{number:index+1})}</Button></>}
       </div>
       {currency&&<div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
-        <div><label htmlFor={`${prefix}-quantity-${index}`}>{t('lineEditor.quantity',{number:index+1})}</label><Input id={`${prefix}-quantity-${index}`} inputMode="decimal" maxLength={23} value={line.quantity} onKeyDown={event=>keyboard(event,index,'quantity')} aria-invalid={showErrors&&!pricing} onChange={event=>change(index,'quantity',event.target.value)}/></div>
-        <div><label htmlFor={`${prefix}-price-${index}`}>{t('lineEditor.price',{number:index+1})}</label><Input id={`${prefix}-price-${index}`} inputMode="decimal" maxLength={23} value={line.price} onKeyDown={event=>keyboard(event,index,'price')} aria-invalid={showErrors&&!pricing} onChange={event=>change(index,'price',event.target.value)}/></div>
+        <DecimalField id={`${prefix}-quantity-${index}`} label={t('lineEditor.quantity',{number:index+1})} fieldClassName="space-y-1"
+          maxLength={23} value={line.quantity} onKeyDown={event=>keyboard(event,index,'quantity')}
+          aria-invalid={invalidAmounts} aria-describedby={invalidAmounts?amountErrorId:undefined}
+          onValueChange={value=>change(index,'quantity',value)} />
+        <DecimalField id={`${prefix}-price-${index}`} label={t('lineEditor.price',{number:index+1})} fieldClassName="space-y-1"
+          maxLength={23} value={line.price} onKeyDown={event=>keyboard(event,index,'price')}
+          aria-invalid={invalidAmounts} aria-describedby={invalidAmounts?amountErrorId:undefined}
+          onValueChange={value=>change(index,'price',value)} />
         <div className="self-end"><span className="block text-sm">{t('lineEditor.lineTotal')}</span><output>{totals?format(totals.lines[index]):'—'}</output></div>
       </div>}
     </div>)}
     {currency&&<div className="font-semibold">{t('lineEditor.total')} <output aria-live="polite">{totals?format(totals.total):'—'}</output></div>}
     {showErrors&&!validTexts&&<p role="alert" className="text-sm text-destructive">{t('labRequests.linesInvalid')}</p>}
-    {showErrors&&currency&&!totals&&<p role="alert" className="text-sm text-destructive">{t('lineEditor.invalidAmounts')}</p>}
+    {invalidAmounts&&<p id={amountErrorId} role="alert" className="text-sm text-destructive">{t('lineEditor.invalidAmounts')}</p>}
     {writable&&<div className="flex gap-2"><Button type="button" variant="outline" disabled={lines.length>=50} onClick={()=>onLines([...lines,emptyLine()])}>{t('labRequests.addLine')}</Button>
       <Button type="button" variant="outline" onClick={()=>{setPasteOpen(!pasteOpen);setPreview(null);setPasteInvalid(false)}}>{t('lineEditor.paste')}</Button></div>}
     {writable&&pasteOpen&&<div className="space-y-2 border rounded p-2"><label htmlFor={prefix+'-paste'}>{t(currency?'lineEditor.pastePriced':'lineEditor.pasteText')}</label>
