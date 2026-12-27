@@ -3,15 +3,14 @@ import { t, useUiLocale } from '@/lib/uiText'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { TextField } from '@/components/ui/fields'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
+import { PendingButton } from '@/components/ui/pending-button'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { AccountRecoveryPanel } from '@/components/auth/AccountRecoveryPanel'
 import { readRecoveryLink, type RecoveryMode } from '@/lib/accountRecoveryLink'
 import { LogIn, UserPlus, ArrowRight } from 'lucide-react'
-import { useTheme } from '@/lib/theme'
 import { Background } from '@/components/Background'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { APP_NAME, API_BASE } from '@/lib/constants'
@@ -52,8 +51,6 @@ export default function Login({ destinationOnAuthentication }: {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
   const [loading, setLoading] = useState(false)
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark'
 
   // Login fields
   const [email, setEmail] = useState('')
@@ -142,141 +139,94 @@ export default function Login({ destinationOnAuthentication }: {
     }
   }
 
-  const inputClass = isDark 
-    ? 'bg-white/5 border-white/20 text-white placeholder:text-slate-500 focus:border-blue-500' 
-    : 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
-
   return (
     <Background>
-      {/* Header - fixed at top */}
-      <header className={`sticky top-0 z-50 w-full backdrop-blur-xl border-b ${
-        isDark ? 'bg-white/5 border-white/10' : 'bg-white/80 border-slate-300/50'
-      }`}>
-        <div className="container flex h-16 items-center justify-between mx-auto px-4 max-w-6xl">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-500/30">
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <header className="sticky top-0 z-50 w-full border-b bg-card text-card-foreground">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <svg aria-hidden="true" className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.9 9.999A4 4 0 003 15z" />
               </svg>
             </div>
-            <div>
-              <h1 className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-950'}`}>
-                {APP_NAME}
-              </h1>
-              <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
-                {t('app.tagline')}
-              </p>
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold tracking-tight break-words">{APP_NAME}</h1>
+              <p className="break-words text-xs text-muted-foreground">{t('app.tagline')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2"><LanguageSelect /><ThemeToggle /></div>
         </div>
       </header>
 
-      {/* Main content area - below header */}
-      <main className="container mx-auto px-4 py-16 max-w-6xl">
-        {/* Auth Card - centered */}
-        <Card className={`w-[420px] mx-auto shadow-2xl transition-all duration-500 ${
-          isDark ? 'bg-white/10 backdrop-blur-xl border-white/20' : 'bg-white/95 backdrop-blur-xl border-slate-300/50'
-        }`}>
-        <CardHeader className="space-y-1 text-center">
-          {!recovery && (
-          <div className="flex justify-center gap-2 mb-4">
-            <Button
-              variant={mode === 'login' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => { setRecovery(null); setMode('login') }}
-              className={`${mode === 'login' ? 'bg-blue-600 hover:bg-blue-700' : ''} ${
-                isDark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
-              } transition-all`}
-            >
-              <LogIn className="w-4 h-4 mr-2" />{t('app.login')}
-            </Button>
-            <Button
-              variant={mode === 'register' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => { setRecovery(null); setMode('register') }}
-              className={`${mode === 'register' ? 'bg-blue-600 hover:bg-blue-700' : ''} ${
-                isDark ? 'text-slate-300 hover:text-white hover:bg-white/10' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
-              } transition-all`}
-            >
-              <UserPlus className="w-4 h-4 mr-2" />{t('app.register')}
-            </Button>
-          </div>
-          )}
-          <CardTitle className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-slate-950'}`}>
-            {recovery ? t(recovery.kind === 'forgot' ? 'auth.recoveryTitle' : recovery.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail') : mode === 'login' ? t('app.welcomeBack') : t('app.createAccount')}
-          </CardTitle>
-          <CardDescription className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-            {!recovery && (mode === 'login' ? t('app.enterCredentials') : t('app.join'))}
-          </CardDescription>
-        </CardHeader>
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:py-16">
+        <Card className="mx-auto w-full max-w-[420px] rounded-lg shadow-sm">
+          <CardHeader className="space-y-2 p-4 text-left sm:p-6">
+            {!recovery && (
+              <div className="mb-3 flex gap-1 rounded-lg bg-muted p-1">
+                <Button
+                  type="button"
+                  variant={mode === 'login' ? 'default' : 'ghost'}
+                  aria-pressed={mode === 'login'}
+                  onClick={() => { setRecovery(null); setMode('login') }}
+                  className="h-auto min-h-9 min-w-0 flex-1 gap-2 whitespace-normal max-sm:min-h-11"
+                >
+                  <LogIn aria-hidden="true" className="size-4 shrink-0" />{t('app.login')}
+                </Button>
+                <Button
+                  type="button"
+                  variant={mode === 'register' ? 'default' : 'ghost'}
+                  aria-pressed={mode === 'register'}
+                  onClick={() => { setRecovery(null); setMode('register') }}
+                  className="h-auto min-h-9 min-w-0 flex-1 gap-2 whitespace-normal max-sm:min-h-11"
+                >
+                  <UserPlus aria-hidden="true" className="size-4 shrink-0" />{t('app.register')}
+                </Button>
+              </div>
+            )}
+            <CardTitle role="heading" aria-level={2} className="text-2xl font-semibold leading-tight">
+              {recovery ? t(recovery.kind === 'forgot' ? 'auth.recoveryTitle' : recovery.kind === 'reset' ? 'auth.resetPassword' : 'auth.verifyEmail') : mode === 'login' ? t('app.welcomeBack') : t('app.createAccount')}
+            </CardTitle>
+            {!recovery && <CardDescription>{mode === 'login' ? t('app.enterCredentials') : t('app.join')}</CardDescription>}
+          </CardHeader>
 
-        <CardContent>
-          {recovery ? (
-            <AccountRecoveryPanel key={recoveryVersion} mode={recovery} onBack={() => { setRecovery(null); setMode('login') }} />
-          ) : mode === 'login' ? (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.email')}</Label>
-                <Input id="email" type="email" autoComplete="email" placeholder={t('app.exampleEmail')} value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="password" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.password')}</Label>
-                <Input 
-                  id="password" 
-                  type="password" 
-                  autoComplete="current-password"
-                  value={password} 
-                  onChange={(e) => setPassword(e.target.value)} 
-                  className={inputClass} 
-                  required 
-                />
-              </div>
-              <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white border-0" disabled={loading}>
-                {loading ? t('app.signingIn') : t('app.login')}
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-              <Button type="button" variant="link" className="w-full"
-                onClick={() => { setPassword(''); setRecovery({ kind: 'forgot' }) }}>
-                {t('auth.forgotPassword')}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleRegister} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="firstName" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.firstName')}</Label>
-                  <Input id="firstName" type="text" placeholder={t('app.exampleFirstName')} value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputClass} required />
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+            {recovery ? (
+              <AccountRecoveryPanel key={recoveryVersion} mode={recovery} onBack={() => { setRecovery(null); setMode('login') }} />
+            ) : mode === 'login' ? (
+              <form onSubmit={handleLogin} className="space-y-4">
+                <TextField id="email" label={t('app.email')} type="email" autoComplete="email" placeholder={t('app.exampleEmail')}
+                  value={email} onChange={(e) => setEmail(e.target.value)} required className="max-sm:min-h-11" />
+                <TextField id="password" label={t('app.password')} type="password" autoComplete="current-password"
+                  value={password} onChange={(e) => setPassword(e.target.value)} required className="max-sm:min-h-11" />
+                <PendingButton type="submit" className="w-full max-sm:min-h-11" pending={loading}>
+                  {loading ? t('app.signingIn') : t('app.login')}
+                  <ArrowRight aria-hidden="true" className="ml-2 size-4" />
+                </PendingButton>
+                <Button type="button" variant="link" className="h-auto min-h-11 w-full whitespace-normal"
+                  onClick={() => { setPassword(''); setRecovery({ kind: 'forgot' }) }}>
+                  {t('auth.forgotPassword')}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleRegister} className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <TextField id="firstName" label={t('app.firstName')} fieldClassName="min-w-0" type="text" placeholder={t('app.exampleFirstName')}
+                    value={firstName} onChange={(e) => setFirstName(e.target.value)} required className="max-sm:min-h-11" />
+                  <TextField id="lastName" label={t('app.lastName')} fieldClassName="min-w-0" type="text" placeholder={t('app.exampleLastName')}
+                    value={lastName} onChange={(e) => setLastName(e.target.value)} required className="max-sm:min-h-11" />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="lastName" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.lastName')}</Label>
-                  <Input id="lastName" type="text" placeholder={t('app.exampleLastName')} value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass} required />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="registerEmail" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.email')}</Label>
-                <Input id="registerEmail" type="email" placeholder={t('app.exampleEmail')} value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} className={inputClass} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="registerPassword" className={isDark ? 'text-slate-200' : 'text-slate-700'}>{t('app.password')}</Label>
-                <Input 
-                  id="registerPassword" 
-                  type="password" 
-                  autoComplete="new-password"
-                  value={registerPassword} 
-                  onChange={(e) => setRegisterPassword(e.target.value)} 
-                  className={inputClass} 
-                  required 
-                />
-              </div>
-              <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white border-0" disabled={loading}>
-                {loading ? t('app.creatingAccount') : t('app.createAccount')}
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+                <TextField id="registerEmail" label={t('app.email')} type="email" placeholder={t('app.exampleEmail')}
+                  value={registerEmail} onChange={(e) => setRegisterEmail(e.target.value)} required className="max-sm:min-h-11" />
+                <TextField id="registerPassword" label={t('app.password')} type="password" autoComplete="new-password"
+                  value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} required className="max-sm:min-h-11" />
+                <PendingButton type="submit" className="w-full max-sm:min-h-11" pending={loading}>
+                  {loading ? t('app.creatingAccount') : t('app.createAccount')}
+                  <ArrowRight aria-hidden="true" className="ml-2 size-4" />
+                </PendingButton>
+              </form>
+            )}
+          </CardContent>
+        </Card>
       </main>
       <Toaster />
     </Background>
