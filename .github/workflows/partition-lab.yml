@@ -1,0 +1,37 @@
+name: SQL partition lab
+on:
+  workflow_dispatch:
+    inputs:
+      max_rows:
+        description: Maximum rows per variant (stages run in sequence)
+        required: true
+        default: '10000000'
+        type: choice
+        options:
+          - '100000'
+          - '1000000'
+          - '10000000'
+permissions:
+  contents: read
+concurrency:
+  group: sql-partition-lab
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Run isolated SQL Server benchmark
+        env:
+          MAX_ROWS: ${{ inputs.max_rows }}
+        run: bash Arquitectura.Database/Benchmarks/PartitionLab/run.sh "$MAX_ROWS" "$RUNNER_TEMP/partition-lab"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: partition-lab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/partition-lab/
+          if-no-files-found: warn
+          retention-days: 14
