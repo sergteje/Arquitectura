@@ -56,10 +56,10 @@ status must not change without updating this document and the frontend.
 | PUT | `/api/organizations/{organizationId:long}/notifications/{notificationId}/read` | bearer, current own visible notification | — | 204 idempotent |
 | POST/GET/DELETE | `/api/organizations/notifications-hub` (SignalR negotiation and LongPolling) | bearer header, fresh signed scope on Subscribe | protocol only, no query bearer | generic InboxChanged wake without payload |
 | GET | `/api/weatherforecast` | bearer | `?page&pageSize` | 200 `PaginatedResponse<WeatherForecastDto>` |
-| GET | `/api/weatherforecast/{id:int}` | bearer | — | 200 `WeatherForecastDto` |
+| GET | `/api/weatherforecast/{id:int}` | bearer | `?fresh=true` (optional explicit cache bypass) | 200 `WeatherForecastDto` (opaque uppercase `version`, 16 hex) |
 | POST | `/api/weatherforecast` | bearer | `CreateWeatherForecastRequest` | 201 `WeatherForecastDto` |
-| PUT | `/api/weatherforecast/{id:int}` | bearer | `CreateWeatherForecastRequest` | 200 `WeatherForecastDto`; 404 when absent |
-| DELETE | `/api/weatherforecast/{id:int}` | bearer | — | 204; 404 when absent |
+| PUT | `/api/weatherforecast/{id:int}` | bearer | `UpdateWeatherForecastRequest` (`expectedVersion`: 16 hex) | 200 `WeatherForecastDto`; 400 invalid/missing version; 404 absent; 409 stale |
+| DELETE | `/api/weatherforecast/{id:int}` | bearer | `?expectedVersion=<16 hex>` | 204; 400 invalid/missing version; 404 absent; 409 stale |
 | GET | `/api/datatable` | bearer | — | 200 `List<DataTableDefinitionSummaryDto>` |
 | GET | `/api/datatable/{tableKey}/definition` | bearer | — | 200 `DataTableDefinitionDto` |
 | GET | `/api/datatable/{tableKey}/preferences` | bearer | — | 200 `DataTablePreferencesResponseDto` |

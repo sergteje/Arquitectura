@@ -17,7 +17,8 @@ public record GetWeatherForecastQuery(PaginationRequest Pagination)
 
 /// <summary>Reads a single forecast; cached and retried because it is idempotent.</summary>
 /// <param name="Id">The forecast identifier.</param>
-public record GetWeatherForecastByIdQuery(int Id)
+/// <param name="Fresh">Bypasses the cache for explicit conflict recovery.</param>
+public record GetWeatherForecastByIdQuery(int Id, bool Fresh = false)
     : IQuery<WeatherForecastDto>, ICachableQuery, IResilientRequest
 {
     /// <inheritdoc />

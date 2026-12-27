@@ -7,7 +7,8 @@ BEGIN
         Id,
         Date,
         TemperatureC,
-        Summary
+        Summary,
+        Version
     FROM WeatherForecasts
     WHERE Id = @Id;
 END

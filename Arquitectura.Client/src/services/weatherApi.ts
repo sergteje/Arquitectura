@@ -8,7 +8,7 @@ import { problemMessage } from '@/lib/problem'
 async function ensureOk(res: Response, fallback: string): Promise<void> {
   if (res.ok) return
   const problem = await res.json().catch(() => null)
-  throw Object.assign(new Error(problemMessage(problem, fallback)), { problem })
+  throw Object.assign(new Error(problemMessage(problem, fallback)), { problem, status: res.status })
 }
 
 // Types
@@ -18,6 +18,7 @@ export interface WeatherForecast {
   temperatureC: number
   temperatureF: number
   summary: string
+  version: string
 }
 
 export interface CreateForecastRequest {
@@ -26,8 +27,45 @@ export interface CreateForecastRequest {
   summary: string
 }
 
+export interface UpdateForecastRequest extends CreateForecastRequest {
+  expectedVersion: string
+}
+
+export function isWeatherVersion(value: unknown): value is string {
+  return typeof value === 'string' && value.length === 16 && /^[0-9a-f]{16}$/i.test(value)
+}
+
+function weatherErrorStatus(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'status' in error ? error.status : undefined
+}
+
+export function isWeatherConflict(error: unknown): boolean {
+  return weatherErrorStatus(error) === 409
+}
+
+export function isWeatherMissing(error: unknown): boolean {
+  return weatherErrorStatus(error) === 404
+}
+
 // API functions
 export const weatherApi = {
+  get: async (id: number, epoch = useAuthStore.getState().sessionEpoch): Promise<WeatherForecast> => {
+    const accessToken = await getValidAccessToken(epoch)
+    assertCurrentSession(epoch)
+    const res = await fetch(`${API_BASE}/api/weatherforecast/${id}?fresh=true`, {
+      cache: 'no-store',
+      headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
+    })
+    await ensureOk(res, t('weather.reloadFailed'))
+    const result = await res.json() as WeatherForecast
+    assertCurrentSession(epoch)
+    if (result.id !== id || !isWeatherVersion(result.version) || typeof result.date !== 'string'
+      || !Number.isInteger(result.temperatureC) || typeof result.summary !== 'string') {
+      throw new Error(t('weather.reloadFailed'))
+    }
+    return result
+  },
+
   create: async (data: CreateForecastRequest, epoch = useAuthStore.getState().sessionEpoch): Promise<WeatherForecast> => {
     const accessToken = await getValidAccessToken(epoch)
     assertCurrentSession(epoch)
@@ -45,7 +83,7 @@ export const weatherApi = {
     return result
   },
 
-  update: async (id: number, data: CreateForecastRequest, epoch = useAuthStore.getState().sessionEpoch): Promise<WeatherForecast> => {
+  update: async (id: number, data: UpdateForecastRequest, epoch = useAuthStore.getState().sessionEpoch): Promise<WeatherForecast> => {
     const accessToken = await getValidAccessToken(epoch)
     assertCurrentSession(epoch)
     const res = await fetch(`${API_BASE}/api/weatherforecast/${id}`, {
@@ -62,10 +100,10 @@ export const weatherApi = {
     return result
   },
 
-  delete: async (id: number, epoch = useAuthStore.getState().sessionEpoch): Promise<void> => {
+  delete: async (id: number, expectedVersion: string, epoch = useAuthStore.getState().sessionEpoch): Promise<void> => {
     const accessToken = await getValidAccessToken(epoch)
     assertCurrentSession(epoch)
-    const res = await fetch(`${API_BASE}/api/weatherforecast/${id}`, {
+    const res = await fetch(`${API_BASE}/api/weatherforecast/${id}?expectedVersion=${encodeURIComponent(expectedVersion)}`, {
       method: 'DELETE',
       headers: accessToken ? { 'Authorization': `Bearer ${accessToken}` } : {},
     })
@@ -90,8 +128,13 @@ export function useUpdateForecast() {
   const epoch = useAuthStore((state) => state.sessionEpoch)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: CreateForecastRequest }) =>
+    mutationFn: ({ id, data }: { id: number; data: UpdateForecastRequest }) =>
       weatherApi.update(id, data, epoch),
+    onError: (error) => {
+      if (isWeatherConflict(error) || isWeatherMissing(error)) {
+        queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
     },
@@ -102,7 +145,12 @@ export function useDeleteForecast() {
   const epoch = useAuthStore((state) => state.sessionEpoch)
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => weatherApi.delete(id, epoch),
+    mutationFn: ({ id, version }: Pick<WeatherForecast, 'id' | 'version'>) => weatherApi.delete(id, version, epoch),
+    onError: (error) => {
+      if (isWeatherConflict(error) || isWeatherMissing(error)) {
+        queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['grids', 'WeatherForecasts', 'data'] })
     },

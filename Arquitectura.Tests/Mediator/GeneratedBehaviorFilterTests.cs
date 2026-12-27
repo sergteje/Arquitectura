@@ -82,15 +82,17 @@ public sealed class GeneratedBehaviorFilterTests
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
         var repository = new Mock<IWeatherForecastRepository>(MockBehavior.Strict);
         var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
-        var forecast = new WeatherForecastDto { Id = 17, Summary = "test" };
+        const string version = "0011223344556677";
+        var expectedVersion = Convert.FromHexString(version);
+        var forecast = new WeatherForecastDto { Id = 17, Summary = "test", Version = version };
         cache.Setup(x => x.GetGenerationAsync(WeatherCacheKeys.Prefix, It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
         repository.SetupSequence(x => x.GetByIdAsync(17, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<WeatherForecastDto>.Failure(CommonErrors.DatabaseUnavailable()))
             .ReturnsAsync(Result<WeatherForecastDto>.Success(forecast));
-        repository.Setup(x => x.DeleteAsync(18, token))
+        repository.Setup(x => x.DeleteAsync(18, It.Is<byte[]>(bytes => bytes.SequenceEqual(expectedVersion)), token))
             .ReturnsAsync(Result.Failure(CommonErrors.DatabaseUnavailable()));
-        repository.Setup(x => x.DeleteAsync(17, caller.Token)).Returns(() =>
+        repository.Setup(x => x.DeleteAsync(17, It.Is<byte[]>(bytes => bytes.SequenceEqual(expectedVersion)), caller.Token)).Returns(() =>
         {
             caller.Cancel(); // Simulate cancellation immediately after the successful write.
             return Task.FromResult(Result.Success());
@@ -124,14 +126,14 @@ public sealed class GeneratedBehaviorFilterTests
         cache.Verify(x => x.GetGenerationAsync(WeatherCacheKeys.Prefix, It.IsAny<CancellationToken>()), Times.Exactly(2));
         cache.Verify(x => x.InvalidateGenerationAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        (await mediator.Send<DeleteWeatherForecastCommand, Result<Unit, RequestError>>(new(18), token))
+        (await mediator.Send<DeleteWeatherForecastCommand, Result<Unit, RequestError>>(new(18, version), token))
             .ShouldFail().Error.Code.Should().Be("DATABASE_UNAVAILABLE");
-        repository.Verify(x => x.DeleteAsync(18, token), Times.Once);
+        repository.Verify(x => x.DeleteAsync(18, It.Is<byte[]>(bytes => bytes.SequenceEqual(expectedVersion)), token), Times.Once);
         cache.Verify(x => x.InvalidateGenerationAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        (await mediator.Send<DeleteWeatherForecastCommand, Result<Unit, RequestError>>(new(17), caller.Token)).ShouldSucceed();
+        (await mediator.Send<DeleteWeatherForecastCommand, Result<Unit, RequestError>>(new(17, version), caller.Token)).ShouldSucceed();
         caller.IsCancellationRequested.Should().BeTrue();
-        repository.Verify(x => x.DeleteAsync(17, caller.Token), Times.Once);
+        repository.Verify(x => x.DeleteAsync(17, It.Is<byte[]>(bytes => bytes.SequenceEqual(expectedVersion)), caller.Token), Times.Once);
         cache.Verify(x => x.InvalidateGenerationAsync(WeatherCacheKeys.Prefix, CancellationToken.None), Times.Once);
         repository.VerifyNoOtherCalls();
         cache.VerifyNoOtherCalls();
