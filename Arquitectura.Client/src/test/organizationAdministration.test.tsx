@@ -197,6 +197,33 @@ describe('organization invitation and administration', () => {
     expect(Object.values(sessionStorage).some(value => String(value).includes(marker))).toBe(false)
   })
 
+  it('cancels a late invitation when the admin panel closes inside the same verified organization', async () => {
+    const late = Promise.withResolvers<Response>()
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      const suffix = path(url)
+      if (suffix === '/' + north + '/invitations' && init?.method === 'POST') return late.promise
+      return Promise.resolve(adminResponse(suffix))
+    })
+    renderWorkspace()
+    await select(north)
+    const toggle = screen.getByRole('button', { name: 'Administrar empresa' })
+    fireEvent.click(toggle)
+    fireEvent.change(await screen.findByLabelText('ID de usuario destinatario'), { target: { value: '2' } })
+    const issue = screen.getByRole('button', { name: 'Emitir invitación' })
+    fireEvent.click(issue)
+    fireEvent.click(issue)
+    await waitFor(() => expect(fetch.mock.calls.filter(([url, init]) => path(url) === '/' + north + '/invitations' && init?.method === 'POST')).toHaveLength(1))
+    const request = fetch.mock.calls.find(([url, init]) => path(url) === '/' + north + '/invitations' && init?.method === 'POST')
+    fireEvent.click(toggle)
+    expect(request?.[1]?.signal?.aborted).toBe(true)
+    await act(async () => late.resolve(json({ invitationId: role, organizationId: north, token: marker, expiresAtUtc: expiry }, 201)))
+    fireEvent.click(toggle)
+    await screen.findByLabelText('ID de usuario destinatario')
+    expect(screen.queryByLabelText('Token de invitación emitido')).not.toBeInTheDocument()
+    expect(document.body.textContent?.includes(marker)).toBe(false)
+    expect(Object.values(sessionStorage).some(value => String(value).includes(marker))).toBe(false)
+  })
+
   it('accepts explicit empty role and permission arrays but rejects missing or null arrays', async () => {
     const id = parseOrganizationId(north)!
     const epoch = useAuthStore.getState().sessionEpoch
