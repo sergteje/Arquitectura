@@ -608,7 +608,7 @@ public class DataTableExportTests
         await using var provider = services.BuildServiceProvider();
         using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
             new RecordingLogger<ExportRecoveryService>());
-        await recovery.RecoverAsync(Token);
+        (await recovery.RecoverAsync(Token)).ShouldSucceed();
         queue.Verify(x => x.Enqueue(requestId, 7), Times.Exactly(2));
     }
 
@@ -1534,25 +1534,107 @@ public class DataTableExportTests
         }
     }
 
-    [Fact]
-    public async Task ExportRecovery_FailedReservation_DoesNotEnqueueAnything()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportRecovery_FailedOrNullReservation_PreservesFilesAndNextPassRecovers(bool nullSuccess)
     {
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.GetExportDispatchBatchAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<List<ExportDispatch>>.Failure(DataTableErrors.ExportError()));
+        var originalError = DataTableErrors.ExportTimeout();
+        var reservation = nullSuccess
+            ? Result<List<ExportDispatch>>.Success(null!)
+            : Result<List<ExportDispatch>>.Failure(originalError);
+        var dispatch = new ExportDispatch(Guid.NewGuid(), 7);
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        repository.SetupSequence(x => x.GetExportDispatchBatchAsync(Token))
+            .ReturnsAsync(reservation)
+            .ReturnsAsync(Result<List<ExportDispatch>>.Success([dispatch]));
         var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
-        var services = new ServiceCollection()
-            .AddSingleton(repository.Object)
-            .AddSingleton(queue.Object);
-        await using var provider = services.BuildServiceProvider();
-        using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
-            new RecordingLogger<ExportRecoveryService>());
+        queue.Setup(x => x.Enqueue(dispatch.RequestId, dispatch.UserId));
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var expired = Path.Combine(directory, $"WeatherForecasts-{dispatch.RequestId:N}.csv");
+        try
+        {
+            await File.WriteAllTextAsync(expired, "expired", Token);
+            File.SetLastWriteTimeUtc(expired, DateTime.UtcNow.AddHours(-26));
+            var services = new ServiceCollection()
+                .AddSingleton(repository.Object)
+                .AddSingleton(queue.Object)
+                .AddSingleton(LocalStorage(directory));
+            await using var provider = services.BuildServiceProvider();
+            using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
+                new RecordingLogger<ExportRecoveryService>());
 
-        await FluentActions.Awaiting(() => recovery.RecoverAsync(Token))
-            .Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("Export dispatch reservation failed.");
+            var result = await recovery.RecoverAsync(Token);
 
-        queue.VerifyNoOtherCalls();
+            result.ShouldFail().Should().Be(nullSuccess ? DataTableErrors.ExportError() : originalError);
+            queue.VerifyNoOtherCalls();
+            File.Exists(expired).Should().BeTrue();
+
+            (await recovery.RecoverAsync(Token)).ShouldSucceed();
+            repository.Verify(x => x.GetExportDispatchBatchAsync(Token), Times.Exactly(2));
+            queue.Verify(x => x.Enqueue(dispatch.RequestId, dispatch.UserId), Times.Once);
+            queue.VerifyNoOtherCalls();
+            File.Exists(expired).Should().BeFalse();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("before")]
+    [InlineData("claim")]
+    [InlineData("dispatch")]
+    public async Task ExportRecovery_Cancellation_DoesNotCleanupOrDispatchFurther(string phase)
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var first = new ExportDispatch(Guid.NewGuid(), 7);
+        var second = new ExportDispatch(Guid.NewGuid(), 8);
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
+        if (phase == "before")
+            caller.Cancel();
+        else
+            repository.Setup(x => x.GetExportDispatchBatchAsync(caller.Token))
+                .ReturnsAsync(() =>
+                {
+                    if (phase == "claim") caller.Cancel();
+                    return Result<List<ExportDispatch>>.Success(phase == "claim" ? [] : [first, second]);
+                });
+        if (phase == "dispatch")
+            queue.Setup(x => x.Enqueue(first.RequestId, first.UserId)).Callback(() => caller.Cancel());
+
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var expired = Path.Combine(directory, $"WeatherForecasts-{first.RequestId:N}.csv");
+        try
+        {
+            await File.WriteAllTextAsync(expired, "expired", Token);
+            File.SetLastWriteTimeUtc(expired, DateTime.UtcNow.AddHours(-26));
+            var services = new ServiceCollection()
+                .AddSingleton(repository.Object)
+                .AddSingleton(queue.Object)
+                .AddSingleton(LocalStorage(directory));
+            await using var provider = services.BuildServiceProvider();
+            using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
+                new RecordingLogger<ExportRecoveryService>());
+
+            var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recovery.RecoverAsync(caller.Token));
+
+            cancelled.CancellationToken.Should().Be(caller.Token);
+            repository.Verify(x => x.GetExportDispatchBatchAsync(caller.Token),
+                phase == "before" ? Times.Never() : Times.Once());
+            if (phase == "dispatch")
+                queue.Verify(x => x.Enqueue(first.RequestId, first.UserId), Times.Once);
+            queue.VerifyNoOtherCalls();
+            File.Exists(expired).Should().BeTrue();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -1560,12 +1642,14 @@ public class DataTableExportTests
     {
         var first = new ExportDispatch(Guid.NewGuid(), 7);
         var second = new ExportDispatch(Guid.NewGuid(), 8);
-        var repository = new Mock<IDataTableRepository>();
-        repository.Setup(x => x.GetExportDispatchBatchAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result<List<ExportDispatch>>.Success([first, second]));
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        repository.SetupSequence(x => x.GetExportDispatchBatchAsync(Token))
+            .ReturnsAsync(Result<List<ExportDispatch>>.Success([first, second]))
+            .ReturnsAsync(Result<List<ExportDispatch>>.Success([first]));
         var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
-        queue.Setup(x => x.Enqueue(first.RequestId, first.UserId))
-            .Throws(new InvalidOperationException("Queue unavailable"));
+        queue.SetupSequence(x => x.Enqueue(first.RequestId, first.UserId))
+            .Throws(new InvalidOperationException("Queue unavailable"))
+            .Pass();
         queue.Setup(x => x.Enqueue(second.RequestId, second.UserId));
         var logger = new RecordingLogger<ExportRecoveryService>();
         var services = new ServiceCollection()
@@ -1575,9 +1659,17 @@ public class DataTableExportTests
         await using var provider = services.BuildServiceProvider();
         using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(), logger);
 
-        await recovery.RecoverAsync(Token);
+        (await recovery.RecoverAsync(Token)).ShouldSucceed();
 
         queue.Verify(x => x.Enqueue(first.RequestId, first.UserId), Times.Once);
+        queue.Verify(x => x.Enqueue(second.RequestId, second.UserId), Times.Once);
+        queue.VerifyNoOtherCalls();
+        logger.Entries.Should().ContainSingle();
+
+        // SQL makes the first durable reservation eligible again; the next pass can dispatch it.
+        (await recovery.RecoverAsync(Token)).ShouldSucceed();
+        repository.Verify(x => x.GetExportDispatchBatchAsync(Token), Times.Exactly(2));
+        queue.Verify(x => x.Enqueue(first.RequestId, first.UserId), Times.Exactly(2));
         queue.Verify(x => x.Enqueue(second.RequestId, second.UserId), Times.Once);
         queue.VerifyNoOtherCalls();
         logger.Entries.Should().ContainSingle();
