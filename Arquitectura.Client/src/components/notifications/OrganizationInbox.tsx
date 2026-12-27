@@ -9,6 +9,7 @@ import { canReadInbox,INBOX_PAGE_SIZE,organizationNotificationsApi,type InboxNot
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { inboxFilters } from './inboxQueries'
 import { useInboxWake,type InboxWakeTransport } from './useInboxWake'
+import { InlineFeedback, StatusBadge } from '@/shared/ui/operationalFeedback'
 
 type Notice={key:UiTextKey;problem?:OrganizationFailure['error'];error:boolean}
 interface Props {transport?:InboxWakeTransport}
@@ -61,27 +62,52 @@ function Inbox({transport}:Props){
       }
     }
   }
-  return <section aria-label={t('inbox.activity')} className="space-y-3 rounded border p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <Button type="button" variant="outline" aria-expanded={open} aria-controls={open?id:undefined} onClick={toggle}><Bell aria-hidden="true" className="w-4 h-4 mr-2"/>{t('inbox.title')}</Button>
-      <span role="status" aria-live="polite" className="text-sm font-medium">{count===null?t('inbox.countUnavailable'):t('inbox.unread',{count:formatter.format(BigInt(count))})}</span>
-      <Button type="button" variant="outline" size="sm" disabled={first.isFetching||(open&&current.isFetching)||busy!==null} onClick={invalidate}>{t('inbox.refresh')}</Button>
+  return <section aria-label={t('inbox.activity')} className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" className="min-h-11 gap-2 sm:min-h-9" aria-expanded={open} aria-controls={open?id:undefined} onClick={toggle}>
+          <Bell aria-hidden="true" className="size-4 shrink-0"/>{t('inbox.title')}
+        </Button>
+        <span role="status" aria-live="polite" className="min-w-0 tabular-nums">
+          <StatusBadge tone={count===null||count==='0'?'neutral':'info'}>{count===null?t('inbox.countUnavailable'):t('inbox.unread',{count:formatter.format(BigInt(count))})}</StatusBadge>
+        </span>
+      </div>
+      <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-8" disabled={first.isFetching||(open&&current.isFetching)||busy!==null} onClick={invalidate}>{t('inbox.refresh')}</Button>
     </div>
-    {open&&<div id={id} className="space-y-3">
-      <p className="text-sm text-muted-foreground">{t('inbox.description')}</p>
-      <p className="text-xs text-muted-foreground">{t(connected?'inbox.live':'inbox.polling')}</p>
-      {!page&&!failed&&<p role="status">{t('inbox.loading')}</p>}
-      {failed&&<p role="alert" className="text-sm text-destructive">{problemMessage(failure,t('inbox.loadFailed'))}</p>}
-      {page&&<>
-        {page.items.length===0?<p className="text-sm text-muted-foreground">{t('inbox.empty')}</p>:<ul className="divide-y rounded border" aria-label={t('inbox.entries')}>
-          {page.items.map(item=><li key={item.notificationId} className="flex flex-wrap items-start justify-between gap-2 p-3">
-            <div className="space-y-1 min-w-0"><p className={!item.isRead?'font-semibold':'font-medium'}>{t(`inbox.kind.${item.kindCode}`)}</p><p className="text-sm break-all">{t('inbox.request',{id:item.requestId})}</p><time dateTime={item.occurredAtUtc} className="text-xs text-muted-foreground">{dateFormatter.format(new Date(item.occurredAtUtc))}</time></div>
-            <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">{t(item.isRead?'inbox.read':'inbox.unreadState')}</span>{!item.isRead&&<Button type="button" variant="outline" size="sm" disabled={busy!==null||current.isFetching} aria-label={t('inbox.markReadNamed',{id:item.notificationId})} onClick={()=>void mark(item)}>{t('inbox.markRead')}</Button>}</div>
-          </li>)}
-        </ul>}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t('inbox.page',{page:cursors.length})}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={cursors.length===1||current.isFetching||busy!==null} onClick={()=>setCursors(values=>values.slice(0,-1))}>{t('inbox.previous')}</Button><Button type="button" variant="outline" size="sm" disabled={page.nextBeforeId===null||current.isFetching||busy!==null} onClick={()=>{if(page.nextBeforeId)setCursors(values=>[...values,page.nextBeforeId])}}>{t('inbox.next')}</Button></div></div>
+    {open && <div id={id} className="min-w-0 space-y-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-sm text-muted-foreground">{t('inbox.description')}</p>
+        <StatusBadge tone={connected?'success':'neutral'}>{t(connected?'inbox.live':'inbox.polling')}</StatusBadge>
+      </div>
+      {!page&&!failed && <InlineFeedback tone="info" role="status">{t('inbox.loading')}</InlineFeedback>}
+      {failed && <InlineFeedback tone="destructive" role="alert">{problemMessage(failure,t('inbox.loadFailed'))}</InlineFeedback>}
+      {page && <>
+        {page.items.length===0
+          ? <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">{t('inbox.empty')}</p>
+          : <ul className="divide-y divide-border rounded-md border border-border" aria-label={t('inbox.entries')}>
+            {page.items.map(item => <li key={item.notificationId} data-notification-read={item.isRead}
+              className={`grid min-w-0 gap-3 border-l-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start ${item.isRead?'border-transparent':'border-info bg-info-muted/30'}`}>
+              <div className="min-w-0 space-y-1">
+                <p className={item.isRead?'font-medium':'font-semibold'}>{t(`inbox.kind.${item.kindCode}`)}</p>
+                <p className="break-all text-sm tabular-nums">{t('inbox.request',{id:item.requestId})}</p>
+                <time dateTime={item.occurredAtUtc} className="text-xs tabular-nums text-muted-foreground">{dateFormatter.format(new Date(item.occurredAtUtc))}</time>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                <StatusBadge tone={item.isRead?'neutral':'info'}>{t(item.isRead?'inbox.read':'inbox.unreadState')}</StatusBadge>
+                {!item.isRead && <Button type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-8" disabled={busy!==null||current.isFetching}
+                  aria-label={t('inbox.markReadNamed',{id:item.notificationId})} onClick={()=>void mark(item)}>{t('inbox.markRead')}</Button>}
+              </div>
+            </li>)}
+          </ul>}
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-sm">
+          <span className="tabular-nums text-muted-foreground">{t('inbox.page',{page:cursors.length})}</span>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={cursors.length===1||current.isFetching||busy!==null} onClick={()=>setCursors(values=>values.slice(0,-1))}>{t('inbox.previous')}</Button>
+            <Button type="button" variant="outline" size="sm" disabled={page.nextBeforeId===null||current.isFetching||busy!==null} onClick={()=>{if(page.nextBeforeId)setCursors(values=>[...values,page.nextBeforeId])}}>{t('inbox.next')}</Button>
+          </div>
+        </div>
       </>}
-      {notice&&<p role={notice.error?'alert':'status'} className="text-sm">{problemMessage(notice.problem,t(notice.key))}</p>}
+      {notice && <InlineFeedback role={notice.error?'alert':'status'} tone={!notice.error?'success':notice.key==='inbox.markUnconfirmed'?'warning':'destructive'}>{problemMessage(notice.problem,t(notice.key))}</InlineFeedback>}
     </div>}
   </section>
 }

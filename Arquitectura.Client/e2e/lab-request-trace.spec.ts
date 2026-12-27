@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { assertMonitoringReflow } from './fixtures/monitoringLayout'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('links reveal only authorized requests and download a privately attached file',async({page})=>{
@@ -53,6 +54,7 @@ test('links reveal only authorized requests and download a privately attached fi
     await expect(attachButton).toBeEnabled()
     await attachButton.click()
     const attachment=trace.getByRole('button',{name:'trace-fixture.csv'});await expect(attachment).toBeVisible()
+    await assertMonitoringReflow(page,trace)
     const downloadPromise=page.waitForEvent('download');await attachment.click();const download=await downloadPromise
     const stream=await download.createReadStream();const chunks:Buffer[]=[];for await(const chunk of stream)chunks.push(Buffer.from(chunk))
     expect(Buffer.concat(chunks).toString()).toBe('Item,Value\nAlpha,1')

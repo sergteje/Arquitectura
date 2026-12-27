@@ -23,7 +23,7 @@ export function DataGridLoadingState({
     <div
       role="status"
       aria-label={t('grid.loading')}
-      className={cn('space-y-3 rounded-md border border-border bg-card p-4', className)}
+      className={cn('space-y-3 rounded-lg border border-border bg-card p-4', className)}
     >
       <div className="flex gap-4">
         {Array.from({ length: Math.max(1, columns) }).map((_, index) => (
@@ -59,7 +59,7 @@ export function DataGridEmptyState({
     <div
       role="status"
       className={cn(
-        'flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-border bg-card px-6 py-12 text-center',
+        'flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center',
         className,
       )}
     >
@@ -95,14 +95,14 @@ export function DataGridErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col items-center justify-center gap-2 rounded-md border border-red-500/40 bg-red-500/5 px-6 py-10 text-center',
+        'flex flex-col items-center justify-center gap-2 rounded-lg border border-border bg-destructive-muted px-6 py-10 text-center',
         className,
       )}
     >
-      <AlertTriangle className="h-8 w-8 text-red-600 dark:text-red-400" aria-hidden="true" />
-      <p className="text-base font-medium text-red-700 dark:text-red-300">{title}</p>
+      <AlertTriangle className="h-8 w-8 text-destructive" aria-hidden="true" />
+      <p className="text-base font-medium text-destructive">{title}</p>
       <p className="text-sm text-muted-foreground">{message}</p>
-      {detail && detail !== message && <details className="text-sm text-muted-foreground">
+      {detail && detail !== message && <details className="max-w-full wrap-anywhere text-sm text-muted-foreground">
         <summary>{t('common.technicalDetail')}</summary><span>{detail}</span>
       </details>}
       <Button type="button" variant="outline" size="sm" onClick={retry}>

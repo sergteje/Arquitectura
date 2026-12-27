@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { organizationQueryFilters, runInOrganization, useOrganizationQuery, useOrganizationScope, useScopedOperation } from './organizationScope'
@@ -53,24 +54,30 @@ function ContextEditor() {
     }
   }
 
-  return <section className="space-y-3">
-    {data ? <WorkContextSelection data={data} selected={selected} onChange={change} /> : <div>
-      <p role={query.isFetching || query.isPending ? 'status' : 'alert'}>{t(query.isFetching || query.isPending ? 'organization.loading' : 'work.failed')}</p>
-      <Button onClick={() => void query.refetch()} disabled={query.isFetching}>{t('organization.refresh')}</Button>
+  return <section className="min-w-0 space-y-4">
+    {data ? <WorkContextSelection data={data} selected={selected} onChange={change} /> : <div className="space-y-3 rounded-lg border bg-card p-4">
+      <p role={query.isFetching || query.isPending ? 'status' : 'alert'}
+        className={query.isFetching || query.isPending ? 'text-sm text-muted-foreground' : 'rounded-md bg-destructive-muted p-3 text-sm text-destructive'}>{t(query.isFetching || query.isPending ? 'organization.loading' : 'work.failed')}</p>
+      <Button type="button" className="max-sm:min-h-11" onClick={() => void query.refetch()} disabled={query.isFetching}>{t('organization.refresh')}</Button>
     </div>}
     {/* Keep draft/admin controls' local state over locale-key refetches, without displaying stale server data. */}
     <WorkContextAssignments data={data} selected={selected} writable={writer} pending={pending} mutate={mutate} />
     {admin && <WorkContextAdministration data={data} pending={pending} mutate={mutate} />}
-    {data && <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>{t('organization.refresh')}</Button>}
-    {data && message && <p role={message === 'work.failed' ? 'alert' : 'status'}>{t(message)}</p>}
+    {data && <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => void query.refetch()} disabled={query.isFetching}>{t('organization.refresh')}</Button>}
+    {data && message && <p role={message === 'work.failed' ? 'alert' : 'status'}
+      className={message === 'work.failed' ? 'rounded-md bg-destructive-muted p-3 text-sm text-destructive' : 'rounded-md bg-success-muted p-3 text-sm text-success'}>{t(message)}</p>}
   </section>
 }
 
 export function WorkContextPanel({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   useUiLocale()
   const [open, setOpen] = useState(defaultOpen)
-  return <div className="space-y-3 border rounded p-3">
-    <Button variant="outline" onClick={() => setOpen(!open)} aria-expanded={open}>{t('work.title')}</Button>
+  return <section className="min-w-0 space-y-4" aria-label={t('work.title')}>
+    <Button type="button" variant="outline" onClick={() => setOpen(!open)} aria-expanded={open}
+      className="h-auto min-h-11 w-full justify-between gap-2 whitespace-normal bg-card text-left">
+      {t('work.title')}
+      <ChevronDown aria-hidden="true" className={open ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
+    </Button>
     {open && <ContextEditor />}
-  </div>
+  </section>
 }

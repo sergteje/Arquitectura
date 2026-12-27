@@ -1,5 +1,7 @@
 # Laboratorio HTTP con k6 (solo desarrollo/CI)
 
+**Perfiles posteriores:** [k6-profiles.md](k6-profiles.md) documenta las nuevas opciones manuales, escala real y resultados 2026-12-27 posteriores a este piloto histórico; el piloto original sigue disponible con SQL command timeout15s, HTTP20s y límites de CI explícitos.
+
 PR vinculada a [#252](https://github.com/sergteje/Arquitectura/issues/252). La prueba es opt-in mediante **Actions → k6 disposable HTTP pilot → Run workflow**; no se ejecuta en cada PR ni despliega un entorno. Usa una instancia efímera de SQL Server 2025, Redis y Host .NET 11 en el runner; URL fija `http://127.0.0.1:8080`. Sin Grafana Cloud, credenciales externas, servicios de producción ni dependencias runtime nuevas. Las cuentas, organizaciones y datos son sintéticos y se destruyen con el runner. La contraseña SQL fija del YAML es únicamente el placeholder de CI desechable ya utilizado en auth-lifecycle, grid-benchmark e integration; no representa ninguna credencial real ni persistida. Las credenciales de las cuentas y la clave JWT se generan para el runner, se enmascaran y no se incluyen en artefactos. Ningún checkout conserva credenciales.
 
 ## Herramienta y procedencia

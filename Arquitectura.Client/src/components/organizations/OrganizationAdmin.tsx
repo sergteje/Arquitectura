@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale } from '@/lib/uiText'
 import { organizationAdministrationApi as api } from '@/services/organizationAdministrationApi'
@@ -25,7 +26,7 @@ function AdminPanel({ onAccessChanged }: { onAccessChanged: () => void }) {
       void client.invalidateQueries({ ...organizationQueryFilters(scope, [resource]), refetchType })
     }
   }
-  return <div className="grid gap-4">
+  return <div className="grid min-w-0 gap-4">
     <QueryFeedback query={rolesQuery} />
     {rolesAvailable && <>
       {canManageRoles && <RoleEditor roles={roles} ready={rolesReady} onAccessChanged={onAccessChanged} invalidate={invalidate} />}
@@ -40,9 +41,11 @@ export function OrganizationAdmin({ onAccessChanged, defaultOpen = false }: { on
   const scope = useOrganizationScope()
   const [open, setOpen] = useState(defaultOpen)
   if (!scope.permissions.includes('organizations.roles.manage') && !scope.permissions.includes('organizations.members.manage')) return null
-  return <section className="space-y-3 border-t pt-3">
-    <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+  return <section className="min-w-0 space-y-4">
+    <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(value => !value)}
+      className="h-auto min-h-11 w-full justify-between gap-2 whitespace-normal bg-card text-left">
       {t('organization.adminTitle')}
+      <ChevronDown aria-hidden="true" className={open ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
     </Button>
     {open && <AdminPanel onAccessChanged={onAccessChanged} />}
   </section>

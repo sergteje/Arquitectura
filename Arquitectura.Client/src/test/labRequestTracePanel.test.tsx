@@ -20,6 +20,17 @@ function view(){
 }
 afterEach(()=>{cleanup();vi.restoreAllMocks();setUiLocale('es-ES')})
 describe('trace operational scope',()=>{
+  it('uses the exact version and state code for its visible status badge',async()=>{
+    vi.spyOn(labRequestsApi,'get').mockResolvedValue(organizationSuccess(fixture))
+    vi.spyOn(labRequestTraceApi,'read').mockResolvedValue(organizationSuccess({
+      ...trace,versions:[{version:'0000000000000002',state:'submitted',lineCount:1,occurredAtUtc:'2026-12-26T01:00:00Z'}],
+    }))
+    view()
+    fireEvent.click(screen.getByRole('button',{name:'Trazabilidad y adjuntos'}))
+    expect(await screen.findByText('0000000000000002',{exact:true})).toBeVisible()
+    expect(screen.getByText('Enviada',{exact:true})).toHaveAttribute('data-status-tone','info')
+    expect(screen.getByRole('button',{name:'Trazabilidad y adjuntos'})).toHaveAttribute('aria-expanded','true')
+  })
   it('does not continue loading trace or show a result after the panel unmounts',async()=>{
     const deferred=Promise.withResolvers<Awaited<ReturnType<typeof labRequestsApi.get>>>()
     const get=vi.spyOn(labRequestsApi,'get').mockReturnValue(deferred.promise)

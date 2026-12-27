@@ -1,5 +1,7 @@
 import { useEffect,useLayoutEffect,useId,useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { PendingButton } from '@/components/ui/pending-button'
+import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/fields'
 import { FormStatusMessage, type FormStatus } from '@/components/common'
@@ -59,11 +61,17 @@ export function LabRequestEditor(props:EditorProps) {
     void client.invalidateQueries(scopeGridFilters(scope,['lab-requests','audit']))
     reloadDetail()
   }
-  if(failure)return <div className="space-y-3"><p role="alert">{problemMessage(failure.problem,t(failure.key))}</p><Button type="button" variant="outline" onClick={reloadDetail}>{t('labRequests.reload')}</Button><Button type="button" variant="outline" onClick={props.onCancel}>{t('common.close')}</Button></div>
-  if(!loaded)return <p role="status">{t('labRequests.loading')}</p>
+  if(failure)return <div className="min-w-0 space-y-3">
+    <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{problemMessage(failure.problem,t(failure.key))}</p>
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={reloadDetail}>{t('labRequests.reload')}</Button>
+      <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={props.onCancel}>{t('common.close')}</Button>
+    </div>
+  </div>
+  if(!loaded)return <p role="status" className="text-sm text-muted-foreground">{t('labRequests.loading')}</p>
   const workflowProjection=loaded.record&&[loaded.record.canSubmit,loaded.record.canApprove,loaded.record.canReject,loaded.record.canExecute].some(flag=>typeof flag==='boolean')
   return <>
-    {receipt&&<p role="status" className="text-sm">{t('workflow.receipt',{state:t(`labRequests.${receipt.state}`),time:new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(receipt.occurredAtUtc))})}</p>}
+    {receipt&&<p role="status" className="rounded-md bg-success-muted p-3 text-sm text-success">{t('workflow.receipt',{state:t(`labRequests.${receipt.state}`),time:new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(receipt.occurredAtUtc))})}</p>}
     <RequestDraft {...props} loaded={loaded} onWorkflowCommitted={committed} onWorkflowReload={()=>{setReceipt(null);reloadDetail()}}/>
     {workflowProjection&&loaded.record&&<LabRequestWorkflowHistory requestId={loaded.record.requestId}/>}
     {loaded.record&&<LabRequestTracePanel key={loaded.record.version} record={loaded.record}/>}
@@ -106,25 +114,51 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
     }catch{if(operation.current(signal)){setUncertain(true);setFailure({key:'labRequests.saveUnconfirmed'})}}
     finally{operation.finish(signal)}
   }
-  return <form className="space-y-4" noValidate onSubmit={event=>{event.preventDefault();void save()}}>
-    {record&&<dl className="grid grid-cols-2 gap-2 text-sm">
-      <dt>{t('labRequests.identifier')}</dt><dd className="break-all">{record.requestId}</dd>
-      {record.documentNumber&&<><dt>{t('series.documentNumber')}</dt><dd>{record.documentNumber}</dd></>}
-      <dt>{t('labRequests.state')}</dt><dd>{t(`labRequests.${record.state}`)}</dd>
-      <dt>{t('labRequests.updated')}</dt><dd>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(record.updatedAtUtc))}</dd>
+  const stateClass = record?.state === 'rejected' ? 'bg-destructive-muted text-destructive'
+    : record?.state === 'approved' || record?.state === 'executed' ? 'bg-success-muted text-success'
+    : record?.state === 'submitted' ? 'bg-info-muted text-info' : 'bg-muted text-muted-foreground'
+
+  return <form className="min-w-0 space-y-4" noValidate onSubmit={event=>{event.preventDefault();void save()}}>
+    {record&&<dl className="grid min-w-0 gap-4 rounded-lg border bg-card p-4 text-sm sm:grid-cols-2">
+      <div className="min-w-0 space-y-1">
+        <dt className="text-[0.8125rem] text-muted-foreground">{t('labRequests.identifier')}</dt>
+        <dd className="break-all font-mono">{record.requestId}</dd>
+      </div>
+      {record.documentNumber&&<div className="min-w-0 space-y-1">
+        <dt className="text-[0.8125rem] text-muted-foreground">{t('series.documentNumber')}</dt>
+        <dd className="break-all font-mono font-medium">{record.documentNumber}</dd>
+      </div>}
+      <div className="min-w-0 space-y-1">
+        <dt className="text-[0.8125rem] text-muted-foreground">{t('labRequests.state')}</dt>
+        <dd><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${stateClass}`}>{t(`labRequests.${record.state}`)}</span></dd>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <dt className="text-[0.8125rem] text-muted-foreground">{t('labRequests.updated')}</dt>
+        <dd className="break-words font-medium tabular-nums">{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(record.updatedAtUtc))}</dd>
+      </div>
     </dl>}
-    <fieldset disabled={!writable||saving||uncertain||workflowState.blocked} className="space-y-3">
-      <TextField id={prefix+'-subject'} label={t('labRequests.subject')} fieldClassName="space-y-1"
+    <fieldset disabled={!writable||saving||uncertain||workflowState.blocked} className="min-w-0 space-y-4">
+      <TextField id={prefix+'-subject'} label={t('labRequests.subject')} fieldClassName="min-w-0" className="max-sm:min-h-11"
         required value={subject} maxLength={200} error={validate&&!validSubject?t('labRequests.subjectInvalid'):undefined}
         onChange={event=>setSubject(event.target.value)} />
-      {scope.permissions.includes('requests.notes.read')&&<div className="space-y-1"><label htmlFor={prefix+'-notes'} className="font-medium text-sm">{t('labRequests.notes')}</label><textarea id={prefix+'-notes'} className="resize-y min-h-20 w-full rounded border bg-background p-2 text-sm" value={notes} maxLength={1000} onChange={event=>setNotes(event.target.value)}/></div>}
+      {scope.permissions.includes('requests.notes.read')&&<div className="min-w-0 space-y-1.5">
+        <Label htmlFor={prefix+'-notes'}>{t('labRequests.notes')}</Label>
+        <textarea id={prefix+'-notes'} className="min-h-24 w-full resize-y rounded-md border border-input bg-card p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          value={notes} maxLength={1000} onChange={event=>setNotes(event.target.value)}/>
+      </div>}
       <RequestLinesEditor prefix={prefix} lines={lines} currency={currency} pricingLocked={!!record?.pricing} writable={writable}
         showErrors={validate} onLines={setLines} onCurrency={setCurrency}/>
-      {schema&&<CustomValueFields schema={schema} values={values} disabled={!writable||saving||uncertain||workflowState.blocked} showErrors={validate} onChange={(fieldId,value:CustomValue)=>setValues(previous=>({...previous,[fieldId]:value}))}/>}
+      {schema&&<CustomValueFields schema={schema} values={values} disabled={!writable||saving||uncertain||workflowState.blocked} showErrors={validate}
+        onChange={(fieldId,value:CustomValue)=>setValues(previous=>({...previous,[fieldId]:value}))}/>}
     </fieldset>
-    {failure&&<p role="alert" className="text-sm text-destructive">{problemMessage(failure.problem,t(failure.key))}</p>}
+    {failure&&<p role="alert" className={uncertain ? 'break-words rounded-md bg-warning-muted p-3 text-sm text-warning' : 'break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive'}>
+      {problemMessage(failure.problem,t(failure.key))}
+    </p>}
     {record&&<LabRequestWorkflowActions record={record} disabled={dirty||saving||uncertain} dirty={dirty} onStateChange={setWorkflowState} onCommitted={onWorkflowCommitted} onReload={onWorkflowReload}/>}
     <FormStatusMessage dirty={dirty} saving={saving||workflowState.pending}/>
-    <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={saving||workflowState.pending} onClick={onCancel}>{t(writable?'common.cancel':'common.close')}</Button>{writable&&<Button type="submit" disabled={saving||uncertain||workflowState.blocked}>{t('labRequests.save')}</Button>}</div>
+    <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
+      <Button type="button" variant="outline" disabled={saving||workflowState.pending} className="max-sm:min-h-11" onClick={onCancel}>{t(writable?'common.cancel':'common.close')}</Button>
+      {writable&&<PendingButton type="submit" pending={saving} disabled={uncertain||workflowState.blocked} className="max-sm:min-h-11">{t('labRequests.save')}</PendingButton>}
+    </div>
   </form>
 }

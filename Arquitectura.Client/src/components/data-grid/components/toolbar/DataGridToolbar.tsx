@@ -49,15 +49,15 @@ export function DataGridToolbar({
 
   return (
     <div
-      className={cn('flex flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2', className)}
+      className={cn('flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2.5', className)}
       role="toolbar"
       aria-label={t('grid.toolbar')}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:basis-full">
         {showSearch && <DataGridSearch placeholder={searchPlaceholder} />}
         {children}
       </div>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
         {showViews && grid.tableKey && <DataGridViewMenu adapter={grid.adapter} />}
         {showGrouping && <DataGridGroupMenu />}
         {showColumnMenu && <DataGridColumnMenu />}
@@ -65,7 +65,7 @@ export function DataGridToolbar({
       </div>
       {/* The export menu remains mounted while its row moves, preserving job status on selection changes. */}
       {(hasSelection || canExport) && (
-        <div className={cn('flex flex-wrap items-center gap-2', hasSelection && 'basis-full')}>
+        <div className={cn('flex min-w-0 flex-wrap items-center gap-2', hasSelection && 'basis-full rounded-md border border-border bg-accent p-2')}>
           {hasSelection && showSelectionSummary && <DataGridSelectionBar />}
           {canExport && <DataGridExportMenu adapter={grid.adapter} />}
           {hasSelection && bulkActions !== undefined && (
