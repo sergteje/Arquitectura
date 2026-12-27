@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import 'fake-indexeddb/auto'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,6 +12,8 @@ import {
 import {
   createPreferencesCacheRecord,
   createDefaultPreferences,
+  createIndexedDbProvider,
+  createLocalStorageProvider,
 } from '@/components/data-grid/persistence'
 import type {
   GridDefinitionCacheRecord,
@@ -19,7 +22,7 @@ import type {
 } from '@/components/data-grid/persistence'
 import type { GridDataResponse, GridDefinition, GridPreferences } from '@/components/data-grid/types'
 import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
-import { createMemoryProvider } from './persistenceTestUtils'
+import { createMemoryProvider, createMemoryStorage } from './persistenceTestUtils'
 
 const definitionV1: GridDefinition = {
   tableKey: 'WeatherForecasts',
@@ -289,13 +292,27 @@ describe('grid persistence integration', () => {
     expect(preferencesProvider.value?.preferences.density).toBe('spacious')
   })
 
-  it.each(['remote', 'pending', 'empty'] as const)(
-    'does not apply an obsolete %s preferences event after a newer local edit',
-    async (source) => {
+  it.each([
+    ['remote', 'localStorage'],
+    ['pending', 'localStorage'],
+    ['empty', 'localStorage'],
+    ['remote', 'IndexedDB'],
+    ['pending', 'IndexedDB'],
+    ['empty', 'IndexedDB'],
+  ] as const)(
+    'does not apply an obsolete %s preferences event after a newer local edit in %s',
+    async (source, storage) => {
       const initial = source === 'pending'
         ? createPreferencesCacheRecord({ ...createDefaultPreferences(definitionV2), density: 'compact' }, 1, { pending: true })
         : null
-      const preferencesProvider = createMemoryProvider<GridPreferencesCacheRecord>(initial)
+      const key = `grid-fe05-race-${source}-${storage}`
+      const storageFixture = createMemoryStorage()
+      const openProvider = () => storage === 'localStorage'
+        ? createLocalStorageProvider<GridPreferencesCacheRecord>(key, storageFixture)
+        : createIndexedDbProvider<GridPreferencesCacheRecord>(key, { dbName: key })
+      const preferencesProvider = openProvider()
+      await preferencesProvider.remove()
+      if (initial) await preferencesProvider.save(initial)
       const release = Promise.withResolvers<void>()
       let writeStarted = false
       const deferWrite = async () => {
@@ -351,14 +368,25 @@ describe('grid persistence integration', () => {
       await userEvent.setup().selectOptions(screen.getByLabelText('Densidad'), 'spacious')
       expect(screen.getByTestId('density')).toHaveTextContent('spacious')
       await act(async () => { release.resolve() })
-      await waitFor(() => expect(preferencesProvider.value).toMatchObject({
+      // Read through a separate provider instance, not the manager's in-memory record.
+      const reopened = openProvider()
+      await waitFor(async () => expect(await reopened.load()).toMatchObject({
+        revision: 2,
         pending: true,
         preferences: { density: 'spacious' },
       }))
+      if (storage === 'localStorage') {
+        expect(JSON.parse(storageFixture.getItem(key)!)).toMatchObject({
+          revision: 2,
+          pending: true,
+          preferences: { density: 'spacious' },
+        })
+      }
       // The completed obsolete cache write must not overwrite the visible newer edit.
       expect(screen.getByTestId('density')).toHaveTextContent('spacious')
       expect(screen.getByTestId('sync')).toHaveTextContent('pending')
       expect(remote.save).not.toHaveBeenCalled()
+      await reopened.remove()
     },
   )
 
