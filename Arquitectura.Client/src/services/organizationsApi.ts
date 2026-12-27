@@ -39,49 +39,56 @@ export function parseOrganizationId(value: unknown): OrganizationId | null {
 
 // Expected HTTP/security/contract validation outcomes are data. Only transport/runtime
 // exceptions and cancellation use the existing rejected-promise query path.
-function requestTransport(epoch: number, signal: AbortSignal) {
-  return sessionTransport({ getAccessToken: () => getValidAccessToken(epoch), assertCurrent: () => assertCurrentSession(epoch) }, signal)
-}
-
-async function requestSessionResponse(path: string, transport: ReturnType<typeof requestTransport>, init: RequestInit = {}): Promise<OrganizationResult<Response>> {
+async function requestSession<T>(path: string, epoch: number, signal: AbortSignal,
+  decode: (response: Response) => Promise<OrganizationResult<T>>, init: RequestInit = {}): Promise<OrganizationResult<T>> {
   const route = path.split('?')[0]
   if (!route.startsWith('/api/') || route.includes('\\') || route.includes('%') || route.split('/').some(part => part === '..' || part === '.')) return organizationFailure('invalidRequest')
-  const result = await transport.request(`${API_BASE}${path}`, { ...init, cache: 'no-store' }, { authorization: 'required' })
-  return result.ok ? organizationSuccess(result.value) : organizationFailure('http', result.status, result.problem?.code)
+  const transport = sessionTransport({ getAccessToken: () => getValidAccessToken(epoch), assertCurrent: () => assertCurrentSession(epoch) }, signal)
+  try {
+    const result = await transport.request(`${API_BASE}${path}`, { ...init, cache: 'no-store' }, { authorization: 'required' })
+    transport.assertActive()
+    if (!result.ok) return organizationFailure('http', result.status, result.problem?.code)
+    return await decode(result.value)
+  } finally {
+    // Check at the public request boundary, after every asynchronous hop, including
+    // response codes and malformed content that do not require a body read.
+    transport.assertActive()
+  }
 }
 
-export async function requestSessionResult(path: string, epoch: number, signal: AbortSignal, init: RequestInit = {}): Promise<OrganizationResult<unknown>> {
-  const transport = requestTransport(epoch, signal)
-  const result = await requestSessionResponse(path, transport, init)
-  if (!result.ok) return result
-  if (result.value.status === 204) return organizationSuccess(null)
-  const body: unknown = await transport.read(() => result.value.json().catch(() => null))
+async function jsonResult(response: Response, allowNoContent: boolean): Promise<OrganizationResult<unknown>> {
+  if (response.status === 204) return allowNoContent ? organizationSuccess(null) : organizationFailure('invalidResponse')
+  const body: unknown = await response.json().catch(() => null)
   return body === null ? organizationFailure('invalidResponse') : organizationSuccess(body)
 }
 
-/** Authenticated binary response; expected HTTP problems remain Result values. */
-export async function requestSessionBlob(path: string, epoch: number, signal: AbortSignal, contentType: string): Promise<OrganizationResult<Blob>> {
-  const transport = requestTransport(epoch, signal)
-  const result = await requestSessionResponse(path, transport)
-  if (!result.ok) return result
-  if (result.value.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== contentType) return organizationFailure('invalidResponse')
-  const blob = await transport.read(() => result.value.blob())
-  return blob.size > 0 ? organizationSuccess(blob) : organizationFailure('invalidResponse')
+export function requestSessionResult(path: string, epoch: number, signal: AbortSignal, init: RequestInit = {}): Promise<OrganizationResult<unknown>> {
+  return requestSession(path, epoch, signal, response => jsonResult(response, true), init)
 }
 
-export async function organizationRequest(path: string, epoch: number, signal: AbortSignal,
+/** Authenticated binary response; expected HTTP problems remain Result values. */
+export function requestSessionBlob(path: string, epoch: number, signal: AbortSignal, contentType: string): Promise<OrganizationResult<Blob>> {
+  return requestSession(path, epoch, signal, async response => {
+    if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== contentType) return organizationFailure('invalidResponse')
+    const blob = await response.blob()
+    return blob.size > 0 ? organizationSuccess(blob) : organizationFailure('invalidResponse')
+  })
+}
+
+export function organizationRequest(path: string, epoch: number, signal: AbortSignal,
   request?: { method: 'POST' | 'PUT' | 'DELETE'; body?: unknown }): Promise<OrganizationResult<unknown>> {
-  const result = await requestSessionResult('/api/organizations' + path, epoch, signal, {
+  return requestSession('/api/organizations' + path, epoch, signal, response => jsonResult(response, !!request), {
     method: request?.method ?? 'GET',
     headers: request?.body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: request?.body === undefined ? undefined : JSON.stringify(request.body),
   })
-  return !request && result.ok && result.value === null ? organizationFailure('invalidResponse') : result
 }
 
 export const organizationsApi = {
   async memberships(epoch: number, signal: AbortSignal): Promise<OrganizationResult<OrganizationMembership[]>> {
     const result = await organizationRequest('', epoch, signal)
+    assertCurrentSession(epoch)
+    signal.throwIfAborted()
     if (!result.ok) return result
     if (!Array.isArray(result.value)) return organizationFailure('invalidResponse')
     const memberships: OrganizationMembership[] = []
@@ -103,10 +110,14 @@ export const organizationsApi = {
     if (!validated) return organizationFailure('invalidRequest')
     const path = '/' + validated
     const resolved = await organizationRequest(path + '/context', epoch, signal)
+    assertCurrentSession(epoch)
+    signal.throwIfAborted()
     if (!resolved.ok) return resolved
     const context = record(resolved.value)
     if (parseOrganizationId(context?.organizationId) !== id) return organizationFailure('invalidResponse')
     const grants = await organizationRequest(path + '/permissions', epoch, signal)
+    assertCurrentSession(epoch)
+    signal.throwIfAborted()
     if (!grants.ok) return grants
     if (!Array.isArray(grants.value)) return organizationFailure('invalidResponse')
     const permissions = new Set<string>()
@@ -115,8 +126,6 @@ export const organizationsApi = {
       if (typeof code !== 'string' || !code.trim()) return organizationFailure('invalidResponse')
       permissions.add(code)
     }
-    assertCurrentSession(epoch)
-    signal.throwIfAborted()
     return organizationSuccess({ organizationId: id, permissions: [...permissions].sort() })
   },
 }

@@ -71,8 +71,8 @@ export class DataTableRestAdapter {
     if (init.body !== undefined && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json')
     }
-    return this.requestResponse(path, fallbackMessage, async response =>
-      response.status === 204 || !isJsonResponse(response) ? undefined as T : await response.json() as T,
+    return this.requestResponse(path, fallbackMessage, response =>
+      response.status === 204 || !isJsonResponse(response) ? undefined as T : response.json() as Promise<T>,
       { ...init, headers })
   }
 
@@ -80,7 +80,7 @@ export class DataTableRestAdapter {
     return this.requestResponse(path, fallbackMessage, response => response.blob(), init)
   }
 
-  private requestResponse<T>(path: string, fallbackMessage: string, read: (response: Response) => Promise<T>, init: RequestInit): Promise<T> {
+  private requestResponse<T>(path: string, fallbackMessage: string, read: (response: Response) => T | Promise<T>, init: RequestInit): Promise<T> {
     const scope = this.organizationScope
     const load = async (signal?: AbortSignal | null) => {
       const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
@@ -88,16 +88,22 @@ export class DataTableRestAdapter {
         getAccessToken: () => this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch),
         assertCurrent: () => assertCurrentSession(epoch),
       }, signal)
-      const result = await transport.request(`${this.baseUrl}${path}`, scope ? { ...init, cache: 'no-store' } : init,
-        { authorization: 'optional', jsonProblemOnly: true })
-      if (!result.ok) {
-        const { status, problem } = result
-        // The existing grid/query API rejects HTTP failures at this compatibility boundary.
-        throw new GridApiError(problemMessage(problem, fallbackMessage), {
-          status, code: problem?.code ?? null, errors: problem?.errors ?? null, problem,
-        })
+      try {
+        const result = await transport.request(`${this.baseUrl}${path}`, scope ? { ...init, cache: 'no-store' } : init,
+          { authorization: 'optional', jsonProblemOnly: true })
+        transport.assertActive()
+        if (!result.ok) {
+          const { status, problem } = result
+          // The existing grid/query API rejects HTTP failures at this compatibility boundary.
+          throw new GridApiError(problemMessage(problem, fallbackMessage), {
+            status, code: problem?.code ?? null, errors: problem?.errors ?? null, problem,
+          })
+        }
+        return await read(result.value)
+      } finally {
+        // Unlike scoped grids, the global adapter has no outer lease assertion.
+        transport.assertActive()
       }
-      return transport.read(() => read(result.value))
     }
     return scope ? runInOrganization(scope, load, init.signal ?? undefined) : load(init.signal)
   }

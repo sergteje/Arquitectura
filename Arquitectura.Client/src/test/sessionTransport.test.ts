@@ -86,6 +86,64 @@ describe('shared session transport boundaries', () => {
     await expect(grid().resetPreferences('table')).resolves.toBeUndefined()
   })
 
+  it.each(['204', 'wrong MIME'] as const)('rejects stale %s after the transport settles but before the public Result boundary', async kind => {
+    const late = Promise.withResolvers<Response>()
+    const started = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => { started.resolve(); return late.promise })
+    const operation = kind === '204' ? requestSessionResult(path, epoch, controller.signal)
+      : requestSessionBlob(path, epoch, controller.signal, 'application/pdf')
+    const check = expect(operation).rejects.toMatchObject({ name: 'AbortError' })
+    await started.promise
+    late.resolve(kind === '204' ? new Response(null, { status: 204 }) : new Response('html', { headers: { 'Content-Type': 'text/html' } }))
+    // The provider completion runs first. The session/abort changes in the following
+    // microtask, before the public request continuation consumes the response.
+    queueMicrotask(() => kind === '204' ? login() : controller.abort())
+    await check
+  })
+
+  it('does not deliver AUTH_REQUIRED from a session replaced just after token resolution', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    useAuthStore.getState().logout()
+    const operation = requestSessionResult(path, useAuthStore.getState().sessionEpoch, signal())
+    const check = expect(operation).rejects.toMatchObject({ name: 'AbortError' })
+    queueMicrotask(login)
+    await check
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('checks again after the JSON decoder completes, not only after its provider resolves', async () => {
+    const late = Promise.withResolvers<unknown>()
+    const started = Promise.withResolvers<void>()
+    const response = json({})
+    vi.spyOn(response, 'json').mockImplementation(() => { started.resolve(); return late.promise })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+    const operation = requestSessionResult(path, epoch, signal())
+    const check = expect(operation).rejects.toMatchObject({ name: 'AbortError' })
+    await started.promise
+    late.resolve({ organizationId: '9007199254740993' })
+    queueMicrotask(() => queueMicrotask(login))
+    await check
+  })
+
+  it('checks the global grid boundary after decoding an HTTP problem', async () => {
+    const controller = new AbortController()
+    const response = json({ code: 'PREFERENCES_CONFLICT' }, 409)
+    let decoded = false
+    vi.spyOn(response, 'json').mockImplementation(async () => { decoded = true; return { code: 'PREFERENCES_CONFLICT' } })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
+    const original = controller.signal.throwIfAborted.bind(controller.signal)
+    let scheduled = false
+    vi.spyOn(controller.signal, 'throwIfAborted').mockImplementation(() => {
+      original()
+      // Queue cancellation immediately after the first transport guard that observes
+      // the decoded problem; the public grid boundary must check again.
+      if (decoded && !scheduled) { scheduled = true; queueMicrotask(() => controller.abort()) }
+    })
+    await expect(grid().getDefinition('table', { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(scheduled).toBe(true)
+  })
+
   it.each(['json', 'blob', 'problem', 'network'] as const)('rejects stale %s completion after replacing the session', async kind => {
     const controller = new AbortController()
     const body = Promise.withResolvers<never>()
