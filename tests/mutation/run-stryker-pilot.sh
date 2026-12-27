@@ -20,6 +20,13 @@ case "$scope" in
       BuildingBlocks/BuildingBlocks.AspNetCore/BuildingBlocks.AspNetCore.csproj
       Arquitectura.Tests/Host/{ResultHttpResultsTests,RequestResultHttpResultsTests}.cs)
     ;;
+  organizations-access)
+    config=tests/mutation/stryker-organizations-access.json
+    test_classes=(Arquitectura.Tests.Modules.OrganizationAccessTests Arquitectura.Tests.Modules.OrganizationRbacTests Arquitectura.Tests.Modules.WorkContextTests)
+    scope_files=(Modules/Organizations/Modules.Organizations/Features/{OrganizationAccess,OrganizationRbac,OrganizationRbacHandlers,WorkContext}.cs
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      Arquitectura.Tests/Modules/{OrganizationAccessTests,OrganizationRbacTests,WorkContextTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
