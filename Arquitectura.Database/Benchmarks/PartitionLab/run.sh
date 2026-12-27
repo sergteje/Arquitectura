@@ -47,15 +47,22 @@ docker run --rm -d --name "$name" --network none --cpus 2 --memory 5g \
 
 sql() {
   docker exec -i -e SQLCMDPASSWORD "$name" /opt/mssql-tools18/bin/sqlcmd \
-    -S localhost -U sa -C -b -r1 -y 0 -w 65535 -t 1800 "$@"
+    -S tcp:127.0.0.1,1433 -U sa -C -l 15 -b -r1 -y 0 -w 65535 -t 1800 "$@"
 }
-for attempt in $(seq 1 60); do
-  if sql -l 3 -Q 'SELECT 1' > /dev/null 2>&1; then
+# The first evidence run proved the engine was listening but the 3s localhost
+# readiness query never succeeded. Use explicit IPv4/TCP, longer login timeout,
+# and collect the actual probe error rather than suppressing it.
+for attempt in $(seq 1 20); do
+  if docker exec -i -e SQLCMDPASSWORD "$name" /opt/mssql-tools18/bin/sqlcmd \
+      -S tcp:127.0.0.1,1433 -U sa -C -l 15 -b -r1 -Q 'SELECT 1 AS Ready' 2>&1 \
+      | sed "s/$MSSQL_SA_PASSWORD/[REDACTED]/g" > "$output/probe.log"; then
+    printf 'SQL Server readiness query passed (attempt %s).\n' "$attempt"
     break
   fi
-  if [[ "$attempt" == 60 ]]; then
-    docker logs "$name" > "$output/startup.log" 2>&1 || true
-    echo "SQL Server did not start." >&2
+  if [[ "$attempt" == 20 ]]; then
+    docker logs "$name" 2>&1 | sed "s/$MSSQL_SA_PASSWORD/[REDACTED]/g" > "$output/startup.log" || true
+    echo "SQL readiness query failed; see probe.log and startup.log." >&2
+    cat "$output/probe.log"
     exit 1
   fi
   sleep 3
