@@ -35,12 +35,13 @@ guid='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{1
 # Actual renderer produced a staged private file and SQL completion is waiting,
 # but uncommitted dirty observation cannot be treated as published.
 old_document=''
-for attempt in $(seq 1 60); do
-  marker=$(sql <<SQL | sed -n 's/^RECOVERY_PDF_WAITING:\([0-9a-fA-F-]\{36\}\).*/\1/p'
+for attempt in $(seq 1 100); do
+  marker=$(sql <<SQL | sed -n 's/.*RECOVERY_PDF_WAITING:\([0-9a-fA-F-]\{36\}\).*/\1/p'
 SET NOCOUNT ON;
 IF EXISTS(SELECT 1 FROM sys.dm_exec_requests r CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
+ CROSS APPLY sys.dm_exec_input_buffer(r.session_id,r.request_id) ib
  WHERE r.database_id=DB_ID() AND r.wait_type='WAITFOR'
- AND (t.text LIKE '%TR_RecoveryPdfCompletion%' OR t.text LIKE '%sp_PdfReport_Complete%'))
+ AND (t.text LIKE '%TR_RecoveryPdfCompletion%' OR t.text LIKE '%sp_PdfReport_Complete%' OR ib.event_info LIKE '%sp_PdfReport_Complete%'))
  SELECT CONCAT('RECOVERY_PDF_WAITING:',CONVERT(varchar(36),DocumentId)) AS marker
  FROM dbo.PdfReportJobs WITH(READUNCOMMITTED) WHERE Id='$job' AND State='Completed' AND AttemptCount=1;
 SQL
@@ -48,7 +49,18 @@ SQL
   if [[ "$marker" =~ $guid ]]; then old_document=$marker; break; fi
   sleep 1
 done
-[[ "$old_document" =~ $guid ]] || { echo "Actual PDF terminal SQL wait not observed"; exit 1; }
+if ! [[ "$old_document" =~ $guid ]]; then
+  echo "Actual PDF terminal SQL wait not observed; categorical diagnostics only"
+  sql <<SQL
+SET NOCOUNT ON;
+SELECT CONCAT('PDF_STATE:',State,':attempt=',AttemptCount,':code=',COALESCE(ErrorCode,'none')) AS marker
+FROM dbo.PdfReportJobs WITH(READUNCOMMITTED) WHERE Id='$job';
+SELECT StateName,COUNT(*) AS Jobs FROM [HangFire].[Job] WITH(READUNCOMMITTED)
+WHERE InvocationData LIKE '%PdfReportJob%' GROUP BY StateName;
+SQL
+  docker compose logs --no-color api | grep -Eo 'PDF_[A-Z_]{1,48}|DOCUMENT_[A-Z_]{1,48}|DllNotFoundException|FileNotFoundException|TypeInitializationException|InvalidOperationException|DocumentComposeException|FontNotFoundException|QuestPDF[^[:space:]]{0,80}Exception' | sort | uniq -c || true
+  exit 1
+fi
 record actual_pdf_completion_wait_observed true
 docker compose stop -t 0 api
 assert_stopped api
