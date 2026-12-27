@@ -1,3 +1,4 @@
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -141,7 +142,7 @@ export function OwnSessionsDialog({ onClose }: Props) {
           <DialogDescription>{t('sessions.description')}</DialogDescription>
         </DialogHeader>
         {loading && <p role="status" className="text-sm text-muted-foreground">{t('sessions.loading')}</p>}
-        {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
+        {error && <InlineFeedback tone="destructive" role="alert" className="py-3">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</InlineFeedback>}
         {!loading && sessions.length > 0 && (
           <ul aria-label={t('sessions.title')} className="max-h-80 space-y-2 overflow-y-auto p-0.5">
             {sessions.map(session => (

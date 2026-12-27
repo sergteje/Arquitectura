@@ -73,6 +73,15 @@ test('authenticated component suite uses real shared controls, localized states 
   await overlay.getByRole('button', { name: 'Mostrar notificación' }).click()
   await expect(page.locator('[data-sonner-toast]').getByText('Notificación de ejemplo')).toBeVisible()
 
+  const feedback = page.getByRole('region', { name: 'Tonos y densidad' })
+  const panel = feedback.getByRole('region', { name: 'Panel de ejemplo' })
+  await expect(panel).toHaveAttribute('data-panel-density', 'comfortable')
+  await expect(panel.locator('[data-status-tone]')).toHaveCount(5)
+  await expect(panel.getByRole('alert')).toHaveCount(2)
+  await expect(panel.getByRole('status')).toHaveCount(3)
+  await feedback.getByLabel('Densidad').selectOption('compact')
+  await expect(panel).toHaveAttribute('data-panel-density', 'compact')
+
   const states = page.getByRole('region', { name: 'Tarjetas, tabla y estados' })
   await states.getByLabel('Estado de datos').selectOption('loading')
   await expect(states.locator('[aria-busy=true]')).toBeVisible()
@@ -87,6 +96,7 @@ test('authenticated component suite uses real shared controls, localized states 
 
   await page.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en-US')
   await expect(page.getByRole('heading', { name: 'Component suite' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Example panel' })).toHaveAttribute('data-panel-density', 'compact')
   await expect(page.getByRole('table', { name: 'Simple example table' })).toBeVisible()
   await expect(page.getByRole('cell', { name: '67.50', exact: true })).toBeVisible()
   await expect(page.getByText('Records loaded successfully.')).toBeVisible()
