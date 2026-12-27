@@ -10,7 +10,7 @@ import type { OrganizationFailure } from '@/services/organizationsApi'
 import { organizationSettingsApi, type Settings } from '@/services/organizationSettingsApi'
 import { canImportRequests } from '@/services/requestImportsApi'
 import { ImportRequestsPanel } from '@/components/requests/ImportRequestsPanel'
-import { organizationQueryKey, useOrganizationQuery, useOrganizationScope } from './organizationScope'
+import { organizationQueryFilters, useOrganizationQuery, useOrganizationScope } from './organizationScope'
 
 const settingsKey = (branchId: string | null) => ['organization-settings', branchId] as const
 
@@ -59,11 +59,9 @@ function SettingsManagement() {
   const settings = useOrganizationQuery(settingsKey(branchId), (current, signal) => organizationSettingsApi.fetch(current, branchId, signal))
   const current = settings.data?.ok ? settings.data.value : null
   function refresh() {
-    const prefix = organizationQueryKey(scope, []).slice(0, -1)
-    void client.invalidateQueries({ queryKey: prefix,
-      predicate: query => query.queryKey[prefix.length + 1] === 'organization-settings' })
+    void client.invalidateQueries(organizationQueryFilters(scope, ['organization-settings']))
     void client.invalidateQueries(scopeGridFilters(scope, ['grids', 'LabRequests', 'definition']))
-    void branches.refetch()
+    void client.invalidateQueries(organizationQueryFilters(scope, ['settings-branches']))
   }
   return <section className="space-y-3 rounded border p-4" aria-label={t('settings.title')}>
     <h3 className="font-semibold">{t('settings.title')}</h3>

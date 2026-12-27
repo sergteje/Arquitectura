@@ -5,7 +5,7 @@ import { SessionQueryProvider } from '@/components/SessionQueryProvider'
 import { OrganizationNavigationHarness } from './organizationNavigationTestHarness'
 import { organizationAdministrationApi, parseUserIdText } from '@/services/organizationAdministrationApi'
 import { organizationsApi, parseOrganizationId } from '@/services/organizationsApi'
-import { setUiLocale } from '@/lib/uiText'
+import { setUiLocale, t } from '@/lib/uiText'
 import { useAuthStore } from '@/stores/authStore'
 
 const north = '9007199254740993'
@@ -26,6 +26,11 @@ async function select(id: string) {
   await screen.findByRole('option', { name: id === north ? 'North' : 'South' })
   fireEvent.change(screen.getByLabelText('Empresa'), { target: { value: id } })
   await screen.findByText('Identificador: ' + id)
+}
+async function fillInvitationTarget() {
+  const input = await screen.findByLabelText('ID de usuario destinatario')
+  await waitFor(() => expect(input).not.toBeDisabled())
+  fireEvent.change(input, { target: { value: '2' } })
 }
 function adminResponse(suffix: string) {
   if (suffix === '') return json(memberships)
@@ -145,7 +150,9 @@ describe('organization invitation and administration', () => {
     fireEvent.click(within(roles).getByRole('button', { name: 'Crear rol' }))
     await waitFor(() => expect(roleWritten).toBe(true))
     const members = await screen.findByRole('region', { name: 'Miembros de empresa' })
-    fireEvent.click(within(members).getByRole('button', { name: 'Editar miembro 1' }))
+    const editMember = await within(members).findByRole('button', { name: 'Editar miembro 1' })
+    await waitFor(() => expect(editMember).not.toBeDisabled())
+    fireEvent.click(editMember)
     fireEvent.click(within(members).getByLabelText('Pertenencia activa'))
     fireEvent.click(within(members).getByRole('button', { name: 'Guardar pertenencia' }))
     await screen.findByText('La organización debe conservar un administrador activo.')
@@ -163,7 +170,7 @@ describe('organization invitation and administration', () => {
     renderWorkspace()
     await select(north)
     fireEvent.click(screen.getByRole('button', { name: 'Administrar empresa' }))
-    fireEvent.change(await screen.findByLabelText('ID de usuario destinatario'), { target: { value: '2' } })
+    await fillInvitationTarget()
     fireEvent.click(screen.getByRole('button', { name: 'Emitir invitación' }))
     const aside = await screen.findByRole('complementary', { name: 'Token de invitación emitido' })
     const input = within(aside).getByLabelText('Token de invitación emitido', { selector: 'input' }) as HTMLInputElement
@@ -184,7 +191,7 @@ describe('organization invitation and administration', () => {
     renderWorkspace()
     await select(north)
     fireEvent.click(screen.getByRole('button', { name: 'Administrar empresa' }))
-    fireEvent.change(await screen.findByLabelText('ID de usuario destinatario'), { target: { value: '2' } })
+    await fillInvitationTarget()
     fireEvent.click(screen.getByRole('button', { name: 'Emitir invitación' }))
     await waitFor(() => expect(fetch.mock.calls.some(([url, init]) => path(url) === '/' + north + '/invitations' && init?.method === 'POST')).toBe(true))
     const request = fetch.mock.calls.find(([url, init]) => path(url) === '/' + north + '/invitations' && init?.method === 'POST')
@@ -195,6 +202,133 @@ describe('organization invitation and administration', () => {
     expect(document.body.textContent?.includes(marker)).toBe(false)
     expect(Object.values(localStorage).some(value => String(value).includes(marker))).toBe(false)
     expect(Object.values(sessionStorage).some(value => String(value).includes(marker))).toBe(false)
+  })
+
+  it('refreshes a committed invitation after same-scope close/reopen before its late receipt, without exposing the token', async () => {
+    const late = Promise.withResolvers<Response>()
+    let committed = false
+    let reads = 0
+    let holdFreshRead = false
+    const freshRead = Promise.withResolvers<Response>()
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      const suffix = path(url)
+      if (suffix === '/' + north + '/invitations') {
+        if (init?.method === 'POST') return late.promise
+        reads++
+        if (holdFreshRead) return freshRead.promise
+        return Promise.resolve(json(committed ? [{
+          invitationId: role, targetUserId: 2, issuerUserId: 1, expiresAtUtc: expiry, state: 'pending', roles: [],
+        }] : []))
+      }
+      return Promise.resolve(adminResponse(suffix))
+    })
+    renderWorkspace()
+    await select(north)
+    const toggle = screen.getByRole('button', { name: 'Administrar empresa' })
+    fireEvent.click(toggle)
+    await fillInvitationTarget()
+    const issue = screen.getByRole('button', { name: 'Emitir invitación' })
+    fireEvent.click(issue)
+    fireEvent.click(issue)
+    const posts = () => fetch.mock.calls.filter(([url, init]) => path(url) === '/' + north + '/invitations' && init?.method === 'POST')
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    const request = posts()[0]
+    const readsBeforeClose = reads
+    fireEvent.click(toggle)
+    expect(request?.[1]?.signal?.aborted).toBe(true)
+    // The disposable server committed before the transport delivered the receipt.
+    committed = true
+    holdFreshRead = true
+    fireEvent.click(toggle)
+    await waitFor(() => expect(reads).toBeGreaterThan(readsBeforeClose))
+    expect(await screen.findByLabelText(t('organization.adminTargetId'))).toBeDisabled()
+    expect(screen.queryByRole('button', { name: t('organization.adminRevokeFor', { id: 2 }) })).not.toBeInTheDocument()
+    holdFreshRead = false
+    await act(async () => freshRead.resolve(json([{
+      invitationId: role, targetUserId: 2, issuerUserId: 1, expiresAtUtc: expiry, state: 'pending', roles: [],
+    }])))
+    expect(await screen.findByRole('button', { name: t('organization.adminRevokeFor', { id: 2 }) })).toBeVisible()
+    const readsAfterReopen = reads
+    await act(async () => late.resolve(json({ invitationId: role, organizationId: north, token: marker, expiresAtUtc: expiry }, 201)))
+    await waitFor(() => expect(reads).toBeGreaterThan(readsAfterReopen))
+    expect(posts()).toHaveLength(1)
+    expect(screen.queryByLabelText('Token de invitación emitido')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('organization.adminSaved'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('organization.adminUnconfirmed'))).not.toBeInTheDocument()
+    expect(document.body.textContent?.includes(marker)).toBe(false)
+    expect(Object.values(sessionStorage).some(value => String(value).includes(marker))).toBe(false)
+  })
+
+  it('revalidates effective grants when a detached role edit may have committed in the same scope', async () => {
+    const late = Promise.withResolvers<Response>()
+    let committed = false
+    let permissionReads = 0
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      const suffix = path(url)
+      if (suffix === '/' + north + '/roles/' + role && init?.method === 'PUT') return late.promise
+      if (suffix === '/' + north + '/permissions') {
+        permissionReads++
+        return Promise.resolve(json(permissions.filter(code => !committed || code !== 'requests.read').map(code => ({ code }))))
+      }
+      return Promise.resolve(adminResponse(suffix))
+    })
+    renderWorkspace()
+    await select(north)
+    const toggle = screen.getByRole('button', { name: 'Administrar empresa' })
+    fireEvent.click(toggle)
+    const edit = await screen.findByRole('button', { name: t('organization.adminEditRole', { name: 'Reader' }) })
+    fireEvent.click(edit)
+    const roles = screen.getByRole('region', { name: 'Roles de empresa' })
+    fireEvent.click(within(roles).getByRole('checkbox', { name: 'requests.read', exact: true }))
+    fireEvent.click(within(roles).getByRole('button', { name: t('organization.adminSaveRole') }))
+    const writes = () => fetch.mock.calls.filter(([url, init]) => path(url) === '/' + north + '/roles/' + role && init?.method === 'PUT')
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    fireEvent.click(toggle)
+    expect(writes()[0][1]?.signal?.aborted).toBe(true)
+    const readsBeforeSettlement = permissionReads
+    committed = true
+    await act(async () => late.resolve(json({ roleId: role })))
+    await waitFor(() => expect(permissionReads).toBeGreaterThan(readsBeforeSettlement))
+    await waitFor(() => {
+      const summary = screen.getByRole('region', { name: t('organization.verified') })
+      expect(within(summary).queryByText('requests.read', { exact: true })).not.toBeInTheDocument()
+    })
+    expect(writes()).toHaveLength(1)
+    expect(screen.queryByText(t('organization.adminSaved'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('organization.adminUnconfirmed'))).not.toBeInTheDocument()
+  })
+
+  it('does not revalidate another scope after a detached membership edit settles', async () => {
+    const late = Promise.withResolvers<Response>()
+    const reads = new Map<string, number>()
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      const suffix = path(url)
+      if (suffix === '/' + north + '/members/1' && init?.method === 'PUT') return late.promise
+      if (suffix.endsWith('/permissions')) reads.set(suffix, (reads.get(suffix) ?? 0) + 1)
+      return Promise.resolve(adminResponse(suffix))
+    })
+    renderWorkspace()
+    await select(north)
+    fireEvent.click(screen.getByRole('button', { name: 'Administrar empresa' }))
+    const edit = await screen.findByRole('button', { name: 'Editar miembro 1' })
+    await waitFor(() => expect(edit).not.toBeDisabled())
+    fireEvent.click(edit)
+    const members = screen.getByRole('region', { name: 'Miembros de empresa' })
+    fireEvent.click(within(members).getByLabelText('Pertenencia activa'))
+    fireEvent.click(within(members).getByRole('button', { name: 'Guardar pertenencia' }))
+    const writes = () => fetch.mock.calls.filter(([url, init]) => path(url) === '/' + north + '/members/1' && init?.method === 'PUT')
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    await select(south)
+    expect(writes()[0][1]?.signal?.aborted).toBe(true)
+    const northBefore = reads.get('/' + north + '/permissions')
+    const southBefore = reads.get('/' + south + '/permissions')
+    await act(async () => late.resolve(new Response(null, { status: 204 })))
+    expect(reads.get('/' + north + '/permissions')).toBe(northBefore)
+    expect(reads.get('/' + south + '/permissions')).toBe(southBefore)
+    expect(writes()).toHaveLength(1)
+    expect(screen.getByLabelText('Empresa')).toHaveValue(south)
+    expect(screen.queryByText(t('organization.adminSaved'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('organization.adminUnconfirmed'))).not.toBeInTheDocument()
   })
 
   it('accepts explicit empty role and permission arrays but rejects missing or null arrays', async () => {
