@@ -1,0 +1,47 @@
+name: Stryker isolated patched-source proof
+# TEMPORARY isolated experiment. Not eligible for merge into master.
+on:
+  workflow_dispatch:
+  push:
+    branches: [lab/stryker-source-proof-251]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Checkout exact official upstream Stryker source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: stryker-mutator/stryker-net
+          ref: dac2b187122a4043cacac752a062e4b14c4442dd
+          path: .ci-stryker-src
+          persist-credentials: false
+      - name: Checkout official fixed libgit2 v1.8.8
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: libgit2/libgit2
+          ref: 12cc3b52ce711628af6ec133230e1d42db601c39
+          path: .ci-libgit2-src
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
+      - name: Verify all pinned inputs and execute isolated mutation proof
+        run: bash tests/mutation/stryker-source-proof.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stryker-source-proof
+          path: ${{ runner.temp }}/stryker-proof/
+          retention-days: 7
+          if-no-files-found: warn
