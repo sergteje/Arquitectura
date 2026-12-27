@@ -33,6 +33,8 @@ public sealed class LabCustomFieldServiceTests
         authenticated=true;
         (await service.GetCustomFieldsAsync(new(0,false),ct)).ShouldFail().Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
         (await service.CreateCustomFieldAsync(new(org,body with { Label=" " }),ct)).ShouldFail().Code.Should().Be("LAB_CUSTOM_FIELD_INVALID");
+        var inactive=body with {IsActive=false};
+        (await service.CreateCustomFieldAsync(new(org,inactive),ct)).ShouldFail().Code.Should().Be("LAB_CUSTOM_FIELD_INVALID");
         (await service.UpdateCustomFieldAsync(new(org,0,body),ct)).ShouldFail().Code.Should().Be("LAB_CUSTOM_FIELD_INVALID");
         (await service.UpdateCustomFieldAsync(new(org,field,body with { SchemaVersion="invalid" }),ct)).ShouldFail().Code.Should().Be("LAB_CUSTOM_FIELD_INVALID");
         var badValues=new SaveLabCustomFieldValues(version,[new(field.ToString(),JsonSerializer.SerializeToElement(1.2m))]);
@@ -51,6 +53,9 @@ public sealed class LabCustomFieldServiceTests
         (await new GetLabCustomFieldSchemaHandler(service).Handle(new(org,true),ct)).ShouldSucceed().Should().BeSameAs(schema);
         (await new CreateLabCustomFieldHandler(service).Handle(new(org,body),ct)).ShouldSucceed().Should().BeSameAs(saved);
         (await new UpdateLabCustomFieldHandler(service).Handle(new(org,field,body),ct)).ShouldFail().Error.Code.Should().Be("LAB_CUSTOM_FIELD_SCHEMA_CONFLICT");
+        repository.Setup(x=>x.SaveCustomFieldAsync(42,org,field,It.Is<byte[]>(v=>v.SequenceEqual(Convert.FromHexString(version))),inactive,ct))
+            .ReturnsAsync(Result<MutationLabCustomFieldDto>.Success(saved));
+        (await new UpdateLabCustomFieldHandler(service).Handle(new(org,field,inactive),ct)).ShouldSucceed().Should().BeSameAs(saved);
         repository.VerifyAll();
     }
 }
