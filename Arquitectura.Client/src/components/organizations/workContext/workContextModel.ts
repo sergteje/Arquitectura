@@ -89,12 +89,14 @@ export function changeSelection(selection: Selection, key: keyof Selection, valu
 
 export function selectionOptions(context: WorkContext, selection: Selection) {
   const branches = context.branches.filter(branch => branch.canUse)
-  const centers = context.centers.filter(center => center.branchId === selection.branchId)
-  const periods = context.periods.filter(period => period.fiscalYearId === selection.fiscalYearId)
+  const branchAllowed = branches.some(branch => branch.branchId === selection.branchId)
+  const yearExists = context.years.some(year => year.fiscalYearId === selection.fiscalYearId)
+  const centers = branchAllowed ? context.centers.filter(center => center.branchId === selection.branchId) : []
+  const periods = yearExists ? context.periods.filter(period => period.fiscalYearId === selection.fiscalYearId) : []
   const period = periods.find(item => item.periodId === selection.periodId)
-  const valid = branches.some(branch => branch.branchId === selection.branchId)
+  const valid = branchAllowed
     && centers.some(center => center.workCenterId === selection.workCenterId)
-    && context.years.some(year => year.fiscalYearId === selection.fiscalYearId)
+    && yearExists
     && Boolean(period && !period.isClosed && isDocumentDate(selection.documentDate)
       && selection.documentDate >= period.startsOn && selection.documentDate <= period.endsOn)
   return { branches, centers, periods, valid }
