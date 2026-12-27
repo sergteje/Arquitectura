@@ -37,6 +37,11 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Features/LabRequestPricingRules.cs", "Features/LabCustomFieldRules.cs" },
         new[] { "Arquitectura.Tests.Numerics.LabRequestPricingTests", "Arquitectura.Tests.Modules.LabCustomFieldRulesTests",
             "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests", "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests" }),
+    "auth-domain-contracts" => ("Modules/Auth/Modules.Auth",
+        new[] { "Contracts/AccountRecoveryContracts.cs", "Contracts/SessionManagementContracts.cs", "Domain/User.cs", "Errors/AuthErrors.cs" },
+        new[] { "Arquitectura.Tests.Modules.LoginCommandHandlerTests", "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests",
+            "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests", "Arquitectura.Tests.Modules.OwnSessionHandlerTests", "Arquitectura.Tests.Modules.AccountRecoveryHandlerTests",
+            "Arquitectura.Tests.Host.AccountRecoveryEndpointTests", "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)

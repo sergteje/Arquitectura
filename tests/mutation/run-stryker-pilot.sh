@@ -67,6 +67,17 @@ case "$scope" in
       Arquitectura.Tests/Numerics/LabRequestPricingTests.cs Arquitectura.Tests/Modules/LabCustomFieldRulesTests.cs
       Arquitectura.Tests/Persistence/{LabRequestRepositoryContractTests,LabCustomFieldRepositoryTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs)
     ;;
+  auth-domain-contracts)
+    config=tests/mutation/stryker-auth-domain-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests
+      Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests Arquitectura.Tests.Modules.OwnSessionHandlerTests Arquitectura.Tests.Modules.AccountRecoveryHandlerTests
+      Arquitectura.Tests.Host.AccountRecoveryEndpointTests Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests)
+    scope_files=(Modules/Auth/Modules.Auth/Contracts/{AccountRecoveryContracts,SessionManagementContracts}.cs
+      Modules/Auth/Modules.Auth/Domain/User.cs Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,RegisterLogoutCommandHandlerTests,ChangePasswordCommandHandlerTests,OwnSessionHandlerTests,AccountRecoveryHandlerTests}.cs
+      Arquitectura.Tests/Host/{AccountRecoveryEndpointTests,OwnSessionEndpointTests,PasswordChangeBoundaryTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

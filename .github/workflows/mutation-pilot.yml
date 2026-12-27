@@ -5,7 +5,7 @@ on:
       scope:
         description: Fixed isolated mutation shard
         type: choice
-        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields]
+        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts]
         default: numerics
 permissions:
   contents: read
