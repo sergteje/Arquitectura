@@ -138,7 +138,7 @@ test('real renderer, forms and destructive actions follow the selected theme ind
     await dialog.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click()
     const alert = dialog.getByRole('alert')
     await expect(alert).toHaveText('Las contraseñas nuevas no coinciden.')
-    await expectContrast(alert, dialog, 4.5)
+    await expectContrast(alert, alert, 4.5)
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
     await page.getByRole('button', { name: 'Mis sesiones', exact: true }).click()
     const sessions = page.getByRole('dialog', { name: 'Mis sesiones' })

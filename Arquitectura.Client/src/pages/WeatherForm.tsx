@@ -19,7 +19,7 @@ import { isWeatherConflict, isWeatherMissing, isWeatherVersion, useCreateForecas
 import type { WeatherForecast, CreateForecastRequest } from '@/services/weatherApi'
 import { Loader2, Calendar, Thermometer, Cloud } from 'lucide-react'
 import { toast } from 'sonner'
-import { useTheme } from '@/lib/theme'
+import { PendingButton } from '@/components/ui/pending-button'
 
 const forecastSchema = z.object({
   date: z.string().min(1, 'i18n:weather.dateRequired'),
@@ -38,11 +38,6 @@ interface WeatherFormProps {
 
 export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: WeatherFormProps) {
   useUiLocale()
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark'
-  const inputClass = isDark
-    ? 'bg-slate-800 border-slate-600 text-white placeholder:text-slate-500 focus:border-blue-500'
-    : 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500'
   const isEditing = !!forecast
   const createMutation = useCreateForecast()
   const updateMutation = useUpdateForecast()
@@ -131,99 +126,81 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
 
   return (
     <Form {...form}>
-      <form onSubmit={onSubmit} className="space-y-5">
-        <fieldset disabled={isPending} className="space-y-5">
-        <FormField
-          control={form.control}
-          name="date"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                <Calendar className="h-4 w-4 mr-2 inline" />{t('weather.date')}
-              </FormLabel>
-              <FormControl>
-                <Input 
-                  type="date" 
-                  {...field} 
-                  className={inputClass}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="temperatureC"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                <Thermometer className="h-4 w-4 mr-2 inline" />{t('weather.temperature')}
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  value={field.value ?? ''}
-                  onChange={(e) => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
-                  className={inputClass}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="summary"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                <Cloud className="h-4 w-4 mr-2 inline" />{t('weather.summary')}
-              </FormLabel>
-              <FormControl>
-                <Input
-                  type="text"
-                  placeholder={t('weather.summaryPlaceholder')}
-                  {...field}
-                  className={inputClass}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
+      <form onSubmit={onSubmit} className="min-w-0 space-y-4">
+        <fieldset disabled={isPending} className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <FormField
+            control={form.control}
+            name="date"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  <Calendar aria-hidden="true" className="mr-1.5 inline size-4 text-muted-foreground" />{t('weather.date')}
+                </FormLabel>
+                <FormControl>
+                  <Input type="date" {...field} className="min-w-0 max-sm:min-h-11" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="temperatureC"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  <Thermometer aria-hidden="true" className="mr-1.5 inline size-4 text-muted-foreground" />{t('weather.temperature')}
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    value={field.value ?? ''}
+                    onChange={(e) => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+                    className="tabular-nums max-sm:min-h-11"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="summary"
+            render={({ field }) => (
+              <FormItem className="sm:col-span-2">
+                <FormLabel>
+                  <Cloud aria-hidden="true" className="mr-1.5 inline size-4 text-muted-foreground" />{t('weather.summary')}
+                </FormLabel>
+                <FormControl>
+                  <Input type="text" placeholder={t('weather.summaryPlaceholder')} {...field} className="max-sm:min-h-11" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
         </fieldset>
         <FormStatusMessage dirty={isDirty} saving={isPending} />
         {missing && (
-          <p className="rounded-md border border-amber-500 p-3" role="alert">{t('weather.missingDraft')}</p>
+          <p className="rounded-md bg-warning-muted p-3 text-sm text-warning" role="alert">{t('weather.missingDraft')}</p>
         )}
         {conflict && !missing && (
-          <div className="space-y-2 rounded-md border border-amber-500 p-3" role="alert">
+          <div className="space-y-2 rounded-md bg-warning-muted p-3 text-sm text-warning" role="alert">
             <p>{t('weather.conflictDraft')}</p>
-            <Button type="button" variant="outline" disabled={isPending} onClick={() => void reload()}>
+            <Button type="button" variant="outline" disabled={isPending} onClick={() => void reload()}
+              className="h-auto whitespace-normal max-sm:min-h-11">
               {t('weather.discardAndReload')}
             </Button>
           </div>
         )}
-        <div className="flex gap-3 pt-3">
-          <Button 
-            type="submit" 
-            disabled={isPending || conflict || missing} 
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white border-0"
+        <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+          <PendingButton type="submit" pending={isPending} disabled={conflict || missing}
+            className="max-sm:min-h-11"
           >
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isPending && <Loader2 aria-hidden="true" className="mr-2 size-4 motion-safe:animate-spin" />}
             {isEditing ? t('weather.update') : t('weather.create')}
-          </Button>
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={onCancel} 
-            disabled={isPending}
-            className={isDark ? 'border-slate-600 hover:bg-slate-800 text-white' : ''}
-          >{t('common.cancel')}
+          </PendingButton>
+          <Button type="button" variant="outline" onClick={onCancel} disabled={isPending} className="max-sm:min-h-11">
+            {t('common.cancel')}
           </Button>
         </div>
       </form>

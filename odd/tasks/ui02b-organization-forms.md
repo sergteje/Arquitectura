@@ -1,0 +1,9 @@
+# LAB4 UI-02B — organization administration and context forms
+
+Epic #267, partial issue #281. Base UI-00 #285. Existing LAB3 slices, permission checks, mutations, exact identifiers, one-time tokens and versioned settings/series remain unchanged.
+
+- Organization administration uses distinct card sections with native accessible checkboxes, readable permission labels and technical codes, list separators, mobile action targets and existing PendingButton. Status/error/unconfirmed presentation uses semantic tokens and existing textual messages. The one-time invitation token remains a read-only password input set only via its DOM property and cleared on unmount/scope; no attribute, cache or storage change.
+- WorkContext selection/control groups reflow without changing parent-dependent choices, shared administration draft state, permissions or operation guards. Closed period assignment and grant/revoke actions use semantic warning/destructive states, not localized string inference. Settings and document series present effective/inherited/locked values with responsive existing fields and CAS unchanged.
+- ConfiguredImportRequestsPanel retains its permission and enablement gate exactly; only textual feedback treatment changes. No change to import child, shell, monitoring, API or backend.
+
+Actual existing browser scenarios include mobile 390×844, tablet 768×1024, desktop 1440×900 checks for organization role/invitation, selections, effective settings and locked series: no horizontal overflow in panel/document, exact draft/selection retained and masked secret still DOM-property-only before/after reflow. Their existing real mutation/authorization, numbering, scope and import assertions remain. Restore original viewport before continuing tests. Exact CI after retarget, no new dependency, production, branch deletion or interim demo.
