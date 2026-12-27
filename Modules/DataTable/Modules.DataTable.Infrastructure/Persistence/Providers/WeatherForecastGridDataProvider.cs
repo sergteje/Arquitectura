@@ -62,8 +62,10 @@ public sealed class WeatherForecastGridDataProvider(
                 var items = rows
                     .Select(row => ((IDictionary<string, object>)row)
                         .Where(pair => GridAccessPolicy.IsSharedColumn(TableKey, pair.Key) || GridAccessPolicy.IsGroupMetadata(pair.Key)
-                            || pair.Key == "__version")
-                        .ToDictionary(pair => pair.Key, pair => pair.Value))
+                            || (pair.Key == "__version" && pair.Value is byte[] { Length: 8 }))
+                        .ToDictionary(pair => pair.Key, pair => pair.Key == "__version"
+                            ? Convert.ToHexString((byte[])pair.Value)
+                            : pair.Value))
                     .ToList();
 
                 return PaginatedResponse<Dictionary<string, object>>.Create(

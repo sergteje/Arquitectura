@@ -16,7 +16,7 @@ CAS predicate. INSERT and UPDATE obtain their versions from OUTPUT of the actual
 or a second read is not a version. UpdatedAt remains separate. SQL Server deploy adds rowversion
 via the existing DACPAC model and preserves the Weather identity PK.
 
-Grid leaf rows carry `__version` with the same opaque hex value from SQL. This field is not a grid
+Grid leaf rows carry `__version` as eight raw SQL bytes internally, converted to canonical hex by the Weather grid provider (same `Convert.ToHexString` as DTOs); malformed values are omitted. This field is not a grid
 column: it is excluded from definitions, allowed sort/filter/group fields and exports. A group row
 does not carry a rowversion. The mutation snapshot is captured when the user opens a row/editor,
 not obtained at submission. The conflict editor retains the user's draft and disables stale submit;
@@ -44,3 +44,8 @@ Review additionally identified stale visible rows after a 404 mutation. Both 404
 the existing grid query, without retrying the mutation. Unit UI regression checks each status.
 Missing edit (404) displays a distinct inline message, keeps the draft intact and blocks further writes.
 The two-browser scenario also removes a record while the other editor stays open, then asserts 404 and draft retention.
+
+Second exact CI built backend/front, passed ordinary tests, Deployment, Grid benchmark and dependency
+security. Live SQL proved CAS/conflict/validation but exposed SQL Server rowversion conversion returning
+padded binary characters instead of canonical hex. The provider now converts eight raw bytes via .NET;
+regression exercises flat, grouped (no version), and drilled-down leaf metadata against the persisted version.

@@ -507,7 +507,7 @@ BEGIN
     BEGIN
         SET @Sql = N'
         SELECT Id, Date, TemperatureC, Summary, CreatedAt, UpdatedAt, CreatedBy, UpdatedBy,
-               CONVERT(CHAR(16), Version, 2) AS [__version]
+               Version AS [__version]
         FROM dbo.WeatherForecasts
         WHERE 1 = 1' + @Where + N'
         ORDER BY ' + @OrderBy + N'

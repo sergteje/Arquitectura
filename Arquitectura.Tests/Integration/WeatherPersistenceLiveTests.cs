@@ -122,6 +122,18 @@ public sealed class WeatherPersistenceLiveTests
             row.GetProperty("Id").GetInt32().Should().Be(forecast.Id);
             row.GetProperty("__version").GetString().Should().Be(update.Version);
 
+            using var groupedResponse = await first.PostAsJsonAsync("/api/datatable/WeatherForecasts/data",
+                new { page = 1, pageSize = 20, search = request.Summary, groupBy = new[] { "Summary" } }, token);
+            groupedResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            var grouped = await groupedResponse.Content.ReadFromJsonAsync<JsonElement>(token);
+            var group = grouped.GetProperty("items").EnumerateArray().Single();
+            group.TryGetProperty("__version", out _).Should().BeFalse();
+            using var leafResponse = await first.PostAsJsonAsync("/api/datatable/WeatherForecasts/data",
+                new { page = 1, pageSize = 20, groupPath = new[] { new { id = "Summary", value = request.Summary } } }, token);
+            leafResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            var leaf = await leafResponse.Content.ReadFromJsonAsync<JsonElement>(token);
+            leaf.GetProperty("items").EnumerateArray().Single().GetProperty("__version").GetString().Should().Be(update.Version);
+
             var ordinary = await first.GetFromJsonAsync<PaginatedResponse<WeatherForecastDto>>(
                 $"{path}?page=1&pageSize=100", token);
             Assert.NotNull(ordinary);
