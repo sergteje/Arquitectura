@@ -25,13 +25,15 @@ export function SelectionCheckbox({
   }, [indeterminate])
 
   return (
-    <Checkbox
-      ref={inputRef}
-      checked={checked}
-      onCheckedChange={onCheckedChange}
-      aria-label={ariaLabel}
-      aria-checked={indeterminate ? 'mixed' : checked}
-      disabled={disabled}
-    />
+    <label className="mx-auto flex size-8 cursor-pointer items-center justify-center max-sm:size-10 has-disabled:cursor-not-allowed">
+      <Checkbox
+        ref={inputRef}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        aria-label={ariaLabel}
+        aria-checked={indeterminate ? 'mixed' : checked}
+        disabled={disabled}
+      />
+    </label>
   )
 }

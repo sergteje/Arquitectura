@@ -62,7 +62,7 @@ export function DataGridRow({
       className={cn(densityClass, 'group/row hover:bg-accent data-[state=selected]:bg-accent data-[state=selected]:text-accent-foreground', isGroupRow && 'border-t-2 border-border bg-muted font-semibold', className)}
     >
       {showSelection && (
-        <TableCell {...selectionPin?.attributes} style={selectionPin?.style} className={cn("w-10", selectionPin?.className)}>
+        <TableCell {...selectionPin?.attributes} style={selectionPin?.style} className={cn("w-10 p-0!", selectionPin?.className)}>
           {row.depth === 0 && (
             <SelectionCheckbox
               checked={selected}
