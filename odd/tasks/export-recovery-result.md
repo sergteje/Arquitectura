@@ -6,13 +6,15 @@ The 27 December 00:51 request to review explicit exceptions led to a read-only i
 
 ## Design
 
-- Return Result from each recovery pass, keeping the original classified reservation error and using RequireValue to reject a null success with EXPORT_ERROR.
+- Return Result from each recovery pass, keeping the original classified reservation error and using Ensure to reject a null success with EXPORT_ERROR.
 - Log a stable error code on a failed pass and keep the existing timer, defensive exceptional catch and best-effort per-reservation enqueue behavior.
 - Pass the original caller cancellation token to SQL and check cancellation before reservation, after reservation and before each enqueue and cleanup. No cleanup or enqueues after an unsuccessful or null reservation.
 - Failed queue entries remain eligible via the existing durable reservation expiry; other entries are not skipped. No changes to Hangfire terminal-state semantics, stored procedures, public HTTP/API contracts, package dependencies or unrelated ROP adoption.
 - Leave exceptions required by Stream/JSON protocols, invalid database response invariants, startup configuration and cancellation unchanged.
 
 ## Verification
+
+- Initial exact CI exposed CS8620 for calling RequireValue on an already non-nullable Result<List<ExportDispatch>>. Keep the existing repository contract and use a defensive Ensure instead; no suppression or artificial nullable widening.
 
 - Extend DataTableExportTests to distinguish original error identity from null-success fallback; preserve an aged file until a successful retry.
 - Test cancellation before reservation, after a claim and during dispatch, including exact token, no subsequent enqueue or file cleanup.
