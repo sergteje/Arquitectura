@@ -1,5 +1,13 @@
 -- Only numeric counts and sanitized deadlock graph edges; no raw XML is returned.
 SET NOCOUNT ON;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+SELECT 'xe_session',dropped_event_count,dropped_buffer_count FROM sys.dm_xe_sessions WHERE name=N'k6_lab_contention';
 DECLARE @Ring xml;
 SELECT @Ring=TRY_CONVERT(xml,t.target_data)
 FROM sys.dm_xe_sessions s JOIN sys.dm_xe_session_targets t ON s.address=t.event_session_address

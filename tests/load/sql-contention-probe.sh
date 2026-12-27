@@ -27,7 +27,7 @@ http_pid=''
 
 sql() {
   docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
-    -S localhost -U sa -C -d Arquitectura -b -r1 -l 5 -t 45 -h -1 -W "$@"
+    -S localhost -U sa -C -d Arquitectura -b -r1 -I -l 5 -t 45 -h -1 -W "$@"
 }
 # SQLCMDPASSWORD inherited only; no connection details or raw HTTP bodies in artifacts.
 cleanup_on_exit() {
@@ -74,27 +74,31 @@ deadlock_worker() {
   local name=$1 first=$2 second=$3 delta=$4 priority=$5 marker=$6 peer=$7
   sql -Q "
 SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 20000; SET DEADLOCK_PRIORITY $priority;
-SET TRANSACTION ISOLATION LEVEL SERIALIZABLE; SET CONTEXT_INFO $marker;
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED; SET CONTEXT_INFO $marker;
 SELECT CONCAT('$name|session|',@@SPID);
 BEGIN TRY
     BEGIN TRANSACTION;
     DECLARE @Held INT;
-    SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(UPDLOCK,HOLDLOCK,ROWLOCK) WHERE Id=$first;
+    -- Exact existing clustered PK, no serializable range scans. Hold a real key X lock
+    -- even when the disposable SQL Server enables optimized locking.
+    SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$first;
     IF @Held IS NULL THROW 51000,'Probe row missing.',1;
     UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$first;
+    SELECT '$name|first-write';
     DECLARE @Deadline DATETIME2=DATEADD(SECOND,10,SYSUTCDATETIME());
     -- Do not guess from sleeps. Wait until the other exact worker has a granted key lock
     -- on this fixture; its first write remains held in the same transaction.
     WHILE NOT EXISTS(
       SELECT 1 FROM sys.dm_tran_locks l JOIN sys.dm_exec_sessions s ON s.session_id=l.request_session_id
       WHERE SUBSTRING(s.context_info,1,4)=$peer AND l.resource_type='KEY'
-        AND l.request_status='GRANT' AND l.request_mode IN ('X','U')
+        AND l.request_status='GRANT' AND l.request_mode IN ('X','U','RangeX-X','RangeS-U')
         AND l.resource_associated_entity_id IN (SELECT hobt_id FROM sys.partitions WHERE object_id=OBJECT_ID(N'dbo.K6ContentionProbe')))
     BEGIN
         IF SYSUTCDATETIME()>@Deadline THROW 51000,'Peer lock was not observed.',1;
         WAITFOR DELAY '00:00:00.100';
     END;
-    SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(UPDLOCK,HOLDLOCK,ROWLOCK) WHERE Id=$second;
+    SELECT '$name|peer-observed';
+    SELECT @Held=CounterValue FROM dbo.K6ContentionProbe WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$second;
     UPDATE dbo.K6ContentionProbe WITH(ROWLOCK) SET CounterValue=CounterValue+$delta WHERE Id=$second;
     COMMIT TRANSACTION;
     SELECT '$name|commit';
@@ -102,7 +106,11 @@ END TRY
 BEGIN CATCH
     DECLARE @Error INT=ERROR_NUMBER();
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
-    IF @Error<>1205 THROW;
+    IF @Error<>1205
+    BEGIN
+        SELECT CONCAT('$name|unexpected-sql-number|',@Error);
+        THROW;
+    END;
     SELECT '$name|victim|1205';
 END CATCH;"
 }
@@ -114,7 +122,16 @@ a_status=0; b_status=0
 wait "$worker_a" || a_status=$?
 wait "$worker_b" || b_status=$?
 worker_a='';worker_b=''
-[[ "$a_status" == 0 && "$b_status" == 0 ]] || { echo 'Controlled workers failed (not a measured deadlock)' >&2; exit 1; }
+if [[ "$a_status" != 0 || "$b_status" != 0 ]]; then
+  # Only bounded categorical stage/number evidence; never print raw SQL log lines.
+  for name in A B; do
+    log="$scratch/deadlock-${name,,}.log"
+    grep -E "^${name}[|](first-write|peer-observed|commit|victim[|]1205|unexpected-sql-number[|]-?[0-9]+)$" "$log" >&2 || true
+    sed -nE 's/^Msg ([0-9]+),.*$/sql-number|\1/p' "$log" >&2
+  done
+  echo 'Controlled workers failed (not a measured deadlock)' >&2
+  exit 1
+fi
 grep -Fxq 'A|victim|1205' "$scratch/deadlock-a.log"
 grep -Fxq 'B|commit' "$scratch/deadlock-b.log"
 [[ "$(grep -c 'victim|1205' "$scratch/deadlock-a.log")" == 1 ]]
@@ -132,7 +149,8 @@ SELECT 'fixture_rollback_verified';" | grep -Fxq 'fixture_rollback_verified'
 graph=''
 for i in $(seq 1 20); do
   graph="$(sql -Q "
-SET NOCOUNT ON;
+SET NOCOUNT ON; SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON;
+SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;
 DECLARE @Ring XML,@Graph XML;
 SELECT @Ring=TRY_CONVERT(XML,t.target_data)
 FROM sys.dm_xe_sessions s JOIN sys.dm_xe_session_targets t ON t.event_session_address=s.address
@@ -179,7 +197,7 @@ sql -Q "
 SET NOCOUNT ON; SET XACT_ABORT ON; SET LOCK_TIMEOUT 10000; SET CONTEXT_INFO 0x4B36544F;
 BEGIN TRANSACTION;
 DECLARE @Held INT;
-SELECT @Held=Id FROM dbo.WeatherForecasts WITH(XLOCK,HOLDLOCK,ROWLOCK) WHERE Id=$fixture_id AND Summary=N'k6-timeout-probe';
+SELECT @Held=Id FROM dbo.WeatherForecasts WITH(XLOCK,ROWLOCK,FORCESEEK) WHERE Id=$fixture_id AND Summary=N'k6-timeout-probe';
 IF @Held IS NULL THROW 51000,'Timeout fixture missing.',1;
 WAITFOR DELAY '00:00:25';
 ROLLBACK TRANSACTION;

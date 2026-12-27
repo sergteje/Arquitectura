@@ -9,7 +9,11 @@ SELECT 'io',f.file_id,f.type_desc,v.num_of_reads,v.num_of_bytes_read,v.io_stall_
        v.num_of_writes,v.num_of_bytes_written,v.io_stall_write_ms,v.size_on_disk_bytes
 FROM sys.dm_io_virtual_file_stats(DB_ID(),NULL) v JOIN sys.database_files f ON f.file_id=v.file_id
 ORDER BY f.file_id;
+SELECT 'tempdb_io',v.file_id,f.type_desc,v.num_of_reads,v.num_of_bytes_read,v.io_stall_read_ms,
+       v.num_of_writes,v.num_of_bytes_written,v.io_stall_write_ms,v.size_on_disk_bytes
+FROM sys.dm_io_virtual_file_stats(DB_ID(N'tempdb'),NULL) v JOIN tempdb.sys.database_files f ON f.file_id=v.file_id
+ORDER BY v.file_id;
 SELECT 'blocking',COUNT_BIG(*) FROM sys.dm_exec_requests WHERE database_id=DB_ID() AND blocking_session_id>0;
 SELECT 'deadlock_perf_counter',cntr_value FROM sys.dm_os_performance_counters
-WHERE object_name LIKE '%:Locks' AND counter_name='Number of Deadlocks/sec' AND instance_name='_Total';
+WHERE RTRIM(object_name) LIKE '%:Locks' AND RTRIM(counter_name)='Number of Deadlocks/sec' AND RTRIM(instance_name)='_Total';
 GO

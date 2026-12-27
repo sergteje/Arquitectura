@@ -9,7 +9,7 @@ set -euo pipefail
 results="$RUNNER_TEMP/k6-results"
 prefix="$results/$LAB_MODE-$LAB_STAGE"
 mkdir -p "$results"
-sql() { timeout --kill-after=2s 12s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d Arquitectura -b -r1 -h -1 -W -s '|' -t 8 "$@"; }
+sql() { timeout --kill-after=2s 12s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d Arquitectura -I -b -r1 -h -1 -W -s '|' -t 8 "$@"; }
 # Independent session scoped to this disposable SQL instance; no user database/production endpoint.
 if ! sql -Q "IF EXISTS (SELECT 1 FROM sys.server_event_sessions WHERE name='k6_lab_contention') DROP EVENT SESSION k6_lab_contention ON SERVER;
 CREATE EVENT SESSION k6_lab_contention ON SERVER
@@ -63,7 +63,7 @@ sample() {
     disk=$(df -Pk / | tail -1 | awk '{print $4}')
     mem=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
     cpu=$(awk '/^cpu /{print $2"|"$3"|"$4"|"$5"|"$6"|"$7"|"$8}' /proc/stat)
-    dockerstats=$(timeout 8s docker stats --no-stream --format '{{.CPUPerc}}|{{.MemUsage}}' "$CI_SQL_CONTAINER" 2>/dev/null | head -1 || true)
+    dockerstats=$(timeout 8s docker stats --no-stream --format '{{.CPUPerc}}|{{.MemUsage}}' "$CI_SQL_CONTAINER" 2>/dev/null || true)
     blocking=$(sql -Q 'SET NOCOUNT ON; SELECT COUNT_BIG(*) FROM sys.dm_exec_requests WHERE database_id=DB_ID() AND blocking_session_id>0;' 2>/dev/null | tr -d '[:space:]' || true)
     [[ "$blocking" =~ ^[0-9]+$ ]] || blocking=unavailable
     printf '%s|%s|%s|%s|%s|%s\n' "$now" "$disk" "$mem" "$cpu" "${dockerstats:-unavailable}" "$blocking" >> "$prefix-resources.txt"
@@ -97,10 +97,10 @@ tail -c "+$((offset+1))" "$RUNNER_TEMP/k6-api.log" |
 # Deltas on exact before/after numeric evidence. Never coerce unavailable capture into zero.
 if ! grep -q '^capture_unavailable' "$prefix-before.txt" "$prefix-after.txt"; then
   awk -F'|' 'NR==FNR {if ($1=="wait"){a[$2]=$3;b[$2]=$4;c[$2]=$5}
-    else if($1=="io"){for(i=4;i<=10;i++)d[$2,i]=$i}
+    else if($1=="io"||$1=="tempdb_io"){for(i=4;i<=10;i++)d[$1,$2,i]=$i}
     else if($1=="deadlock_perf_counter")dead=$2;next}
   $1=="wait"&&($2 in a){print "wait",$2,$3-a[$2],$4-b[$2],$5-c[$2]}
-  $1=="io"&&(($2 SUBSEP 4) in d){r=$4-d[$2,4];w=$7-d[$2,7];print "io",$2,$3,"reads",r,"read_bytes",$5-d[$2,5],"read_stall_ms",$6-d[$2,6],"avg_read_ms",(r>0?($6-d[$2,6])/r:"n/a"),"writes",w,"write_bytes",$8-d[$2,8],"write_stall_ms",$9-d[$2,9],"avg_write_ms",(w>0?($9-d[$2,9])/w:"n/a"),"size_bytes",$10}
+  ($1=="io"||$1=="tempdb_io")&&(($1 SUBSEP $2 SUBSEP 4) in d){r=$4-d[$1,$2,4];w=$7-d[$1,$2,7];print $1,$2,$3,"reads",r,"read_bytes",$5-d[$1,$2,5],"read_stall_ms",$6-d[$1,$2,6],"avg_read_ms",(r>0?($6-d[$1,$2,6])/r:"n/a"),"writes",w,"write_bytes",$8-d[$1,$2,8],"write_stall_ms",$9-d[$1,$2,9],"avg_write_ms",(w>0?($9-d[$1,$2,9])/w:"n/a"),"size_bytes",$10}
   $1=="deadlock_perf_counter"&&dead!=""{print "deadlock_perf_counter_delta",$2-dead}
   $1 ~ /^xe_/ {print $0}' OFS='|' "$prefix-before.txt" "$prefix-after.txt" > "$prefix-sql-deltas.txt"
   cat "$prefix-sql-deltas.txt"
