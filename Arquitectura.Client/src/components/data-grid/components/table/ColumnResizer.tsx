@@ -1,5 +1,5 @@
 import { useUiLocale, t } from '@/lib/uiText'
-import { useRef } from 'react'
+import { useCallback, useRef, type PointerEvent } from 'react'
 import { useDataGridContext } from '../../core/DataGridContext'
 import type { GridColumnDefinition } from '../../types/grid'
 
@@ -10,8 +10,10 @@ export interface ColumnResizerProps {
 export function ColumnResizer({ column }: ColumnResizerProps) {
   useUiLocale()
   const grid = useDataGridContext()
-  const startX = useRef(0)
-  const startWidth = useRef(0)
+  const drag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null)
+  const clearOnDetach = useCallback((element: HTMLSpanElement | null) => {
+    if (!element) drag.current = null
+  }, [])
   const currentWidth = grid.visual.columnSizing[column.key] ?? column.width ?? 100
 
   if (!column.resizable || !grid.definition?.capabilities.columnResize) {
@@ -22,8 +24,13 @@ export function ColumnResizer({ column }: ColumnResizerProps) {
     grid.setColumnWidth(column.key, currentWidth + delta)
   }
 
+  const endDrag = (event: PointerEvent<HTMLSpanElement>) => {
+    if (drag.current?.pointerId === event.pointerId) drag.current = null
+  }
+
   return (
     <span
+      ref={clearOnDetach}
       role="separator"
       aria-orientation="vertical"
       aria-label={t('grid.resize', { column: column.title })}
@@ -31,7 +38,7 @@ export function ColumnResizer({ column }: ColumnResizerProps) {
       aria-valuemin={column.minWidth ?? undefined}
       aria-valuemax={column.maxWidth ?? undefined}
       tabIndex={0}
-      className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize select-none hover:bg-primary/40 focus-visible:bg-primary/50 focus-visible:outline-none"
+      className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none hover:bg-primary/40 focus-visible:bg-primary/50 focus-visible:outline-none"
       onKeyDown={(event) => {
         if (event.key === 'ArrowLeft') {
           event.preventDefault()
@@ -42,19 +49,19 @@ export function ColumnResizer({ column }: ColumnResizerProps) {
         }
       }}
       onPointerDown={(event) => {
+        if (event.button !== 0 || drag.current) return
         event.preventDefault()
-        startX.current = event.clientX
-        startWidth.current = currentWidth
-        const onMove = (moveEvent: PointerEvent) => {
-          grid.setColumnWidth(column.key, startWidth.current + moveEvent.clientX - startX.current)
-        }
-        const onUp = () => {
-          window.removeEventListener('pointermove', onMove)
-          window.removeEventListener('pointerup', onUp)
-        }
-        window.addEventListener('pointermove', onMove)
-        window.addEventListener('pointerup', onUp)
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: currentWidth }
       }}
+      onPointerMove={(event) => {
+        const active = drag.current
+        if (active?.pointerId !== event.pointerId) return
+        grid.setColumnWidth(column.key, active.startWidth + event.clientX - active.startX)
+      }}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
     />
   )
 }

@@ -267,6 +267,7 @@ describe('DataGrid components', () => {
     expect(screen.getByText('2 seleccionadas')).toBeVisible()
     await user.keyboard('{Escape}')
     expect(screen.queryByText('2 seleccionadas')).not.toBeInTheDocument()
+    expect(cells[1]).toHaveFocus()
     await user.keyboard('{Enter}')
     expect(activate).toHaveBeenCalledWith(data.items[1])
   })
@@ -285,6 +286,89 @@ describe('DataGrid components', () => {
     await user.type(screen.getByLabelText('Buscar'), 'warm')
     expect(screen.queryByTestId('selection-scope')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Seleccionar fila 2')).not.toBeChecked()
+  })
+
+  it('selects from the labelled hit area and preserves mixed and disabled states', async () => {
+    const user = userEvent.setup()
+    renderWithClient(<DataGrid definition={definition} data={data} tableKey="WeatherForecasts" showViews={false} showExport={false} />)
+
+    const row = screen.getByLabelText('Seleccionar fila 1')
+    const page = screen.getByLabelText('Seleccionar todas las filas de la página')
+    const target = row.closest('label')!
+    expect(target).toContainElement(row)
+    await user.click(target)
+    expect(row).toBeChecked()
+    expect(page).toBePartiallyChecked()
+    await user.click(screen.getByRole('button', { name: 'Seleccionar todas las 41 filas coincidentes' }))
+    expect(row).toBeDisabled()
+    expect(page).toBeChecked()
+    expect(page).toBeDisabled()
+    await user.click(target)
+    expect(row).toBeChecked()
+    expect(screen.getByText('41 seleccionadas')).toBeVisible()
+  })
+
+  it('keeps focus within the toolbar after selecting all matching and clearing', async () => {
+    const user = userEvent.setup()
+    renderWithClient(<DataGrid definition={definition} data={data} tableKey="WeatherForecasts" showViews={false} showExport={false} />)
+
+    await user.click(screen.getByLabelText('Seleccionar fila 1'))
+    const allMatching = screen.getByRole('button', { name: 'Seleccionar todas las 41 filas coincidentes' })
+    allMatching.focus()
+    await user.keyboard('{Enter}')
+    const clear = screen.getByRole('button', { name: /Borrar selección/ })
+    expect(clear).toHaveFocus()
+    expect(screen.getByRole('status')).not.toContainElement(clear)
+
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('toolbar')).toHaveFocus()
+    await user.tab()
+    expect(screen.getByLabelText('Buscar')).toHaveFocus()
+  })
+
+  it('resizes only for the captured pointer and stops after cancel or lost capture', () => {
+    renderWithClient(<DataGrid definition={definition} data={data} />)
+    const separator = screen.getByRole('separator', { name: 'Redimensionar Summary' })
+    Object.defineProperty(separator, 'setPointerCapture', { value: vi.fn() })
+    try {
+      fireEvent.pointerDown(separator, { pointerId: 7, button: 0, clientX: 100 })
+      fireEvent.pointerMove(separator, { pointerId: 8, clientX: 150 })
+      expect(separator).toHaveAttribute('aria-valuenow', '160')
+      fireEvent.pointerMove(separator, { pointerId: 7, clientX: 120 })
+      expect(separator).toHaveAttribute('aria-valuenow', '180')
+      fireEvent.pointerCancel(separator, { pointerId: 7 })
+      fireEvent.pointerMove(separator, { pointerId: 7, clientX: 150 })
+      expect(separator).toHaveAttribute('aria-valuenow', '180')
+
+      fireEvent.pointerDown(separator, { pointerId: 9, button: 0, clientX: 100 })
+      fireEvent.pointerMove(separator, { pointerId: 9, clientX: 110 })
+      expect(separator).toHaveAttribute('aria-valuenow', '190')
+      fireEvent.lostPointerCapture(separator, { pointerId: 9 })
+      fireEvent.pointerMove(separator, { pointerId: 9, clientX: 150 })
+      fireEvent.pointerMove(window, { pointerId: 9, clientX: 170 })
+      expect(separator).toHaveAttribute('aria-valuenow', '190')
+    } finally {
+      fireEvent.pointerUp(window, { pointerId: 7 })
+      fireEvent.pointerUp(window, { pointerId: 9 })
+    }
+  })
+
+  it('does not resize a column after its active separator unmounts', () => {
+    renderWithClient(<DataGrid definition={definition} data={data} />)
+    const separator = screen.getByRole('separator', { name: 'Redimensionar Summary' })
+    Object.defineProperty(separator, 'setPointerCapture', { value: vi.fn() })
+    try {
+      fireEvent.pointerDown(separator, { pointerId: 7, button: 0, clientX: 100 })
+      fireEvent.click(screen.getByRole('button', { name: 'Columnas' }))
+      const visibility = screen.getByLabelText('Mostrar u ocultar Summary')
+      fireEvent.click(visibility)
+      expect(separator).not.toBeInTheDocument()
+      fireEvent.pointerMove(window, { pointerId: 7, clientX: 150 })
+      fireEvent.click(visibility)
+      expect(screen.getByRole('separator', { name: 'Redimensionar Summary' })).toHaveAttribute('aria-valuenow', '160')
+    } finally {
+      fireEvent.pointerUp(window, { pointerId: 7 })
+    }
   })
 
   it('updates search, column visibility and density from the toolbar', async () => {
