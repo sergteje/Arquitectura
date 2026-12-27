@@ -56,7 +56,8 @@ public sealed class LabRequestTraceTests
         (await service.Read(new(2,0),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
         (await service.Link(new(2,3,0,new("related",version,version)),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
         (await service.Link(new(2,3,4,null!),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
-        (await service.Link(new(2,3,4,new("RELATED",version,version)),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
+        foreach(var kind in new string?[] { null,"","RELATED" })
+            (await service.Link(new(2,3,4,new(kind,version,version)),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
         (await service.Link(new(2,3,4,new("related",version,"AABBCCDDEEFF001G")),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
         (await service.Attach(new(2,3,Guid.NewGuid(),null!),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
         (await service.Attach(new(2,3,Guid.NewGuid(),new("AABBCCDDEEFF001G")),token)).ShouldFail().Code.Should().Be("LAB_REQUEST_INVALID");
@@ -107,7 +108,7 @@ public sealed class LabRequestTraceTests
         link.TestValidate(valid with {RequestId=0}).ShouldHaveValidationErrorFor(x=>x.RequestId);
         link.TestValidate(valid with {OtherId=0}).ShouldHaveValidationErrorFor(x=>x.OtherId);
         link.TestValidate(valid with {Body=null!}).ShouldHaveValidationErrorFor(x=>x.Body);
-        foreach(var kind in new string?[] {null,"","RELATED","unrelated"})
+        foreach(var kind in new[] {"","RELATED","unrelated"})
             link.TestValidate(valid with {Body=valid.Body with {Kind=kind}}).ShouldHaveValidationErrorFor(x=>x.Body.Kind);
         link.TestValidate(valid with {Body=valid.Body with {Version="AABBCCDDEEFF001G"}}).ShouldHaveValidationErrorFor(x=>x.Body.Version);
         link.TestValidate(valid with {Body=valid.Body with {OtherVersion="AABBCCDDEEFF001G"}}).ShouldHaveValidationErrorFor(x=>x.Body.OtherVersion);
