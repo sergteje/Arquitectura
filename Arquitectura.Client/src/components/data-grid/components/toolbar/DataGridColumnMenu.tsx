@@ -1,10 +1,10 @@
 import { useUiLocale, t } from '@/lib/uiText'
-import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Columns3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { useDataGridContext } from '../../core/DataGridContext'
+import { gridPopupClass, useGridPopup } from './useGridPopup'
 
 export interface DataGridColumnMenuProps {
   label?: string
@@ -12,26 +12,15 @@ export interface DataGridColumnMenuProps {
 }
 
 const pinSelectClass =
-  'h-7 rounded-sm border border-input bg-transparent px-1 text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50'
+  'h-8 max-w-full rounded-md border border-input bg-card px-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50'
 
 export function DataGridColumnMenu({ label = t('grid.columns'), className }: DataGridColumnMenuProps) {
   useUiLocale()
   const grid = useDataGridContext()
-  const [open, setOpen] = useState(false)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const { open, setOpen, id, containerRef, triggerRef, panelRef, onKeyDown } = useGridPopup()
   const canReorder = Boolean(grid.definition?.capabilities.columnReorder)
   const canPin = Boolean(grid.definition?.capabilities.columnPinning)
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [open])
 
   if (!grid.definition?.capabilities.columnVisibility) {
     return null
@@ -41,18 +30,16 @@ export function DataGridColumnMenu({ label = t('grid.columns'), className }: Dat
     <div
       ref={containerRef}
       className={cn('relative', className)}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          setOpen(false)
-        }
-      }}
+      onKeyDown={onKeyDown}
     >
       <Button
+        ref={triggerRef}
         type="button"
         variant="outline"
         size="sm"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? id : undefined}
         onClick={() => setOpen((previous) => !previous)}
       >
         <Columns3 className="mr-2 h-4 w-4" aria-hidden="true" />
@@ -60,9 +47,12 @@ export function DataGridColumnMenu({ label = t('grid.columns'), className }: Dat
       </Button>
       {open && (
         <div
+          ref={panelRef}
+          id={id}
+          tabIndex={-1}
           role="menu"
           aria-label={label}
-          className="absolute right-0 z-50 mt-1 min-w-72 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className={cn(gridPopupClass, 'w-80 p-2')}
         >
           {grid.columns.map((column) => {
             const visible = grid.visual.columnVisibility[column.key] !== false
@@ -80,14 +70,14 @@ export function DataGridColumnMenu({ label = t('grid.columns'), className }: Dat
                 key={column.key}
                 role="group"
                 aria-label={column.title}
-                className="flex items-center gap-1 rounded-sm px-1 py-1 hover:bg-accent/40"
+                className="flex min-w-0 flex-wrap items-center gap-1 rounded-md p-1.5 hover:bg-accent"
               >
                 <label
                   role="menuitemcheckbox"
                   aria-checked={visible}
                   aria-disabled={disabled || undefined}
                   className={cn(
-                    'flex flex-1 cursor-pointer items-center gap-2 rounded-sm px-1 text-sm',
+                    'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm wrap-anywhere',
                     disabled && 'cursor-not-allowed opacity-50',
                   )}
                 >
@@ -127,7 +117,7 @@ export function DataGridColumnMenu({ label = t('grid.columns'), className }: Dat
                       type="button"
                       aria-label={t('grid.moveLeft', { column: column.title })}
                       disabled={!column.reorderable || orderIndex <= 0}
-                      className="rounded-sm p-1 hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+                      className="inline-flex size-7 items-center justify-center rounded-md hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                       onClick={() => grid.moveColumn(column.key, orderIndex - 1)}
                     >
                       <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -138,7 +128,7 @@ export function DataGridColumnMenu({ label = t('grid.columns'), className }: Dat
                       disabled={
                         !column.reorderable || orderIndex === -1 || orderIndex >= orderLength - 1
                       }
-                      className="rounded-sm p-1 hover:bg-accent disabled:pointer-events-none disabled:opacity-40"
+                      className="inline-flex size-7 items-center justify-center rounded-md hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                       onClick={() => grid.moveColumn(column.key, orderIndex + 1)}
                     >
                       <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -4,7 +4,7 @@ import { DataGridFilterValueInput } from './DataGridFilterValueInput'
 import { newFilterRule } from './filterValues'
 
 export const filterSelectClass =
-  'h-9 rounded-md border border-input bg-transparent px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
 
 interface FilterFieldsProps {
   columns: GridColumnDefinition[]

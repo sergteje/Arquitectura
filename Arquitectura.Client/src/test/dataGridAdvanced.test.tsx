@@ -177,12 +177,28 @@ describe('DataGrid advanced controls', () => {
       '"order":["Id","Summary","Date"]',
     )
 
+    const headers = () => screen.getAllByRole('columnheader').flatMap(header => header.getAttribute('aria-label') ?? [])
+    const firstRow = () => screen.getAllByRole('row')[1].querySelectorAll('td[data-column-key]')
+    const cellKeys = () => Array.from(firstRow(), cell => cell.getAttribute('data-column-key'))
     await user.selectOptions(screen.getByLabelText('Fijar Summary'), 'left')
     expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":["Summary"],"right":[]}')
+    expect(headers()).toEqual(['Summary', 'ID', 'Date'])
+    expect(cellKeys()).toEqual(['Summary', 'Id', 'Date'])
+    expect(firstRow()[0]).toHaveAttribute('data-grid-pin-side', 'start')
     await user.selectOptions(screen.getByLabelText('Fijar Summary'), 'right')
     expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":[],"right":["Summary"]}')
+    expect(headers()).toEqual(['ID', 'Date', 'Summary'])
+    expect(cellKeys()).toEqual(['Id', 'Date', 'Summary'])
+    expect(firstRow()[2]).toHaveAttribute('data-grid-pin-side', 'end')
     await user.selectOptions(screen.getByLabelText('Fijar Summary'), '')
     expect(screen.getByTestId('probe')).toHaveTextContent('"pinning":{"left":[],"right":[]}')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu', { name: 'Columnas' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Columnas' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('menu', { name: 'Columnas' })).toContainElement(document.activeElement as HTMLElement)
+    await user.click(screen.getByLabelText('Buscar'))
+    expect(screen.queryByRole('menu', { name: 'Columnas' })).not.toBeInTheDocument()
   })
 
   it('resizes columns with the keyboard resize separator', () => {
