@@ -15,7 +15,20 @@ esac | jq -Rn '[inputs|split("\t")|{package:{name:.[0],ecosystem:"Go"},version:.
   {package:{name:"stdlib",ecosystem:"Go"},version:"1.26.12"},
   {package:{name:"toolchain",ecosystem:"Go"},version:"1.26.12"}] | {queries:.}' > "$output/osv-$mode-queries.json"
 count=$(jq '.queries|length' "$output/osv-$mode-queries.json")
-if [[ "$mode" == vendor ]]; then test "$count" = 94; else test "$count" -gt 3; fi
+if [[ "$mode" == vendor ]]; then
+  test "$count" = 94
+else
+  test "$count" = 86
+fi
+# The exact pinned build has 92 vendored and 84 linked modules. Both sets also
+# include Go stdlib/toolchain. Reject duplicate or non-vendored queries before OSV.
+jq -e --argjson count "$count" '[.queries[] | [.package.name, .version]] | unique | length == $count' \
+  "$output/osv-$mode-queries.json" >/dev/null
+if [[ "$mode" == binary ]]; then
+  jq -e --slurpfile vendor "$output/osv-vendor-queries.json" '
+    ([.queries[] | [.package.name, .version]] - [$vendor[0].queries[] | [.package.name, .version]]) | length == 0' \
+    "$output/osv-binary-queries.json" >/dev/null
+fi
 # Include a known vulnerable positive control; do not make a network or parsing error look like a clean audit.
 curl --fail --silent --show-error --retry 3 --max-time 60 \
   -H 'Content-Type: application/json' --data-binary '{"queries":[{"package":{"name":"go.opentelemetry.io/otel","ecosystem":"Go"},"version":"1.46.0"}]}' \

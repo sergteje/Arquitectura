@@ -2,6 +2,8 @@ name: k6 disposable HTTP pilot
 # Source-built k6 pinned to upstream signed security-fix commit; no published vulnerable binary.
 on:
   workflow_dispatch:
+  push:
+    branches: [lab/k6-strict-proof-252]
 permissions:
   contents: read
 concurrency:
@@ -13,6 +15,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
       - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -52,6 +56,8 @@ jobs:
       NO_PROXY: 127.0.0.1,localhost
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
