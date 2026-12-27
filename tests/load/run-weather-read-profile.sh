@@ -18,19 +18,26 @@ CREATE EVENT SESSION k6_lab_contention ON SERVER
  ADD EVENT sqlserver.attention
  ADD TARGET package0.ring_buffer(SET max_memory=4096)
  WITH (MAX_MEMORY=4096 KB,EVENT_RETENTION_MODE=ALLOW_SINGLE_EVENT_LOSS,MAX_DISPATCH_LATENCY=1 SECONDS);
-ALTER EVENT SESSION k6_lab_contention ON SERVER STATE=START;" >/dev/null 2>&1; then
+ALTER EVENT SESSION k6_lab_contention ON SERVER STATE=START;" >/dev/null 2>"$RUNNER_TEMP/k6-xe-start.err"; then
   printf 'xe_capture_unavailable\n' > "$prefix-xe-status.txt"
+  grep -E '^Msg [0-9]+, Level [0-9]+, State [0-9]+' "$RUNNER_TEMP/k6-xe-start.err" || true
 else
   printf 'xe_capture_started\n' > "$prefix-xe-status.txt"
 fi
-snapshot() {
-  local name="$1" tmp="$prefix-$1.tmp"
-  if sql < "$GITHUB_WORKSPACE/tests/load/weather-sql-snapshot.sql" > "$tmp" 2>/dev/null; then
+snapshot_file() {
+  local name="$1" script="$2" tmp="$prefix-$1.tmp"
+  if sql < "$GITHUB_WORKSPACE/tests/load/$script" > "$tmp" 2>"$RUNNER_TEMP/k6-snapshot.err"; then
     mv "$tmp" "$prefix-$name.txt"
   else
     rm -f "$tmp"
     printf 'capture_unavailable\n' > "$prefix-$name.txt"
+    printf '%s: capture_unavailable\n' "$name"
+    grep -E '^Msg [0-9]+, Level [0-9]+, State [0-9]+' "$RUNNER_TEMP/k6-snapshot.err" || true
   fi
+}
+snapshot() {
+  snapshot_file "$1" weather-sql-snapshot.sql
+  snapshot_file "$1-xe" weather-xe-snapshot.sql
 }
 snapshot before
 offset=$(wc -c < "$RUNNER_TEMP/k6-api.log")
@@ -95,10 +102,12 @@ if ! grep -q '^capture_unavailable' "$prefix-before.txt" "$prefix-after.txt"; th
   $1=="deadlock_perf_counter"&&dead!=""{print "deadlock_perf_counter_delta",$2-dead}
   $1 ~ /^xe_/ {print $0}' OFS='|' "$prefix-before.txt" "$prefix-after.txt" > "$prefix-sql-deltas.txt"
   cat "$prefix-sql-deltas.txt"
-  grep -E '^xe_(ring|deadlock|error_1205|error_1222|attention|unavailable)' "$prefix-before.txt" "$prefix-after.txt" || true
+
 else
   printf 'capture_unavailable\n' > "$prefix-sql-deltas.txt"
 fi
+printf 'XE before/after (unavailable or incomplete is not zero):\n'
+cat "$prefix-before-xe.txt" "$prefix-after-xe.txt"
 cat "$prefix-api-categories.txt"
 printf '%s\n' "$rc" > "$prefix-k6-exit-code.txt"
 summary="$prefix.json"
@@ -112,5 +121,17 @@ fi
 if [[ ! -s "$summary" ]]; then echo "Missing safe summary for $LAB_MODE/$LAB_STAGE, k6 exit $rc"; exit 1; fi
 # Public logs contain only exact numeric metrics, for reproducible evidence even if ZIP transfer is unavailable.
 jq -c '{profile,stage,rows,scenarios,durationMs,metrics:(.metrics|with_entries(select(.key|test("^(http_req_duration|http_reqs|lab_|checks|iterations|vus_max)")))|with_entries(.value={values:.value.values}))}' "$summary"
+# Graph-friendly measured per-endpoint/phase percentiles and counters, no raw request or response records.
+jq -r '
+  ["profile","stage","rows","tags","samples","p50_ms","p95_ms","p99_ms","max_ms","requests","rps_whole_run","duration_ms","vus_allocated_max","vus_active_max","transport_errors","client_timeouts","sql_timeout_response","sql_deadlock_response","rate_limited","unexpected_4xx","http_5xx"],
+  (. as $s|.metrics|to_entries[]|select(.key|startswith("http_req_duration{") and contains("name:"))|
+    (.key|sub("^http_req_duration";"")) as $tags|
+    [$s.profile,$s.stage,$s.rows,$tags,.value.values.count,.value.values.med,.value.values["p(95)"],.value.values["p(99)"],.value.values.max,
+     $s.metrics["http_reqs"+$tags].values.count,$s.metrics["http_reqs"+$tags].values.rate,$s.durationMs,$s.metrics.vus_max.values.max,$s.metrics.vus.values.max,
+     $s.metrics["lab_transport_errors"+$tags].values.count,$s.metrics["lab_client_timeouts"+$tags].values.count,
+     $s.metrics["lab_sql_timeout_response"+$tags].values.count,$s.metrics["lab_sql_deadlock_response"+$tags].values.count,
+     $s.metrics["lab_rate_limited"+$tags].values.count,$s.metrics["lab_response_4xx_unexpected"+$tags].values.count,$s.metrics["lab_response_5xx"+$tags].values.count])
+  | @csv' "$summary" > "$prefix-endpoints.csv"
+cat "$prefix-endpoints.csv"
 if [[ -f "$prefix-stop.txt" ]]; then echo 'Disk safety cap reached'; exit 1; fi
 exit "$rc"

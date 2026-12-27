@@ -15,7 +15,7 @@ on:
         default: '100000'
   # Temporary feature-only proof trigger; remove before PR.
   push:
-    branches: [lab/k6-profiles-proof-291]
+    branches: [lab/k6-profiles-proof-291-v2]
 permissions:
   contents: read
 concurrency:
@@ -184,6 +184,9 @@ jobs:
               INSERT dbo.OrganizationMemberships (OrganizationId,UserId,IsActive) VALUES ($LAB_ALLOWED_ORG,$actor_id,1);
               COMMIT TRANSACTION;"
           mkdir -p "$RUNNER_TEMP/k6-results"
+          jq -nc --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --argjson rows "$LAB_ROWS" --arg profile "$LAB_PROFILE" \
+            '{sha:$sha,runId:$run,attempt:$attempt,rows:$rows,profile:$profile,sqlCommandTimeoutSeconds:15,httpDeadlineSeconds:20}' > "$RUNNER_TEMP/k6-results/manifest.json"
           # Existing smoke and legacy ramp remain available independently at fixed input sizes.
           cd "$RUNNER_TEMP/k6-results"
           outcome=0

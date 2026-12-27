@@ -121,7 +121,7 @@ export default function({token}) {
 }
 export function handleSummary(data) {
   // Never publish setup_data (token), raw response bodies, credentials or arbitrary error text.
-  return {['k6-'+mode+'-'+stage+'.json']:JSON.stringify({
+  return {[mode+'-'+stage+'.json']:JSON.stringify({
     profile:mode,stage,rows,scenarios,metrics:data.metrics,root_group:data.root_group,
     durationMs:data.state?.testRunDurationMs
   },null,2)};
