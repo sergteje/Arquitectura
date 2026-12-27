@@ -1,7 +1,7 @@
 import { useEffect,useLayoutEffect,useId,useRef,useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { TextField } from '@/components/ui/fields'
 import { FormStatusMessage, type FormStatus } from '@/components/common'
 import { scopeGridFilters,gridQueryKeys } from '@/components/data-grid/adapters/query/gridQueryKeys'
 import { useOrganizationScope } from '@/components/organizations/organizationScope'
@@ -118,7 +118,9 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
       <dt>{t('labRequests.updated')}</dt><dd>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(record.updatedAtUtc))}</dd>
     </dl>}
     <fieldset disabled={!writable||saving||uncertain||workflowState.blocked} className="space-y-3">
-      <div className="space-y-1"><label htmlFor={prefix+'-subject'} className="font-medium text-sm">{t('labRequests.subject')}</label><Input id={prefix+'-subject'} value={subject} maxLength={200} aria-invalid={validate&&!validSubject} onChange={event=>setSubject(event.target.value)} />{validate&&!validSubject&&<p role="alert" className="text-sm text-destructive">{t('labRequests.subjectInvalid')}</p>}</div>
+      <TextField id={prefix+'-subject'} label={t('labRequests.subject')} fieldClassName="space-y-1"
+        required value={subject} maxLength={200} error={validate&&!validSubject?t('labRequests.subjectInvalid'):undefined}
+        onChange={event=>setSubject(event.target.value)} />
       {scope.permissions.includes('requests.notes.read')&&<div className="space-y-1"><label htmlFor={prefix+'-notes'} className="font-medium text-sm">{t('labRequests.notes')}</label><textarea id={prefix+'-notes'} className="resize-y min-h-20 w-full rounded border bg-background p-2 text-sm" value={notes} maxLength={1000} onChange={event=>setNotes(event.target.value)}/></div>}
       <RequestLinesEditor prefix={prefix} lines={lines} currency={currency} pricingLocked={!!record?.pricing} writable={writable}
         showErrors={validate} onLines={setLines} onCurrency={setCurrency}/>

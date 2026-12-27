@@ -1,6 +1,6 @@
 import { uiLocale, useUiLocale, type UiLocale } from '@/lib/uiText'
-import { createContext, useContext } from 'react'
-import { useQuery, type QueryKey } from '@tanstack/react-query'
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
+import { useQuery, type QueryFilters, type QueryKey } from '@tanstack/react-query'
 import type { OrganizationId } from '@/services/organizationsApi'
 
 /** A UI lease, never an authorization grant. Protected server requests must authorize independently. */
@@ -30,6 +30,60 @@ export function useOrganizationScope(): OrganizationScope {
 
 export function organizationQueryKey(scope: OrganizationScope, key: QueryKey, locale: UiLocale = uiLocale) {
   return ['organization', scope.sessionEpoch, scope.userId, scope.organizationId, scope.revision, scope.permissions, locale, ...key] as const
+}
+
+/** Invalidate a resource prefix in every locale for exactly this lease.
+ * TanStack's prefix match is partial even for the grants array; require the full identity. */
+export function organizationQueryFilters(scope: OrganizationScope, key: QueryKey): QueryFilters {
+  const prefix = organizationQueryKey(scope, []).slice(0, -1)
+  const identity = JSON.stringify(prefix)
+  return {
+    queryKey: prefix,
+    predicate: ({ queryKey }) =>
+      JSON.stringify(queryKey.slice(0, prefix.length)) === identity
+      && queryKey.length >= prefix.length + 1 + key.length
+      && key.every((part, index) => JSON.stringify(part) === JSON.stringify(queryKey[prefix.length + 1 + index])),
+  }
+}
+
+/** Exclusive, cancellable UI operation; the caller owns business Results and notices. */
+export function useScopedOperation(scope: OrganizationScope) {
+  const mountedScope = useRef<OrganizationScope | null>(null)
+  const active = useRef<{ controller: AbortController; signal: AbortSignal } | null>(null)
+  const [pendingFor, setPendingFor] = useState<OrganizationScope | null>(null)
+  useLayoutEffect(() => {
+    mountedScope.current = scope
+    return () => {
+      mountedScope.current = null
+      active.current?.controller.abort()
+      active.current = null
+    }
+  }, [scope])
+
+  function start(): AbortSignal | undefined {
+    if (mountedScope.current !== scope || active.current || !scope.isCurrent()) return
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, scope.signal])
+    active.current = { controller, signal }
+    setPendingFor(scope)
+    return signal
+  }
+
+  function current(signal: AbortSignal) {
+    return mountedScope.current === scope && active.current?.signal === signal
+      && scope.isCurrent() && !signal.aborted
+  }
+
+  /** Release only the operation that acquired the slot; report whether UI updates remain safe. */
+  function finish(signal: AbortSignal) {
+    if (active.current?.signal !== signal) return false
+    const live = current(signal)
+    active.current = null
+    if (live) setPendingFor(null)
+    return live
+  }
+
+  return { start, current, finish, pending: pendingFor === scope }
 }
 
 type ExpectedBusinessForbidden = 'LAB_REQUEST_SEPARATION_REQUIRED'

@@ -1,4 +1,4 @@
-import { organizationQueryKey, type OrganizationScope } from '@/components/organizations/organizationScope'
+import { organizationQueryFilters, organizationQueryKey, type OrganizationScope } from '@/components/organizations/organizationScope'
 import type { QueryKey, QueryFilters } from '@tanstack/react-query'
 import { uiLocale, type UiLocale } from '@/lib/uiText'
 import type { GridQueryRequest } from '../../types/grid'
@@ -24,10 +24,5 @@ export function scopeGridKey(scope: OrganizationScope | undefined, key: QueryKey
 
 /** Invalidate all locale variants of the same scoped resource without touching another lease. */
 export function scopeGridFilters(scope: OrganizationScope | undefined, key: QueryKey): QueryFilters {
-  if (!scope) return { queryKey: key }
-  const prefix = organizationQueryKey(scope, []).slice(0, -1)
-  return {
-    queryKey: prefix,
-    predicate: query => key.every((part, index) => JSON.stringify(part) === JSON.stringify(query.queryKey[prefix.length + 1 + index])),
-  }
+  return scope ? organizationQueryFilters(scope, key) : { queryKey: key }
 }

@@ -1,3 +1,4 @@
+import { record } from '@/shared/api/decoders'
 import { organizationRequest, organizationFailure, organizationSuccess, parsePositiveBigintText } from './organizationsApi'
 import { runInOrganization, type OrganizationScope } from '@/components/organizations/organizationScope'
 import { isVersion } from './labRequestsApi'
@@ -6,8 +7,6 @@ export interface DocumentSeries { fiscalYearId: string; prefix: string | null; l
 export function validSeriesPrefix(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Z0-9][A-Z0-9-]{0,11}$/.test(value)
 }
-const record = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
-  ? value as Record<string, unknown> : null
 
 export const documentSeriesApi = {
   series(scope: OrganizationScope, fiscalYearId: string, signal?: AbortSignal, update?: { prefix: string; version: string }) {
