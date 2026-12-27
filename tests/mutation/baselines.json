@@ -778,6 +778,149 @@
         "Only two LabRequests core files, fixed direct and mock DbConnection projection classes; no real SQL, schema lock, transaction or CAS mutation.",
         "Four observed equivalent survivors retained in valid denominator; CompileError and Ignored excluded. No whole-module or repository score."
       ]
+    },
+    {
+      "scope": "auth-domain-contracts",
+      "proofCommit": "7531539c2a0078fefc31629a4f61e567f90774f2",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.AccountRecoveryEndpointTests": 2,
+        "Arquitectura.Tests.Host.OwnSessionEndpointTests": 1,
+        "Arquitectura.Tests.Host.PasswordChangeBoundaryTests": 2,
+        "Arquitectura.Tests.Modules.AccountRecoveryHandlerTests": 6,
+        "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests": 6,
+        "Arquitectura.Tests.Modules.LoginCommandHandlerTests": 4,
+        "Arquitectura.Tests.Modules.OwnSessionHandlerTests": 8,
+        "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests": 7
+      },
+      "baselineTests": 36,
+      "selected": [
+        {
+          "testCases": 36,
+          "discovered": 1467
+        }
+      ],
+      "durationSeconds": 78.4788399,
+      "counts": {
+        "Killed": 6,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Contracts/AccountRecoveryContracts.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "737d133a2e6e04ca24a4531192656fedb9941d3e"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Contracts/SessionManagementContracts.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "4092feee954faa64c37f9be8793135f96d60a415"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Domain/User.cs",
+          "counts": {
+            "Killed": 6,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "310cb9ba11f79b2b68795a432ba2bc3e495b4ec0"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Errors/AuthErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "3f2133d4a8980b7115f37fc507674ae4108b1638"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/AccountRecoveryEndpointTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "140d4bdc9274d53659a74f9b54cf16260b20271f"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/OwnSessionEndpointTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "2f45b8ae6098af1d285ef5414aabfaac8dda8ae3"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/PasswordChangeBoundaryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "7d5e896528cf84d5cdd36aaa5fc87d60b46905b4"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/AccountRecoveryHandlerTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "ff8f95b3e8006a6078801724a23ec0de3bb47f2f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/ChangePasswordCommandHandlerTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "961310e97b82d297ed04df6a1258f90bd39cecbc"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LoginCommandHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "11903d750a2be0da1a8c3ecfc0abe49e2d17d81e"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OwnSessionHandlerTests.cs",
+          "reportedTestCases": 8,
+          "blobSha": "34d6b8669d75394a1c2d0d67b5eb27e1bef90164"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/RegisterLogoutCommandHandlerTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "9c41c857357a1bd80c8a4b95051dbcb82733737a"
+        }
+      ],
+      "score": {
+        "detected": 6,
+        "valid": 6,
+        "percent": 100
+      },
+      "issue": 343,
+      "status": "accepted",
+      "run": {
+        "id": 52133241602,
+        "attempt": 1,
+        "jobId": 161204786823,
+        "artifactId": 17986200460,
+        "artifactSha256": "3d45fa8c89e33644d28cb720fc678b30ce8fe3691a1620af25db8a78018cffab",
+        "artifactBytes": 692565,
+        "artifactExpiresAt": "2027-01-03T15:55:27Z"
+      },
+      "limitations": [
+        "Only User.cs has generated mutations (6/6 detected); three exact scope files have zero generated mutants and are reviewed contract cases, not mutated files.",
+        "Explicit nameof-based recovery and own-session ToString redaction and ErrorFactory declarations have actual contract/Result tests; zero generated does not measure redaction or all generated error APIs.",
+        "No SQL/SMTP/replay/JWT implementation mutation or whole-Auth score. CompileError and Ignored retained outside denominator."
+      ]
     }
   ]
 }
