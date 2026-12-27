@@ -1,14 +1,7 @@
 import { t, uiLocale } from './uiText'
 
-export interface ProblemDetails {
-  type?: string
-  title?: string
-  status?: number
-  detail?: string
-  code?: string
-  traceId?: string
-  errors?: Record<string, string[]>
-}
+import type { ProblemDetails } from '@/shared/api/problemDetails'
+export type { ProblemDetails } from '@/shared/api/problemDetails'
 
 // Stable server codes, never translated or inferred by matching English error text.
 const problemLabelsEs = {

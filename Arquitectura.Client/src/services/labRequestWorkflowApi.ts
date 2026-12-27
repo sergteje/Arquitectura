@@ -1,3 +1,4 @@
+import { record } from '@/shared/api/decoders'
 import { runInOrganization,type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure,organizationSuccess,parsePositiveBigintText,requestSessionResult,type OrganizationResult } from './organizationsApi'
 import { isVersion,isDocumentNumber,type LabRequest,type LabRequestState } from './labRequestsApi'
@@ -35,7 +36,6 @@ export function createWorkflowIntent(scope:OrganizationScope,record:LabRequest,a
   if(!validKey(key))return organizationFailure('invalidRequest')
   return organizationSuccess(Object.freeze({lease:scope,requestId:record.requestId,action,version:record.version,key}))
 }
-function record(value:unknown):Record<string,unknown>|null{return typeof value==='object'&&value!==null&&!Array.isArray(value)?value as Record<string,unknown>:null}
 export function parseWorkflowReceipt(value:unknown,intent:WorkflowIntent):WorkflowReceipt|null {
   const row=record(value);const target=rules[intent.action]?.target;const occurred=intent.action==='submit'?row?.submittedAtUtc:row?.transitionedAtUtc
   if(!row||!target||row.organizationId!==intent.lease.organizationId||row.requestId!==intent.requestId||row.state!==target||!isVersion(row.version)||row.version.toUpperCase()===intent.version.toUpperCase()||typeof occurred!=='string'||!Number.isFinite(Date.parse(occurred)))return null

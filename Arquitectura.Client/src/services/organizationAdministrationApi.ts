@@ -1,3 +1,4 @@
+import { record } from '@/shared/api/decoders'
 import { organizationFailure, organizationRequest, organizationSuccess, parseOrganizationId, parsePositiveBigintText,
   type OrganizationId, type OrganizationResult } from './organizationsApi'
 
@@ -7,9 +8,6 @@ export type InvitationState = 'pending' | 'consumed' | 'revoked' | 'expired'
 export interface OrganizationInvitation { invitationId: string; targetUserId: number; issuerUserId: number; expiresAtUtc: string; state: InvitationState; roleIds: string[] }
 export interface IssuedInvitation { invitationId: string; organizationId: OrganizationId; token: string; expiresAtUtc: string }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null
-}
 function parseUserId(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 2147483647 ? value : null
 }

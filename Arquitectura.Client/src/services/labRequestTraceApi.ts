@@ -1,3 +1,4 @@
+import { record, isDateText as date } from '@/shared/api/decoders'
 import type { LabRequestState } from './labRequestsApi'
 import type { OrganizationScope } from '@/components/organizations/organizationScope'
 import { runInOrganization } from '@/components/organizations/organizationScope'
@@ -10,10 +11,8 @@ export interface RequestVersion {version:string;state:LabRequestState;lineCount:
 export interface RequestTrace {version:string;canLink:boolean;canAttach:boolean;links:RequestLink[];attachments:Attachment[];versions:RequestVersion[]}
 
 const types=['application/pdf','text/csv','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
-const record=(v:unknown):Record<string,unknown>|null=>typeof v==='object'&&v!==null&&!Array.isArray(v)?v as Record<string,unknown>:null
 const version=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{16}$/i.test(v)
 const guid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v)
-const date=(v:unknown):v is string=>typeof v==='string'&&Number.isFinite(Date.parse(v))
 const state=(v:unknown):v is LabRequestState=>v==='draft'||v==='submitted'||v==='approved'||v==='rejected'||v==='executed'
 const kind=(v:unknown):v is LinkKind=>v==='related'||v==='predecessor'||v==='replacement'
 export function parseTrace(value:unknown,requestId:string):RequestTrace|null{
