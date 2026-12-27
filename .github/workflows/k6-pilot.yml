@@ -1,0 +1,156 @@
+name: k6 disposable HTTP pilot
+# Source-built k6 pinned to upstream signed security-fix commit; no published vulnerable binary.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-pilot-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  http:
+    needs: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:8080
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
+      SQLCMDPASSWORD: CiOnly!Password42
+      Redis__Connection: localhost:6379
+      RateLimiting__read__PermitLimit: 10000
+      K6_NO_USAGE_REPORT: 'true'
+      K6_DISPOSABLE_LAB: '1'
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: k6-pilot-dacpac
+          path: dacpac
+      - name: Checkout the verified upstream k6 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: grafana/k6
+          ref: 3c139175135bee559c5131f55a8bbfe30bb01129
+          path: .ci-k6-source
+          persist-credentials: false
+      - name: Verify source and build with official patched Go toolchain
+        run: |
+          set -euo pipefail
+          test "$(git -C .ci-k6-source rev-parse HEAD)" = 3c139175135bee559c5131f55a8bbfe30bb01129
+          test "$(git -C .ci-k6-source rev-parse HEAD^{tree})" = 26c70fea7006969d248313578402d81288b37be6
+          test -z "$(git -C .ci-k6-source status --porcelain --untracked-files=no)"
+          mkdir -p "$RUNNER_TEMP/k6-results"
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 \
+            https://go.dev/dl/go1.26.12.linux-amd64.tar.gz -o "$RUNNER_TEMP/go1.26.12.tar.gz"
+          echo "625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f  $RUNNER_TEMP/go1.26.12.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/go1.26.12.tar.gz" -C "$RUNNER_TEMP"
+          export PATH="$RUNNER_TEMP/go/bin:$PATH"
+          export GOTOOLCHAIN=local
+          go version | grep -Fx 'go version go1.26.12 linux/amd64'
+          bash tests/load/audit-k6.sh vendor .ci-k6-source/vendor/modules.txt "$RUNNER_TEMP/k6-results"
+          (
+            cd .ci-k6-source
+            CGO_ENABLED=0 GOPROXY=off GOSUMDB=off go build -mod=vendor -trimpath -o "$RUNNER_TEMP/k6" .
+          )
+          go version -m "$RUNNER_TEMP/k6" > "$RUNNER_TEMP/k6-results/k6-build-info.txt"
+          grep -Eq 'go1[.]26[.]12$' "$RUNNER_TEMP/k6-results/k6-build-info.txt"
+          grep -F 'vcs.revision=3c139175135bee559c5131f55a8bbfe30bb01129' "$RUNNER_TEMP/k6-results/k6-build-info.txt"
+          grep -F 'vcs.modified=false' "$RUNNER_TEMP/k6-results/k6-build-info.txt"
+          bash tests/load/audit-k6.sh binary "$RUNNER_TEMP/k6-results/k6-build-info.txt" "$RUNNER_TEMP/k6-results"
+          sha256sum "$RUNNER_TEMP/k6" > "$RUNNER_TEMP/k6-results/k6.sha256"
+          "$RUNNER_TEMP/k6" version
+      - name: Deploy disposable database and verify 100,000 Weather rows
+        run: |
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec -i -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+          docker exec -i -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 -v Rows=100000 < Arquitectura.Database/Benchmarks/Fixture.sql
+          docker exec -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 \
+            -Q "IF (SELECT COUNT(*) FROM dbo.WeatherForecasts) <> 100000 OR (SELECT COUNT(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0) <> 4000 OR NOT EXISTS (SELECT 1 FROM dbo.TableDefinitions WHERE TableKey='WeatherForecasts' AND IsActive=1) THROW 51000, 'Invalid k6 fixture', 1;"
+      - name: Run API, synthetic account fixture, smoke and bounded HTTP load
+        run: |
+          set -euo pipefail
+          export Jwt__Key="$(openssl rand -hex 32)"
+          echo "::add-mask::$Jwt__Key"
+          dotnet build Arquitectura.Host/Arquitectura.Host.csproj -c Release
+          dotnet run --project Arquitectura.Host --no-build -c Release --no-launch-profile > "$RUNNER_TEMP/k6-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8080/health >/dev/null; then ready=true; break; fi
+            sleep 2
+          done
+          test "$ready" = true || { echo "Disposable API health check failed"; exit 1; }
+
+          export LAB_EMAIL="k6-$(openssl rand -hex 12)@example.invalid"
+          export LAB_PASSWORD="Fixture-$(openssl rand -hex 16)!7a"
+          echo "::add-mask::$LAB_PASSWORD"
+          # The registration body and returned session are never logged or stored as artifacts.
+          actor_id="$(jq -nc --arg email "$LAB_EMAIL" --arg password "$LAB_PASSWORD" \
+            '{email:$email,password:$password,firstName:"Load",lastName:"Fixture"}' \
+            | curl -fsS --max-time 30 --request POST -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8080/api/auth/register \
+            | jq -er '.user.id')"
+          [[ "$actor_id" =~ ^[1-9][0-9]{0,9}$ ]]
+          # Prove allowed and denied access to two existing organizations with a real membership.
+          export LAB_ALLOWED_ORG=9007199254740993 LAB_DENIED_ORG=9007199254740994
+          docker exec -e SQLCMDPASSWORD "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 -Q "
+              SET XACT_ABORT ON; BEGIN TRANSACTION;
+              SET IDENTITY_INSERT dbo.Organizations ON;
+              INSERT dbo.Organizations (Id,Name,IsActive) VALUES ($LAB_ALLOWED_ORG,N'K6 allowed',1),($LAB_DENIED_ORG,N'K6 denied',1);
+              SET IDENTITY_INSERT dbo.Organizations OFF;
+              INSERT dbo.OrganizationMemberships (OrganizationId,UserId,IsActive) VALUES ($LAB_ALLOWED_ORG,$actor_id,1);
+              COMMIT TRANSACTION;"
+          mkdir -p "$RUNNER_TEMP/k6-results"
+          cd "$RUNNER_TEMP/k6-results"
+          for mode in smoke load; do
+            LAB_MODE="$mode" "$RUNNER_TEMP/k6" run --no-usage-report "$GITHUB_WORKSPACE/tests/load/weather-grid.k6.js"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: k6-pilot-metrics
+          path: ${{ runner.temp }}/k6-results/
+          retention-days: 7
+          if-no-files-found: error
