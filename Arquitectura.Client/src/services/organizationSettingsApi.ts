@@ -1,3 +1,4 @@
+import { record } from '@/shared/api/decoders'
 import { organizationRequest, organizationFailure, organizationSuccess, parsePositiveBigintText } from './organizationsApi'
 import { runInOrganization, type OrganizationScope } from '@/components/organizations/organizationScope'
 
@@ -10,8 +11,6 @@ export type Settings = {
   effectiveDefaultPageSize: number
 }
 export type SettingsUpdate = Pick<Settings, 'version' | 'importEnabled' | 'defaultPageSize'>
-const record = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
-  ? value as Record<string, unknown> : null
 const validSize = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 10 && value <= 100
 

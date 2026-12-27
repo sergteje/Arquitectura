@@ -1,3 +1,4 @@
+import { record, isDateText as date, isBoundedInteger as integer } from '@/shared/api/decoders'
 import { runInOrganization, type OrganizationScope } from '@/components/organizations/organizationScope'
 import type { UiLocale } from '@/lib/uiText'
 import { organizationFailure, organizationRequest, organizationSuccess, parsePositiveBigintText, requestSessionBlob, requestSessionResult, type OrganizationResult } from './organizationsApi'
@@ -15,10 +16,7 @@ export const JOBS_PAGE_SIZE = 20
 const states = new Set<JobState>(['pending','running','completed','failed','cancelled'])
 const formats = new Set<JobFormat>(['csv','xlsx','pdf'])
 const contentTypes: Record<JobFormat,string> = { pdf:'application/pdf',csv:'text/csv',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
-function record(value: unknown): Record<string,unknown> | null { return typeof value==='object'&&value!==null&&!Array.isArray(value)?value as Record<string,unknown>:null }
 export function parseJobId(value: unknown): string | null { return typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)&&value!=='00000000-0000-0000-0000-000000000000'?value.toLowerCase():null }
-function date(value:unknown):value is string { return typeof value==='string'&&Number.isFinite(Date.parse(value)) }
-function integer(value:unknown,min:number,max:number):value is number { return typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max }
 function code(value:unknown):value is string|null { return value===null||(typeof value==='string'&&/^[A-Z][A-Z0-9_]{0,63}$/.test(value)) }
 export function canReadJobs(grants:readonly string[]) { return grants.includes('jobs.read') }
 export function canGeneratePdf(grants:readonly string[]) { return ['jobs.read','requests.read','documents.read','documents.write'].every(grant=>grants.includes(grant)) }
@@ -49,7 +47,7 @@ interface PdfStatus { id:string;requestId:string;state:'Pending'|'Running'|'Comp
 function parsePdfStatus(value:unknown,expectedId?:string,expectedRequest?:string,expectedLocale?:UiLocale):PdfStatus|null{
   const row=record(value);const id=parseJobId(row?.id);const requestId=parsePositiveBigintText(row?.requestId);const documentId=row?.documentId===null?null:parseJobId(row?.documentId)
   if(!row||!id||!requestId||(expectedId!==undefined&&id!==expectedId)||(expectedRequest!==undefined&&requestId!==expectedRequest)
-    ||!['Pending','Running','Completed','Failed','Cancelled'].includes(String(row.state))||typeof row.sourceVersion!=='string'||!/^[a-f0-9]{16}$/i.test(row.sourceVersion)
+    ||typeof row.state!=='string'||!['Pending','Running','Completed','Failed','Cancelled'].includes(row.state)||typeof row.sourceVersion!=='string'||!/^[a-f0-9]{16}$/i.test(row.sourceVersion)
     ||(row.locale!=='es-ES'&&row.locale!=='en-US')||(expectedLocale!==undefined&&row.locale!==expectedLocale)||!date(row.createdAt)||!date(row.expiresAt)||(row.documentId!==null&&!documentId)||(!code(row.errorCode))||(row.state!=='Completed'&&documentId!==null))return null
   return {id,requestId,state:row.state as PdfStatus['state'],documentId}
 }

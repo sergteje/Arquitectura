@@ -7,10 +7,16 @@ import {
   useDataGrid,
   useDataGridContext,
 } from '@/components/data-grid/core'
+import {
+  createDefaultQueryState, createDefaultVisualState,
+} from '@/components/data-grid/core/state'
+import { applyGridView, reconcileGridState, type GridInternalState } from '@/components/data-grid/core/stateTransitions'
+import { preferencesFromState } from '@/components/data-grid/persistence'
 import type { DataTableRestAdapter } from '@/components/data-grid/adapters/rest/dataTableRestAdapter'
 import type {
   GridDataResponse,
   GridDefinition,
+  GridFilterGroup,
   GridView,
 } from '@/components/data-grid/types'
 
@@ -110,6 +116,109 @@ function createWrapper() {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   )
 }
+
+function createInternalState(): GridInternalState {
+  return {
+    query: createDefaultQueryState(definition, null, { page: 4, search: 'warm' }),
+    visual: createDefaultVisualState(definition),
+    definitionKey: 'WeatherForecasts:2',
+    preferencesKey: 'cache:1',
+    preferencesRevision: 7,
+  }
+}
+
+describe('grid state transitions', () => {
+  it('acknowledges identical external preferences without resetting the page or touching the local revision', () => {
+    const previous = createInternalState()
+    const inputs = {
+      resolvedDefinition: definition,
+      definitionKey: previous.definitionKey,
+      resolvedPreferences: preferencesFromState(previous.visual, previous.query, definition),
+      preferencesKey: 'remote:2',
+      hasPreferencesEvent: true,
+    }
+    const acknowledged = reconcileGridState(previous, inputs)
+    expect(acknowledged.preferencesKey).toBe('remote:2')
+    expect(acknowledged.preferencesRevision).toBe(7)
+    expect(acknowledged.query).toBe(previous.query)
+    expect(acknowledged.visual).toBe(previous.visual)
+    expect(reconcileGridState(acknowledged, inputs)).toBe(acknowledged)
+
+    const changed = reconcileGridState(acknowledged, {
+      ...inputs,
+      preferencesKey: 'remote:3',
+      resolvedPreferences: { ...inputs.resolvedPreferences, density: 'compact', pageSize: 50 },
+    })
+    expect(changed.query).toMatchObject({ page: 1, pageSize: 50, search: 'warm' })
+    expect(changed.visual.density).toBe('compact')
+    expect(changed.preferencesRevision).toBe(7)
+    expect(previous.query.page).toBe(4)
+    expect(previous.visual.density).toBe('comfortable')
+
+    const reset = reconcileGridState(changed, {
+      ...inputs,
+      resolvedPreferences: null,
+      preferencesKey: 'remote:none',
+      initialQuery: { search: 'initial' },
+    })
+    expect(reset.query).toMatchObject({ page: 1, pageSize: 20, search: 'initial' })
+    expect(reset.visual.density).toBe('comfortable')
+    expect(reset.preferencesRevision).toBe(7)
+  })
+
+  it('reinitializes from the current definition, even without an external preferences event', () => {
+    const previous = createInternalState()
+    const nextDefinition = { ...definition, definitionVersion: 3, defaultPageSize: 10 }
+    const next = reconcileGridState(previous, {
+      resolvedDefinition: nextDefinition,
+      definitionKey: 'WeatherForecasts:3',
+      resolvedPreferences: null,
+      preferencesKey: null,
+      hasPreferencesEvent: false,
+      initialQuery: { search: 'initial' },
+    })
+    expect(next.query).toMatchObject({ page: 1, pageSize: 10, search: 'initial' })
+    expect(next.preferencesKey).toBeNull()
+    expect(next.definitionKey).toBe('WeatherForecasts:3')
+    expect(next.preferencesRevision).toBe(7)
+  })
+
+  it('applies partial views without changing omitted criteria or persisting them as user defaults', () => {
+    const previous = createInternalState()
+    const group: GridFilterGroup = {
+      operator: 'and',
+      filters: [{ id: 'Summary', operator: 'contains', value: 'warm' }],
+      groups: [{
+        operator: 'or',
+        filters: [{ id: 'Id', operator: 'equals', value: 1 }],
+        groups: [],
+      }],
+    }
+    const visualOnly = applyGridView(previous, { density: 'compact' }, definition)
+    expect(visualOnly.query).toEqual(previous.query)
+    expect(visualOnly.visual.density).toBe('compact')
+    expect(visualOnly.preferencesRevision).toBe(7)
+
+    const filtered = applyGridView(visualOnly, { filterGroup: group, search: null }, definition)
+    expect(filtered.query).toMatchObject({ page: 1, search: '', filterGroup: group })
+    expect(filtered.query.filterGroup).not.toBe(group)
+    expect(filtered.query.filterGroup?.groups[0]).not.toBe(group.groups[0])
+    expect(filtered.query.filterGroup?.groups[0].filters[0]).not.toBe(group.groups[0].filters[0])
+    expect(previous.query.search).toBe('warm')
+
+    const legacy = applyGridView(filtered, {
+      filters: [{ id: 'Id', operator: 'equals', value: 2 }],
+      groupBy: ['Summary', ' summary ', 'Id'],
+      sorting: [{ id: 'Unknown', desc: false }, { id: 'Id', desc: true }],
+    }, definition)
+    expect(legacy.query.filterGroup).toBeNull()
+    expect(legacy.query.groupBy).toEqual(['Summary', 'Id'])
+    expect(legacy.query.sorting).toEqual([{ id: 'Id', desc: true }])
+    expect(legacy.query.filters).toEqual([{ id: 'Id', operator: 'equals', value: 2 }])
+    expect(legacy.preferencesRevision).toBe(7)
+    expect(filtered.query.filterGroup).toEqual(group)
+  })
+})
 
 describe('useDataGrid', () => {
   afterEach(() => {
@@ -303,6 +412,52 @@ describe('useDataGrid', () => {
     expect(result.current.visual.columnVisibility).toEqual({ Id: true, Summary: true })
     expect(result.current.visual.columnSizing).toEqual({ Id: 90, Summary: 180 })
     expect(result.current.visual.columnPinning).toEqual({ left: ['Summary'], right: [] })
+  })
+
+  it('keeps selection across pages and presentation changes, but never across changed criteria', () => {
+    const wrapper = createWrapper()
+    const { result } = renderHook(() => useDataGrid({ definition, data, persistence: false }), { wrapper })
+
+    act(() => result.current.setRowSelected('1', true))
+    act(() => result.current.setPage(2))
+    act(() => result.current.setDensity('compact'))
+    expect(result.current.selectedRowIds).toEqual(['1'])
+
+    act(() => result.current.setFilterGroup({
+      operator: 'or',
+      filters: [{ id: 'Summary', operator: 'contains', value: 'warm' }],
+      groups: [],
+    }))
+    expect(result.current.selectedRowIds).toEqual([])
+    act(() => result.current.selectAllMatching())
+    expect(result.current.allMatchingSelected).toBe(true)
+    act(() => result.current.setPage(3))
+    expect(result.current.allMatchingSelected).toBe(true)
+    act(() => result.current.setGroupBy(['Summary']))
+    expect(result.current.selectedRowIds).toEqual([])
+    expect(result.current.allMatchingSelected).toBe(false)
+    act(() => result.current.selectAllMatching())
+    expect(result.current.allMatchingSelected).toBe(false)
+    act(() => result.current.clearFilters())
+    expect(result.current.query.filterGroup).toBeNull()
+  })
+
+  it('rejects explicit and all-matching selection until the debounced search catches up', () => {
+    vi.useFakeTimers()
+    const wrapper = createWrapper()
+    const { result } = renderHook(
+      () => useDataGrid({ definition, data, searchDebounceMs: 200, persistence: false }),
+      { wrapper },
+    )
+    act(() => result.current.setRowSelected('1', true))
+    act(() => result.current.setSearch('warm'))
+    act(() => result.current.selectPageRows(true))
+    act(() => result.current.selectAllMatching())
+    expect(result.current.selectedRowIds).toEqual([])
+    expect(result.current.allMatchingSelected).toBe(false)
+    act(() => vi.advanceTimersByTime(200))
+    act(() => result.current.selectPageRows(true))
+    expect(result.current.selectedRowIds).toEqual(['1', '2'])
   })
 
   it('provides context through DataGrid and DataGridProvider', () => {

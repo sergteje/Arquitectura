@@ -2,6 +2,7 @@ import { runInOrganization, type OrganizationScope } from '@/components/organiza
 import { t } from '@/lib/uiText'
 import { API_BASE } from '@/lib/constants'
 import { problemMessage, type ProblemDetails } from '@/lib/problem'
+import { isJsonResponse, sessionTransport } from '@/shared/api/sessionTransport'
 import { assertCurrentSession, getValidAccessToken, useAuthStore } from '@/stores/authStore'
 import type {
   GridDataResponse,
@@ -52,11 +53,6 @@ export class GridApiError extends Error {
   }
 }
 
-function isJsonResponse(response: Response): boolean {
-  const contentType = response.headers.get('content-type')
-  return contentType !== null && contentType.toLowerCase().includes('json')
-}
-
 export class DataTableRestAdapter {
   private readonly baseUrl: string
   private readonly getAccessToken?: () => string | null | Promise<string | null>
@@ -71,111 +67,45 @@ export class DataTableRestAdapter {
   }
 
   private request<T>(path: string, fallbackMessage: string, init: RequestInit = {}): Promise<T> {
-    const scope = this.organizationScope
-    return scope
-      ? runInOrganization(scope, signal => this.requestInternal<T>(path, fallbackMessage, { ...init, signal, cache: 'no-store' }), init.signal ?? undefined)
-      : this.requestInternal<T>(path, fallbackMessage, init)
-  }
-
-  private async requestInternal<T>(
-    path: string,
-    fallbackMessage: string,
-    init: RequestInit = {},
-  ): Promise<T> {
     const headers = new Headers(init.headers)
     if (init.body !== undefined && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json')
     }
-
-    const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
-    const accessToken = await (this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch))
-    assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-    if (accessToken && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${accessToken}`)
-    }
-
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      ...init,
-      headers,
-    })
-
-    assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-    if (!response.ok) {
-      let problem: ProblemDetails | null = null
-      if (isJsonResponse(response)) {
-        problem = (await response.json().catch(() => null)) as ProblemDetails | null
-      }
-
-      assertCurrentSession(epoch)
-      init.signal?.throwIfAborted()
-      throw new GridApiError(problemMessage(problem, fallbackMessage), {
-        status: response.status,
-        code: problem?.code ?? null,
-        errors: problem?.errors ?? null,
-        problem,
-      })
-    }
-
-    if (response.status === 204 || !isJsonResponse(response)) {
-      return undefined as T
-    }
-
-    const result = await response.json() as T
-    assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-    return result
+    return this.requestResponse(path, fallbackMessage, response =>
+      response.status === 204 || !isJsonResponse(response) ? undefined as T : response.json() as Promise<T>,
+      { ...init, headers })
   }
 
   private requestBlob(path: string, fallbackMessage: string, init: RequestInit = {}): Promise<Blob> {
-    const scope = this.organizationScope
-    return scope
-      ? runInOrganization(scope, signal => this.requestBlobInternal(path, fallbackMessage, { ...init, signal, cache: 'no-store' }), init.signal ?? undefined)
-      : this.requestBlobInternal(path, fallbackMessage, init)
+    return this.requestResponse(path, fallbackMessage, response => response.blob(), init)
   }
 
-  private async requestBlobInternal(
-    path: string,
-    fallbackMessage: string,
-    init: RequestInit = {},
-  ): Promise<Blob> {
-    const headers = new Headers(init.headers)
-    const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
-    const accessToken = await (this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch))
-    assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-    if (accessToken && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${accessToken}`)
-    }
-
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      ...init,
-      headers,
-    })
-
-    assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-    if (!response.ok) {
-      let problem: ProblemDetails | null = null
-      if (isJsonResponse(response)) {
-        problem = (await response.json().catch(() => null)) as ProblemDetails | null
+  private requestResponse<T>(path: string, fallbackMessage: string, read: (response: Response) => T | Promise<T>, init: RequestInit): Promise<T> {
+    const scope = this.organizationScope
+    const load = async (signal?: AbortSignal | null) => {
+      const epoch = this.sessionEpoch ?? useAuthStore.getState().sessionEpoch
+      const transport = sessionTransport({
+        getAccessToken: () => this.getAccessToken ? this.getAccessToken() : getValidAccessToken(epoch),
+        assertCurrent: () => assertCurrentSession(epoch),
+      }, signal)
+      try {
+        const result = await transport.request(`${this.baseUrl}${path}`, scope ? { ...init, cache: 'no-store' } : init,
+          { authorization: 'optional', jsonProblemOnly: true })
+        transport.assertActive()
+        if (!result.ok) {
+          const { status, problem } = result
+          // The existing grid/query API rejects HTTP failures at this compatibility boundary.
+          throw new GridApiError(problemMessage(problem, fallbackMessage), {
+            status, code: problem?.code ?? null, errors: problem?.errors ?? null, problem,
+          })
+        }
+        return await read(result.value)
+      } finally {
+        // Unlike scoped grids, the global adapter has no outer lease assertion.
+        transport.assertActive()
       }
-
-      assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-      throw new GridApiError(problemMessage(problem, fallbackMessage), {
-        status: response.status,
-        code: problem?.code ?? null,
-        errors: problem?.errors ?? null,
-        problem,
-      })
     }
-
-    const blob = await response.blob()
-    assertCurrentSession(epoch)
-    init.signal?.throwIfAborted()
-    return blob
+    return scope ? runInOrganization(scope, load, init.signal ?? undefined) : load(init.signal)
   }
 
   private get dataTablePath() {
