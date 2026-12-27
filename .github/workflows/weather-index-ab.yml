@@ -1,0 +1,91 @@
+name: Weather 10M index A-B laboratory
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/weather-index-ab-300] # temporary proof trigger; remove before merge
+permissions:
+  contents: read
+concurrency:
+  group: weather-index-ab-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  database:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: weather-index-ab-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  compare:
+    needs: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: weather-index-ab-dacpac
+          path: dacpac
+      - name: Run isolated direct SQL comparison
+        env:
+          WEATHER_INDEX_AB_DISPOSABLE: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/weather-index-ab"
+          export AB_RESULTS="$RUNNER_TEMP/weather-index-ab"
+          export CI_SQL_CONTAINER="weather-index-ab-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          export SQLCMDPASSWORD="Fixture-$(openssl rand -hex 24)!7a"
+          echo "::add-mask::$SQLCMDPASSWORD"
+          export MSSQL_SA_PASSWORD="$SQLCMDPASSWORD"
+          trap 'docker rm -f "$CI_SQL_CONTAINER" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$CI_SQL_CONTAINER" --cpus=2 --memory=6g \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD -e MSSQL_MEMORY_LIMIT_MB=4096 \
+            -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2025-latest >/dev/null
+          ready=false
+          for i in $(seq 1 60); do
+            if docker exec -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -l 2 -t 2 -b -Q 'SET NOCOUNT ON; SELECT 1' >/dev/null 2>&1; then
+              ready=true; break
+            fi
+            sleep 2
+          done
+          test "$ready" = true || { echo 'Disposable SQL not ready'; exit 1; }
+          disk=$(df -Pk / | tail -1 | awk '{print $4}')
+          memory=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+          printf 'disk_available_kib=%s\nmem_available_kib=%s\nrunner_cpus=%s\n' "$disk" "$memory" "$(nproc)" > "$AB_RESULTS/preflight.txt"
+          [[ "$disk" -ge 12582912 && "$memory" -ge 4194304 ]] || { echo 'Resource preflight failed'; exit 1; }
+          docker inspect --format 'image={{.Image}} cpus={{.HostConfig.NanoCpus}} memory={{.HostConfig.Memory}}' "$CI_SQL_CONTAINER" >> "$AB_RESULTS/preflight.txt"
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac \
+            /TargetConnectionString:"Server=127.0.0.1,1433;Database=Arquitectura;User ID=sa;Password=$SQLCMDPASSWORD;TrustServerCertificate=True"
+          docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+          seed_start=$(date +%s%3N)
+          timeout --kill-after=5s 600s docker exec -i -e SQLCMDPASSWORD "$CI_SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -C -d Arquitectura -b -r1 -t 540 -v Rows=10000000 < tests/load/weather-scale-fixture.sql | tee "$AB_RESULTS/fixture.txt"
+          printf 'fixture_elapsed_ms=%s\n' "$(( $(date +%s%3N) - seed_start ))" >> "$AB_RESULTS/fixture.txt"
+          disk=$(df -Pk / | tail -1 | awk '{print $4}')
+          printf 'post_fixture_disk_available_kib=%s\n' "$disk" >> "$AB_RESULTS/preflight.txt"
+          [[ "$disk" -ge 6291456 ]] || { echo 'Insufficient space for candidate index'; exit 1; }
+          jq -nc --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            '{sha:$sha,runId:$run,attempt:$attempt,rows:10000000,sqlCommandTimeoutSeconds:15,planDiagnosticTimeoutSeconds:25,httpMeasured:false,phases:["A1","B","A2"]}' > "$AB_RESULTS/manifest.json"
+          bash tests/load/run-weather-index-ab.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: weather-index-ab-results
+          path: ${{ runner.temp }}/weather-index-ab/
+          if-no-files-found: error
+          retention-days: 7
