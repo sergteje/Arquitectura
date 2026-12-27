@@ -9,7 +9,7 @@ private=$(mktemp -d "$RUNNER_TEMP/recovery-private.XXXXXX")
 trap 'rm -rf "$private"' EXIT
 out="$RUNNER_TEMP/recovery-results"
 mkdir -p "$out"
-case "${RECOVERY_PROFILE:-}" in outbox|backup|pdf|export|import) ;; *) exit 1 ;; esac
+case "${RECOVERY_PROFILE:-}" in outbox|backup|pdf|export|import|cache) ;; *) exit 1 ;; esac
 receipt="$out/$RECOVERY_PROFILE.tsv"
 printf 'sha\t%s\nrun\t%s\nattempt\t%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$receipt"
 record() { printf '%s\t%s\n' "$1" "$2" | tee -a "$receipt"; }

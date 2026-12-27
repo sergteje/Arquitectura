@@ -8,7 +8,7 @@ wid=$(jq -er '.id' "$body"); version=$(jq -er '.version' "$body")
 [[ "$wid" =~ ^[1-9][0-9]{0,9}$ && "$version" =~ ^[a-fA-F0-9]{16}$ ]]
 start_version=$version
 assert_fresh
-request GET "/api/weatherforecast/$wid"; expect 200
+request GET "/api/weatherforecast/$wid?fresh=false"; expect 200
 jq -e --arg v "$version" '.version==$v' "$body" >/dev/null
 
 path="/api/organizations/$org/lab-requests"

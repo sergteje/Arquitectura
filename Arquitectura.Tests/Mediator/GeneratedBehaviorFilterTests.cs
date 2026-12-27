@@ -120,7 +120,7 @@ public sealed class GeneratedBehaviorFilterTests
         using var scope = factory.Services.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<ResulTus.Mediator.IMediator>();
 
-        (await mediator.Send<GetWeatherForecastByIdQuery, Result<WeatherForecastDto, RequestError>>(new(17), token))
+        (await mediator.Send<GetWeatherForecastByIdQuery, Result<WeatherForecastDto, RequestError>>(new(17, Fresh: false), token))
             .ShouldSucceed().Should().BeSameAs(forecast);
         repository.Verify(x => x.GetByIdAsync(17, It.IsAny<CancellationToken>()), Times.Exactly(2));
         cache.Verify(x => x.GetGenerationAsync(WeatherCacheKeys.Prefix, It.IsAny<CancellationToken>()), Times.Exactly(2));

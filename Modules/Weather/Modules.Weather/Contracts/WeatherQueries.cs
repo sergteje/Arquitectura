@@ -15,10 +15,10 @@ public record GetWeatherForecastQuery(PaginationRequest Pagination)
     public string GetCacheKey() => WeatherCacheKeys.ForPage(Pagination.Page, Pagination.PageSize);
 }
 
-/// <summary>Reads a single forecast; cached and retried because it is idempotent.</summary>
+/// <summary>Reads a single forecast from SQL by default; cache is explicitly opt-in for tolerant display.</summary>
 /// <param name="Id">The forecast identifier.</param>
-/// <param name="Fresh">Bypasses the cache for explicit conflict recovery.</param>
-public record GetWeatherForecastByIdQuery(int Id, bool Fresh = false)
+/// <param name="Fresh">Defaults to SQL authority; false opts in to best-effort cached display.</param>
+public record GetWeatherForecastByIdQuery(int Id, bool Fresh = true)
     : IQuery<WeatherForecastDto>, ICachableQuery, IResilientRequest
 {
     /// <inheritdoc />

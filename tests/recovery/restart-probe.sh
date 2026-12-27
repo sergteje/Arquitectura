@@ -94,7 +94,7 @@ wid=$(jq -er '.id' "$body"); version=$(jq -er '.version' "$body")
 [[ "$wid" =~ ^[1-9][0-9]{0,9}$ && "$version" =~ ^[a-fA-F0-9]{16}$ ]]
 start_version=$version
 assert_fresh
-request GET "/api/weatherforecast/$wid"; expect 200
+request GET "/api/weatherforecast/$wid?fresh=false"; expect 200
 jq -e --arg v "$version" '.version==$v' "$body" >/dev/null
 
 path="/api/organizations/$org/lab-requests"
@@ -124,11 +124,11 @@ assert_fresh
 scope
 record sql_data_scope_restored true
 
-# Cache unavailable: normal read must reach SQL; auth scope remains durable.
+# Cache unavailable: tolerant read must reach SQL; auth scope remains durable.
 docker compose stop -t 5 redis
 assert_stopped redis
 record redis_stopped true
-request GET "/api/weatherforecast/$wid"; expect 200
+request GET "/api/weatherforecast/$wid?fresh=false"; expect 200
 jq -e --arg v "$version" '.version==$v and .temperatureC==21' "$body" >/dev/null
 scope
 temperature=22
@@ -141,8 +141,8 @@ record redis_offline_sql_read_write true
 start=$(date +%s%3N); docker compose start redis
 wait_ready "$start" redis_recovery_ms
 assert_fresh
-request GET "/api/weatherforecast/$wid"; expect 200
-# Existing best-effort invalidation explicitly permits old version until TTL if Redis is down.
+request GET "/api/weatherforecast/$wid?fresh=false"; expect 200
+# Explicit tolerant read: best-effort invalidation permits old version if Redis is down.
 # Measure observed state; neither claim strong consistency nor allow any third/unrelated value.
 if jq -e --arg v "$version" '.version==$v and .temperatureC==22' "$body" >/dev/null; then
   record redis_normal_cache_after_recovery fresh
