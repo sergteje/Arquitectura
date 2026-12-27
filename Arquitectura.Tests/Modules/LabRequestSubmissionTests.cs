@@ -27,6 +27,7 @@ public sealed class LabRequestSubmissionTests
     [Fact]
     public void KeyIsOrdinalBoundedAndDoesNotNormalize()
     {
+        LabRequestSubmissionRules.IsKey("A").Should().BeTrue(); // exact lower bound, opaque ASCII key
         LabRequestSubmissionRules.IsKey("Az09._:-").Should().BeTrue();
         LabRequestSubmissionRules.IsKey(new string('x',128)).Should().BeTrue();
         LabRequestSubmissionRules.IsKey(new string('x',129)).Should().BeFalse();
@@ -46,6 +47,12 @@ public sealed class LabRequestSubmissionTests
 
         (await handler.Handle(valid,token)).ShouldFail().Error.Code.Should().Be("AUTH_REQUIRED");
         isAuthenticated = true;
+        foreach (var invalidActor in new int?[] { null, 0, -1 })
+        {
+            actorId = invalidActor;
+            (await handler.Handle(valid,token)).ShouldFail().Error.Code.Should().Be("AUTH_REQUIRED");
+        }
+        actorId = 33;
         (await handler.Handle(valid with { OrganizationId=0 },token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_SCOPE_REQUIRED");
         (await handler.Handle(valid with { RequestId=0 },token)).ShouldFail().Error.Code.Should().Be("LAB_REQUEST_INVALID");
         (await handler.Handle(valid with { IdempotencyKey=null },token)).ShouldFail().Error.Code.Should().Be("LAB_REQUEST_INVALID");
@@ -73,5 +80,19 @@ public sealed class LabRequestSubmissionTests
         (await handler.Handle(new(org,id,"Key",new("aabbccddeeff0011")),token)).ShouldSucceed().Should().BeSameAs(receipt);
         (await handler.Handle(new(org,id,"Key",new("AABBCCDDEEFF0011")),token)).ShouldFail().Error.Code.Should().Be("LAB_REQUEST_IDEMPOTENCY_CONFLICT");
         repository.Verify(x=>x.SubmitAsync(42,org,id,"Key",It.IsAny<byte[]>(),token),Times.Exactly(3));
+    }
+
+    [Fact]
+    public void SubmissionValidatorEnforcesRequestKeyBodyAndExactVersionContract()
+    {
+        var validator=new SubmitLabRequestValidator();
+        var valid=new SubmitLabRequestCommand(9007199254740993L,9007199254741011L,"A",new("aabbccddeeff0011"));
+        validator.TestValidate(valid).IsValid.Should().BeTrue();
+        validator.TestValidate(valid with {RequestId=0}).ShouldHaveValidationErrorFor(x=>x.RequestId);
+        validator.TestValidate(valid with {IdempotencyKey="bad/key"}).ShouldHaveValidationErrorFor(x=>x.IdempotencyKey)
+            .WithMessage("A 1–128 character ASCII idempotency key is required.");
+        validator.TestValidate(valid with {Body=null!}).ShouldHaveValidationErrorFor(x=>x.Body);
+        validator.TestValidate(valid with {Body=new("AABBCCDDEEFF001G")}).ShouldHaveValidationErrorFor(x=>x.Body.Version)
+            .WithMessage("An exact 16-hex-character version is required.");
     }
 }
