@@ -1,5 +1,6 @@
 using System.Data;
 using System.Text.Json;
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
@@ -8,6 +9,7 @@ using Modules.Notifications.Contracts;
 using Modules.Notifications.Errors;
 using Modules.Notifications.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Notifications.Infrastructure.Persistence;
 
@@ -53,15 +55,30 @@ public sealed class OrganizationNotificationRepository(IDbConnectionFactory conn
                     4 => OrganizationNotificationErrors.Invalid(),
                     6 => OrganizationNotificationErrors.LeaseLost(),
                     7 => OrganizationNotificationErrors.SourceInvalid(),
-                    _ => throw new InvalidOperationException("Unknown organization inbox status.")
+                    _ => InvalidResponse("UnknownStatus")
                 });
 
-            var payload = JsonSerializer.Deserialize<T>(row.Payload ?? throw new InvalidOperationException("Missing inbox response."), JsonOptions);
-            if (payload is null || payload is OrganizationNotificationPageDto page &&
-                (page.Items is null || page.Items.Any(item => item is null)))
-                throw new InvalidOperationException("Invalid organization inbox response.");
-            return Result<T>.Success(payload);
+            return Result<string?>.Success(row.Payload)
+                .RequireValue(() => InvalidResponse("MissingPayload"))
+                .Bind(json =>
+                {
+                    var payload = JsonSerializer.Deserialize<T>(json, JsonOptions);
+                    return payload is not null
+                        ? Result<T>.Success(payload).Ensure(value => value is not OrganizationNotificationPageDto page ||
+                            (page.Items is not null && page.Items.All(item => item is not null)),
+                            () => InvalidResponse("InvalidPayload"))
+                        : Result<T>.Failure(InvalidResponse("InvalidPayload"));
+                });
         }, ClassifyFailure, cancellationToken);
+    }
+
+    private Error InvalidResponse(string reason)
+    {
+        var error = CommonErrors.DatabaseError();
+        // Keep identifiers, payload and exception details outside inbox diagnostics.
+        logger.LogError("An organization notification database response was invalid ({ErrorCode}, {Reason}).",
+            error.Code, reason);
+        return error;
     }
 
     private Error ClassifyFailure(Exception exception)
