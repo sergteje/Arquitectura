@@ -1,6 +1,13 @@
 name: Recovery lab
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Fixed disposable recovery scenario
+        required: true
+        type: choice
+        options: [restart, backup]
+        default: restart
 permissions:
   contents: read
 concurrency:
@@ -26,6 +33,7 @@ jobs:
     timeout-minutes: 25
     env:
       RECOVERY_DISPOSABLE_LAB: '1'
+      RECOVERY_PROFILE: ${{ inputs.profile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -45,14 +53,19 @@ jobs:
         run: |
           docker compose config --quiet
           docker compose up -d --build api
-      - name: Observe actual dependency and host restart with durable business receipts
-        run: bash tests/recovery/restart-probe.sh
+      - name: Observe actual recovery with durable business receipts
+        run: |
+          case "$RECOVERY_PROFILE" in
+            restart) bash tests/recovery/restart-probe.sh ;;
+            backup) bash tests/recovery/backup-probe.sh ;;
+            *) exit 1 ;;
+          esac
       - name: Upload safe evidence only
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: recovery-restart-evidence
-          path: ${{ runner.temp }}/recovery-results/restart.tsv
+          name: recovery-${{ inputs.profile }}-evidence
+          path: ${{ runner.temp }}/recovery-results/${{ inputs.profile }}.tsv
           if-no-files-found: warn
       - name: Destroy only disposable Compose lab
         if: always()
