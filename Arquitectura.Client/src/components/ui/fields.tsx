@@ -30,10 +30,10 @@ function Field({ id, label, hint, error, fieldClassName, labelClassName,
   const describedBy = [description, hintId, errorId].filter(Boolean).join(' ') || undefined
 
   return (
-    <div className={cn('space-y-2', fieldClassName)}>
+    <div className={cn('space-y-1.5', fieldClassName)}>
       <Label htmlFor={controlId} className={labelClassName}>{label}</Label>
       {children({ id: controlId, 'aria-invalid': Boolean(error) || Boolean(invalid), 'aria-describedby': describedBy })}
-      {hint && <p id={hintId} className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p id={hintId} className="text-[0.8125rem] text-muted-foreground">{hint}</p>}
       {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
   )
@@ -58,7 +58,7 @@ export function SelectField({ id, label, hint, error, fieldClassName, labelClass
   return (
     <Field {...{ id, label, hint, error, fieldClassName, labelClassName }} aria-describedby={description} aria-invalid={invalid}>
       {control => <select {...select} {...control} className={cn(
-        'h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+        'h-9 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}/>}
     </Field>
