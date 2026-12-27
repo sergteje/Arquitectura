@@ -1,0 +1,396 @@
+{
+  "sourceFunctionalBase": "651dfdaedcca5194d09451906677473c6710ff8f",
+  "expectedTests": 33,
+  "expectedScenes": 122,
+  "profiles": [
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "responsiveScenes": [
+    "recovery-requested",
+    "account-password-validation",
+    "account-sessions",
+    "shell-home",
+    "shell-dirty-back",
+    "shell-scope-forbidden",
+    "company-verified",
+    "rbac-roles",
+    "work-context-valid",
+    "settings-effective",
+    "series-config",
+    "request-currency-lines",
+    "request-dirty-guard",
+    "request-audit",
+    "workflow-executed",
+    "request-trace-links",
+    "import-invalid-preview",
+    "import-valid-preview",
+    "jobs-pdf-completed",
+    "notifications-unread",
+    "dashboard-metrics",
+    "scoped-grid-full",
+    "weather-filter-editor",
+    "weather-nested-group",
+    "weather-and-or-chips",
+    "weather-empty-filtered",
+    "weather-selection-range",
+    "weather-conflict-409",
+    "language-login-en",
+    "language-weather-en",
+    "history-pager-boundary",
+    "audit-pager-filter",
+    "import-xlsx-preview",
+    "visual-login",
+    "visual-registration",
+    "visual-recovery",
+    "visual-shell-home",
+    "visual-weather-normal",
+    "visual-grid-column-popover",
+    "visual-weather-dark-os-light",
+    "visual-weather-light-os-dark",
+    "visual-weather-english",
+    "visual-weather-editor",
+    "visual-weather-dirty-confirm",
+    "visual-weather-network-error"
+  ],
+  "tests": [
+    {
+      "file": "account-recovery.visual.ts",
+      "title": "requests a recovery link, verifies an email and resets password through the actual UI",
+      "scenes": [
+        "recovery-requested",
+        "recovery-password-mismatch",
+        "recovery-completed"
+      ]
+    },
+    {
+      "file": "auth-session.visual.ts",
+      "title": "changes password from account toolbar and revokes refresh sessions",
+      "scenes": [
+        "account-password-validation",
+        "account-password-error"
+      ]
+    },
+    {
+      "file": "auth-session.visual.ts",
+      "title": "manages only own sessions from the account toolbar and revokes refresh credentials",
+      "scenes": [
+        "account-sessions",
+        "account-session-revoked"
+      ]
+    },
+    {
+      "file": "document-series.visual.ts",
+      "title": "configure fiscal series and issue actual request number on submission",
+      "scenes": [
+        "series-config",
+        "series-issued",
+        "series-counter"
+      ]
+    },
+    {
+      "file": "enterprise-navigation.visual.ts",
+      "title": "route navigation preserves dirty Back guard and rejects unverified scopes before module requests",
+      "scenes": [
+        "shell-home",
+        "shell-scoped-requests",
+        "shell-dirty-back",
+        "shell-scope-forbidden",
+        "shell-desktop-rail",
+        "shell-mobile-open",
+        "shell-mobile-focus-return",
+        "shell-account-menu",
+        "shell-permission-disclosure"
+      ]
+    },
+    {
+      "file": "grid-xlsx.visual.ts",
+      "title": "exports filtered WeatherForecasts via the real Excel and CSV background jobs",
+      "scenes": [
+        "weather-filtered-xlsx-ready",
+        "weather-filtered-csv-ready"
+      ]
+    },
+    {
+      "file": "grid-xlsx.visual.ts",
+      "title": "exports only explicitly selected identities across two real server pages in both formats",
+      "scenes": [
+        "weather-exact-export-selection",
+        "weather-selected-csv-ready",
+        "weather-selected-xlsx-ready",
+        "weather-export-after-criteria-change"
+      ]
+    },
+    {
+      "file": "history-pager.visual.ts",
+      "title": "real history and audit pagination keeps exact scope, boundaries and filters",
+      "scenes": [
+        "history-pager-first",
+        "history-pager-boundary",
+        "audit-pager-filter"
+      ]
+    },
+    {
+      "file": "lab-request-editor.visual.ts",
+      "title": "real scoped master/detail saves typed custom fields, protects dirty drafts and isolates schema",
+      "scenes": [
+        "request-currency-lines",
+        "request-field-validation",
+        "request-custom-fields",
+        "request-dirty-guard",
+        "request-paste-preview",
+        "request-document-tabs",
+        "request-audit",
+        "request-readonly-restricted"
+      ]
+    },
+    {
+      "file": "lab-request-trace.visual.ts",
+      "title": "links reveal only authorized requests and download a privately attached file",
+      "scenes": [
+        "request-trace-links",
+        "request-attachment"
+      ]
+    },
+    {
+      "file": "lab-request-workflow.visual.ts",
+      "title": "real workflow: submit, segregated approval, same-key recover, execute/reject, history, notifications and PDF",
+      "scenes": [
+        "workflow-submitted",
+        "workflow-uncertain-receipt",
+        "workflow-approved",
+        "workflow-executed",
+        "workflow-rejected"
+      ]
+    },
+    {
+      "file": "language.visual.ts",
+      "title": "es/en switches real login, metadata and dirty editor without changing user input",
+      "scenes": [
+        "language-login-en",
+        "language-weather-en",
+        "language-dirty-es"
+      ]
+    },
+    {
+      "file": "organization-administration.visual.ts",
+      "title": "admin roles, explicit one-time admission, scope switch, last administrator and membership revocation",
+      "scenes": [
+        "rbac-roles",
+        "rbac-invitation-accepted",
+        "rbac-preserve-admin",
+        "rbac-member-inactive"
+      ]
+    },
+    {
+      "file": "organization-jobs.visual.ts",
+      "title": "real scoped jobs panel generates and downloads PDF/CSV, cancels a queued report and isolates owners",
+      "scenes": [
+        "jobs-pdf-completed",
+        "jobs-csv-completed",
+        "jobs-cancel-confirm",
+        "jobs-cancelled"
+      ]
+    },
+    {
+      "file": "organization-notifications.visual.ts",
+      "title": "real inbox wakes from durable outbox, marks read, reconnects and isolates company and owner",
+      "scenes": [
+        "notifications-unread",
+        "notifications-read",
+        "notifications-polling",
+        "notifications-empty"
+      ]
+    },
+    {
+      "file": "organization-settings.visual.ts",
+      "title": "company settings and branch overrides remain scoped and import follows its company flag",
+      "scenes": [
+        "settings-effective",
+        "settings-branch-effective",
+        "settings-disabled-import"
+      ]
+    },
+    {
+      "file": "organizations.visual.ts",
+      "title": "explicit organization selection verifies real BIGINT context and isolates tabs, grants and revocation",
+      "scenes": [
+        "company-empty",
+        "company-verified",
+        "company-revoked"
+      ]
+    },
+    {
+      "file": "request-imports.visual.ts",
+      "title": "organization import previews invalid/literal rows, discards old scope and commits only reviewed source",
+      "scenes": [
+        "import-invalid-preview",
+        "import-valid-preview",
+        "import-confirmation",
+        "import-receipt",
+        "import-xlsx-preview",
+        "import-xlsx-receipt"
+      ]
+    },
+    {
+      "file": "responsive.visual.ts",
+      "title": "visual baseline of login, shell, Weather, explicit themes, resize, pin geometry and controlled network failure",
+      "scenes": [
+        "visual-login",
+        "visual-registration",
+        "visual-recovery",
+        "visual-shell-home",
+        "visual-mobile-menu-open",
+        "visual-mobile-menu-focus",
+        "visual-weather-normal",
+        "visual-grid-column-popover",
+        "visual-pin-before-scroll",
+        "visual-pin-after-scroll",
+        "visual-weather-dark-os-light",
+        "visual-weather-light-os-dark",
+        "visual-weather-english",
+        "visual-weather-editor",
+        "visual-weather-dirty-confirm",
+        "visual-weather-network-error",
+        "visual-weather-recovered",
+        "visual-pin-detail-before-scroll",
+        "visual-pin-detail-after-scroll"
+      ]
+    },
+    {
+      "file": "scoped-grid.visual.ts",
+      "title": "scoped request grid keeps exact BIGINT selection, columns, views and rows across companies",
+      "scenes": [
+        "shell-request-search",
+        "dashboard-empty",
+        "dashboard-metrics",
+        "dashboard-drilldown",
+        "scoped-grid-full",
+        "scoped-grid-view",
+        "scoped-grid-export-ready",
+        "scope-search-denied"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "optimistic rowversion rejects stale edits and deletes without replacing the draft",
+      "scenes": [
+        "weather-conflict-409",
+        "weather-conflict-404"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should apply OR and AND nested filter groups",
+      "scenes": [
+        "weather-and-or-chips",
+        "weather-empty-filtered"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should create a shared view visible read-only to another user",
+      "scenes": [
+        "weather-shared-view-owner",
+        "weather-shared-view-reader"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should edit active filter chips against the real API without flattening nested rules",
+      "scenes": [
+        "weather-edit-nested-chip"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should expand a leaf group to detail rows",
+      "scenes": [
+        "weather-drilldown"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should group filtered rows by Summary with group counts",
+      "scenes": [
+        "weather-grouped",
+        "weather-nested-group"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should hide, reorder, pin and resize columns and persist preferences",
+      "scenes": [
+        "weather-columns-menu",
+        "weather-compact-preferences"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should navigate real filtered rows across pages, activate and scope bulk selection",
+      "scenes": [
+        "weather-selection-range",
+        "weather-all-matching",
+        "weather-second-page"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should not render stale group identities while regrouping from ID to Date",
+      "scenes": [
+        "weather-loading-regroup",
+        "weather-regrouped-real"
+      ]
+    },
+    {
+      "file": "weather.visual.ts",
+      "title": "should search, filter and show pagination controls",
+      "scenes": [
+        "weather-filter-editor",
+        "weather-filter-chip"
+      ]
+    },
+    {
+      "file": "work-context.visual.ts",
+      "title": "work context creates branch and fiscal calendar and assigns a draft",
+      "scenes": [
+        "work-context-valid",
+        "work-context-draft",
+        "work-context-closed-period"
+      ]
+    },
+    {
+      "file": "company-selector.visual.ts",
+      "title": "visual mobile company selector fits two distinct real organization names",
+      "scenes": [
+        "shell-company-selector-mobile"
+      ]
+    },
+    {
+      "file": "theme-toast.visual.ts",
+      "title": "real success toast follows explicit theme opposite OS",
+      "scenes": [
+        "visual-toast-dark-os-light",
+        "visual-toast-light-os-dark"
+      ]
+    }
+  ],
+  "scope": "Recording-only exact functional before baseline. Same test cases, shape and fixed visual Weather fixture for after replay; random test IDs and times may differ. No pixel-diff or performance conclusions.",
+  "privacy": "No trace/video/auto screenshots. Manual PNG masks credentials, tokens and email; no request payload/session/URL query/hash retained. Only visual-artifacts uploaded.",
+  "comparisonBaseline": {
+    "sourceFunctionalBase": "7d2c44aab793509cc3ecfc33e787dfb4ef3028f5",
+    "harness": "d2b4eece1bdc3603c9df32a591efd6be9c502071",
+    "artifactId": 17965674117,
+    "sha256": "a4fb1288b5c558e00a1522ca24110324853ce0c665f3b2b5e882b69a4a525863"
+  }
+}
