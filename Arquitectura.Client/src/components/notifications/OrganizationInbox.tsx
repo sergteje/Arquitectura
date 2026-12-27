@@ -9,7 +9,7 @@ import { canReadInbox,INBOX_PAGE_SIZE,organizationNotificationsApi,type InboxNot
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { inboxFilters } from './inboxQueries'
 import { useInboxWake,type InboxWakeTransport } from './useInboxWake'
-import { InlineFeedback, StatusBadge } from '@/shared/ui/operationalFeedback'
+import { InlineFeedback, StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
 
 type Notice={key:UiTextKey;problem?:OrganizationFailure['error'];error:boolean}
 interface Props {transport?:InboxWakeTransport}
@@ -62,7 +62,7 @@ function Inbox({transport}:Props){
       }
     }
   }
-  return <section aria-label={t('inbox.activity')} className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4">
+  return <OperationalPanel aria-label={t('inbox.activity')} density="comfortable">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button type="button" variant="outline" className="min-h-11 gap-2 sm:min-h-9" aria-expanded={open} aria-controls={open?id:undefined} onClick={toggle}>
@@ -109,5 +109,5 @@ function Inbox({transport}:Props){
       </>}
       {notice && <InlineFeedback role={notice.error?'alert':'status'} tone={!notice.error?'success':notice.key==='inbox.markUnconfirmed'?'warning':'destructive'}>{problemMessage(notice.problem,t(notice.key))}</InlineFeedback>}
     </div>}
-  </section>
+  </OperationalPanel>
 }

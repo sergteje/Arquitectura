@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { HistoryPager } from '@/shared/components/HistoryPager'
-import { InlineFeedback, StatusBadge } from '@/shared/ui/operationalFeedback'
+import { InlineFeedback, StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
 import { requestStateTone } from './requestStateTone'
 import { organizationQueryKey,useOrganizationScope } from '@/components/organizations/organizationScope'
 import { t,useUiLocale } from '@/lib/uiText'
@@ -16,7 +16,7 @@ export function LabRequestWorkflowHistory({requestId}:{requestId:string}){
   const history=!query.isError&&!query.isFetching&&query.data?.ok?query.data.value:null
   const error=query.data?.ok===false?query.data.error:undefined
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
-  return <section aria-label={t('workflow.history.title')} className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
+  return <OperationalPanel aria-label={t('workflow.history.title')} density="compact">
     <h4 className="text-base font-semibold">{t('workflow.history.title')}</h4>
     {query.isFetching && <InlineFeedback tone="info" role="status">{t('workflow.history.loading')}</InlineFeedback>}
     {(query.isError || error) && <InlineFeedback tone="destructive" role="alert">{problemMessage(error,t('workflow.history.failed'))}</InlineFeedback>}
@@ -40,5 +40,5 @@ export function LabRequestWorkflowHistory({requestId}:{requestId:string}){
         onPageChange={next=>{if(scope.isCurrent())setPage(next)}}/>
     </>}
     {query.isError || error ? <Button type="button" variant="outline" size="sm" disabled={query.isFetching} onClick={()=>void query.refetch()}>{t('labRequests.reload')}</Button> : null}
-  </section>
+  </OperationalPanel>
 }

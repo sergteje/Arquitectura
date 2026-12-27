@@ -1,3 +1,4 @@
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { scopeGridFilters } from '@/components/data-grid/adapters/query/gridQueryKeys'
@@ -48,7 +49,7 @@ function SettingsForm({ row, onSaved }: { row: Settings; onSaved: () => void }) 
     </div>
     <p className="rounded-md bg-info-muted p-3 text-sm text-info tabular-nums">{t('settings.effective', { enabled: t(row.effectiveImportEnabled ? 'settings.yes' : 'settings.no'), size: row.effectiveDefaultPageSize })}</p>
     <PendingButton type="submit" pending={busy} disabled={!valid} className="h-auto whitespace-normal max-sm:min-h-11 max-sm:w-full">{t('settings.save')}</PendingButton>
-    {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error === 'transport' ? t('settings.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('settings.saveFailed'))}</p>}
+    {error && <InlineFeedback tone="destructive" role="alert" className="py-3">{error === 'transport' ? t('settings.saveFailed') : problemMessage({ status: error.status, code: error.code }, t('settings.saveFailed'))}</InlineFeedback>}
   </form>
 }
 
@@ -76,7 +77,7 @@ function SettingsManagement() {
       <Button type="button" variant="outline" onClick={refresh} className="h-auto whitespace-normal max-sm:min-h-11">{t('settings.refresh')}</Button>
     </div>
     {settings.isPending && <p role="status" className="text-sm text-muted-foreground">{t('settings.loading')}</p>}
-    {(settings.isError || settings.data?.ok === false) && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('settings.loadFailed')}</p>}
+    {(settings.isError || settings.data?.ok === false) && <InlineFeedback tone="destructive" role="alert" className="py-3">{t('settings.loadFailed')}</InlineFeedback>}
     {current && <SettingsForm key={(current.branchId ?? 'company') + current.version} row={current} onSaved={refresh} />}
   </section>
 }
@@ -90,8 +91,8 @@ function ConfiguredImport() {
   useUiLocale()
   const settings = useOrganizationQuery(settingsKey(null), (scope, signal) => organizationSettingsApi.fetch(scope, null, signal))
   if (settings.isPending) return <p role="status" className="text-sm text-muted-foreground">{t('settings.loading')}</p>
-  if (!settings.data?.ok || settings.isError) return <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{t('settings.loadFailed')}</p>
-  if (!settings.data.value.effectiveImportEnabled) return <p role="status" className="rounded-md bg-warning-muted p-3 text-sm text-warning">{t('settings.importDisabled')}</p>
+  if (!settings.data?.ok || settings.isError) return <InlineFeedback tone="destructive" role="alert" className="py-3">{t('settings.loadFailed')}</InlineFeedback>
+  if (!settings.data.value.effectiveImportEnabled) return <InlineFeedback tone="warning" role="status" className="py-3">{t('settings.importDisabled')}</InlineFeedback>
   return <ImportRequestsPanel/>
 }
 

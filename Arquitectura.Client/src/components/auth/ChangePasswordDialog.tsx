@@ -1,3 +1,4 @@
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 import { useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -108,7 +109,7 @@ export function ChangePasswordDialog({ open, onOpenChange }: Props) {
             <TextField id="new-password" label={t('auth.newPassword')} name="newPassword" type="password" autoComplete="new-password" required minLength={8} className="max-sm:min-h-11" />
             <TextField id="confirm-password" label={t('auth.confirmPassword')} name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} className="max-sm:min-h-11" />
           </fieldset>
-          {error && <p role="alert" className="break-words rounded-md bg-destructive-muted p-3 text-sm text-destructive">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</p>}
+          {error && <InlineFeedback tone="destructive" role="alert" className="py-3">{error.problem ? problemMessage(error.problem, t(error.key)) : t(error.key)}</InlineFeedback>}
           <DialogFooter className="border-t pt-4">
             <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <PendingButton type="submit" pending={pending} pendingLabel={t('auth.saving')}>{t('auth.changePassword')}</PendingButton>

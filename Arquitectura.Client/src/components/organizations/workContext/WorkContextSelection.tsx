@@ -1,3 +1,4 @@
+import { InlineFeedback } from '@/shared/ui/operationalFeedback'
 import { SelectField, TextField } from '@/components/ui/fields'
 import { t, useUiLocale } from '@/lib/uiText'
 import { changeSelection, selectionOptions, type Selection, type WorkContext } from './workContextModel'
@@ -30,8 +31,8 @@ export function WorkContextSelection({ data, selected, onChange }: {
       </SelectField>
       <TextField fieldClassName="min-w-0" className="min-w-0 max-sm:min-h-11" label={t('work.date')} type="date" value={selected.documentDate} onChange={event => change('documentDate', event.target.value)} />
     </div>
-    <p role="status" className={valid ? 'rounded-md bg-success-muted p-3 text-sm text-success' : 'rounded-md bg-info-muted p-3 text-sm text-info'}>
+    <InlineFeedback tone={valid ? 'success' : 'info'} role="status" className="py-3">
       {t(valid ? 'work.valid' : 'work.incomplete')}
-    </p>
+    </InlineFeedback>
   </div>
 }

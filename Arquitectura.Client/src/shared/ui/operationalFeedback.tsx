@@ -28,3 +28,13 @@ export function InlineFeedback({ tone, role, children, className }: {
     toneClasses[tone], className,
   )}>{children}</p>
 }
+
+/** Shared panel surface; the feature still owns its heading and controls. */
+export function OperationalPanel({ density = 'comfortable', children, ...props }: {
+  density?: 'compact' | 'comfortable'; children: ReactNode; 'aria-label': string
+}) {
+  return <section {...props} data-panel-density={density} className={cn(
+    'min-w-0 rounded-lg border border-border bg-card p-4',
+    density === 'compact' ? 'space-y-3' : 'space-y-4',
+  )}>{children}</section>
+}

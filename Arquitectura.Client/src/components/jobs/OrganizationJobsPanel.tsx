@@ -12,7 +12,7 @@ import { canReadJobs,isActiveJob,JOBS_PAGE_SIZE,organizationJobsApi,type JobStat
 import type { OrganizationFailure } from '@/services/organizationsApi'
 import { jobPolling,scopedJobsFilters } from './jobsQueries'
 import { downloadBlob } from '@/shared/utils/downloadBlob'
-import { InlineFeedback } from '@/shared/ui/operationalFeedback'
+import { InlineFeedback, OperationalPanel } from '@/shared/ui/operationalFeedback'
 
 type Notice={key:UiTextKey;problem?:OrganizationFailure['error'];error:boolean}
 type JobRow=GridRow&{Id:string;job:ScopedJob}
@@ -73,7 +73,7 @@ function JobsPanel(){
     if(!confirmed){setConfirmId(null);setNotice({key:'jobs.noLongerCancellable',error:true});return}
     void actOn(confirmed,'cancel')
   }
-  return <section aria-label={t('jobs.title')} className="min-w-0 space-y-4 rounded-lg border border-border bg-card p-4">
+  return <OperationalPanel aria-label={t('jobs.title')} density="comfortable">
     <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-1">
         <h3 className="text-base font-semibold">{t('jobs.title')}</h3>
@@ -103,5 +103,5 @@ function JobsPanel(){
     </>}
     {notice && <InlineFeedback role={notice.error?'alert':'status'} tone={!notice.error?'success':notice.key==='jobs.cancelUnconfirmed'||notice.key==='jobs.noLongerCancellable'?'warning':'destructive'}>{problemMessage(notice.problem,t(notice.key))}</InlineFeedback>}
     <ConfirmDialog isOpen={confirmId!==null} isDark={resolvedTheme==='dark'} isPending={busy} title={t('jobs.cancelTitle')} description={t('jobs.cancelDescription')} confirmLabel={t('jobs.confirmCancel')} cancelLabel={t('common.close')} closeOnConfirm={false} onOpenChange={open=>{if(!open&&!busy)setConfirmId(null)}} onConfirm={confirm}/>
-  </section>
+  </OperationalPanel>
 }
