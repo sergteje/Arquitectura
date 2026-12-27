@@ -1,0 +1,302 @@
+{
+  "sourceFrontend": "a09ec11c344f7565f3013c259b27cdb243f07d29",
+  "expectedScenarioCount": 47,
+  "chapters": [
+    {
+      "id": "01",
+      "title": "Inicio y navegación ERP",
+      "cases": [
+        {
+          "file": "enterprise-navigation.demo.ts",
+          "title": "route navigation preserves dirty Back guard and rejects unverified scopes before module requests"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Identidad y seguridad de sesión",
+      "cases": [
+        {
+          "file": "auth-session.demo.ts",
+          "title": "refreshes in memory and revokes only the logged-out browser session"
+        },
+        {
+          "file": "account-recovery.demo.ts",
+          "title": "requests a recovery link, verifies an email and resets password through the actual UI"
+        },
+        {
+          "file": "auth-session.demo.ts",
+          "title": "changes password from account toolbar and revokes refresh sessions"
+        },
+        {
+          "file": "auth-session.demo.ts",
+          "title": "manages only own sessions from the account toolbar and revokes refresh credentials"
+        },
+        {
+          "file": "form-layout.demo.ts",
+          "title": "login, register and recovery reflow without horizontal document scrolling or draft loss"
+        },
+        {
+          "file": "form-layout.demo.ts",
+          "title": "real Weather and account dialogs fit each viewport with linked errors and dirty protection"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Empresas, roles e invitaciones",
+      "cases": [
+        {
+          "file": "organizations.demo.ts",
+          "title": "explicit organization selection verifies real BIGINT context and isolates tabs, grants and revocation"
+        },
+        {
+          "file": "organization-administration.demo.ts",
+          "title": "admin roles, explicit one-time admission, scope switch, last administrator and membership revocation"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Contexto de trabajo y calendario fiscal",
+      "cases": [
+        {
+          "file": "work-context.demo.ts",
+          "title": "work context creates branch and fiscal calendar and assigns a draft"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Configuración empresarial y delegaciones",
+      "cases": [
+        {
+          "file": "organization-settings.demo.ts",
+          "title": "company settings and branch overrides remain scoped and import follows its company flag"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "Series y numeración documental",
+      "cases": [
+        {
+          "file": "document-series.demo.ts",
+          "title": "configure fiscal series and issue actual request number on submission"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "title": "Solicitudes, maestro-detalle, campos y auditoría",
+      "cases": [
+        {
+          "file": "lab-request-editor.demo.ts",
+          "title": "real scoped master/detail saves typed custom fields, protects dirty drafts and isolates schema"
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "title": "Trazabilidad y adjuntos privados",
+      "cases": [
+        {
+          "file": "lab-request-trace.demo.ts",
+          "title": "links reveal only authorized requests and download a privately attached file"
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "title": "Aprobación, ejecución e idempotencia",
+      "cases": [
+        {
+          "file": "lab-request-workflow.demo.ts",
+          "title": "real workflow: submit, segregated approval, same-key recover, execute/reject, history, notifications and PDF"
+        },
+        {
+          "file": "history-pager.demo.ts",
+          "title": "real history and audit pagination keeps exact scope, boundaries and filters"
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Indicadores y DataGrid por empresa",
+      "cases": [
+        {
+          "file": "scoped-grid.demo.ts",
+          "title": "scoped request grid keeps exact BIGINT selection, columns, views and rows across companies"
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "title": "Importación CSV y Excel real",
+      "cases": [
+        {
+          "file": "request-imports.demo.ts",
+          "title": "organization import previews invalid/literal rows, discards old scope and commits only reviewed source"
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "title": "Trabajos, informes PDF y descargas",
+      "cases": [
+        {
+          "file": "organization-jobs.demo.ts",
+          "title": "real scoped jobs panel generates and downloads PDF/CSV, cancels a queued report and isolates owners"
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "title": "Bandeja de notificaciones y SignalR",
+      "cases": [
+        {
+          "file": "organization-notifications.demo.ts",
+          "title": "real inbox wakes from durable outbox, marks read, reconnects and isolates company and owner"
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "title": "Pronósticos: CRUD y concurrencia",
+      "cases": [
+        {
+          "file": "weather.demo.ts",
+          "title": "should create new forecast"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should show validation error when creating forecast without date"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should edit existing forecast"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should delete forecast"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "dirty Weather editor protects cancel and Escape; successful save closes without a prompt"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "optimistic rowversion rejects stale edits and deletes without replacing the draft"
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "title": "DataGrid: búsqueda, filtros, agrupación y teclado",
+      "cases": [
+        {
+          "file": "weather.demo.ts",
+          "title": "should search, filter and show pagination controls"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should group filtered rows by Summary with group counts"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should not render stale group identities while regrouping from ID to Date"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should expand a leaf group to detail rows"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should expand a date group to detail rows"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should apply OR and AND nested filter groups"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should navigate real filtered rows across pages, activate and scope bulk selection"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should edit active filter chips against the real API without flattening nested rules"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "remote Weather lookup searches the real provider and opens the selected record with keyboard"
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "title": "DataGrid: columnas, preferencias y vistas",
+      "cases": [
+        {
+          "file": "weather.demo.ts",
+          "title": "should hide, reorder, pin and resize columns and persist preferences"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should load server preferences in a second browser context"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should create a shared view visible read-only to another user"
+        },
+        {
+          "file": "grid-responsive.demo.ts",
+          "title": "real grid menus fit desktop/tablet/mobile, retain names and restore focus; page metrics are scoped"
+        },
+        {
+          "file": "grid-responsive.demo.ts",
+          "title": "real pinned columns stay put at both edges through scroll, resize, hide and keyboard selection"
+        }
+      ]
+    },
+    {
+      "id": "17",
+      "title": "Exportaciones CSV y Excel: selección exacta",
+      "cases": [
+        {
+          "file": "grid-xlsx.demo.ts",
+          "title": "exports filtered WeatherForecasts via the real Excel and CSV background jobs"
+        },
+        {
+          "file": "grid-xlsx.demo.ts",
+          "title": "exports only explicitly selected identities across two real server pages in both formats"
+        }
+      ]
+    },
+    {
+      "id": "18",
+      "title": "Idiomas, tema e aislamiento de cuentas",
+      "cases": [
+        {
+          "file": "language.demo.ts",
+          "title": "es/en switches real login, metadata and dirty editor without changing user input"
+        },
+        {
+          "file": "weather.demo.ts",
+          "title": "should toggle dark theme"
+        },
+        {
+          "file": "session-isolation.demo.ts",
+          "title": "isolates private views and preferences after automatic logout in the same SPA"
+        },
+        {
+          "file": "theme.demo.ts",
+          "title": "explicit theme overrides opposite OS and persists; reset follows system again"
+        },
+        {
+          "file": "theme.demo.ts",
+          "title": "real renderer, forms and destructive actions follow the selected theme independently of OS"
+        }
+      ]
+    }
+  ]
+}
