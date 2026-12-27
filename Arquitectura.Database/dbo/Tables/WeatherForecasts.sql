@@ -10,4 +10,7 @@
     [Version]      ROWVERSION     NOT NULL,
     PRIMARY KEY CLUSTERED ([Id] ASC)
 );
-
+GO
+CREATE NONCLUSTERED INDEX [IX_WeatherForecasts_TemperatureC_Id]
+    ON [dbo].[WeatherForecasts]([TemperatureC] ASC,[Id] ASC);
+GO

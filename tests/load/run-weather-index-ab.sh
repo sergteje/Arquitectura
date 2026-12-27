@@ -13,11 +13,21 @@ case "${LAB_AB_CANDIDATE:-}" in
          include_sql=' INCLUDE([Date],Summary,CreatedAt,UpdatedAt,CreatedBy,UpdatedBy,[Version])' ;;
   narrow) index=IX_WeatherForecasts_LabAB_TemperatureC_Id_Narrow
           include_sql='' ;;
+  adopted) index=IX_WeatherForecasts_TemperatureC_Id
+           include_sql='' ;;
   *) echo 'Unknown disposable A/B candidate'; exit 1 ;;
 esac
 fixture_guard="IF DB_NAME()<>N'Arquitectura' OR (SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts)<>10000000 OR (SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE TemperatureC=0)<>400000 OR (SELECT COUNT_BIG(*) FROM dbo.WeatherForecasts WHERE Summary IS NULL)<>100000 THROW 51000,'Invalid disposable 10M fixture',1;"
 base_guard="IF (SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts') AND index_id>0)<>1 OR NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts') AND index_id=1 AND is_primary_key=1 AND type=1) THROW 51000,'Expected only clustered PK',1;"
-sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard $base_guard SELECT @@VERSION AS sql_version; SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/initial.txt"
+deployed=IX_WeatherForecasts_TemperatureC_Id
+deployed_guard="IF (SELECT COUNT(*) FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts') AND index_id>0)<>2 OR NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.WeatherForecasts') AND index_id=1 AND is_primary_key=1 AND type=1) THROW 51000,'Expected clustered PK and deployed narrow index only',1;"
+sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard $deployed_guard SELECT @@VERSION AS sql_version; SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/initial.txt"
+sqlcmd 25 < tests/load/weather-index-shape.sql > "$AB_RESULTS/deployed-shape-before.txt"
+if [[ "$LAB_AB_CANDIDATE" != adopted ]]; then
+  # Restore an original PK-only comparison on this disposable CI container only.
+  # Shape and count have been verified; never drop arbitrary or production indexes.
+  sqlcmd 60 -Q "SET NOCOUNT ON; $fixture_guard $deployed_guard DROP INDEX [$deployed] ON dbo.WeatherForecasts; $base_guard" > "$AB_RESULTS/deployed-index-disposable-drop.txt"
+fi
 queries_sort="EXEC dbo.sp_WeatherForecast_GridData @Page=1000,@PageSize=20,@SortingJson=N'[{\"id\":\"TemperatureC\",\"desc\":false}]';"
 queries_filter="EXEC dbo.sp_WeatherForecast_GridData @Page=1000,@PageSize=20,@SortingJson=N'[{\"id\":\"Id\",\"desc\":false}]',@FiltersJson=N'[{\"id\":\"TemperatureC\",\"operator\":\"equals\",\"value\":0}]';"
 printf 'phase,query,iteration,kind,wall_ms,outcome\n' > "$AB_RESULTS/timings.csv"
@@ -103,6 +113,25 @@ phase() {
   done
   sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/$name-fixture-after.txt"
 }
+if [[ "$LAB_AB_CANDIDATE" == adopted ]]; then
+  # Correctness-only independent PK access path; timings are NOT samples.
+  # Use exact original projection, sort/tie-breaker, filter and count; no durable hints.
+  projection="Id,[Date],TemperatureC,Summary,CreatedAt,UpdatedAt,CreatedBy,UpdatedBy,[Version] AS [__version]"
+  for query in sort filter; do
+    if [[ "$query" == sort ]]; then
+      reference_sql="SELECT $projection FROM dbo.WeatherForecasts WITH (INDEX(1)) ORDER BY TemperatureC ASC,Id ASC OFFSET 19980 ROWS FETCH NEXT 20 ROWS ONLY; SELECT COUNT(*) AS TotalCount FROM dbo.WeatherForecasts WITH (INDEX(1));"
+    else
+      reference_sql="SELECT $projection FROM dbo.WeatherForecasts WITH (INDEX(1)) WHERE TemperatureC=0 ORDER BY Id ASC OFFSET 19980 ROWS FETCH NEXT 20 ROWS ONLY; SELECT COUNT(*) AS TotalCount FROM dbo.WeatherForecasts WITH (INDEX(1)) WHERE TemperatureC=0;"
+    fi
+    sqlcmd 25 -w 65535 -h -1 -s '|' -W -Q "SET NOCOUNT ON; $reference_sql" > "$AB_RESULTS/$query-adopted-pk-reference.rows" 2> "$AB_RESULTS/$query-adopted-pk-reference.stats"
+    canonicalize "$AB_RESULTS/$query-adopted-pk-reference.rows" "$AB_RESULTS/$query-reference.txt" "$query"
+  done
+  phase Adopted 6
+  sqlcmd 25 < tests/load/weather-index-shape.sql > "$AB_RESULTS/deployed-shape-after.txt"
+  sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard $deployed_guard SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/final.txt"
+  cat "$AB_RESULTS/summary.csv" "$AB_RESULTS/result-hashes.csv"
+  exit 0
+fi
 phase A1 3
 started=$(date +%s%3N)
 sqlcmd 300 -Q "SET NOCOUNT ON; $fixture_guard $base_guard CREATE NONCLUSTERED INDEX [$index] ON dbo.WeatherForecasts(TemperatureC ASC,Id ASC) $include_sql WITH (MAXDOP=2,SORT_IN_TEMPDB=OFF);" > "$AB_RESULTS/index-build.txt" 2>&1
@@ -110,5 +139,7 @@ printf 'index_build_wall_ms=%s\n' "$(( $(date +%s%3N) - started ))" >> "$AB_RESU
 phase B 6
 sqlcmd 60 -Q "SET NOCOUNT ON; $fixture_guard DROP INDEX [$index] ON dbo.WeatherForecasts; $base_guard" > "$AB_RESULTS/index-drop.txt" 2>&1
 phase A2 3
-sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard $base_guard SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/final.txt"
+sqlcmd 300 -Q "SET NOCOUNT ON; $fixture_guard $base_guard CREATE NONCLUSTERED INDEX [$deployed] ON dbo.WeatherForecasts(TemperatureC ASC,Id ASC) WITH (MAXDOP=2,SORT_IN_TEMPDB=OFF);" > "$AB_RESULTS/deployed-index-disposable-restore.txt" 2>&1
+sqlcmd 25 < tests/load/weather-index-shape.sql > "$AB_RESULTS/deployed-shape-after.txt"
+sqlcmd 25 -Q "SET NOCOUNT ON; $fixture_guard $deployed_guard SELECT count_big(*) AS rows,min(Id) AS min_id,max(Id) AS max_id FROM dbo.WeatherForecasts;" > "$AB_RESULTS/final.txt"
 cat "$AB_RESULTS/summary.csv" "$AB_RESULTS/result-hashes.csv" "$AB_RESULTS/index-build.txt"
