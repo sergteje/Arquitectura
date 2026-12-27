@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Development/CI-only pilot. Exact tool bundle exception approved for #251.
+set -euo pipefail
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_OS:-}" = Linux
+test "${GITHUB_REPOSITORY:-}" = sergteje/Arquitectura
+checkout="${GITHUB_WORKSPACE:?}"
+out="${RUNNER_TEMP:?}/stryker-pilot-report"
+tmp="$RUNNER_TEMP/stryker-pilot"
+root="$tmp/source"
+mkdir -p "$out" "$tmp/feed" "$tmp/home" "$tmp/tool" "$tmp/tool-packages" "$tmp/app-packages" "$tmp/http-cache" "$root"
+cd "$checkout"
+test -z "$(git status --porcelain --untracked-files=no)"
+test -z "$(git config --local --get-regexp 'http\..*\.extraheader' || true)"
+git rev-parse HEAD > "$out/checkout.sha"
+# Authorized temporary pilot only; review/update before expiry or any newer stable release.
+[[ "$(date -u +%F)" < "2027-01-27" ]] || { echo "Tool-only risk exception expired; review #251"; exit 1; }
+curl --fail --silent --show-error --max-time 60 https://api.nuget.org/v3-flatcontainer/dotnet-stryker/index.json |
+  jq -e '[.versions[]|select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))]|last=="5.2.0"' >/dev/null
+
+# Trusted immutable source snapshot, outside any Git repository. The native
+# tool never sees a repository/graph, submodule, symlink, patch or remote.
+git ls-tree -r HEAD | awk '$1!="100644" && $1!="100755" { print; bad=1 } END{exit bad}'
+git archive --format=tar HEAD | tar -xf - -C "$root" --no-same-owner
+test -z "$(find "$root" \( -name .git -o -type l \) -print -quit)"
+if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
+cd "$root"
+for file in BuildingBlocks/BuildingBlocks.Abstractions/Numerics/{Currency,Money,Quantity,ScaledInteger}.cs Arquitectura.Tests/Numerics/ScaledNumberTests.cs global.json Directory.Build.props Directory.Packages.props; do
+  cmp "$checkout/$file" "$root/$file"
+done
+find . -type f -print0 | sort -z | xargs -0 sha256sum > "$tmp/source-files.sha256"
+printf 'Trusted Git archive outside repository; no symlinks or submodules; all archived file hashes checked after run.\n' > "$out/isolation.txt"
+
+export DOTNET_CLI_HOME="$tmp/home" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
+dotnet --list-sdks | tee "$out/sdk.txt"
+dotnet --list-runtimes | tee "$out/runtimes.txt"
+dotnet --version | grep -Fx 11.0.101
+grep -q '^Microsoft.NETCore.App 10.0.16 ' "$out/runtimes.txt"
+
+# Exact signed upstream NuGet artifact. No repo/runtime PackageReference or mutable tool update.
+pkg="$tmp/feed/dotnet-stryker.5.2.0.nupkg"
+curl --fail --silent --show-error --max-time 120 \
+  https://api.nuget.org/v3-flatcontainer/dotnet-stryker/5.2.0/dotnet-stryker.5.2.0.nupkg -o "$pkg"
+echo "a5085504e781020f9f9096321c4d79aed586714bef4df7879526df90f07846b2  $pkg" | sha256sum --check
+sha256sum "$pkg" > "$out/package.sha256"
+dotnet nuget verify --all "$pkg" | tee "$out/signature.txt"
+
+# Audit the actual bundled managed graph, not the empty tool nuspec dependency list.
+unzip -p "$pkg" tools/net10.0/any/Stryker.CLI.deps.json > "$out/tool.deps.json"
+jq -e '.libraries["YamlDotNet/18.1.0"].type=="package" and .libraries["LibGit2Sharp.NativeBinaries/2.0.324"].type=="package"' "$out/tool.deps.json" >/dev/null
+native="$(unzip -p "$pkg" tools/net10.0/any/runtimes/linux-x64/native/libgit2-5853918.so | sha256sum | cut -d' ' -f1)"
+test "$native" = b7d3970367f22564902ec958d0bd4276627113a86cbae2a01c62baecfeff5cea
+printf 'LibGit2Sharp.NativeBinaries 2.0.324 / libgit2 1.8.6\nSHA256 %s\nKnown native findings: CVE-2026-154428, CVE-2026-154462, CVE-2026-5917 and vendor v1.8.8 release advisory inventory; see README.md (isolated tool-only risk, no Git inputs/access)\n' "$native" > "$out/native-advisory.txt"
+jq '{queries: [.libraries | to_entries[] | select(.value.type=="package") | (.key|split("/")) | {package:{ecosystem:"NuGet",name:.[0]},version:.[1]}]}' "$out/tool.deps.json" > "$out/osv-queries.json"
+test "$(jq '.queries|length' "$out/osv-queries.json")" = 77
+# Exact 5.2.0 source libman.json pins HTML reporter mutation-testing-elements 3.9.0;
+# audit its previously verified npm graph too (metadata only, no new install).
+jq --slurpfile reporter tests/mutation/reporter-dependencies.json '.queries += $reporter[0]' "$out/osv-queries.json" > "$out/all-osv-queries.json"
+test "$(jq '.queries|length' "$out/all-osv-queries.json")" = 94
+curl --fail --silent --show-error --max-time 60 -H 'Content-Type: application/json' --data-binary @"$out/all-osv-queries.json" https://api.osv.dev/v1/querybatch > "$out/osv-results.json"
+jq -e '(.results|length)==94' "$out/osv-results.json" >/dev/null
+jq --slurpfile queries "$out/all-osv-queries.json" '[.results | to_entries[] | . as $r | ($r.value.vulns // [])[] | {package:$queries[0].queries[$r.key].package.name,version:$queries[0].queries[$r.key].version,id:.id}]' "$out/osv-results.json" | tee "$out/managed-advisories.json"
+# Fail new advisories. This exact exception never applies to the application's restore/audit.
+jq -e '. == [{package:"YamlDotNet",version:"18.1.0",id:"GHSA-r5w3-c3gf-w53h"}]' "$out/managed-advisories.json" >/dev/null
+# Native commit inventory is separate; OSV git ranges do not cover every
+# vendor advisory, so the exact vendor v1.8.8 inventory remains documented.
+printf '%s\n' '{"queries":[{"commit":"5853918c4c6a7b12f8becf4bd11ff4362ebb9020"}]}' > "$out/native-osv-query.json"
+curl --fail --silent --show-error --max-time 60 -H 'Content-Type: application/json' --data-binary @"$out/native-osv-query.json" https://api.osv.dev/v1/querybatch > "$out/native-osv-result.json"
+jq -e '(.results|length)==1 and ([.results[0].vulns[]?.id]|sort)==["CVE-2026-5917"]' "$out/native-osv-result.json" >/dev/null
+
+# Install only the digest-verified upstream nupkg from a local feed.
+cat > "$tmp/feed/NuGet.Config" <<EOF
+<configuration><packageSources><clear/><add key="PinnedTool" value="$tmp/feed" /></packageSources></configuration>
+EOF
+NUGET_PACKAGES="$tmp/tool-packages" dotnet tool install dotnet-stryker --tool-path "$tmp/tool" --version 5.2.0 --configfile "$tmp/feed/NuGet.Config"
+export NUGET_PACKAGES="$tmp/app-packages" NUGET_HTTP_CACHE_PATH="$tmp/http-cache"
+# Preserve normal app security checks; audit before turning off external networking.
+dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-restore
+
+# Only localhost is enabled for MTP's local host. The untrusted-capability tool
+# sees neither runner tokens/credentials nor external network; no remote Git,
+# cloud baselines, dashboard, untrusted YAML, or real data.
+offline() {
+  sudo unshare --net -- bash -c '
+    set -e
+    ip link set lo up
+    test "$(ip -o link show | wc -l)" = 1
+    exec setpriv --reuid "$1" --regid "$2" --clear-groups env -i HOME="$3" PATH="$4" DOTNET_ROOT="$5" DOTNET_CLI_HOME="$3" NUGET_PACKAGES="$6" NUGET_HTTP_CACHE_PATH="$7" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 CI=true "${@:8}"
+  ' bash "$(id -u)" "$(id -g)" "$tmp/home" "$PATH" "${DOTNET_ROOT:?}" "$NUGET_PACKAGES" "$NUGET_HTTP_CACHE_PATH" "$@"
+}
+dotnet tool list --tool-path "$tmp/tool" | tee "$out/stryker-version.txt"
+grep -E "^dotnet-stryker[[:space:]]+5\.2\.0[[:space:]]" "$out/stryker-version.txt"
+offline dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --no-restore --filter-class Arquitectura.Tests.Numerics.ScaledNumberTests --report-xunit-xml --results-directory "$out/baseline"
+(
+  cd Arquitectura.Tests
+  offline "$tmp/tool/dotnet-stryker" --config-file "$root/tests/mutation/stryker-config.json" --skip-version-check --verbosity debug --output "$out/mutations" | tee "$out/stryker-run.log"
+)
+dotnet run --file tests/mutation/VerifyPilot.cs -- "$out"
+sha256sum --check --quiet "$tmp/source-files.sha256"
+test -z "$(git -C "$checkout" status --porcelain --untracked-files=no)"
