@@ -114,7 +114,7 @@ test('visual baseline of login, shell, Weather, explicit themes, resize, pin geo
         const start = performance.now()
         await sort.click()
         await expect(tempHead).toHaveAttribute('aria-sort', direction)
-        await expect(firstTemp).toHaveText(expected)
+        await expect(firstTemp).toHaveText(new RegExp(`(?:^|[^0-9])${expected}/`))
         samples.push({ direction, elapsedMs: Math.round((performance.now() - start) * 100) / 100 })
       }
       await sort.click()
@@ -123,7 +123,7 @@ test('visual baseline of login, shell, Weather, explicit themes, resize, pin geo
     recordMetric('weather-sort-samples', { fixture: '24 labelled rows; 1440x900; 3 asc and 3 desc real interactions', samples })
     await sort.click()
     await expect(tempHead).toHaveAttribute('aria-sort', 'ascending')
-    await expect(firstTemp).toHaveText('1°C')
+    await expect(firstTemp).toHaveText(/(?:^|[^0-9])1°C\//)
     await columns(page)
     await page.setViewportSize({ width: 390, height: 844 })
     const table = grid.locator('table').first()
