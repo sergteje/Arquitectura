@@ -70,4 +70,29 @@ public sealed class ChangePasswordCommandHandlerTests
         result.ShouldFail().Error.Code.Should().Be("AUTH_SESSION_STALE");
         repository.VerifyAll();
     }
+
+    [Fact]
+    public async Task CancellationWhileAwaitingCurrentHash_NeverWritesPassword()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var token = cancellation.Token;
+        var current = Guid.NewGuid().ToString("N");
+        var replacement = Guid.NewGuid().ToString("N");
+        var session = Guid.NewGuid();
+        var hash = PasswordHasher.Hash(current);
+        var pending = new TaskCompletionSource<Result<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var repository = new Mock<IUserRepository>(MockBehavior.Strict);
+        repository.Setup(x => x.GetActiveSessionPasswordHashAsync(1, session, token)).Returns(pending.Task);
+
+        var handling = new ChangePasswordCommandHandler(repository.Object)
+            .Handle(new ChangePasswordCommand(1, session, new(current, replacement)), token).AsTask();
+        Assert.False(handling.IsCompleted);
+        cancellation.Cancel();
+        pending.SetResult(Result<string>.Success(hash));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handling);
+        repository.VerifyAll();
+        repository.VerifyNoOtherCalls();
+    }
+
 }
