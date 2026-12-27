@@ -1,14 +1,15 @@
 name: Stryker mutation pilot
 on:
-  workflow_dispatch:
+  push:
+    branches: [test/stryker-http-results-proof-311]
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  numerics:
-    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+  mutation:
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/test/stryker-http-results-proof-311'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -20,12 +21,14 @@ jobs:
           dotnet-version: |
             10.0.405
             11.0.101
-      - name: Verify pinned tool and run isolated numerics mutations
+      - name: Verify pinned tool and run isolated allowlisted shard
+        env:
+          MUTATION_SCOPE: http-results
         run: bash tests/mutation/run-stryker-pilot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: stryker-numerics-pilot
+          name: stryker-http-results-pilot
           path: ${{ runner.temp }}/stryker-pilot-report/
           if-no-files-found: warn
           retention-days: 7

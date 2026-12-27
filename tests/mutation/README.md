@@ -1,8 +1,13 @@
-# Piloto manual de mutación — #251
+# Mutación manual y progresiva — #251 / #310
 
-Objetivo: medir si las pruebas existentes de numerics detectan errores introducidos por Stryker. No sustituye a los gates normales ni añade dependencias a la aplicación. Sólo GitHub Actions, runner efímero Ubuntu 24.04, sin entorno de producción, SQL ni datos reales. El alcance es `Currency.cs`, `Money.cs`, `Quantity.cs`, `ScaledInteger.cs` y la clase de pruebas existente `Arquitectura.Tests.Numerics.ScaledNumberTests`, SDK11.0.101 y xUnit v3/MTP sin modificar runner. La versión 5.2.0 soporta filtro MTP aplicado internamente a xUnit v3 (preview), pero la prueba exige constatarlo en el log y contar casos reales del XML.
+Objetivo: medir si las pruebas existentes de cada shard detectan errores introducidos por Stryker, con contabilización progresiva en [ledger.md](ledger.md). No sustituye a los gates normales ni añade dependencias a la aplicación. Sólo GitHub Actions, runner efímero Ubuntu 24.04, sin entorno de producción, SQL ni datos reales. SDK11.0.101 y xUnit v3/MTP sin modificar runner. Workflow manual desde master, selector cerrado `numerics` (por defecto, piloto ya verificado) o `http-results` (MUT-01a). No aceptar globs, rutas ni filtros arbitrarios: cada opción tiene JSON fijo, proyecto único, clases y rutas allowlisted. El runner rechaza cualquier otro valor antes de acceso a red.
 
-## Versión y excepción temporal (aprobada para #251; caduca 2027-01-27 UTC)
+- `numerics`: `BuildingBlocks.Abstractions`, `Currency.cs`, `Money.cs`, `Quantity.cs`, `ScaledInteger.cs`, clase `Arquitectura.Tests.Numerics.ScaledNumberTests`. Sin cambio del JSON de piloto ni de su ejecución de tests/score.
+- `http-results`: `BuildingBlocks.AspNetCore`, exactamente `ResultStatus.cs`, `ResultHttpResults.cs`, `RequestResultHttpResults.cs`, clases `Arquitectura.Tests.Host.ResultHttpResultsTests` y `Arquitectura.Tests.Host.RequestResultHttpResultsTests`. Sólo DefaultHttpContext/stream en memoria, sin servicios externos; se ejecuta una baseline MTP por clase, XML separado. Filtro Stryker MTP `ClassName=<FQN>|ClassName=<FQN>` con igualdad exacta y OR, soportado por el [parser del commit fijado](https://github.com/stryker-mutator/stryker-net/blob/66294b6cc0c2e924fa03e974d62c09b9ed82c6da/src/Stryker.TestRunner.MicrosoftTestPlatform/TestCaseFilterExpression.cs).
+
+El validador exige XML único completo de cada clase, casos únicos y todos Pass; la suma coincide con la selección real de Stryker en su log, no todos los tests descubiertos. Verifica además el proyecto y las rutas exactas de cada fichero en el JSON y que el HTML existe. Ficheros sin mutantes significativos se conservan explícitamente con cero, score nulo si denominador cero; no se exige score positivo para la nueva familia ni se baja el gate de participación existente de numerics.
+
+## Versión y excepción temporal (aprobada para #251 y reutilización aislada #310; caduca 2027-01-27 UTC)
 
 - [dotnet-stryker 5.2.0](https://www.nuget.org/packages/dotnet-stryker/5.2.0), [release oficial](https://github.com/stryker-mutator/stryker-net/releases/tag/dotnet-stryker%405.2.0), commit `66294b6cc0c2e924fa03e974d62c09b9ed82c6da`, Apache-2.0, runtime .NET10.0.16 separado del SDK11. Paquete firmado, SHA256 `a5085504e781020f9f9096321c4d79aed586714bef4df7879526df90f07846b2`, 77 paquetes internos, 11 proyectos internos y una referencia; ninguna referencia runtime nueva en el aplicativo. Reporter HTML oficial 3.9.0, grafo npm previo de 17 dependencias sólo auditado, sin nueva instalación.
 - YamlDotNet 18.1.0, [CVE-2026-142212 / GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h). Configuración JSON fija del repositorio, nunca YAML o entrada no confiable.
@@ -14,7 +19,7 @@ Objetivo: medir si las pruebas existentes de numerics detectan errores introduci
 
 El informe distingue Killed, Survived, Timeout, NoCoverage, CompileError e Ignored, con ejemplos y desglose de cada archivo. No umbral de score nuevo: se exige evidencia de ejecución y selección real, no un porcentaje objetivo. Los JSON/HTML y log sin credenciales se retienen 7 días como artefacto de CI. Nunca publicar binarios de la herramienta.
 
-## Evidencia
+## Evidencia numerics (piloto original inalterado)
 
 Prueba real: [run 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit `dbb2b066002a6aeefb00bf870bc7a94535967421` sobre master `b05d868ca86a1489af670ea4f94287a2f6f11b4a`, job 161100962893 verde. Artefacto [17973025467](https://github.com/sergteje/Arquitectura/actions/runs/52100781879/artifacts/17973025467), 683.287 bytes, SHA256 `84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb`, descargado y comprobado CRC, XML, JSON, HTML y procedencia. SDK11.0.101 y banner Stryker 5.2.0; baseline 48/48 tests de la clase existente; MTP seleccionó realmente 48 de 1429 casos descubiertos. Verificación final automática de los hashes del archivo fuente, informe y filtro pasó.
 

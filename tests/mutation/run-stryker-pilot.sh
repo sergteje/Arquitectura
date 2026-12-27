@@ -1,9 +1,27 @@
 #!/usr/bin/env bash
-# Development/CI-only pilot. Exact tool bundle exception approved for #251.
+# Development/CI-only fixed shards. Exact tool bundle exception #251/#310.
 set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_OS:-}" = Linux
 test "${GITHUB_REPOSITORY:-}" = sergteje/Arquitectura
+scope="${MUTATION_SCOPE:-numerics}"
+case "$scope" in
+  numerics)
+    config=tests/mutation/stryker-config.json
+    test_classes=(Arquitectura.Tests.Numerics.ScaledNumberTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Numerics/{Currency,Money,Quantity,ScaledInteger}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Numerics/ScaledNumberTests.cs)
+    ;;
+  http-results)
+    config=tests/mutation/stryker-http-results.json
+    test_classes=(Arquitectura.Tests.Host.ResultHttpResultsTests Arquitectura.Tests.Host.RequestResultHttpResultsTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.AspNetCore/{ResultStatus,ResultHttpResults,RequestResultHttpResults}.cs
+      BuildingBlocks/BuildingBlocks.AspNetCore/BuildingBlocks.AspNetCore.csproj
+      Arquitectura.Tests/Host/{ResultHttpResultsTests,RequestResultHttpResultsTests}.cs)
+    ;;
+  *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
+esac
 checkout="${GITHUB_WORKSPACE:?}"
 out="${RUNNER_TEMP:?}/stryker-pilot-report"
 tmp="$RUNNER_TEMP/stryker-pilot"
@@ -13,6 +31,7 @@ cd "$checkout"
 test -z "$(git status --porcelain --untracked-files=no)"
 test -z "$(git config --local --get-regexp 'http\..*\.extraheader' || true)"
 git rev-parse HEAD > "$out/checkout.sha"
+printf '%s\n' "$scope" > "$out/scope.txt"
 # Authorized temporary pilot only; review/update before expiry or any newer stable release.
 [[ "$(date -u +%F)" < "2027-01-27" ]] || { echo "Tool-only risk exception expired; review #251"; exit 1; }
 curl --fail --silent --show-error --max-time 60 https://api.nuget.org/v3-flatcontainer/dotnet-stryker/index.json |
@@ -25,7 +44,7 @@ git archive --format=tar HEAD | tar -xf - -C "$root" --no-same-owner
 test -z "$(find "$root" \( -name .git -o -type l \) -print -quit)"
 if git -C "$root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
 cd "$root"
-for file in BuildingBlocks/BuildingBlocks.Abstractions/Numerics/{Currency,Money,Quantity,ScaledInteger}.cs Arquitectura.Tests/Numerics/ScaledNumberTests.cs global.json Directory.Build.props Directory.Packages.props; do
+for file in "${scope_files[@]}" "$config" Arquitectura.Tests/Arquitectura.Tests.csproj global.json Directory.Build.props Directory.Packages.props; do
   cmp "$checkout/$file" "$root/$file"
 done
 find . -type f -print0 | sort -z | xargs -0 sha256sum > "$tmp/source-files.sha256"
@@ -91,11 +110,14 @@ offline() {
 }
 dotnet tool list --tool-path "$tmp/tool" | tee "$out/stryker-version.txt"
 grep -E "^dotnet-stryker[[:space:]]+5\.2\.0[[:space:]]" "$out/stryker-version.txt"
-offline dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --no-restore --filter-class Arquitectura.Tests.Numerics.ScaledNumberTests --report-xunit-xml --results-directory "$out/baseline"
+for class in "${test_classes[@]}"; do
+  # Different directories prevent xUnit/MTP overwriting XML reports for the same assembly.
+  offline dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --no-restore --filter-class "$class" --report-xunit-xml --results-directory "$out/baseline/$class"
+done
 (
   cd Arquitectura.Tests
-  offline "$tmp/tool/dotnet-stryker" --config-file "$root/tests/mutation/stryker-config.json" --skip-version-check --verbosity debug --output "$out/mutations" | tee "$out/stryker-run.log"
+  offline "$tmp/tool/dotnet-stryker" --config-file "$root/$config" --skip-version-check --verbosity debug --output "$out/mutations" | tee "$out/stryker-run.log"
 )
-dotnet run --file tests/mutation/VerifyPilot.cs -- "$out"
+dotnet run --file tests/mutation/VerifyPilot.cs -- "$out" "$scope" "$root"
 sha256sum --check --quiet "$tmp/source-files.sha256"
 test -z "$(git -C "$checkout" status --porcelain --untracked-files=no)"
