@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { Menu, PanelLeftClose, PanelLeftOpen, House, Building2, CloudSun, ClipboardList, FileUp, ShieldCheck, CalendarRange, Settings2, Hash, ChartNoAxesCombined, ListChecks, Inbox, History, LayoutDashboard, Star, type LucideIcon } from 'lucide-react'
+import { Menu, PanelLeftClose, PanelLeftOpen, House, Building2, CloudSun, Blocks, ClipboardList, FileUp, ShieldCheck, CalendarRange, Settings2, Hash, ChartNoAxesCombined, ListChecks, Inbox, History, LayoutDashboard, Star, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import {
@@ -10,7 +10,7 @@ import {
 import type { OrganizationId } from '@/modules/organizations'
 
 const routeIcons: Record<string, LucideIcon> = {
-  home: House, organization: Building2, weather: CloudSun, overview: LayoutDashboard,
+  home: House, organization: Building2, weather: CloudSun, components: Blocks, overview: LayoutDashboard,
   requests: ClipboardList, imports: FileUp, admin: ShieldCheck, 'work-context': CalendarRange,
   settings: Settings2, 'document-series': Hash, dashboard: ChartNoAxesCombined, jobs: ListChecks,
   inbox: Inbox, audit: History,

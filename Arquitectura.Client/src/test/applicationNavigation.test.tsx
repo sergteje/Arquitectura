@@ -44,6 +44,21 @@ afterEach(() => {
 })
 
 describe('routed application scope', () => {
+  it('mounts the component suite as a global route and never requests module data', async () => {
+    const { router, calls } = fixture('/')
+    await screen.findByRole('heading', { name: 'Inicio' })
+    fireEvent.click(screen.getByRole('navigation', { name: 'Menú de módulos' }).querySelector('a[href="/laboratory/components"]')!)
+    expect(await screen.findByRole('heading', { name: 'Suite de componentes' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/laboratory/components')
+    expect(screen.getByLabelText('Empresa')).toHaveValue('')
+    expect(calls().every(value => value === 'organizations')).toBe(true)
+    const actions = screen.getByRole('region', { name: 'Botones y acciones' })
+    expect(actions).toBeVisible()
+    await act(() => router.navigate('/'))
+    expect(screen.queryByRole('heading', { name: 'Suite de componentes' })).not.toBeInTheDocument()
+    expect(recognizeStartupDestination('/laboratory/components', '?unexpected=value')).toBe('/laboratory/components')
+  })
+
   it('starts on neutral home with memberships only and no inactive modules', async () => {
     const { calls } = fixture('/')
     expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeVisible()
