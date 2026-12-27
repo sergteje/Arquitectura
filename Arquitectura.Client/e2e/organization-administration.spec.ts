@@ -1,3 +1,4 @@
+import { expectResponsiveRegion } from './fixtures/layoutAssertions'
 import { test, expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { goModule, fixtureEnabled, fillSecret, login, register, sql } from './fixtures/organizationFixture'
@@ -43,6 +44,9 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     const roles = page.getByRole('region', { name: 'Roles de empresa' })
     await roles.getByLabel('Nombre del rol').fill(readerName)
     await roles.getByRole('checkbox', { name: 'requests.read', exact: true }).check()
+    await expectResponsiveRegion(page, roles)
+    await expect(roles.getByLabel('Nombre del rol')).toHaveValue(readerName)
+    await expect(roles.getByRole('checkbox', { name: 'requests.read', exact: true })).toBeChecked()
     await roles.getByRole('button', { name: 'Crear rol' }).click()
     await expect(roles.getByText(readerName, { exact: true })).toBeVisible()
 
@@ -58,6 +62,10 @@ test('admin roles, explicit one-time admission, scope switch, last administrator
     if (typeof receipt.token !== 'string' || !/^[0-9a-f]{64}$/.test(receipt.token)) throw new Error('Invalid invitation receipt')
     const token = receipt.token
     const issuedTokenInput = invitations.locator('input').and(invitations.getByLabel('Token de invitación emitido', { exact: true }))
+    await expect.poll(() => issuedTokenInput.evaluateAll(nodes => nodes.length === 1
+      && nodes[0] instanceof HTMLInputElement && nodes[0].type === 'password'
+      && nodes[0].value.length === 64 && !nodes[0].hasAttribute('value'))).toBe(true)
+    await expectResponsiveRegion(page, invitations)
     await expect.poll(() => issuedTokenInput.evaluateAll(nodes => nodes.length === 1
       && nodes[0] instanceof HTMLInputElement && nodes[0].type === 'password'
       && nodes[0].value.length === 64 && !nodes[0].hasAttribute('value'))).toBe(true)
