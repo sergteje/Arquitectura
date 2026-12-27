@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { goModule } from './fixtures/organizationFixture'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
@@ -36,6 +37,7 @@ async function registerForExport(page: Page, token: string) {
   await page.getByLabel('Contraseña').fill(`Test-${token}-A1!`)
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await page.waitForURL('/', { timeout: 15000 })
+  await goModule(page, '/laboratory/weather')
 }
 
 test('exports filtered WeatherForecasts via the real Excel and CSV background jobs', async ({ page }) => {

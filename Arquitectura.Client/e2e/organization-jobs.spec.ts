@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
-import {fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued report and isolates owners',async({page,browser})=>{
@@ -23,12 +23,17 @@ test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued r
       COMMIT TRANSACTION;`)
     await login(page,member)
     const selector=page.getByRole('combobox',{name:'Empresa',exact:true});await expect(selector.locator(`option[value="${north}"]`)).toHaveCount(1);await selector.selectOption(north)
+    await goModule(page, `/organizations/${north}/requests`)
     const grid=page.getByRole('region',{name:'Solicitudes de laboratorio',exact:true});const jobs=page.getByRole('region',{name:'Mis trabajos',exact:true})
-    await expect(grid.getByText(subject,{exact:true})).toBeVisible();await expect(jobs.getByText('No hay trabajos',{exact:true})).toBeVisible()
+    await expect(grid.getByText(subject,{exact:true})).toBeVisible();await goModule(page, `/organizations/${north}/jobs`);await expect(jobs.getByText('No hay trabajos',{exact:true})).toBeVisible();await goModule(page, `/organizations/${north}/requests`)
     await grid.getByLabel(`Seleccionar fila ${requestId}`,{exact:true}).check();await grid.getByRole('button',{name:'Generar informe PDF',exact:true}).click();await expect(grid.getByText(/Informe solicitado/)).toBeVisible()
+    await goModule(page, `/organizations/${north}/jobs`)
     const pdf=jobs.getByRole('row').filter({hasText:'Informe'}).filter({hasText:'Completado'});await expect(pdf).toHaveCount(1,{timeout:60_000})
     const pdfDownload=page.waitForEvent('download');await pdf.getByRole('button',{name:'Descargar resultado',exact:true}).click();const pdfFile=await pdfDownload;expect((await readFile(await pdfFile.path())).subarray(0,4).toString()).toBe('%PDF')
+    await goModule(page, `/organizations/${north}/requests`)
+    await grid.getByLabel(`Seleccionar fila ${requestId}`,{exact:true}).check()
     await grid.getByRole('button',{name:'Exportar',exact:true}).click();await grid.getByRole('menuitem',{name:'Exportar filas seleccionadas (CSV)'}).click()
+    await goModule(page, `/organizations/${north}/jobs`)
     const csv=jobs.getByRole('row').filter({hasText:'Exportación'}).filter({hasText:'Completado'});await expect(csv).toHaveCount(1,{timeout:60_000})
     const csvDownload=page.waitForEvent('download');await csv.getByRole('button',{name:'Descargar resultado',exact:true}).click();const csvFile=await csvDownload;const csvText=await readFile(await csvFile.path(),'utf8');expect(csvText).toContain(subject);expect(csvText).toContain(requestId)
     // Deterministic queued fixture: real durable job, valid source and store scope, dispatch deferred.
@@ -44,7 +49,7 @@ test('real scoped jobs panel generates and downloads PDF/CSV, cancels a queued r
     await expect(jobs.getByRole('button',{name:/reintentar/i})).toHaveCount(0)
     await selector.selectOption(south);await expect(jobs.getByText('No hay trabajos',{exact:true})).toBeVisible();await expect(jobs.getByRole('button',{name:'Descargar resultado',exact:true})).toHaveCount(0)
     const another=await browser.newContext();try{
-      const actor=await another.newPage();await login(actor,other);const otherSelector=actor.getByRole('combobox',{name:'Empresa',exact:true});await expect(otherSelector.locator(`option[value="${north}"]`)).toHaveCount(1);await otherSelector.selectOption(north);const otherJobs=actor.getByRole('region',{name:'Mis trabajos',exact:true});await expect(otherJobs.getByText('No hay trabajos',{exact:true})).toBeVisible();await expect(otherJobs.getByRole('button',{name:'Descargar resultado',exact:true})).toHaveCount(0)
+      const actor=await another.newPage();await login(actor,other);const otherSelector=actor.getByRole('combobox',{name:'Empresa',exact:true});await expect(otherSelector.locator(`option[value="${north}"]`)).toHaveCount(1);await otherSelector.selectOption(north);await goModule(actor, `/organizations/${north}/jobs`);const otherJobs=actor.getByRole('region',{name:'Mis trabajos',exact:true});await expect(otherJobs.getByText('No hay trabajos',{exact:true})).toBeVisible();await expect(otherJobs.getByRole('button',{name:'Descargar resultado',exact:true})).toHaveCount(0)
     }finally{await another.close()}
   }finally{
     sql(`SET XACT_ABORT ON; BEGIN TRANSACTION;

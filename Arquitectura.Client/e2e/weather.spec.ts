@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { goModule } from './fixtures/organizationFixture'
 
 // Helper to register a new user and get to the weather list
 async function registerAndLogin(page: Page) {
@@ -12,6 +13,8 @@ async function registerAndLogin(page: Page) {
   await page.getByLabel('Contraseña').fill('TestPassword123!')
   await page.getByRole('button', { name: 'Crear cuenta' }).click()
   await page.waitForURL('/', { timeout: 10000 })
+  await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
+  await goModule(page, '/laboratory/weather')
   return uniqueEmail
 }
 
@@ -46,6 +49,8 @@ test.describe('Weather App', () => {
     await page.getByLabel('Contraseña').fill('TestPassword123!')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.waitForURL('/', { timeout: 10000 })
+    await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
+    await goModule(page, '/laboratory/weather')
     await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
   })
 
@@ -178,7 +183,8 @@ test.describe('Weather App', () => {
     await page.getByLabel('Correo electrónico').fill(email)
     await page.getByLabel('Contraseña').fill('TestPassword123!')
     await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
-    await page.waitForURL('/', { timeout: 10000 })
+    // Initial authenticated destination is restored and revalidated after reload.
+    await page.waitForURL('/laboratory/weather', { timeout: 10000 })
     await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: 'Resumen' })).toHaveCount(0)
     await expect(page.getByRole('columnheader', { name: 'Fecha' })).toBeVisible()
@@ -195,6 +201,7 @@ test.describe('Weather App', () => {
     await page.getByLabel('Contraseña').fill('TestPassword123!')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.waitForURL('/', { timeout: 10000 })
+    await goModule(page, '/laboratory/weather')
 
     await page.getByRole('button', { name: 'Columnas' }).click()
     await page.getByLabel('Mostrar u ocultar Resumen').uncheck()
@@ -208,6 +215,7 @@ test.describe('Weather App', () => {
     await secondPage.getByLabel('Contraseña').fill('TestPassword123!')
     await secondPage.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
     await secondPage.waitForURL('/', { timeout: 10000 })
+    await goModule(secondPage, '/laboratory/weather')
 
     await expect(secondPage.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
     await expect(secondPage.getByRole('columnheader', { name: 'Resumen' })).toHaveCount(0)
@@ -257,6 +265,7 @@ test.describe('Weather App', () => {
     await page.getByLabel('Contraseña').fill('TestPassword123!')
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.waitForURL('/', { timeout: 10000 })
+    await goModule(page, '/laboratory/weather')
     await page.waitForLoadState('networkidle')
 
     await page.getByLabel('Densidad').selectOption('compact')
@@ -279,6 +288,7 @@ test.describe('Weather App', () => {
       await viewer.getByLabel('Contraseña').fill('TestPassword123!')
       await viewer.getByRole('button', { name: 'Crear cuenta' }).click()
       await viewer.waitForURL('/', { timeout: 10000 })
+      await goModule(viewer, '/laboratory/weather')
 
       await expect(viewer.getByLabel('Densidad')).toHaveValue('comfortable')
       await viewer.getByRole('button', { name: 'Vistas' }).click()

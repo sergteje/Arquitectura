@@ -88,7 +88,7 @@ test.describe('account recovery', () => {
     await page.getByLabel('Correo electrónico').fill(email)
     await page.getByLabel('Contraseña').fill(replacement)
     await page.locator('form').getByRole('button', { name: 'Iniciar sesión' }).click()
-    await expect(page.getByRole('heading', { name: 'Pronósticos del tiempo' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Inicio', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Solicitar verificación del correo' })).toHaveCount(0)
   })
 })

@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
-import {fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
+import { goModule,fixtureEnabled,login,register,sql} from './fixtures/organizationFixture'
 
 test.use({trace:'off',screenshot:'off',video:'off'})
 test('real scoped master/detail saves typed custom fields, protects dirty drafts and isolates schema',async({page})=>{
@@ -27,6 +27,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
       COMMIT TRANSACTION;`)
     await login(page,member)
     const selector=page.getByRole('combobox',{name:'Empresa',exact:true});await expect(selector.locator(`option[value="${north}"]`)).toHaveCount(1);await selector.selectOption(north)
+    await goModule(page, `/organizations/${north}/requests`)
     const configure=page.getByRole('button',{name:'Configurar campos personalizados',exact:true});await expect(configure).toBeVisible()
     for(const [type,label] of Object.entries(labels)){
       await configure.click();const dialog=page.getByRole('dialog',{name:'Configurar campos personalizados',exact:true})
@@ -83,6 +84,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await expect(dialog).toHaveCount(0)
     await expect(recordTabs.getByRole('button',{name:/^Solicitud #/})).toHaveCount(2)
     await grid.getByRole('row').filter({hasText:updated}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Línea 2',{exact:true})).toHaveValue('Second line');await expect(dialog.getByLabel('Cantidad línea 2',{exact:true})).toHaveValue('0.500');await expect(dialog.getByText('10,00 EUR',{exact:true})).toBeVisible();await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveValue('Literal value');await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();await expect(dialog).toHaveCount(0)
+    await goModule(page, `/organizations/${north}/audit`)
     const audit=page.getByRole('region',{name:'Centro de auditoría'});await expect(audit).toBeVisible()
     await expect(audit.getByRole('row').filter({hasText:'Actualización'})).toHaveCount(1)
     await audit.getByRole('combobox',{name:'Acción',exact:true}).selectOption('updated');await audit.getByRole('button',{name:'Aplicar filtros'}).click()
@@ -90,7 +92,7 @@ test('real scoped master/detail saves typed custom fields, protects dirty drafts
     await expect(audit.getByText('Líneas: 1',{exact:true})).toBeVisible()
     await expect(audit.getByText('Líneas: 2',{exact:true})).toBeVisible()
     await expect(audit.getByText('Private lab note')).toHaveCount(0)
-    await selector.selectOption(south);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(audit).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
+    await selector.selectOption(south);await goModule(page, `/organizations/${south}/requests`);await expect(grid.getByText(own,{exact:true})).toBeVisible();await expect(recordTabs).toHaveCount(0);await expect(grid.getByText(updated,{exact:true})).toHaveCount(0);await expect(configure).toHaveCount(0);await expect(audit).toHaveCount(0);await expect(page.getByRole('button',{name:'Nueva solicitud',exact:true})).toHaveCount(0)
     await grid.getByRole('row').filter({hasText:own}).getByRole('button',{name:/Abrir solicitud /}).click();dialog=page.getByRole('dialog',{name:'Detalle de solicitud',exact:true});await expect(dialog.getByLabel('Asunto')).toHaveValue(own);await expect(dialog.getByLabel('Asunto')).toBeDisabled();await expect(dialog.getByLabel('Notas')).toHaveCount(0);await expect(dialog.getByLabel(`${labels.text} *`,{exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Guardar',exact:true})).toHaveCount(0)
   }finally{
     // Disposable rows only; these scoped tables own no production or user data.
