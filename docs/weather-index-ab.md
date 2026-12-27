@@ -45,11 +45,48 @@ XML actual operator counters (logical reads from operator runtime, STATISTICS IO
 
 B therefore took ~2.0–2.28x insert time and ~97–98% more transaction log bytes in these small synthetic samples. No durable sample mutation, confirmed counts/Id range and full ordered result payloads (including rowversion and total) throughout. The synthetic rows/COUNT and both result digests are recorded in the verified ZIP.
 
-### Decision
+### Covering candidate interim decision
 
-The covering candidate solves the observed sort spill and makes the precise deep-page query dramatically faster. A/B/A reversibility and the actual plans support causation for this fixture. Do **not** indiscriminately add a nearly duplicate wide index to every ERP table; write cost and storage are real. Before choosing a durable schema, a narrow (TemperatureC,Id)-only candidate versus this cover is a useful next controlled experiment: it may reduce storage/count effort with late row lookups, but actual plan and write cost must decide. The unfiltered exact COUNT and scan are now the bottleneck; no semantic paging/count rewrite is justified by this proof alone. A durable index/migration and representative HTTP/k6 or mixed-write verification would need a separate decision and experiment. This PR only preserves the reusable **manual laboratory** with measured evidence; no persistent schema change.
+The covering candidate solves the observed sort spill and makes the precise deep-page query dramatically faster. A/B/A reversibility and the actual plans support causation for this fixture. Do **not** indiscriminately add a nearly duplicate wide index to every ERP table; write cost and storage are real. Before choosing a durable schema, a narrow (TemperatureC,Id)-only candidate versus this cover is a useful next controlled experiment: it may reduce storage/count effort with late row lookups, but actual plan and write cost must decide. The unfiltered exact COUNT and scan are now the bottleneck; no semantic paging/count rewrite is justified by this proof alone. A durable index/migration and representative HTTP/k6 or mixed-write verification would need a separate decision and experiment. The following separately paired narrow candidate tests this hypothesis.
 
 
 ## Narrow candidate separately paired proof
 
-Pending exact proof. Fresh deterministic fixture and A1/Bn/A2 baseline; do not directly pool times from two runners. Same command deadlines, queries, sample counts, correctness, insert/rollback and diagnostics. No further speculative variants.
+Proof [run 52099961122](https://github.com/sergteje/Arquitectura/actions/runs/52099961122), exact branch commit `f787a945b29c9410ec01a433e43e74b319937830` (temporary feature-only trigger selecting narrow; final manual input selects same code). Both jobs green. Result ZIP [17972711984](https://github.com/sergteje/Arquitectura/actions/runs/52099961122/artifacts/17972711984), 107,290 bytes, SHA-256 `e2f3f1a168f4511764f59e56b5bb5c82970b4a49962a37b04cc1b77dc24b7d8a`, downloaded and ZIP CRC verified. Same SQL image/version/resource caps, separate 4-core runner (14,440,996 KiB available RAM, 87,895,564 KiB available disk before fixture, 86,337,984 KiB after). Fresh deterministic fixture 20,671 ms, exact row/zero/null counts and min/max Id unchanged. Within this run both nine-field ordered result hashes including version and count equal through A/B/A; different fresh fixture timestamps/versions are not pooled with cover. SQL command deadline15s, zero measured SQL command timeouts/watchdog failures.
+
+| Phase | Sort n | Sort p50/p95 wall ms | Filter n | Filter p50/p95 wall ms |
+|---|---:|---:|---:|---:|
+| A1 original PK | 3 | 10,102 / 10,789 | 3 | 692 / 693 |
+| B narrow key only | 6 | 329 / 380 | 6 | 209 / 211 |
+| A2 dropped index | 3 | 9,995 / 10,497 | 3 | 714 / 1,221 |
+
+Nearest-rank p95 is maximum with these small n. Full SP wall duration improved about 30.7x relative to this run's A1, returned to baseline when dropped. Different runner/cache/fixture from covering proof; **do not claim narrower is faster than covering based on cross-run times**.
+
+### Narrow actual plan (separate 25 s diagnostic, not timed samples)
+
+| Statement | A1 PK | B narrow | A2 PK restored |
+|---|---|---|---|
+| Sorted page rows read / logical reads | 10M / 109,202 | 20k keys / 45 + 20k PK lookups / 57,482; STAT IO total61,304 | 10M / 109,212 |
+| Sorted page elapsed / CPU (ms) | 9,546 / 36,309 | 33 / 33 | 9,551 / 36,502 |
+| Unfiltered COUNT rows / reads / elapsed ms | 10M / 110,452 / 295 | 10M / 17,485 / 183 | 10M / 110,462 / 301 |
+| Filtered page rows read / reads / elapsed ms | 500k / 5,459 / 45 | 500k / 5,459 / 45 | 500k / 5,459 / 44 |
+| Filtered COUNT rows read / reads / elapsed ms | 10M / 110,452 / 501 | 400k / 697 / 33 | 10M / 110,462 / 501 |
+
+A1/A2 actual clustered scan, Sort spill level1/4 spilled threads, tempdb writes and reads105,974/105,966 respectively (raw XML counters), grants631,184/630,360 KiB. B sorted page uses ordered narrow index scan forward and nested-loops clustered Key Lookup **20,000 times before OFFSET/FETCH return of 20 rows**, DOP1, no Sort/spill/memory grant. No assertion that only 20 rows are looked up; at much deeper offsets or with colder buffers this may matter. Unfiltered COUNT scans all 10M through narrow index with fewer reads. Filtered page optimizer still chooses original PK scan; filtered COUNT uses narrow index seek/stream aggregate, dramatically fewer actual logical reads. This is measured, not an assumption that all filters seek.
+
+### Narrow build/storage/write tradeoff
+
+- Narrow build 8,380 ms, 138,744 KiB used (~135.5 MiB) vs clustered 870,800 KiB (~850 MiB): ~15.9% extra. Cover was 839,880 KiB (~820 MiB) in separate proof, so narrow observed index footprint ~83.5% smaller; this is a physical structure/storage comparison, not a pooled latency comparison.
+- Same 10,000 synthetic rollback insert x3 per phase. Generated Id/rowversion sequence advances on rollback, original rows and result payloads unchanged.
+
+| Phase | Insert ms samples | Transaction log bytes samples | Median ms / bytes |
+|---|---|---|---|
+| A1 | 36.710, 36.720, 40.778 | 2,082,700; 2,076,648; 2,082,696 | 36.720 / 2,082,696 |
+| B | 81.595, 61.048, 61.167 | 3,345,948; 3,036,648; 3,036,648 | 61.167 / 3,036,648 |
+| A2 | 40.760, 36.663, 36.698 | 2,076,652; 2,076,648; 2,076,648 | 36.698 / 2,076,648 |
+
+Narrow median roughly 1.67x insert time and ~46% additional transaction log bytes vs paired original PK, compared to covering's ~2.0–2.28x and ~97–98% in its own run. This remains a cost, not a zero-overhead recommendation.
+
+## Recommendation
+
+For this demonstrated access pattern choose **narrow (TemperatureC,Id) only** as the candidate for a separate durable-schema decision. Both designs eliminated actual sort spills; the narrow index solves the observed deep page and exact count much more economically in storage/log, without carrying every projected column. Keep existing stable sort and exact count contract. COUNT still reads 10M (now narrower and dominates sorted command); no change to the procedure is required by this evidence. The 20k lookup amplification and filter page PK scan are real, so different offsets, population distributions, cold buffers and real mixed HTTP throughput would need separate measurement. Do not add a broad covering index or speculative includes. No durable DDL/migration in this PR, no production or HTTP performance claim; preserve manual-only lab and both verified independent proof artifacts.
