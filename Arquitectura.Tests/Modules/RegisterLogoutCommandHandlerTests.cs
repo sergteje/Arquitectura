@@ -17,6 +17,31 @@ namespace Arquitectura.Tests.Modules;
 public sealed class RegisterLogoutCommandHandlerTests
 {
     [Fact]
+    public void NewUser_StartsWithEmptyIdentityAndUnconfirmedActiveAccount()
+    {
+        var user = new User();
+
+        user.Email.Should().BeEmpty();
+        user.PasswordHash.Should().BeEmpty();
+        user.FirstName.Should().BeEmpty();
+        user.LastName.Should().BeEmpty();
+        user.IsActive.Should().BeTrue();
+        user.EmailConfirmed.Should().BeFalse();
+        user.PhoneNumber.Should().BeNull();
+        user.LastLoginAt.Should().BeNull();
+    }
+
+    [Fact]
+    public void User_FullNameUsesCurrentFirstAndLastNames()
+    {
+        var user = new User { FirstName = "Fixture", LastName = "User" };
+
+        user.FullName.Should().Be("Fixture User");
+        user.LastName = "Updated";
+        user.FullName.Should().Be("Fixture Updated");
+    }
+
+    [Fact]
     public async Task Register_ExistingEmailDoesNotCreateAccountOrIssueTokens()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -77,6 +102,8 @@ public sealed class RegisterLogoutCommandHandlerTests
         persisted.Email.Should().Be(request.Email);
         persisted.FirstName.Should().Be(request.FirstName);
         persisted.LastName.Should().Be(request.LastName);
+        persisted.IsActive.Should().BeTrue();
+        persisted.EmailConfirmed.Should().BeFalse();
         persisted.CreatedBy.Should().Be(request.Email);
         persisted.PasswordHash.Should().NotBe(request.Password);
         PasswordHasher.Verify(request.Password, persisted.PasswordHash).Should().BeTrue();
