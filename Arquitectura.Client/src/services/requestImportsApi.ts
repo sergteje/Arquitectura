@@ -1,3 +1,4 @@
+import { record, isDateText as date, isBoundedInteger as integer } from '@/shared/api/decoders'
 import type { OrganizationScope } from '@/components/organizations/organizationScope'
 import { runInOrganization } from '@/components/organizations/organizationScope'
 import { organizationFailure, organizationSuccess, requestSessionResult, type OrganizationResult } from './organizationsApi'
@@ -59,17 +60,8 @@ export function importContentType(fileName: string): string | null {
   return null
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null
-}
 function guid(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
-}
-function date(value: unknown): value is string {
-  return typeof value === 'string' && Number.isFinite(Date.parse(value))
-}
-function integer(value: unknown, min: number, max: number): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
 }
 function nullableText(value: unknown): value is string | null {
   return value === null || typeof value === 'string'

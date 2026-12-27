@@ -1,4 +1,4 @@
-import { parsePositiveBigintText } from '@/services/organizationsApi'
+import { parsePositiveBigintText, record } from '@/shared/api/decoders'
 
 export type Branch = { branchId: string; name: string; canUse: boolean }
 export type Center = { branchId: string; workCenterId: string; name: string }
@@ -31,7 +31,7 @@ export type WorkContextMutation =
   | ({ action: 'assign'; requestId: string; expectedVersion: string } & Selection)
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return record(value) !== null
 }
 
 function isId(value: unknown): value is string {

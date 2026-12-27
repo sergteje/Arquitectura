@@ -1,3 +1,4 @@
+import { record, isBoundedInteger as boundedNumber } from '@/shared/api/decoders'
 import { runInOrganization,type OrganizationScope } from '@/components/organizations/organizationScope'
 import { organizationFailure,organizationSuccess,parsePositiveBigintText,requestSessionResult,type OrganizationResult } from './organizationsApi'
 import type { LabRequestState } from './labRequestsApi'
@@ -15,8 +16,6 @@ export function canReadRequestAudit(grants:readonly string[]) {
 export function validAuditFilter(filter:AuditFilter) {
   return (!filter.requestId||!!parsePositiveBigintText(filter.requestId))&&(!filter.actorId||(/^[1-9][0-9]{0,9}$/.test(filter.actorId)&&Number(filter.actorId)<=2147483647))&&(!filter.action||auditActions.includes(filter.action))
 }
-function record(value:unknown):Record<string,unknown>|null{return typeof value==='object'&&value!==null&&!Array.isArray(value)?value as Record<string,unknown>:null}
-function boundedNumber(value:unknown,min:number,max:number):value is number{return typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max}
 function state(value:unknown):value is LabRequestState{return typeof value==='string'&&states.includes(value as LabRequestState)}
 function action(value:unknown):value is WorkflowHistoryAction{return typeof value==='string'&&auditActions.includes(value as WorkflowHistoryAction)}
 export function parseAuditPage(raw:unknown,page:number,filter:AuditFilter):AuditPage|null {

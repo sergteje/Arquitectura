@@ -134,6 +134,39 @@ describe('work context scoped UI', () => {
     expect(screen.getByLabelText(t('work.name'))).toHaveValue('Unsaved name')
   })
 
+  it('keeps operational child choices dependent and sends administrative UserId as bounded INT', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => defaultResponse(path(url)))
+    await open()
+    await selectContext()
+    fireEvent.change(screen.getByLabelText(t('work.branch')), { target: { value: '' } })
+    expect(screen.getByLabelText(t('work.center'))).toHaveValue('')
+    expect(screen.queryByRole('option', { name: 'Center' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('work.assign') })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(t('work.year')), { target: { value: '' } })
+    expect(screen.getByLabelText(t('work.period'))).toHaveValue('')
+    expect(screen.queryByRole('option', { name: 'January' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText(t('work.manage'), { exact: true }))
+    fireEvent.change(screen.getByLabelText(t('work.adminBranch')), { target: { value: branch } })
+    const user = screen.getByLabelText(t('work.user'))
+    const grant = screen.getByRole('button', { name: t('work.grant') })
+    fireEvent.change(user, { target: { value: '2147483648' } })
+    expect(grant).toBeDisabled()
+    fireEvent.change(user, { target: { value: '2147483647' } })
+    expect(grant).not.toBeDisabled()
+    fireEvent.click(grant)
+    await waitFor(() => expect(fetch.mock.calls.filter(([url, init]) => path(url).endsWith('/work-context') && init?.method === 'POST')).toHaveLength(1))
+    expect(await screen.findByText(t('work.saved'))).toBeInTheDocument()
+    await waitFor(() => expect(grant).not.toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: t('work.revoke') }))
+    await waitFor(() => expect(fetch.mock.calls.filter(([url, init]) => path(url).endsWith('/work-context') && init?.method === 'POST')).toHaveLength(2))
+    expect(fetch.mock.calls.filter(([url, init]) => path(url).endsWith('/work-context') && init?.method === 'POST')
+      .map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { action: 'grant', branchId: branch, targetUserId: 2147483647 },
+      { action: 'revoke', branchId: branch, targetUserId: 2147483647 },
+    ])
+  })
+
   it('aborts a late mutation when the panel closes in the same organization', async () => {
     const response = Promise.withResolvers<Response>()
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
