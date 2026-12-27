@@ -7,8 +7,6 @@ on:
         type: choice
         options: [cover, narrow, adopted]
         default: adopted
-  push:
-    branches: [feat/weather-index-adopt-309] # temporary adopted-schema proof
 permissions:
   contents: read
 concurrency:
@@ -47,7 +45,7 @@ jobs:
       - name: Run isolated direct SQL comparison
         env:
           WEATHER_INDEX_AB_DISPOSABLE: '1'
-          LAB_AB_CANDIDATE: ${{ github.event_name == 'push' && 'adopted' || inputs.candidate }}
+          LAB_AB_CANDIDATE: ${{ inputs.candidate }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/weather-index-ab"
