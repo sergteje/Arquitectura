@@ -1,4 +1,3 @@
-import type { LabPricingInput } from '@/services/labRequestsApi'
 export const currencies=['EUR','USD','GBP','JPY','KWD'] as const
 const max=9223372036854775807n
 const min=-9223372036854775808n
@@ -42,10 +41,10 @@ export function calculatePricing(currency:string,lines:readonly {quantityMilli:s
 }
 
 export interface DraftLine {text:string;quantity:string;price:string}
-export function toPricingInput(currency:string,lines:readonly DraftLine[]):LabPricingInput|null {
+export function toPricingInput(currency:string,lines:readonly DraftLine[]) {
   const scale=currencyScale(currency)
   if(scale===undefined)return null
-  const prices:LabPricingInput['lines']=[]
+  const prices=[]
   for(const line of lines){
     const quantityMilli=decimalToScaled(line.quantity,3),unitPriceMinor=decimalToScaled(line.price,scale)
     if(quantityMilli===null||unitPriceMinor===null)return null

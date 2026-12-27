@@ -1,4 +1,4 @@
-import type { UiTextKey } from './uiText'
+import type { UiTextKey } from './uiText.es'
 
 export const en = {
   "nav.menu.collapse": "Collapse menu",
