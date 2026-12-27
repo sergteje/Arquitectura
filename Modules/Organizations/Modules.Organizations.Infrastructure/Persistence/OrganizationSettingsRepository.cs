@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using System.Text.Json;
+using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Persistence;
 using BuildingBlocks.Infrastructure.Persistence;
 using Dapper;
@@ -9,6 +10,7 @@ using Modules.Organizations.Contracts;
 using Modules.Organizations.Errors;
 using Modules.Organizations.Persistence;
 using ResulTus;
+using ResulTus.Extensions;
 
 namespace Modules.Organizations.Infrastructure.Persistence;
 
@@ -45,21 +47,32 @@ public sealed class OrganizationSettingsRepository(IDbConnectionFactory connecti
                     3 => OrganizationSettingsErrors.BranchUnavailable(),
                     4 => OrganizationSettingsErrors.Invalid(),
                     5 => OrganizationSettingsErrors.Conflict(),
-                    _ => throw new InvalidOperationException("Unknown organization settings status.")
+                    _ => InvalidResponse("UnknownStatus", org)
                 });
-            var value = JsonSerializer.Deserialize<OrganizationSettingsDto>(row.Payload ?? "", JsonOptions);
-            if (value is null || value.BranchId != branch?.ToString(CultureInfo.InvariantCulture)
-                || value.Version is not { Length: 16 } || !value.Version.All(Uri.IsHexDigit)
-                || value.DefaultPageSize is < 10 or > 100 || value.EffectiveDefaultPageSize is < 10 or > 100
-                || (value.ImportEnabled.HasValue && value.ImportEnabled != value.EffectiveImportEnabled)
-                || (value.DefaultPageSize.HasValue && value.DefaultPageSize != value.EffectiveDefaultPageSize))
-                throw new InvalidOperationException("Invalid organization settings response.");
-            return Result<OrganizationSettingsDto>.Success(value);
+            return Result<string?>.Success(row.Payload)
+                .RequireValue(() => InvalidResponse("MissingPayload", org))
+                .Map<string, OrganizationSettingsDto?>(payload => JsonSerializer.Deserialize<OrganizationSettingsDto>(payload, JsonOptions))
+                .RequireValue(() => InvalidResponse("InvalidPayload", org))
+                .Ensure(value => value.BranchId == branch?.ToString(CultureInfo.InvariantCulture)
+                    && value.Version is { Length: 16 } && value.Version.All(Uri.IsHexDigit)
+                    && value.DefaultPageSize is not (< 10 or > 100)
+                    && value.EffectiveDefaultPageSize is >= 10 and <= 100
+                    && (!value.ImportEnabled.HasValue || value.ImportEnabled == value.EffectiveImportEnabled)
+                    && (!value.DefaultPageSize.HasValue || value.DefaultPageSize == value.EffectiveDefaultPageSize),
+                    () => InvalidResponse("InvalidPayload", org));
         }, exception =>
         {
             logger.LogError(exception, "Organization settings operation failed for {OrganizationId}", org);
             return SqlErrorClassification.Classify(exception);
         }, token);
     }
+    private Error InvalidResponse(string reason, long organizationId)
+    {
+        var error = CommonErrors.DatabaseError();
+        logger.LogError("Organization settings database response was invalid for {OrganizationId} ({ErrorCode}, {Reason}).",
+            organizationId, error.Code, reason);
+        return error;
+    }
+
     private sealed record SqlResponse(int Status, string? Payload);
 }
