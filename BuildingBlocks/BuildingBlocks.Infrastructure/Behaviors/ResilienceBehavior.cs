@@ -25,6 +25,7 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TResponse">The success payload type.</typeparam>
 [ResulTus.Mediator.PipelineBehavior(30)]
+[ResulTus.Mediator.PipelineFilter(typeof(IResilientRequest))]
 public sealed class ResilienceBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {

@@ -56,3 +56,14 @@ passed. Live SQL proved CAS, flat/group/leaf version equality, and full CRUD; li
 and located the sole uncovered line in the generated WEATHERFORECAST_WRITE_ERROR factory. Added
 Dapper protocol tests with malformed write receipts (unexpected status, absent/short version, invalid
 identity), asserting a typed Unexpected result rather than allowing a malformed success. No floor change.
+
+Fourth exact candidate 1132c718: all six workflows and 17 official checks, including GitGuardian,
+passed. Integration run 52035845927: 1,405 ordinary tests, 51 intentional skips, live SQL/Redis 12/12,
+auth live 33/33, Playwright 45/45, Weather 90/90, API 62/62, combined 11,187/12,264 lines (91.22%).
+
+Sync with master 5c875f96 after #254 frontend guard and #247 generated Mediator markers; master
+push 52037442817 Integration attempt 2 and all six workflows passed. Original feature's 39 paths
+and ten upstream changes are disjoint. The new generated behavior regression now passes the exact
+16-hex version to the command and verifies eight expected bytes on the repository calls. The original
+caller cancellation tokens and post-commit CancellationToken.None invalidation assertions are unchanged.
+No merge to master until exact synchronized CI and the frontend guard pass.
