@@ -161,6 +161,10 @@ docker compose up -d --build   # configure .env and build DACPAC first (see DEPL
 
 ## Frontend
 
+Read [FRONTEND_ARCHITECTURE.md](FRONTEND_ARCHITECTURE.md) before any frontend change: it defines the
+approved target architecture, migration boundaries, session/scope invariants, UI conventions and
+acceptance criteria. Distinguish current structure from target; do not make a mass folder migration.
+
 ```
 src/components/data-grid/  src/components/  src/pages/  src/lib/constants.ts (API_BASE)
 ```
