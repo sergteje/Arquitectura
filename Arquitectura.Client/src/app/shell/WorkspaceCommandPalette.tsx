@@ -3,7 +3,7 @@ import { CommandPalette } from '@/components/ui/command-palette'
 import { globalRoutes, globalPath, scopedPath, visibleScopedRoutes, navigationGroupLabels } from '@/app/routing/navigation'
 import type { OrganizationId } from '@/modules/organizations'
 
-export function WorkspaceCommandPalette({ scope }: { scope?: { organizationId: OrganizationId; permissions: readonly string[] } }) {
+export function WorkspaceCommandPalette({ scope, requestSearchAvailable = false }: { scope?: { organizationId: OrganizationId; permissions: readonly string[] }; requestSearchAvailable?: boolean }) {
   const navigate = useNavigate()
   const global = globalRoutes.map(route => ({ id: 'global:' + route.id, labelKey: route.labelKey,
     groupKey: navigationGroupLabels[route.group], href: globalPath(route.id) }))
@@ -12,7 +12,7 @@ export function WorkspaceCommandPalette({ scope }: { scope?: { organizationId: O
     href: scopedPath(route.id, scope.organizationId),
   })) : []
   const entries = [...global, ...scoped]
-  return <CommandPalette entries={entries} shortcut onChoose={id => {
+  return <CommandPalette entries={entries} shortcut={requestSearchAvailable ? 'alternate' : 'primary'} onChoose={id => {
     const entry = entries.find(candidate => candidate.id === id)
     if (entry) void navigate(entry.href)
   }}/>

@@ -92,6 +92,32 @@ describe('productivity controls', () => {
     expect(router.state.location.pathname).toBe('/organizations/' + org + '/jobs')
   })
 
+  it('reserves the primary shortcut for mounted request search and labels the collision-free alternative', async () => {
+    const user = userEvent.setup()
+    const fixture = (requestSearchAvailable: boolean) => <MemoryRouter>
+      <WorkspaceCommandPalette scope={{ organizationId: org, permissions: ['requests.read'] }}
+        requestSearchAvailable={requestSearchAvailable}/>
+    </MemoryRouter>
+    const view = render(fixture(true))
+    const button = screen.getByRole('button', { name: 'Buscar módulos' })
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+K Meta+Shift+K')
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    fireEvent.keyDown(window, { key: 'k', metaKey: true })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'K', ctrlKey: true, shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Paleta de comandos' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    fireEvent.keyDown(window, { key: 'K', metaKey: true, shiftKey: true })
+    expect(screen.getByRole('dialog', { name: 'Paleta de comandos' })).toBeVisible()
+    await user.keyboard('{Escape}')
+    view.rerender(fixture(false))
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K')
+    fireEvent.keyDown(window, { key: 'K', ctrlKey: true, shiftKey: true })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(screen.getByRole('dialog', { name: 'Paleta de comandos' })).toBeVisible()
+  })
+
   it('never includes unverified routes, removes permissions on rerender and ignores shortcuts behind modals', () => {
     const component = (scope?: { organizationId: typeof org; permissions: string[] }) =>
       <MemoryRouter><WorkspaceCommandPalette scope={scope}/></MemoryRouter>

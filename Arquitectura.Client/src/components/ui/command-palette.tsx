@@ -15,10 +15,10 @@ export interface CommandEntry {
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 
 /** Search only the caller's already-authorized in-memory entries, never remote records. */
-export function CommandPalette({ entries, onChoose, shortcut = false, demo = false }: {
+export function CommandPalette({ entries, onChoose, shortcut, demo = false }: {
   entries: readonly CommandEntry[]
   onChoose: (id: string) => void
-  shortcut?: boolean
+  shortcut?: 'primary' | 'alternate'
   demo?: boolean
 }) {
   useUiLocale()
@@ -42,7 +42,7 @@ export function CommandPalette({ entries, onChoose, shortcut = false, demo = fal
   useEffect(() => {
     if (!shortcut) return
     function onKey(event: globalThis.KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey ||
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey !== (shortcut === 'alternate') ||
         !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
       // Do not open a second modal over a pending confirmation or editor.
       if (document.querySelector('[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]')) return
@@ -76,10 +76,10 @@ export function CommandPalette({ entries, onChoose, shortcut = false, demo = fal
   const label = t(demo ? 'suite.productivity.open' : 'command.open')
   return <Dialog open={open} onOpenChange={changeOpen}>
     <DialogTrigger asChild>
-      <Button type="button" variant="outline" aria-keyshortcuts={shortcut ? 'Control+K Meta+K' : undefined}
+      <Button type="button" variant="outline" aria-keyshortcuts={shortcut === 'alternate' ? 'Control+Shift+K Meta+Shift+K' : shortcut ? 'Control+K Meta+K' : undefined}
         className="min-h-11 w-full justify-start gap-2 sm:w-auto">
         <Search className="size-4 shrink-0" aria-hidden="true"/><span className="flex-1 text-left">{label}</span>
-        {shortcut && <span className="hidden items-center gap-1 sm:flex" aria-hidden="true"><Kbd>Ctrl</Kbd><span>/</span><Kbd>⌘</Kbd><Kbd>K</Kbd></span>}
+        {shortcut && <span className="hidden items-center gap-1 sm:flex" aria-hidden="true"><Kbd>Ctrl</Kbd><span>/</span><Kbd>⌘</Kbd>{shortcut === 'alternate' && <Kbd>Shift</Kbd>}<Kbd>K</Kbd></span>}
       </Button>
     </DialogTrigger>
     <DialogContent onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus() }}

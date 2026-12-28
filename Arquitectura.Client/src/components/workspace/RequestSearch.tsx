@@ -16,7 +16,8 @@ export function RequestSearch({ onOpen }: { onOpen:(id:string)=>void }) {
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('[role="dialog"]')) {
+      if (!event.defaultPrevented && !event.isComposing && !event.repeat && !event.shiftKey && !event.altKey &&
+          (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !document.querySelector('[role="dialog"],[role="alertdialog"]')) {
         event.preventDefault(); field.current?.focus()
       }
     }
