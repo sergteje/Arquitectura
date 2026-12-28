@@ -128,7 +128,7 @@ def actual_dashboard():
 
 def dashboard_values():
     dashboard=actual_dashboard()
-    now=time.time()-1
+    now=time.time()
     evidence={}
     for panel in dashboard["panels"]:
         if panel["type"]!="stat":
@@ -208,8 +208,16 @@ def main():
         first=wait_scrape(require_zero=True)
         second=wait_scrape(first,require_zero=True)
         require(second-first>=14,"Need two independent Prometheus scrapes before any outcome")
-        values=dashboard_values()
-        stats=values["statPanels"]
+        # Query at current wall time; evaluating one second in the past can exclude the
+        # just-observed second scrape, leaving rate() with only its first sample.
+        deadline=time.monotonic()+40
+        while True:
+            values=dashboard_values()
+            stats=values["statPanels"]
+            if stats["2"][0]["samples"]:
+                break
+            require(time.monotonic()<deadline,"Idle rate still missing after independent scrapes")
+            time.sleep(2)
         for id in ("1","8","9","3"):
             require(all(not target["samples"] for target in stats[id]),"Idle headline ratio/latency falsely reports a value")
         require(stats["2"][0]["samples"][0]["value"]==0,"Idle rate should be measured zero")
