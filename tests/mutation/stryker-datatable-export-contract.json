@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "Modules.DataTable.csproj",
     "test-runner": "mtp",
-    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.DataTableExportContractTests|ClassName=Arquitectura.Tests.Modules.LabRequestScopedExportContractTests|ClassName=Arquitectura.Tests.Modules.DataTableExportPayloadTests|ClassName=Arquitectura.Tests.Modules.GridAccessPolicyTests|ClassName=Arquitectura.Tests.Modules.DataTableExposureTests|ClassName=Arquitectura.Tests.Mediator.ContractValidationGoldenTests",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.DataTableExportContractTests|ClassName=Arquitectura.Tests.Modules.LabRequestScopedExportContractTests|ClassName=Arquitectura.Tests.Modules.DataTableExportPayloadTests|ClassName=Arquitectura.Tests.Modules.GridAccessPolicyTests|ClassName=Arquitectura.Tests.Modules.DataTableExposureTests|ClassName=Arquitectura.Tests.Mediator.ContractValidationGoldenTests|ClassName=Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests",
     "target-framework": "net11.0",
     "configuration": "Release",
     "mutate": [
