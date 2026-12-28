@@ -13,6 +13,7 @@ CREATE TABLE dbo.PdfReportJobs (
     ExecutionId UNIQUEIDENTIFIER NULL,
     DocumentId UNIQUEIDENTIFIER NULL,
     ErrorCode VARCHAR(64) NULL,
+    TraceParent VARCHAR(55) COLLATE Latin1_General_100_BIN2 NULL,
     CreatedAt DATETIMEOFFSET(7) NOT NULL,
     ExpiresAt DATETIMEOFFSET(7) NOT NULL,
     CONSTRAINT FK_PdfReportJobs_Membership FOREIGN KEY (OrganizationId, OwnerUserId)

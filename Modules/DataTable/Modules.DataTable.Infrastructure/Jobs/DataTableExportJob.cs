@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using BuildingBlocks.Infrastructure.Jobs;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using BuildingBlocks.Abstractions.Jobs;
@@ -88,6 +90,21 @@ public sealed class DataTableExportJob(
         if (!claimed)
             return; // A duplicate, terminal, exhausted or still-leased export must not execute.
 
+        var previous = Activity.Current;
+        Activity.Current = null;
+        try
+        {
+            using var attempt = DurableJobTrace.StartConsumer("datatable.export.consume", record.TraceParent);
+            await ExecuteClaimedAsync(requestId, record, executionId, cancellationToken);
+        }
+        finally
+        {
+            Activity.Current = previous;
+        }
+    }
+
+    private async Task ExecuteClaimedAsync(Guid requestId, ExportRequestRecord record, Guid executionId, CancellationToken cancellationToken)
+    {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(5));
         Result<ExportFile> outcome;

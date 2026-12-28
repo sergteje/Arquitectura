@@ -1,11 +1,26 @@
 CREATE PROCEDURE dbo.sp_PdfReport_Create
     @StorageScope UNIQUEIDENTIFIER, @OrganizationId BIGINT, @OwnerUserId INT,
-    @RequestId BIGINT, @Id UNIQUEIDENTIFIER, @Locale VARCHAR(5)
+    @RequestId BIGINT, @Id UNIQUEIDENTIFIER, @Locale VARCHAR(5), @TraceParent VARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+    -- Trace metadata is optional and cannot reject a functional mutation.
+    -- Validate before narrowing, including the two nonzero W3C identifiers.
+    IF @TraceParent IS NOT NULL AND (
+        DATALENGTH(@TraceParent)<>55 OR DATALENGTH(RTRIM(@TraceParent))<>55
+        OR TRY_CONVERT(VARBINARY(16),SUBSTRING(@TraceParent,4,32),2) IS NULL
+        OR TRY_CONVERT(VARBINARY(8),SUBSTRING(@TraceParent,37,16),2) IS NULL
+        OR TRY_CONVERT(VARBINARY(1),RIGHT(@TraceParent,2),2) IS NULL
+        OR LEFT(@TraceParent,3) COLLATE Latin1_General_100_BIN2<>'00-'
+        OR SUBSTRING(@TraceParent,36,1)<>'-' OR SUBSTRING(@TraceParent,53,1)<>'-'
+        OR SUBSTRING(@TraceParent,4,32) COLLATE Latin1_General_100_BIN2 LIKE '%[^a-f0-9]%'
+        OR SUBSTRING(@TraceParent,37,16) COLLATE Latin1_General_100_BIN2 LIKE '%[^a-f0-9]%'
+        OR RIGHT(@TraceParent,2) COLLATE Latin1_General_100_BIN2 LIKE '%[^a-f0-9]%'
+        OR SUBSTRING(@TraceParent,4,32)=REPLICATE('0',32)
+        OR SUBSTRING(@TraceParent,37,16)=REPLICATE('0',16))
+        SET @TraceParent=NULL;
     BEGIN TRY
         BEGIN TRANSACTION;
         DECLARE @Active BIT, @Code INT=1, @SourceVersion BINARY(8);
@@ -33,9 +48,9 @@ BEGIN
                     SET @Now=SYSUTCDATETIME();
                     SET @Expires=DATEADD(HOUR,24,@Now);
                     INSERT dbo.PdfReportJobs(Id,StorageScope,OrganizationId,OwnerUserId,RequestId,SourceVersion,Locale,
-                        State,AttemptCount,DispatchAfter,CreatedAt,ExpiresAt)
+                        State,AttemptCount,DispatchAfter,CreatedAt,ExpiresAt,TraceParent)
                         VALUES(@Id,@StorageScope,@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,@Locale,
-                            'Pending',0,@Now,@Now,@Expires);
+                            'Pending',0,@Now,@Now,@Expires,@TraceParent);
                     SET @Code=0;
                 END;
             END;
