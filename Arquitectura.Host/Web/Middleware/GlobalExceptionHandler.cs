@@ -21,9 +21,11 @@ namespace Arquitectura.Host.Web.Middleware;
 /// </para>
 /// </remarks>
 /// <param name="logger">The logger.</param>
+/// <param name="timeProvider">The UTC clock used when reporting a failure alert.</param>
 /// <param name="alertQueue">The optional failure alert queue (a no-op default when notifications are not wired).</param>
 public sealed class GlobalExceptionHandler(
     ILogger<GlobalExceptionHandler> logger,
+    TimeProvider timeProvider,
     IFailureAlertQueue? alertQueue = null) : IExceptionHandler
 {
     /// <inheritdoc />
@@ -66,7 +68,7 @@ public sealed class GlobalExceptionHandler(
                 : null,
             CorrelationId: httpContext.TraceIdentifier,
             TraceId: Activity.Current?.TraceId.ToString(),
-            OccurredAt: DateTimeOffset.UtcNow));
+            OccurredAt: timeProvider.GetUtcNow()));
     }
 
     private static string? FirstStackFrame(Exception exception) =>

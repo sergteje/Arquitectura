@@ -180,7 +180,7 @@ public sealed class DocumentStorageLiveTests
             Assert.True((await foreignRepository.ClaimCleanupAsync(token)).TryGetValue(out var foreignClaim));
             Assert.NotNull(foreignClaim);
             Assert.DoesNotContain(doc.Id, foreignClaim);
-            using var recovery = new DocumentRecoveryService(factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DocumentRecoveryService>.Instance);
+            using var recovery = new DocumentRecoveryService(factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DocumentRecoveryService>.Instance, factory.Services.GetRequiredService<TimeProvider>());
             Assert.True((await recovery.RecoverAsync(token)).IsSuccess);
             Assert.False(File.Exists(filePath));
 

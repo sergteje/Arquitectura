@@ -12,9 +12,11 @@ namespace Modules.DataTable.Infrastructure.Persistence;
 /// <summary>Local filesystem storage for CSV and XLSX export files.</summary>
 /// <param name="options">The export options.</param>
 /// <param name="logger">The logger.</param>
+/// <param name="timeProvider">The UTC clock for deliberate recovery touches of already published files.</param>
 public sealed class ExportFileStorage(
     IOptions<DataTableExportOptions> options,
-    ILogger<ExportFileStorage> logger) : IExportFileStorage
+    ILogger<ExportFileStorage> logger,
+    TimeProvider timeProvider) : IExportFileStorage
 {
     /// <inheritdoc />
     public string? FindPublished(string fileName)
@@ -28,7 +30,7 @@ public sealed class ExportFileStorage(
 
         // A previous attempt may have completed atomic publication before its state write
         // was acknowledged. Recover its file without querying mutable source data again.
-        File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        File.SetLastWriteTimeUtc(path, timeProvider.GetUtcNow().UtcDateTime);
         return path;
     }
 
@@ -56,7 +58,7 @@ public sealed class ExportFileStorage(
             var stream=new FileStream(tempPath,streamOptions);
             return Task.FromResult<Result<IExportFileWriter>>(
                 Result<IExportFileWriter>.Success(
-                    new LocalExportFileWriter(fullPath, tempPath, stream, logger)));
+                    new LocalExportFileWriter(fullPath, tempPath, stream, logger, timeProvider)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -248,7 +250,8 @@ public sealed class ExportFileStorage(
         string filePath,
         string tempPath,
         FileStream stream,
-        ILogger<ExportFileStorage> logger) : IExportFileWriter
+        ILogger<ExportFileStorage> logger,
+        TimeProvider timeProvider) : IExportFileWriter
     {
         private bool _completed;
         private bool _disposed;
@@ -277,7 +280,7 @@ public sealed class ExportFileStorage(
                 {
                     File.Delete(tempPath);
                     // The recovered completion receives its own 24-hour download window.
-                    File.SetLastWriteTimeUtc(filePath, DateTime.UtcNow);
+                    File.SetLastWriteTimeUtc(filePath, timeProvider.GetUtcNow().UtcDateTime);
                 }
                 _completed = true;
                 return Result<string>.Success(filePath);

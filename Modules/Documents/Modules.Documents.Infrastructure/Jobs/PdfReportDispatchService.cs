@@ -10,11 +10,11 @@ using ResulTus.Extensions;
 namespace Modules.Documents.Infrastructure.Jobs;
 
 /// <summary>Durable report dispatch: SQL reserves a bounded batch, Hangfire receives only the opaque job ID.</summary>
-public sealed class PdfReportDispatchService(IServiceScopeFactory scopes, ILogger<PdfReportDispatchService> logger) : BackgroundService
+public sealed class PdfReportDispatchService(IServiceScopeFactory scopes, ILogger<PdfReportDispatchService> logger, TimeProvider timeProvider) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), timeProvider);
         try
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))

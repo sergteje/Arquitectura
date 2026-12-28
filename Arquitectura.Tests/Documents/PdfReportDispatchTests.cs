@@ -3,6 +3,7 @@ using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Jobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Modules.Documents.Infrastructure.Jobs;
 using Modules.Documents.Persistence;
 using Moq;
@@ -32,7 +33,7 @@ public sealed class PdfReportDispatchTests
             }).Returns("hangfire-fixture");
 
         await using var provider = new ServiceCollection().AddSingleton(repository.Object).AddSingleton(queue.Object).BuildServiceProvider();
-        using var dispatch = new PdfReportDispatchService(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<PdfReportDispatchService>.Instance);
+        using var dispatch = new PdfReportDispatchService(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<PdfReportDispatchService>.Instance, new FakeTimeProvider());
         Assert.True((await dispatch.DispatchAsync(token)).IsSuccess);
 
         queue.Setup(x => x.Enqueue(It.IsAny<Expression<Func<PdfReportJob, Task>>>()))
@@ -55,14 +56,30 @@ public sealed class PdfReportDispatchTests
         repository.Setup(x => x.ClaimDispatchAsync(It.IsAny<CancellationToken>()))
             .Callback(() => tick.TrySetResult()).ReturnsAsync(Result<List<Guid>>.Success([]));
         await using var provider = new ServiceCollection().AddSingleton(repository.Object).AddSingleton(queue.Object).BuildServiceProvider();
-        using var dispatch = new PdfReportDispatchService(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<PdfReportDispatchService>.Instance);
+        var clock = new ObservedTimerTimeProvider();
+        using var dispatch = new PdfReportDispatchService(provider.GetRequiredService<IServiceScopeFactory>(), NullLogger<PdfReportDispatchService>.Instance, clock);
         await dispatch.StartAsync(token);
-        await tick.Task.WaitAsync(TimeSpan.FromSeconds(15), token); // actual periodic loop entered, not a timing guess
-        await dispatch.StopAsync(token);
+        try
+        {
+            var registration = await clock.TimerRegistration.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.Equal(TimeSpan.FromSeconds(5), registration.DueTime);
+            Assert.Equal(TimeSpan.FromSeconds(5), registration.Period);
+            clock.Advance(TimeSpan.FromSeconds(5) - TimeSpan.FromTicks(1));
+            Assert.False(tick.Task.IsCompleted);
+            clock.Advance(TimeSpan.FromTicks(1));
+            await tick.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+        finally
+        {
+            await dispatch.StopAsync(token);
+        }
         await dispatch.StopAsync(token);
         Assert.NotNull(dispatch.ExecuteTask);
         await dispatch.ExecuteTask;
         Assert.True(dispatch.ExecuteTask.IsCompletedSuccessfully);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        repository.Verify(x => x.ClaimDispatchAsync(It.IsAny<CancellationToken>()), Times.Once);
+        repository.VerifyNoOtherCalls();
         Assert.Empty(queue.Invocations);
     }
 }

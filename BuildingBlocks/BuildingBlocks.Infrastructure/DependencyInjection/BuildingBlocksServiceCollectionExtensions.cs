@@ -35,6 +35,7 @@ public static class BuildingBlocksServiceCollectionExtensions
 
         var connectionString = configuration.GetConnectionString("DefaultConnection") ?? string.Empty;
 
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.Configure<DatabaseOptions>(options => options.ConnectionString = connectionString);
         services.TryAddScoped<IDbConnectionFactory, DbConnectionFactory>();
         services.TryAddScoped<IUnitOfWorkFactory, UnitOfWorkFactory>();

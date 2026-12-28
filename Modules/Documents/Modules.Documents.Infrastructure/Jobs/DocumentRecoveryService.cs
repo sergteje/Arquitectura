@@ -10,11 +10,11 @@ using ResulTus.Extensions;
 namespace Modules.Documents.Infrastructure.Jobs;
 
 /// <summary>One bounded, retryable reclamation pass per minute. Never deletes files when metadata cannot be verified.</summary>
-public sealed class DocumentRecoveryService(IServiceScopeFactory scopes, ILogger<DocumentRecoveryService> logger) : BackgroundService
+public sealed class DocumentRecoveryService(IServiceScopeFactory scopes, ILogger<DocumentRecoveryService> logger, TimeProvider timeProvider) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), timeProvider);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             var result = await RecoverAsync(stoppingToken);
@@ -34,7 +34,7 @@ public sealed class DocumentRecoveryService(IServiceScopeFactory scopes, ILogger
                 error => Task.FromResult(Result.Failure(error)));
     }
 
-    private static async Task<Result> RecoverBatchAsync(List<Guid> batch, IDocumentRepository repository,
+    private async Task<Result> RecoverBatchAsync(List<Guid> batch, IDocumentRepository repository,
         IPrivateDocumentFileStore files, CancellationToken token)
     {
         Error? firstFailure = null;
@@ -56,7 +56,7 @@ public sealed class DocumentRecoveryService(IServiceScopeFactory scopes, ILogger
 
         // Publication always follows a durable reservation. A generated ID with no row
         // and a file at least one hour old cannot belong to a live two-minute upload.
-        var candidates = files.FindAgedFiles(DateTimeOffset.UtcNow.AddHours(-1), 100);
+        var candidates = files.FindAgedFiles(timeProvider.GetUtcNow().AddHours(-1), 100);
         return await candidates.Ensure(aged => aged is not null, () => DocumentFileErrors.StorageFailed())
             .Match(aged => RecoverOrphansAsync(aged, repository, files, firstFailure, token),
                 error => Task.FromResult(Result.Failure(error)));
