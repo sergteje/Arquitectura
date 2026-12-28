@@ -7,6 +7,7 @@ import { FormExamples } from './FormExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
+import { MasterDetailExamples, type SuiteContextRoute } from './MasterDetailExamples'
 
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
@@ -33,7 +34,7 @@ function ExampleSection({ id, title, description, children }: {
 }
 
 /** Local, disposable examples. Never compose real organization data in this catalogue. */
-export function ComponentSuite() {
+export function ComponentSuite({ contextRoutes }: { contextRoutes: readonly SuiteContextRoute[] }) {
   useUiLocale()
   return <div className="min-w-0 space-y-4">
     <header className="min-w-0 rounded-lg border bg-card p-4 sm:p-6">
@@ -45,9 +46,11 @@ export function ComponentSuite() {
     <nav aria-label={t('suite.index')} className="flex min-w-0 flex-wrap gap-2 rounded-lg border bg-card p-3">
       {sections.map(item => <a key={item.id} href={'#' + item.id}
         className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{t(item.title)}</a>)}
+      <a href="#master-detail" className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{t('suite.masterDetail')}</a>
     </nav>
     <div className="grid min-w-0 gap-4 xl:grid-cols-2">
       {sections.map(({ Example, ...item }) => <ExampleSection key={item.id} {...item}><Example/></ExampleSection>)}
+      <div className="min-w-0 xl:col-span-2"><ExampleSection id="master-detail" title="suite.masterDetail" description="suite.masterDetailDescription"><MasterDetailExamples routes={contextRoutes}/></ExampleSection></div>
     </div>
   </div>
 }
