@@ -1,0 +1,140 @@
+name: TIME-02 same-model DacFx comparison
+on:
+  push:
+    branches: [proof/time458-utc-v2]
+permissions:
+  contents: read
+concurrency:
+  group: time458-utc-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/time458-utc-v2'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 9b2df8da2128560c3fe110f16cd2042a5d935b3a
+          path: legacy
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57
+      - run: |
+          msbuild legacy/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: time458-legacy-dacpac
+          path: legacy/Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: time458-candidate-dacpac
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  verify:
+    needs: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+          TZ: Pacific/Honolulu
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      Redis__Connection: localhost:6379
+      Jwt__Key: auth-ci-test-key-only-at-least-32-characters
+      RUN_AUTH_INTEGRATION: "1"
+      RateLimiting__auth__PermitLimit: '1000'
+      RateLimiting__read__PermitLimit: '1000'
+      RateLimiting__write__PermitLimit: '1000'
+      CI_SQL_PASSWORD: CiOnly!Password42
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: time458-legacy-dacpac
+          path: legacy-dacpac
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: time458-candidate-dacpac
+          path: candidate-dacpac
+      - name: Same-model and changed-default DeployReport comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/time458-proof"
+          mkdir -p "$out"
+          git rev-parse HEAD > "$out/checkout.sha"
+          dotnet --version > "$out/sdk.txt"
+          sha256sum legacy-dacpac/*.dacpac candidate-dacpac/*.dacpac > "$out/dacpacs.sha256"
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json > "$out/locks.sha256"
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Version > "$out/sqlpackage.txt"
+          sql() {
+            docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d "$1" -b -r1
+          }
+          conn() { printf 'Server=localhost,1433;Database=%s;User ID=sa;Password=%s;TrustServerCertificate=True' "$1" "$CI_SQL_PASSWORD"; }
+          flags=(/p:BlockOnPossibleDataLoss=True /p:AllowTableRecreation=False /p:DropObjectsNotInSource=False /p:AllowIncompatiblePlatform=False)
+          sqlpackage /Action:Publish /SourceFile:legacy-dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$(conn ArquitecturaUtcUpgrade)" "${flags[@]}"
+          sql ArquitecturaUtcUpgrade <<'SQL' > "$out/legacy-before.txt"
+          SET NOCOUNT ON;
+          IF NOT EXISTS (SELECT 1 FROM sys.columns c JOIN sys.default_constraints d ON c.default_object_id=d.object_id WHERE c.object_id=OBJECT_ID('dbo.Users') AND c.name='CreatedAt' AND LOWER(d.definition) LIKE '%getdate%')
+            THROW 51000,'Wrong legacy DACPAC default',1;
+          INSERT dbo.Users(Email,PasswordHash,FirstName,LastName,CreatedAt)
+          VALUES ('utc-proof-legacy-null@example.invalid','fixture','Legacy','Null',NULL),
+                 ('utc-proof-legacy-date@example.invalid','fixture','Legacy','Date',CONVERT(datetime,'2001-02-03T04:05:06.997',126));
+          SELECT Id,Email,CONVERT(varchar(23),CreatedAt,126) AS CreatedAt
+          FROM dbo.Users WHERE Email LIKE 'utc-proof-legacy-%' ORDER BY Email;
+          SQL
+          # DeployReport only: no republish/upgrade against this database.
+          sqlpackage /Action:DeployReport /SourceFile:legacy-dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$(conn ArquitecturaUtcUpgrade)" /OutputPath:"$out/same-model.xml" "${flags[@]}"
+          sqlpackage /Action:DeployReport /SourceFile:candidate-dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$(conn ArquitecturaUtcUpgrade)" /OutputPath:"$out/changed-default.xml" "${flags[@]}"
+          sql ArquitecturaUtcUpgrade <<'SQL' > "$out/legacy-after.txt"
+          SET NOCOUNT ON;
+          SELECT Id,Email,CONVERT(varchar(23),CreatedAt,126) AS CreatedAt
+          FROM dbo.Users WHERE Email LIKE 'utc-proof-legacy-%' ORDER BY Email;
+          SQL
+          cmp "$out/legacy-before.txt" "$out/legacy-after.txt"
+          python - "$out" <<'PYCOMPARE'
+          import pathlib,sys,xml.etree.ElementTree as ET,collections,json
+          out=pathlib.Path(sys.argv[1])
+          ns={'x':'http://schemas.microsoft.com/sqlserver/dac/DeployReport/2012/02'}
+          def read(name):
+              root=ET.parse(out/name).getroot()
+              return sorted((op.get('Name'),i.get('Type'),i.get('Value')) for op in root.findall('.//x:Operation',ns) for i in op), len(root.findall('.//x:Alert',ns))
+          same, s_alerts=read('same-model.xml')
+          changed, c_alerts=read('changed-default.xml')
+          sm=collections.Counter(same);ch=collections.Counter(changed)
+          summary={'same':len(same),'changed':len(changed),'same_alerts':s_alerts,'changed_alerts':c_alerts,'added':list((ch-sm).elements()),'removed':list((sm-ch).elements()),'same_checks':len([i for i in same if i[1]=='SqlCheckConstraint']),'changed_checks':len([i for i in changed if i[1]=='SqlCheckConstraint'])}
+          (out/'comparison.json').write_text(json.dumps(summary,indent=2))
+          print(summary)
+          PYCOMPARE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: time458-utc-compare
+          path: ${{ runner.temp }}/time458-proof/
+          if-no-files-found: error
+          retention-days: 7
