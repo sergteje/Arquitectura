@@ -3,6 +3,7 @@ using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Modules.Weather.Contracts;
 using Modules.Weather.Features.Weather.Validators;
 using Modules.Weather.Infrastructure.Jobs;
@@ -27,9 +28,10 @@ public static class WeatherModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services
             .AddContractRequestValidation<CreateWeatherForecastCommand, WeatherForecastDto>(
-                new CreateWeatherForecastCommandValidator())
+                provider => new CreateWeatherForecastCommandValidator(provider.GetRequiredService<TimeProvider>()))
             .AddContractRequestValidation<UpdateWeatherForecastCommand, WeatherForecastDto>(
                 new UpdateWeatherForecastCommandValidator())
             .AddContractRequestValidation<DeleteWeatherForecastCommand, Unit>(

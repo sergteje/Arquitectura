@@ -12,9 +12,11 @@ namespace Modules.Auth.Features.Auth.Handlers;
 /// <summary>Handles <see cref="LoginCommand"/>.</summary>
 /// <param name="userRepository">The user repository.</param>
 /// <param name="jwtTokenService">The token service.</param>
+/// <param name="timeProvider">The UTC clock for refresh-token expiry.</param>
 public sealed class LoginCommandHandler(
     IUserRepository userRepository,
-    IJwtTokenService jwtTokenService)
+    IJwtTokenService jwtTokenService,
+    TimeProvider timeProvider)
     : IRequestHandler<LoginCommand, AuthResponse>
 {
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
@@ -59,14 +61,14 @@ public sealed class LoginCommandHandler(
         var refreshToken = jwtTokenService.GenerateRefreshToken();
 
         return (await userRepository.StartSessionAsync(user, expectedPasswordHash, sessionId,
-                RefreshTokenHash.Compute(refreshToken), DateTime.UtcNow.Add(RefreshTokenExpiration), cancellationToken))
+                RefreshTokenHash.Compute(refreshToken), timeProvider.GetUtcNow().UtcDateTime.Add(RefreshTokenExpiration), cancellationToken))
             .MapError(_ => AuthErrors.UpdateFailed())
             .Ensure(static started => started, AuthErrors.InvalidCredentials())
-            .Map(_ => new AuthResponse(
-                jwtTokenService.GenerateAccessToken(user.Id, user.Email, sessionId: sessionId),
-                refreshToken,
-                DateTime.UtcNow.Add(jwtTokenService.AccessTokenLifetime),
-                ToDto(user)));
+            .Map(_ =>
+            {
+                var issued = jwtTokenService.IssueAccessToken(user.Id, user.Email, sessionId: sessionId);
+                return new AuthResponse(issued.Token, refreshToken, issued.ExpiresAtUtc, ToDto(user));
+            });
     }
 
     internal static UserDto ToDto(User user) =>
@@ -76,7 +78,8 @@ public sealed class LoginCommandHandler(
 /// <summary>Handles <see cref="RegisterCommand"/>.</summary>
 /// <param name="userRepository">The user repository.</param>
 /// <param name="jwtTokenService">The token service.</param>
-public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService)
+/// <param name="timeProvider">The UTC clock for refresh-token expiry.</param>
+public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService, TimeProvider timeProvider)
     : IRequestHandler<RegisterCommand, AuthResponse>
 {
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
@@ -117,26 +120,23 @@ public sealed class RegisterCommandHandler(IUserRepository userRepository, IJwtT
         var sessionId = Guid.NewGuid();
         var refreshToken = jwtTokenService.GenerateRefreshToken();
         return (await userRepository.CreateAsync(user, sessionId, RefreshTokenHash.Compute(refreshToken),
-                DateTime.UtcNow.Add(RefreshTokenExpiration), cancellationToken))
+                timeProvider.GetUtcNow().UtcDateTime.Add(RefreshTokenExpiration), cancellationToken))
             .MapError(_ => AuthErrors.CreateFailed())
             .Map(created => BuildResponse(created, refreshToken, sessionId));
     }
 
     private AuthResponse BuildResponse(User user, string refreshToken, Guid sessionId)
     {
-        var accessToken = jwtTokenService.GenerateAccessToken(user.Id, user.Email, sessionId: sessionId);
-        return new AuthResponse(
-            accessToken,
-            refreshToken,
-            DateTime.UtcNow.Add(jwtTokenService.AccessTokenLifetime),
-            LoginCommandHandler.ToDto(user));
+        var issued = jwtTokenService.IssueAccessToken(user.Id, user.Email, sessionId: sessionId);
+        return new AuthResponse(issued.Token, refreshToken, issued.ExpiresAtUtc, LoginCommandHandler.ToDto(user));
     }
 }
 
 /// <summary>Handles <see cref="RefreshTokenCommand"/>.</summary>
 /// <param name="userRepository">The user repository.</param>
 /// <param name="jwtTokenService">The token service.</param>
-public sealed class RefreshTokenCommandHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService)
+/// <param name="timeProvider">The UTC clock for refresh-token expiry.</param>
+public sealed class RefreshTokenCommandHandler(IUserRepository userRepository, IJwtTokenService jwtTokenService, TimeProvider timeProvider)
     : IRequestHandler<RefreshTokenCommand, RefreshTokenResponse>
 {
     private static readonly TimeSpan RefreshTokenExpiration = TimeSpan.FromDays(7);
@@ -150,13 +150,14 @@ public sealed class RefreshTokenCommandHandler(IUserRepository userRepository, I
         var result = await userRepository.RotateRefreshTokenAsync(
             RefreshTokenHash.Compute(request.Request.RefreshToken),
             RefreshTokenHash.Compute(refreshToken),
-            DateTime.UtcNow.Add(RefreshTokenExpiration),
+            timeProvider.GetUtcNow().UtcDateTime.Add(RefreshTokenExpiration),
             cancellationToken);
 
-        return result.Map(session => new RefreshTokenResponse(
-            jwtTokenService.GenerateAccessToken(session.UserId, session.Email, sessionId: session.SessionId),
-            refreshToken,
-            DateTime.UtcNow.Add(jwtTokenService.AccessTokenLifetime))).ToRequestResult();
+        return result.Map(session =>
+        {
+            var issued = jwtTokenService.IssueAccessToken(session.UserId, session.Email, sessionId: session.SessionId);
+            return new RefreshTokenResponse(issued.Token, refreshToken, issued.ExpiresAtUtc);
+        }).ToRequestResult();
     }
 }
 

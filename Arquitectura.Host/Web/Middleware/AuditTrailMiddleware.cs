@@ -25,7 +25,6 @@ public sealed class AuditTrailMiddleware(RequestDelegate next, ILogger<AuditTrai
         var stopwatch = Stopwatch.StartNew();
         var auditData = new AuditData
         {
-            Timestamp = DateTime.UtcNow,
             Method = context.Request.Method,
             // Route templates are application-defined, unlike raw paths (which may contain secrets).
             Path = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "(unmatched)",
@@ -97,9 +96,6 @@ public sealed class AuditTrailMiddleware(RequestDelegate next, ILogger<AuditTrai
 /// <summary>Audit record describing one handled request.</summary>
 public sealed class AuditData
 {
-    /// <summary>Gets or sets when the request started (UTC).</summary>
-    public DateTime Timestamp { get; set; }
-
     /// <summary>Gets or sets the HTTP method.</summary>
     public string Method { get; set; } = string.Empty;
 

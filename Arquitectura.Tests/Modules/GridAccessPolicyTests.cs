@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Features.DataTable.Handlers;
 using Modules.DataTable.Persistence;
@@ -82,10 +83,11 @@ public sealed class GridAccessPolicyTests
             .ReturnsAsync(Result<ExportRequestRecord>.Success(new ExportRequestRecord(
                 id, "ProtectedDataset", "Completed", "[]", null, "[]", 1, 20, false,
                 null, null, "protected.csv", "/tmp/protected.csv", null, null, null)));
-        var status = await new GetDataTableExportStatusQueryHandler(repo.Object)
+        var clock = new FakeTimeProvider(new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero));
+        var status = await new GetDataTableExportStatusQueryHandler(repo.Object, clock)
             .Handle(new GetDataTableExportStatusQuery(id, 7), Token);
         status.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
-        var file = await new GetDataTableExportDownloadQueryHandler(repo.Object, storage.Object)
+        var file = await new GetDataTableExportDownloadQueryHandler(repo.Object, storage.Object, clock)
             .Handle(new GetDataTableExportDownloadQuery(id, 7), Token);
         file.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
         storage.VerifyNoOtherCalls();

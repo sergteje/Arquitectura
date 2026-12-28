@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Modules.Auth.Contracts;
 using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
@@ -137,7 +138,7 @@ public class DiagnosticsBehaviorTests
         var error = RequestError.From(DataTableErrors.InvalidFilterColumn(marker));
         var failure = Result<string, RequestError>.Failure(error);
         var logger = new RedactionProbeLogger();
-        var logging = new LoggingBehavior<RedactionProbeRequest, string>(logger, new NullFailureAlertQueue());
+        var logging = new LoggingBehavior<RedactionProbeRequest, string>(logger, new NullFailureAlertQueue(), new FakeTimeProvider());
         var diagnostics = new DiagnosticsBehavior<RedactionProbeRequest, string>();
         using var parent = new Activity("result-redaction-probe").SetIdFormat(ActivityIdFormat.W3C).Start();
         var activities = new ConcurrentQueue<Activity>();

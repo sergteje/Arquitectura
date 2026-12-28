@@ -198,5 +198,5 @@ public sealed class LabRequestScopedExportTests
         storage.VerifyNoOtherCalls();
     }
 
-    private static ExportFileStorage Storage(string directory)=>new(Options.Create(new DataTableExportOptions{OutputDirectory=directory}),NullLogger<ExportFileStorage>.Instance);
+    private static ExportFileStorage Storage(string directory)=>new(Options.Create(new DataTableExportOptions{OutputDirectory=directory}),NullLogger<ExportFileStorage>.Instance,TimeProvider.System);
 }

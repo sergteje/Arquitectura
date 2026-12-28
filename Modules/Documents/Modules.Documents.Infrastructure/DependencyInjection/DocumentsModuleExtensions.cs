@@ -3,6 +3,7 @@ using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Infrastructure.Documents;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Modules.Documents.Contracts;
 using Modules.Documents.Features;
 using Modules.Documents.Infrastructure.Jobs;
@@ -16,6 +17,7 @@ public static class DocumentsModuleExtensions
 {
     public static IServiceCollection AddDocumentsModule(this IServiceCollection services, IConfiguration configuration, bool reportsEnabled = false)
     {
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.AddOptions<PrivateDocumentStorageOptions>().Configure(options => options.RootDirectory = configuration["Documents:Storage:RootDirectory"]);
         services.AddSingleton<IPrivateDocumentFileStore, PrivateDocumentFileStore>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();

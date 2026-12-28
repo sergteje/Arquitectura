@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Modules.Auth.Contracts;
 using Modules.Auth.Features.Auth.Validators;
 using Modules.DataTable.Contracts;
@@ -54,12 +55,13 @@ public sealed class ContractValidationGoldenTests
     public void GoldenComparisons()
     {
         var lines = new List<string>();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero));
         lines.Add(Capture(
             "Weather.CreateWeatherForecastCommand",
-            new CreateWeatherForecastCommandValidator(),
+            new CreateWeatherForecastCommandValidator(clock),
             new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
             {
-                Date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1),
+                Date = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(-1),
                 TemperatureC = 200,
                 Summary = string.Empty,
             })));
