@@ -16,6 +16,7 @@ import { useOpenRequest } from '@/app/routing/requestNavigation'
 import { clearStartupIntent } from '@/app/routing/startupIntent'
 import type { WorkspaceOutletContext } from '@/app/routing/ModuleRoutes'
 import { WorkspaceNavigation } from './WorkspaceNavigation'
+import { WorkspaceCommandPalette } from './WorkspaceCommandPalette'
 
 const clean: FormStatus = { dirty: false, saving: false }
 
@@ -86,7 +87,10 @@ function NavigationBody({ organizationId, scopedRoute, scopedIntent, epoch, user
   }
 
   return <main className="mx-auto w-full max-w-screen-2xl px-3 py-4 sm:px-6 lg:py-6 space-y-4">
-    <OrganizationSelector navigation={navigation} onSelect={select}/>
+    <div className="flex flex-wrap items-start gap-3">
+      <div className="min-w-0 flex-1"><OrganizationSelector navigation={navigation} onSelect={select}/></div>
+      <WorkspaceCommandPalette scope={navigation.verified?.context}/>
+    </div>
     <div className={`grid gap-4 lg:gap-6 items-start ${desktopExpanded
       ? 'lg:grid-cols-[14rem_minmax(0,1fr)]'
       : 'lg:grid-cols-[3.25rem_minmax(0,1fr)]'}`}>
