@@ -384,7 +384,7 @@ public sealed class LabRequestScopedGridTests
         var subject = new DataTableFilterDto { Id = "Subject", Operator = "contains", Value = Json("\"request\"") };
         var valid = new DataTableFilterDto { Id = "Id", Operator = "in", Value = Json("[\"9007199254740992\",\"9007199254740993\"]") };
         var invalid = new DataTableFilterDto { Id = "Id", Operator = "in", Value = Json("[\"9007199254740993\",\"01\"]") };
-        var expected = Modules.DataTable.Errors.DataTableErrors.InvalidFilterValue("Id");
+        var expected = global::Modules.DataTable.Errors.DataTableErrors.InvalidFilterValue("Id");
         LabRequestGridQueryRules.Validate(new() { Filters = [subject, valid] }, Definition(), Own).Should().BeNull();
         var mixed = LabRequestGridQueryRules.Validate(new() { Filters = [subject, invalid] }, Definition(), Own);
         (mixed?.Code).Should().Be(expected.Code);
@@ -416,7 +416,7 @@ public sealed class LabRequestScopedGridTests
         var provider = new Mock<ILabRequestGridProvider>(MockBehavior.Strict);
         var scoped = new LabRequestGridService(repository.Object, provider.Object);
         (await scoped.DefinitionAsync(organizationId, actor, "LabRequests", Token))
-            .ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+            .ShouldFail().Code.Should().Be("TABLE_NOT_FOUND");
         repository.VerifyNoOtherCalls();
         provider.VerifyNoOtherCalls();
     }
@@ -438,7 +438,7 @@ public sealed class LabRequestScopedGridTests
         ];
         foreach (var request in invalid)
             (await scoped.PreferencesAsync(101, 12, "LabRequests", GridPreferenceOperation.Save, request, Token))
-                .ShouldFail().Error.Code.Should().Be("INVALID_PREFERENCES");
+                .ShouldFail().Code.Should().Be("INVALID_PREFERENCES");
 
         var firstSave = new SaveDataTablePreferencesRequestDto { ExpectedRevision = 0, Preferences = preferences };
         var saved = new DataTablePreferencesResponseDto { Revision = 1, Preferences = preferences };
@@ -469,7 +469,7 @@ public sealed class LabRequestScopedGridTests
             }));
         var scoped = new LabRequestGridService(repository.Object, provider.Object);
         (await scoped.PreferencesAsync(101, 12, "LabRequests", GridPreferenceOperation.Get, null, Token))
-            .ShouldFail().Error.Code.Should().Be("GRID_PRIVATE_PROJECTION_INVALID");
+            .ShouldFail().Code.Should().Be("GRID_PRIVATE_PROJECTION_INVALID");
         repository.Verify(x => x.GetDefinitionAsync(101, 12, null, Token), Times.Once);
         repository.Verify(x => x.PreferencesAsync(Own, GridPreferenceOperation.Get, null, Token), Times.Once);
         repository.VerifyNoOtherCalls();
@@ -494,7 +494,7 @@ public sealed class LabRequestScopedGridTests
         ];
         foreach (var request in invalid)
             (await scoped.ViewsAsync(101, 12, "LabRequests", GridViewOperation.Create, null, request, Token))
-                .ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
+                .ShouldFail().Code.Should().Be("INVALID_VIEW_CONFIGURATION");
         var maximum = new SaveDataTableViewRequestDto
         {
             Name = new string('n', 100), Description = new string('d', 500), Configuration = new()
@@ -528,7 +528,7 @@ public sealed class LabRequestScopedGridTests
         foreach (var configuration in invalidConfigurations)
             (await scoped.ViewsAsync(101, 12, "LabRequests", GridViewOperation.Create, null,
                 new() { Name = "My view", Configuration = configuration }, Token))
-                .ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
+                .ShouldFail().Code.Should().Be("INVALID_VIEW_CONFIGURATION");
 
         var valid = new SaveDataTableViewRequestDto
         {
@@ -562,7 +562,7 @@ public sealed class LabRequestScopedGridTests
             .ReturnsAsync(Result<List<DataTableViewDto>>.Success([invalid]));
         var scoped = new LabRequestGridService(repository.Object, provider.Object);
         (await scoped.ViewsAsync(101, 12, "LabRequests", GridViewOperation.List, null, null, Token))
-            .ShouldFail().Error.Code.Should().Be("GRID_PRIVATE_PROJECTION_INVALID");
+            .ShouldFail().Code.Should().Be("GRID_PRIVATE_PROJECTION_INVALID");
         repository.Verify(x => x.GetDefinitionAsync(101, 12, null, Token), Times.Once);
         repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.List, null, null, Token), Times.Once);
         repository.VerifyNoOtherCalls();
