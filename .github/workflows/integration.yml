@@ -1,7 +1,7 @@
 name: Integration
 on:
   push:
-    branches: [master, proof/resultus-packages-460-v1 ]
+    branches: [master]
   pull_request:
     branches: [master]
   schedule:
