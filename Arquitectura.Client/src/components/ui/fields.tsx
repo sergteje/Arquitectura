@@ -3,7 +3,7 @@ import { Input } from './input'
 import { Label } from './label'
 import { cn } from '@/lib/utils'
 
-type FieldProps = {
+export type FieldProps = {
   id?: string
   label: ReactNode
   hint?: string
@@ -21,7 +21,7 @@ type ControlProps = {
 }
 
 /** Field semantics only. Values, parsing, validation and submit remain in the owning form. */
-function Field({ id, label, hint, error, fieldClassName, labelClassName,
+export function Field({ id, label, hint, error, fieldClassName, labelClassName,
   'aria-describedby': description, 'aria-invalid': invalid, children }: FieldProps & { children: (props: ControlProps) => ReactNode }) {
   const generated = useId()
   const controlId = id ?? generated
