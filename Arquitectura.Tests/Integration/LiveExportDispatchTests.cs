@@ -10,10 +10,12 @@ public sealed class LiveExportDispatchTests
     public static bool LiveServicesEnabled => Environment.GetEnvironmentVariable("RUN_LIVE_INTEGRATION") == "1";
 
     [Theory(Skip = "Requires the isolated live integration service.", SkipUnless = nameof(LiveServicesEnabled))]
-    [InlineData(null)]
-    [InlineData("xlsx")]
+    [InlineData(null,null,null)]
+    [InlineData("xlsx","00-1234567890abcdef1234567890abcdef-1234567890abcdef-01","00-1234567890abcdef1234567890abcdef-1234567890abcdef-01")]
+    [InlineData("csv","00-1234567890abcdef1234567890abcdef-1234567890abcdef-01-extra",null)]
+    [InlineData("xlsx","00-00000000000000000000000000000000-1234567890abcdef-01",null)]
     [Trait("Category", "LiveIntegration")]
-    public async Task DurableIntentRecoversAfterEnqueueAndWorkerFailureAndFencesDuplicateCompletion(string? format)
+    public async Task DurableIntentRecoversAfterEnqueueAndWorkerFailureAndFencesDuplicateCompletion(string? format,string? traceParent,string? expectedTraceParent)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -82,6 +84,8 @@ public sealed class LiveExportDispatchTests
             };
             if (format is not null)
                 parameters.Add(("@Format", format));
+            if (traceParent is not null)
+                parameters.Add(("@TraceParent", traceParent));
             Assert.Equal("CREATED", await Scalar("dbo.sp_CreateExportRequest", parameters.ToArray()));
             // Simulated API enqueue failure: only the DB intent has been persisted.
             Assert.True(await Reserved());
@@ -107,6 +111,8 @@ public sealed class LiveExportDispatchTests
             Assert.Equal("Completed", record.GetString(record.GetOrdinal("Status")));
             Assert.Equal(fileName, record.GetString(record.GetOrdinal("FileName")));
             Assert.Equal(format ?? "csv", record.GetString(record.GetOrdinal("Format")));
+            var traceOrdinal=record.GetOrdinal("TraceParent");
+            Assert.Equal(expectedTraceParent,record.IsDBNull(traceOrdinal)? null : record.GetString(traceOrdinal));
             Assert.True(record.GetDateTime(record.GetOrdinal("ExpiresAt")) > DateTime.UtcNow);
         }
         finally

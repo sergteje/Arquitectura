@@ -25,11 +25,12 @@ while True:
     try:
         # A true independent worker root must have no CHILD_OF parent and a single
         # FOLLOWS_FROM link to a real HTTP server span from a different trace.
-        traces = get("traces", {"service": service, "operation": "lab-request.outbox.consume", "lookback": "1h", "limit": 100})
+        expected = {"lab-request.outbox.consume": 2, "datatable.export.consume": 4, "documents.pdf.consume": 2}
+        traces = [trace for operation in expected for trace in get("traces", {"service": service, "operation": operation, "lookback": "1h", "limit": 100})]
         links = []
         for trace in traces:
             for span in trace["spans"]:
-                if span["operationName"] != "lab-request.outbox.consume" or tag(span, "span.kind") != "consumer":
+                if span["operationName"] not in expected or tag(span, "span.kind") != "consumer":
                     continue
                 refs = span.get("references", [])
                 if any(ref["refType"] == "CHILD_OF" for ref in refs):
@@ -43,14 +44,16 @@ while True:
                 origins = [origin for item in origin_traces for origin in item["spans"]
                            if origin["spanID"] == ref["spanID"] and tag(origin, "span.kind") == "server"]
                 if len(origins) == 1:
-                    links.append({"workerTraceId": span["traceID"], "workerSpanId": span["spanID"],
+                    links.append({"operation": span["operationName"], "workerTraceId": span["traceID"], "workerSpanId": span["spanID"],
                                   "originTraceId": ref["traceID"], "originSpanId": ref["spanID"],
                                   "referenceType": ref["refType"], "originKind": "server", "workerKind": "consumer"})
-        # Upgrade and fresh suites each create and process one actual linked outbox event.
-        if len(links) >= 2:
+        # Distinct worker roots; each scope must meet actual fresh/upgrade execution counts.
+        links = list({link["workerTraceId"]: link for link in links}.values())
+        counts = {operation: sum(link["operation"] == operation for link in links) for operation in expected}
+        if all(counts[operation] >= required for operation, required in expected.items()):
             with open(sys.argv[1], "w", encoding="utf-8") as output:
-                json.dump({"service": service, "verifiedLinks": links, "count": len(links)}, output, indent=2)
-            print(f"Verified {len(links)} independent exported consumer roots linked to observed HTTP server spans")
+                json.dump({"service": service, "verifiedLinks": links, "count": len(links), "perOperation": counts}, output, indent=2)
+            print(f"Verified {len(links)} independent exported consumer roots linked to observed HTTP server spans: {counts}")
             break
     except (OSError, KeyError) as error:
         # Exporter batches asynchronously; do not dump response or sensitive fields.
