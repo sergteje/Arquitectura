@@ -2,6 +2,7 @@ using System.Text.Json;
 using Arquitectura.Tests.Persistence;
 using BuildingBlocks.AspNetCore;
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
@@ -21,6 +22,8 @@ namespace Arquitectura.Tests.Modules;
 /// <summary>In-process export contract tests separated from file/job I/O for the fixed mutation shard.</summary>
 public sealed class DataTableExportContractTests
 {
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero));
+
     [Fact]
     public async Task LegacyExportRequest_IsTranslatedToCanonicalPayload()
     {
@@ -482,7 +485,7 @@ public sealed class DataTableExportContractTests
                 FileName = "WeatherForecasts.csv",
                 FilePath = "/tmp/WeatherForecasts.csv"
             }));
-        var handler = new GetDataTableExportStatusQueryHandler(repository.Object);
+        var handler = new GetDataTableExportStatusQueryHandler(repository.Object, _clock);
 
         var result = await handler.Handle(new GetDataTableExportStatusQuery(requestId, 7), Token);
 
@@ -508,7 +511,7 @@ public sealed class DataTableExportContractTests
         var repository = new Mock<IDataTableRepository>();
         repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Processing")));
-        var handler = new GetDataTableExportStatusQueryHandler(repository.Object);
+        var handler = new GetDataTableExportStatusQueryHandler(repository.Object, _clock);
         (await handler.Handle(new GetDataTableExportStatusQuery(requestId, 7), Token))
             .ShouldSucceed().DownloadUrl.Should().BeNull();
 
@@ -518,7 +521,7 @@ public sealed class DataTableExportContractTests
             {
                 FileName = "expired.csv",
                 FilePath = "/tmp/expired.csv",
-                ExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+                ExpiresAt = _clock.GetUtcNow().UtcDateTime.AddMinutes(-1)
             }));
         (await handler.Handle(new GetDataTableExportStatusQuery(expiredId, 7), Token))
             .ShouldSucceed().DownloadUrl.Should().BeNull();
@@ -530,7 +533,7 @@ public sealed class DataTableExportContractTests
         var requestId = Guid.NewGuid();
         var repository = new Mock<IDataTableRepository>();
         var storage = new Mock<IExportFileStorage>();
-        var handler = new GetDataTableExportDownloadQueryHandler(repository.Object, storage.Object);
+        var handler = new GetDataTableExportDownloadQueryHandler(repository.Object, storage.Object, _clock);
 
         repository.Setup(x => x.GetExportRequestAsync(7, requestId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<ExportRequestRecord>.Success(Record(requestId, status: "Pending")));
@@ -544,7 +547,7 @@ public sealed class DataTableExportContractTests
             {
                 FilePath = "/tmp/expired.csv",
                 FileName = "expired.csv",
-                ExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+                ExpiresAt = _clock.GetUtcNow().UtcDateTime.AddMinutes(-1)
             }));
         var expired = await handler.Handle(new GetDataTableExportDownloadQuery(expiredId, 7), Token);
         expired.ShouldFail().Error.Code.Should().Be("EXPORT_NOT_FOUND");
@@ -863,8 +866,8 @@ public sealed class DataTableExportContractTests
         var id = Guid.NewGuid();
         var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
         repository.Setup(x => x.GetExportRequestAsync(7, id, Token)).ReturnsAsync(Result<ExportRequestRecord>.Success(Record(id, status: state) with
-        { FilePath = path, FileName = "private.csv", ExpiresAt = DateTime.UtcNow.AddHours(1) }));
-        var result = (await new GetDataTableExportStatusQueryHandler(repository.Object)
+        { FilePath = path, FileName = "private.csv", ExpiresAt = _clock.GetUtcNow().UtcDateTime.AddHours(1) }));
+        var result = (await new GetDataTableExportStatusQueryHandler(repository.Object, _clock)
             .Handle(new GetDataTableExportStatusQuery(id, 7), Token)).ShouldSucceed();
         result.RequestId.Should().Be(id);
         result.Status.Should().Be(state);

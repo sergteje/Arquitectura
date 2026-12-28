@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace Arquitectura.Tests.Host;
@@ -34,10 +35,12 @@ public class GlobalExceptionHandlerTests
         Exception exception,
         ILogger<GlobalExceptionHandler>? logger = null,
         IFailureAlertQueue? alertQueue = null,
-        HttpContext? httpContext = null)
+        HttpContext? httpContext = null,
+        TimeProvider? timeProvider = null)
     {
         var handler = new GlobalExceptionHandler(
             logger ?? NullLogger<GlobalExceptionHandler>.Instance,
+            timeProvider ?? new FakeTimeProvider(),
             alertQueue);
         var context = httpContext ?? new DefaultHttpContext { RequestServices = Services };
         context.RequestServices = Services;
@@ -140,8 +143,10 @@ public class GlobalExceptionHandlerTests
             new System.Security.Claims.ClaimsIdentity(
                 [new System.Security.Claims.Claim("sub", "42")], "test"));
         var exception = new InvalidCastException("boom");
+        var instant = new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero).AddTicks(123);
+        var clock = new FakeTimeProvider(instant);
 
-        var (status, _) = await ExecuteAsync(exception, alertQueue: queue, httpContext: context);
+        var (status, _) = await ExecuteAsync(exception, alertQueue: queue, httpContext: context, timeProvider: clock);
 
         status.Should().Be(StatusCodes.Status500InternalServerError);
         queue.Alerts.Should().ContainSingle();
@@ -153,6 +158,8 @@ public class GlobalExceptionHandlerTests
         alert.Path.Should().Be("/boom");
         alert.UserId.Should().Be(42);
         alert.CorrelationId.Should().Be(context.TraceIdentifier);
+        alert.OccurredAt.Should().Be(instant);
+        alert.OccurredAt.Offset.Should().Be(TimeSpan.Zero);
     }
 
     [Fact]

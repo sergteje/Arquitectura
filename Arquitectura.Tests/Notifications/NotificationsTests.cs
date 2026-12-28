@@ -17,6 +17,7 @@ using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
 using ResulTus;
+using ResulTus.Testing;
 using StackExchange.Redis;
 using System.Linq.Expressions;
 using Xunit;
@@ -387,7 +388,7 @@ public class LoggingBehaviorAlertTests
     {
         var behavior = new LoggingBehavior<TestRequest, string>(
             NullLogger<LoggingBehavior<TestRequest, string>>.Instance,
-            queue);
+            queue, new FakeTimeProvider());
 
         return await behavior.Handle(
             new TestRequest(),
@@ -399,15 +400,28 @@ public class LoggingBehaviorAlertTests
     public async Task ActionableFailure_EnqueuesAlert()
     {
         var queue = new CapturingQueue();
-        var failure = Result<string, RequestError>.Failure(
-            RequestError.From(CommonErrors.DatabaseUnavailable()));
+        var requestError = RequestError.From(CommonErrors.DatabaseUnavailable());
+        var failure = Result<string, RequestError>.Failure(requestError);
 
-        _ = await HandleAsync(failure, queue);
+        var instant = new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero).AddTicks(123);
+        var clock = new FakeTimeProvider(instant);
+        var released = new TaskCompletionSource<Result<string, RequestError>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var behavior = new LoggingBehavior<TestRequest, string>(NullLogger<LoggingBehavior<TestRequest, string>>.Instance,
+            queue, clock);
+
+        var pending = behavior.Handle(new TestRequest(), (_, _) => new ValueTask<Result<string, RequestError>>(released.Task),
+            TestContext.Current.CancellationToken).AsTask();
+        queue.Alerts.Should().BeEmpty();
+        clock.Advance(TimeSpan.FromSeconds(2));
+        released.SetResult(failure);
+        (await pending).ShouldFail().Should().BeSameAs(requestError);
 
         queue.Alerts.Should().ContainSingle();
         queue.Alerts[0].Code.Should().Be("DATABASE_UNAVAILABLE");
         queue.Alerts[0].Type.Should().Be(ErrorType.Unexpected);
         queue.Alerts[0].Source.Should().Be(nameof(TestRequest));
+        queue.Alerts[0].OccurredAt.Should().Be(instant.AddSeconds(2));
+        queue.Alerts[0].OccurredAt.Offset.Should().Be(TimeSpan.Zero);
     }
 
     [Fact]
@@ -415,7 +429,7 @@ public class LoggingBehaviorAlertTests
     {
         var queue = new CapturingQueue();
         var logger = new RecordingLogger<LoggingBehavior<TestRequest, string>>();
-        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue);
+        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue, new FakeTimeProvider());
         var failure = Result<string, RequestError>.Failure(
             RequestError.From(CommonErrors.DatabaseUnavailable()));
 

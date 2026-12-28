@@ -110,7 +110,7 @@ public class DataTableExportTests
     private static ExportFileStorage LocalStorage(string outputDirectory) =>
         new(
             Options.Create(new DataTableExportOptions { OutputDirectory = outputDirectory }),
-            new RecordingLogger<ExportFileStorage>());
+            new RecordingLogger<ExportFileStorage>(), TimeProvider.System);
 
     internal static (Mock<IDataTableRepository> Repository, Mock<IGridDataProviderRegistry> Registry, Mock<IExportJobQueue> Queue)
         ExportMocks(bool export = true)
@@ -157,7 +157,7 @@ public class DataTableExportTests
             .AddSingleton(LocalStorage(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
         await using var provider = services.BuildServiceProvider();
         using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
-            new RecordingLogger<ExportRecoveryService>());
+            new RecordingLogger<ExportRecoveryService>(), TimeProvider.System);
         (await recovery.RecoverAsync(Token)).ShouldSucceed();
         queue.Verify(x => x.Enqueue(requestId, 7), Times.Exactly(2));
     }
@@ -178,7 +178,7 @@ public class DataTableExportTests
 
             var storage = new ExportFileStorage(
                 Options.Create(new DataTableExportOptions { OutputDirectory = tempDir }),
-                new RecordingLogger<ExportFileStorage>());
+                new RecordingLogger<ExportFileStorage>(), TimeProvider.System);
 
             var downloadResult = await storage.OpenReadAsync(insidePath, "bad\u0001name.csv", Token);
             var download = downloadResult.ShouldSucceed();
@@ -935,7 +935,7 @@ public class DataTableExportTests
                 .AddSingleton(LocalStorage(directory));
             await using var provider = services.BuildServiceProvider();
             using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
-                new RecordingLogger<ExportRecoveryService>());
+                new RecordingLogger<ExportRecoveryService>(), TimeProvider.System);
 
             var result = await recovery.RecoverAsync(Token);
 
@@ -991,7 +991,7 @@ public class DataTableExportTests
                 .AddSingleton(LocalStorage(directory));
             await using var provider = services.BuildServiceProvider();
             using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(),
-                new RecordingLogger<ExportRecoveryService>());
+                new RecordingLogger<ExportRecoveryService>(), TimeProvider.System);
 
             var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recovery.RecoverAsync(caller.Token));
 
@@ -1029,7 +1029,7 @@ public class DataTableExportTests
             .AddSingleton(queue.Object)
             .AddSingleton(LocalStorage(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))));
         await using var provider = services.BuildServiceProvider();
-        using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(), logger);
+        using var recovery = new ExportRecoveryService(provider.GetRequiredService<IServiceScopeFactory>(), logger, TimeProvider.System);
 
         (await recovery.RecoverAsync(Token)).ShouldSucceed();
 
@@ -1156,7 +1156,7 @@ public class DataTableExportTests
             registry.Object,
             new ExportFileStorage(
                 Options.Create(new DataTableExportOptions()),
-                new RecordingLogger<ExportFileStorage>()),
+                new RecordingLogger<ExportFileStorage>(), TimeProvider.System),
             new RecordingLogger<DataTableExportJob>());
 
         await job.ExecuteAsync(requestId, 7, Token);

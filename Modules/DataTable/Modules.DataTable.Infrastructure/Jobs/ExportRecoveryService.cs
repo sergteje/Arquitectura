@@ -13,11 +13,11 @@ namespace Modules.DataTable.Infrastructure.Jobs;
 /// <summary>Recovers durable export dispatch intents and removes expired local files.</summary>
 public sealed class ExportRecoveryService(
     IServiceScopeFactory scopes,
-    ILogger<ExportRecoveryService> logger) : BackgroundService
+    ILogger<ExportRecoveryService> logger, TimeProvider timeProvider) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), timeProvider);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             try
@@ -65,7 +65,7 @@ public sealed class ExportRecoveryService(
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        services.GetRequiredService<ExportFileStorage>().CleanupExpiredFiles(DateTime.UtcNow);
+        services.GetRequiredService<ExportFileStorage>().CleanupExpiredFiles(timeProvider.GetUtcNow().UtcDateTime);
         return Result.Success();
     }
 }

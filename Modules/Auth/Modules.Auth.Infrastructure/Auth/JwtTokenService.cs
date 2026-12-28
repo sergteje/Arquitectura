@@ -15,7 +15,8 @@ namespace Modules.Auth.Infrastructure.Auth;
 /// Issues and validates JWT access tokens and opaque refresh tokens from configured options.
 /// </summary>
 /// <param name="options">The JWT options.</param>
-public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenService
+/// <param name="timeProvider">The UTC clock used when issuing access tokens.</param>
+public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider timeProvider) : IJwtTokenService
 {
     private readonly JwtOptions _options = options.Value;
 
@@ -23,7 +24,11 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
     public TimeSpan AccessTokenLifetime => TimeSpan.FromMinutes(_options.AccessTokenMinutes);
 
     /// <inheritdoc />
-    public string GenerateAccessToken(int userId, string email, string? role = null, Guid? sessionId = null)
+    public string GenerateAccessToken(int userId, string email, string? role = null, Guid? sessionId = null) =>
+        IssueAccessToken(userId, email, role, sessionId).Token;
+
+    /// <inheritdoc />
+    public IssuedAccessToken IssueAccessToken(int userId, string email, string? role = null, Guid? sessionId = null)
     {
         var claims = new List<Claim>
         {
@@ -49,10 +54,11 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
             issuer: _options.Issuer,
             audience: _options.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(_options.AccessTokenMinutes),
+            expires: timeProvider.GetUtcNow().UtcDateTime.Add(AccessTokenLifetime),
             signingCredentials: credentials);
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        // The JWT uses whole Unix seconds. Return its encoded expiry, not a second clock read.
+        return new IssuedAccessToken(new JwtSecurityTokenHandler().WriteToken(token), token.ValidTo);
     }
 
     /// <inheritdoc />

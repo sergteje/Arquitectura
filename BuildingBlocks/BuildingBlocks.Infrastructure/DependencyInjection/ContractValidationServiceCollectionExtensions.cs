@@ -60,6 +60,27 @@ public static class ContractValidationServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers a singleton validator whose dependencies are resolved from the service provider,
+    /// together with the same logging failure mapper as the instance-based registration.
+    /// </summary>
+    /// <typeparam name="TRequest">The validated request type.</typeparam>
+    /// <typeparam name="TSuccess">The handler success payload.</typeparam>
+    /// <param name="services">The service collection.</param>
+    /// <param name="validatorFactory">The factory for the contract validator.</param>
+    /// <returns>The same service collection for chaining.</returns>
+    public static IServiceCollection AddContractRequestValidation<TRequest, TSuccess>(
+        this IServiceCollection services,
+        Func<IServiceProvider, IContractValidator<TRequest>> validatorFactory)
+        where TRequest : IRequest<TSuccess>
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(validatorFactory);
+
+        services.AddSingleton<IContractValidator<TRequest>>(validatorFactory);
+        return services.AddLoggingValidationFailureMapper<TRequest, TSuccess>();
+    }
+
+    /// <summary>
     /// Registers an asynchronous validator and its logging failure mapper for a request returning
     /// <c>Result&lt;TSuccess, RequestError&gt;</c>.
     /// </summary>

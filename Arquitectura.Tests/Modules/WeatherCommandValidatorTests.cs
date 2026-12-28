@@ -1,5 +1,6 @@
 using ResulTus.Testing;
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Modules.Weather.Contracts;
 using Modules.Weather.Features.Weather.Validators;
 using Xunit;
@@ -8,14 +9,23 @@ namespace Arquitectura.Tests.Modules;
 
 public class WeatherCommandValidatorTests
 {
-    private readonly CreateWeatherForecastCommandValidator _validator = new();
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero));
+    private readonly CreateWeatherForecastCommandValidator _validator;
+
+    public WeatherCommandValidatorTests()
+    {
+        _clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Fixture+14", TimeSpan.FromHours(14), "Fixture+14", "Fixture+14"));
+        _validator = new CreateWeatherForecastCommandValidator(_clock);
+    }
+
+    private DateOnly Today => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
 
     [Fact]
     public void ValidCommand_Passes()
     {
         var command = new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
         {
-            Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            Date = Today.AddDays(1),
             TemperatureC = 20,
             Summary = "Warm"
         });
@@ -28,7 +38,7 @@ public class WeatherCommandValidatorTests
     {
         var command = new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
         {
-            Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)),
+            Date = Today.AddDays(-1),
             TemperatureC = 20,
             Summary = "Warm"
         });
@@ -41,7 +51,7 @@ public class WeatherCommandValidatorTests
     {
         var command = new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
         {
-            Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            Date = Today.AddDays(1),
             TemperatureC = 500,
             Summary = "Hot"
         });
@@ -54,7 +64,7 @@ public class WeatherCommandValidatorTests
     {
         var command = new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
         {
-            Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            Date = Today.AddDays(1),
             TemperatureC = 20,
             Summary = string.Empty
         });
@@ -74,7 +84,7 @@ public class WeatherCommandValidatorTests
     {
         var request = new CreateWeatherForecastRequest
         {
-            Date = DateOnly.FromDateTime(DateTime.UtcNow),
+            Date = Today.AddDays(-1),
             TemperatureC = 20,
             Summary = "Warm"
         };
@@ -87,23 +97,27 @@ public class WeatherCommandValidatorTests
     [Fact]
     public void TodayIsAValidForecastDateIncludingTemperatureAndSummaryBounds()
     {
-        // Retry only if UTC day rolls over across validation; production reads UTC now.
-        for (var attempt = 0; attempt < 2; attempt++)
+        var today = Today;
+        var cold = new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var cold = _validator.TestValidate(new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
-            {
-                Date = today, TemperatureC = -100, Summary = new string('s', 500)
-            }));
-            var hot = _validator.TestValidate(new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
-            {
-                Date = today, TemperatureC = 100, Summary = "Warm"
-            }));
-            if (today != DateOnly.FromDateTime(DateTime.UtcNow) && attempt == 0)
-                continue;
-            cold.IsValid.Should().BeTrue();
-            hot.IsValid.Should().BeTrue();
-            break;
-        }
+            Date = today, TemperatureC = -100, Summary = new string('s', 500)
+        });
+        var hot = new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
+        {
+            Date = today, TemperatureC = 100, Summary = "Warm"
+        });
+
+        // Local date is already March 1, but the existing contract uses UTC.
+        _validator.TestValidate(cold).IsValid.Should().BeTrue();
+        _validator.TestValidate(hot).IsValid.Should().BeTrue();
+
+        _clock.Advance(TimeSpan.FromSeconds(1)); // midnight UTC, same validator instance
+        Today.Should().Be(today.AddDays(1));
+        _validator.TestValidate(cold).ShouldHaveValidationErrorFor(x => x.Request.Date);
+        _validator.TestValidate(hot).ShouldHaveValidationErrorFor(x => x.Request.Date);
+        _validator.TestValidate(new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
+        {
+            Date = Today, TemperatureC = 20, Summary = "Warm"
+        })).IsValid.Should().BeTrue();
     }
 }

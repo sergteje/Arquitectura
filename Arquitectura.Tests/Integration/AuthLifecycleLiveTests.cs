@@ -58,6 +58,7 @@ public sealed partial class AuthLifecycleLiveTests
         firstRefresh.StatusCode.Should().Be(HttpStatusCode.OK);
         var stillLoggedIn = await firstRefresh.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
         Assert.NotNull(stillLoggedIn);
+        AssertAccessLifetime(stillLoggedIn.AccessToken, stillLoggedIn.ExpiresAt);
         SessionId(stillLoggedIn.AccessToken).Should().Be(registrationSessionId);
         using var firstReplay = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshTokenRequest(registered.RefreshToken), token);
         firstReplay.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -65,6 +66,7 @@ public sealed partial class AuthLifecycleLiveTests
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var session = await login.Content.ReadFromJsonAsync<AuthResponse>(token);
         Assert.NotNull(session);
+        AssertAccessLifetime(session.AccessToken, session.ExpiresAt);
         var loginSessionId = SessionId(session.AccessToken);
         loginSessionId.Should().NotBe(registrationSessionId);
         // Login from another device cannot replace the original session.
@@ -72,6 +74,7 @@ public sealed partial class AuthLifecycleLiveTests
         independentRefresh.StatusCode.Should().Be(HttpStatusCode.OK);
         var independent = await independentRefresh.Content.ReadFromJsonAsync<RefreshTokenResponse>(token);
         Assert.NotNull(independent);
+        AssertAccessLifetime(independent.AccessToken, independent.ExpiresAt);
 
         // Repeated independent, simultaneous HTTP requests race the same SQL CAS.
         // Every round must have one winner and strict 401 losers (never a deadlock).
@@ -215,7 +218,8 @@ public sealed partial class AuthLifecycleLiveTests
     private static void AssertAccessLifetime(string accessToken, DateTime expiresAt)
     {
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(accessToken);
-        jwt.ValidTo.Should().BeCloseTo(expiresAt.ToUniversalTime(), TimeSpan.FromSeconds(2));
+        expiresAt.Kind.Should().Be(DateTimeKind.Utc);
+        jwt.ValidTo.Should().Be(expiresAt);
         jwt.ValidTo.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(3), TimeSpan.FromSeconds(10));
     }
 }

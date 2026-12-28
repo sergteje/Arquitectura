@@ -11,7 +11,9 @@ namespace Modules.DataTable.Features.DataTable.Handlers;
 
 /// <summary>Handles <see cref="GetDataTableExportStatusQuery"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
-public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository repository, ILabRequestGridRepository? scopedRepository = null)
+/// <param name="timeProvider">The UTC clock used to evaluate export expiry after lookup.</param>
+public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository repository, TimeProvider timeProvider,
+    ILabRequestGridRepository? scopedRepository = null)
     : IRequestHandler<GetDataTableExportStatusQuery, DataTableExportStatusDto>
 {
     /// <inheritdoc />
@@ -27,7 +29,7 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
             return scoped.Map(record =>
             {
                 var expected = ExpectedFileName(record);
-                var ready = record.Status == "Completed" && record.ExpiresAt > DateTime.UtcNow
+                var ready = record.Status == "Completed" && record.ExpiresAt > timeProvider.GetUtcNow().UtcDateTime
                     && expected is not null && record.FileName == expected;
                 return new DataTableExportStatusDto
                 {
@@ -44,7 +46,7 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
         {
             var ready = record.Status == "Completed"
                 && !string.IsNullOrWhiteSpace(record.FilePath)
-                && (record.ExpiresAt is null || record.ExpiresAt >= DateTime.UtcNow);
+                && (record.ExpiresAt is null || record.ExpiresAt >= timeProvider.GetUtcNow().UtcDateTime);
 
             return new DataTableExportStatusDto
             {
@@ -66,9 +68,10 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
 /// <summary>Handles <see cref="GetDataTableExportDownloadQuery"/>.</summary>
 /// <param name="repository">The data-table repository.</param>
 /// <param name="fileStorage">The export file storage.</param>
+/// <param name="timeProvider">The UTC clock used to evaluate export expiry after lookup.</param>
 public sealed class GetDataTableExportDownloadQueryHandler(
     IDataTableRepository repository,
-    IExportFileStorage fileStorage, ILabRequestGridRepository? scopedRepository = null)
+    IExportFileStorage fileStorage, TimeProvider timeProvider, ILabRequestGridRepository? scopedRepository = null)
     : IRequestHandler<GetDataTableExportDownloadQuery, DataTableExportDownload>
 {
     /// <inheritdoc />
@@ -84,7 +87,7 @@ public sealed class GetDataTableExportDownloadQueryHandler(
                 .BindAsync(async (record,ct) => await Result<ExportRequestRecord>.Success(record)
                     .Ensure(value => value.Status == "Completed", () => DataTableErrors.ExportNotReady())
                     .Map(value => (Record: value, Expected: GetDataTableExportStatusQueryHandler.ExpectedFileName(value)))
-                    .Ensure(value => value.Record.ExpiresAt is not null && value.Record.ExpiresAt > DateTime.UtcNow
+                    .Ensure(value => value.Record.ExpiresAt is not null && value.Record.ExpiresAt > timeProvider.GetUtcNow().UtcDateTime
                         && value.Expected is not null && value.Expected == value.Record.FileName, () => DataTableErrors.ExportNotFound())
                     .Match(value => fileStorage.OpenScopedReadAsync(value.Expected!, ct),
                         error => Task.FromResult(Result<DataTableExportDownload>.Failure(error))), cancellationToken);
@@ -104,7 +107,7 @@ public sealed class GetDataTableExportDownloadQueryHandler(
                 DataTableErrors.ExportNotReady(),
                 cancellationToken)
             .EnsureAsync(
-                (record, _) => ValueTask.FromResult(record.ExpiresAt is null || record.ExpiresAt >= DateTime.UtcNow),
+                (record, _) => ValueTask.FromResult(record.ExpiresAt is null || record.ExpiresAt >= timeProvider.GetUtcNow().UtcDateTime),
                 DataTableErrors.ExportNotFound(),
                 cancellationToken)
             .BindAsync(
