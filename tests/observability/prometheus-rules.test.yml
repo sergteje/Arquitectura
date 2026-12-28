@@ -529,3 +529,99 @@ tests:
     exp_samples:
     - labels: '{http_route="/api/work"}'
       value: 1.95
+- name: Cold-start histogram series cannot report a percentile from one sampled increment and 25 outcomes
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0 0 20 20 20 20 20 20 20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0 0 1 1 1 1 1 1 1
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0 0 1 1 1 1 1 1 1
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0 0 1 1 1 1 1 1 1
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0 0 2 2 2 2 2 2 2
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x8
+  - series: resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: _ _ 24 25 25 25 25 25 25
+  - series: resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",outcome="success",le="0.05"}
+    values: _ _ 0 0 0 0 0 0 0
+  - series: resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",outcome="success",le="0.1"}
+    values: _ _ 24 25 25 25 25 25 25
+  - series: resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",outcome="success",le="+Inf"}
+    values: _ _ 24 25 25 25 25 25 25
+  promql_expr_test:
+  - expr: (histogram_quantile(0.95, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080"}[5m])))
+      and on() (sum(rate(resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080"}[5m])) > 0)) and
+      on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080"}[5m]))
+      >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080"}[5m]))
+      / sum(increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}))
+      >= 12)
+    eval_time: 4m
+    exp_samples: []
+- name: Warm repeated measurements permit percentile after adequate histogram coverage
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0 0 20 20 20 140 140 140 140
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0 0 1 1 1 1 1 1 1
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0 0 1 1 1 1 1 1 1
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0 0 1 1 1 1 1 1 1
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x8
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0 0 2 2 2 2 2 2 2
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x8
+  - series: resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: _ _ 24 25 25 145 145 145 145
+  - series: resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",outcome="success",le="0.05"}
+    values: _ _ 0 0 0 0 0 0 0
+  - series: resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",outcome="success",le="0.1"}
+    values: _ _ 24 25 25 145 145 145 145
+  - series: resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",outcome="success",le="+Inf"}
+    values: _ _ 24 25 25 145 145 145 145
+  promql_expr_test:
+  - expr: (histogram_quantile(0.95, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job="arquitectura-api",instance="api:8080"}[5m])))
+      and on() (sum(rate(resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080"}[5m])) > 0)) and
+      on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080"}[5m]))
+      >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job="arquitectura-api",instance="api:8080"}[5m]))
+      / sum(increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}))
+      >= 12)
+    eval_time: 6m
+    exp_samples:
+    - labels: '{}'
+      value: 0.0975

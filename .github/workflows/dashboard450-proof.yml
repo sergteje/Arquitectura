@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           export OBS_EVIDENCE="$RUNNER_TEMP/dashboard450-evidence"
-          printf 'OBS_EVIDENCE=%s\n' "$OBS_EVIDENCE" >> "$GITHUB_ENV"
+          printf 'OBS_EVIDENCE=%s\nOBS_BROWSER_DIR=%s\n' "$OBS_EVIDENCE" "$RUNNER_TEMP/dashboard450-browser/Arquitectura.Client" >> "$GITHUB_ENV"
           mkdir -p "$OBS_EVIDENCE"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf '%s\n' "$GITHUB_SHA" > "$OBS_EVIDENCE/checkout.sha"
@@ -109,7 +109,7 @@ jobs:
           set -euo pipefail
           python tests/observability/dashboard450-proof.py workload
           cd "$RUNNER_TEMP/dashboard450-browser/Arquitectura.Client"
-          node dashboard450-screenshot.mjs workload
+          node dashboard450-screenshot.mjs warm
       - name: Actual target down, local alert and no-data dashboard
         shell: bash
         run: |

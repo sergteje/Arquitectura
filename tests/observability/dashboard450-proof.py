@@ -20,6 +20,7 @@ import urllib.request
 API = "http://localhost:8080"
 PROM = "http://localhost:9090"
 GRAFANA = "http://localhost:3000"
+JAEGER = "http://localhost:16686"
 COUNTER = "resul_tus_result_outcomes_total"
 HIST = "resul_tus_result_duration_seconds_count"
 HTTP_COUNT = "http_server_request_duration_seconds_count"
@@ -34,7 +35,7 @@ def require(ok, message):
         raise RuntimeError(message)
 
 def read(base, path, *, params=None, payload=None, token=None, method=None, timeout=30):
-    require(base in (API, PROM, GRAFANA), "Disposable local endpoint only")
+    require(base in (API, PROM, GRAFANA, JAEGER), "Disposable local endpoint only")
     headers = {"Accept":"application/json"}
     if payload is not None:
         headers["Content-Type"] = "application/json"
@@ -123,7 +124,7 @@ def actual_dashboard():
     status,raw=read(GRAFANA,"/api/dashboards/uid/arq-results")
     require(status==200,"Provisioned Grafana dashboard unavailable")
     dashboard=json.loads(raw)["dashboard"]
-    require(dashboard["uid"]=="arq-results" and len(dashboard["panels"])==13, "Unexpected dashboard definition")
+    require(dashboard["uid"]=="arq-results" and len(dashboard["panels"])==14, "Unexpected dashboard definition")
     return dashboard
 
 def dashboard_values():
@@ -171,6 +172,8 @@ def cancel_weather(token,body):
     data=json.dumps(body).encode()
     client=None
     observed=False
+    trace_id=secrets.token_hex(16)
+    span_id=secrets.token_hex(8)
     try:
         query="SELECT COUNT(*) FROM sys.dm_tran_locks WHERE resource_associated_entity_id=OBJECT_ID('dbo.WeatherForecasts') AND resource_type='OBJECT' AND request_mode='X' AND request_status='GRANT'"
         deadline=time.monotonic()+8
@@ -179,7 +182,7 @@ def cancel_weather(token,body):
             time.sleep(.25)
         else: raise RuntimeError("Actual SQL lock not observed")
         client=socket.create_connection(("localhost",8080),timeout=10)
-        head=f"POST /api/weatherforecast/ HTTP/1.1\r\nHost: localhost:8080\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode()
+        head=f"POST /api/weatherforecast/ HTTP/1.1\r\nHost: localhost:8080\r\nAuthorization: Bearer {token}\r\ntraceparent: 00-{trace_id}-{span_id}-01\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\nConnection: close\r\n\r\n".encode()
         client.sendall(head+data)
         wait_query="""SELECT COUNT(*) FROM sys.dm_exec_requests r WHERE r.blocking_session_id IN (
             SELECT request_session_id FROM sys.dm_tran_locks WHERE resource_associated_entity_id=OBJECT_ID('dbo.WeatherForecasts')
@@ -196,7 +199,30 @@ def cancel_weather(token,body):
         if client:
             client.close()
         lock.wait(timeout=30)
-    return observed
+    return observed,trace_id
+
+def cancellation_trace(trace_id):
+    # Fetch only exact own trace, redact all other tags/body/SQL/log values.
+    deadline=time.monotonic()+30
+    while time.monotonic()<deadline:
+        status,raw=read(JAEGER,"/api/traces/"+trace_id)
+        if status==200:
+            results=[]
+            for trace in json.loads(raw).get("data",[]):
+                for span in trace.get("spans",[]):
+                    tags={t["key"]:t["value"] for t in span.get("tags",[])}
+                    if tags.get("mediator.request")=="CreateWeatherForecastCommand":
+                        results.append({"spanId":span["spanID"],"operation":span["operationName"],
+                            "success":tags.get("resul_tus.success"),"errorType":tags.get("resul_tus.error_type"),
+                            "errorCode":tags.get("resul_tus.error_code")})
+            if results:
+                return {"traceId":trace_id,"mediatorSpans":results}
+        time.sleep(2)
+    return {"traceId":trace_id,"mediatorSpans":[],"note":"No exact cancelled mediator span observed; no inference made."}
+
+def capture(phase):
+    browser=pathlib.Path(os.environ["OBS_BROWSER_DIR"])
+    subprocess.run(["node","dashboard450-screenshot.mjs",phase],cwd=browser,check=True)
 
 def main():
     require(os.environ.get("OBS_DISPOSABLE")=="1" and os.environ.get("CI")=="true","Disposable CI only")
@@ -245,7 +271,7 @@ def main():
             actual(actions,"weather read","/api/weatherforecast/?page=1&pageSize=10",200,token=token)
         # Actual request cancellation (client abort), not a manufactured Cancelled Result value.
         cb,_,chttp=direct()
-        blocked=cancel_weather(token,{**body,"summary":"proof450 cancellation fixture"})
+        blocked,cancel_trace_id=cancel_weather(token,{**body,"summary":"proof450 cancellation fixture"})
         time.sleep(2)
         ca,_,cahttp=direct()
         cancellation={"observedSqlBlocking":blocked,
@@ -253,7 +279,8 @@ def main():
             "cancelledResultDelta":ca[("failure","Cancelled")]-cb[("failure","Cancelled")],
             "httpStatusDeltas":{route+" / "+code:v-chttp.get((route,code),0) for (route,code),v in cahttp.items() if v!=chttp.get((route,code),0) and route.startswith("/api/")},
             "http499Delta":sum(v-chttp.get(k,0) for k,v in cahttp.items() if k[1]=="499"),
-            "writtenRows":sql_count("SELECT COUNT(*) FROM dbo.WeatherForecasts WHERE Summary=N'proof450 cancellation fixture'")}
+            "writtenRows":sql_count("SELECT COUNT(*) FROM dbo.WeatherForecasts WHERE Summary=N'proof450 cancellation fixture'"),
+            "actualTrace":cancellation_trace(cancel_trace_id)}
         # Real database fault injection: rename only the disposable create procedure, then restore.
         pre_fault,_,_=direct()
         sql("EXEC sys.sp_rename N'dbo.WeatherForecast_Create',N'WeatherForecast_Create_Proof450';")
@@ -278,6 +305,12 @@ def main():
         values=dashboard_values();stats=values["statPanels"]
         require(stats["1"][0]["samples"][0]["value"]>0 and stats["8"][0]["samples"][0]["value"]>0,"First technical/expected event has vanished from Prometheus rate")
         require(stats["9"][0]["samples"][0]["value"]>=0,"Cancellation ratio missing after actual traffic")
+        # No fake startup histogram. First sampled series lose initial observations; the
+        # actual guard should suppress unstable cold histogram p50/p95 when coverage is inadequate.
+        cold_hist=stats["10"][0]["samples"][0]["value"] if stats["10"][0]["samples"] else 0
+        cold_outcomes=stats["10"][1]["samples"][0]["value"]
+        require(cold_hist<10 or cold_hist/cold_outcomes<0.8,"Cold fixture unexpectedly had adequate sample coverage")
+        require(all(not target["samples"] for target in stats["3"]),"Cold incomplete histogram falsely shows a percentile")
         # No raw response stored, only actual observed quantities.
         result={"phase":phase,"actions":actions,"cancellation":cancellation,"technicalFaultResultDeltas":fault_deltas,"directCounters":counter_json(after),
             "histogramObservationCount":sum(afterhist.values()),"scrapeTimestamps":[first,second],
@@ -285,6 +318,29 @@ def main():
             "dashboard":values}
         for name in ("Validation","Conflict","NotFound","Unexpected"):
             require(result["prometheusFirstFailureIncrease"][name][0]["value"]>0, "A seeded first failure was not visible in increase")
+        (out/"cold.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
+        capture("cold")
+        warm_actions=[]
+        # Repeat the already-observed success dimension. 120 real reads make the retained
+        # sampled histogram count large enough despite the initial 25 cold outcomes.
+        for _ in range(120):
+            actual(warm_actions,"warm weather read","/api/weatherforecast/?page=1&pageSize=10",200,token=token)
+        warm_after,warm_hist,_=direct()
+        require(warm_after[("success",None)]-after[("success",None)]==120,"Warm reads did not record exactly 120 successes")
+        require(sum(warm_hist.values())-sum(afterhist.values())==120,"Warm reads did not record 120 actual durations")
+        warm_first=wait_scrape(time.time()-1)
+        warm_second=wait_scrape(warm_first)
+        warm_values=dashboard_values();warm_stats=warm_values["statPanels"]
+        observed=warm_stats["10"][0]["samples"][0]["value"]
+        estimated=warm_stats["10"][1]["samples"][0]["value"]
+        require(observed>=10 and observed/estimated>=0.8,"Warm measured histogram sample coverage still insufficient")
+        require(all(target["samples"] and isinstance(target["samples"][0]["value"],(int,float))
+                    for target in warm_stats["3"]),"Warm valid histogram quantiles unavailable")
+        result={"phase":"warm","actions":warm_actions,"directCounters":counter_json(warm_after),
+                "histogramObservationCount":sum(warm_hist.values()),"sampledHistogramEstimate":observed,
+                "estimatedOutcomeCount":estimated,"sampleCoverageRatio":observed/estimated,
+                "scrapeTimestamps":[warm_first,warm_second],"dashboard":warm_values}
+        (out/"warm.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
     elif phase=="down":
         wait_up(0)
         values=dashboard_values()

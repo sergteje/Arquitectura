@@ -4,7 +4,7 @@
   "tags": ["arquitectura", "resul-tus"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "30s",
   "time": {"from": "now-3h", "to": "now"},
   "templating": {
@@ -50,8 +50,16 @@
           "noValue": "No data",
           "thresholds": {
             "mode": "absolute",
-            "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.01}, {"color": "red", "value": 0.05}]
-          }
+            "steps": [
+              {"color": "gray", "value": null},
+              {"color": "green", "value": 0},
+              {"color": "orange", "value": 0.01},
+              {"color": "red", "value": 0.05}
+            ]
+          },
+          "mappings": [
+            {"type": "special", "options": {"match": "null", "result": {"text": "No data", "color": "gray", "index": 0}}}
+          ]
         },
         "overrides": []
       },
@@ -81,7 +89,7 @@
       "fieldConfig": {"defaults": {"unit": "percentunit", "noValue": "No data"}, "overrides": []},
       "options": {
         "reduceOptions": {"calcs": ["last"], "values": false},
-        "colorMode": "value",
+        "colorMode": "none",
         "graphMode": "none",
         "textMode": "auto"
       }
@@ -105,7 +113,7 @@
       "fieldConfig": {"defaults": {"unit": "percentunit", "noValue": "No data"}, "overrides": []},
       "options": {
         "reduceOptions": {"calcs": ["last"], "values": false},
-        "colorMode": "value",
+        "colorMode": "none",
         "graphMode": "none",
         "textMode": "auto"
       }
@@ -129,7 +137,7 @@
       "fieldConfig": {"defaults": {"unit": "reqps", "noValue": "No data"}, "overrides": []},
       "options": {
         "reduceOptions": {"calcs": ["last"], "values": false},
-        "colorMode": "value",
+        "colorMode": "none",
         "graphMode": "none",
         "textMode": "auto"
       }
@@ -138,29 +146,29 @@
       "id": 3,
       "type": "stat",
       "title": "Result latency p50 / p95 (5m)",
-      "description": "Histogram bucket interpolation in seconds. No fake zero observations; no data without measured duration. May be noisy at low sample counts.",
+      "description": "Histogram bucket interpolation in seconds. No fake zero observations; no data without measured duration. May be noisy at low sample counts. Provisional sample guard: >=10 estimated sampled histogram observations in 5m and >=80% of estimated Result outcomes represented; insufficient or cold-series coverage is No data, not a latency measurement.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 8, "x": 0, "y": 6},
       "targets": [
         {
           "refId": "A",
-          "expr": "(histogram_quantile(0.5, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
+          "expr": "(histogram_quantile(0.5, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) / sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) >= 12)",
           "legendFormat": "p50",
           "instant": true,
           "range": false
         },
         {
           "refId": "B",
-          "expr": "(histogram_quantile(0.95, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) / sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) >= 12)",
           "legendFormat": "p95",
           "instant": true,
           "range": false
         }
       ],
-      "fieldConfig": {"defaults": {"unit": "s", "noValue": "No data"}, "overrides": []},
+      "fieldConfig": {"defaults": {"unit": "s", "noValue": "Insufficient sample / no data"}, "overrides": []},
       "options": {
         "reduceOptions": {"calcs": ["last"], "values": false},
-        "colorMode": "value",
+        "colorMode": "none",
         "graphMode": "none",
         "textMode": "auto"
       }
@@ -168,20 +176,68 @@
     {
       "id": 10,
       "type": "stat",
-      "title": "Result duration observations (5m)",
-      "description": "Estimated number of measured durations in the window from Prometheus increase; not an exact event log.",
+      "title": "Result sampling coverage (5m)",
+      "description": "Estimated window counts, not exact event totals. Counter series are initialized at zero, duration series are never fabricated. Newly created histogram series may lose the first observation in Prometheus rate/increase. Quantiles require >=10 histogram observations and >=80% estimated outcome coverage.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 8, "x": 8, "y": 6},
       "targets": [
         {
           "refId": "A",
           "expr": "(sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
-          "legendFormat": "observations",
+          "legendFormat": "sampled histogram",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "(sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) >= 12)",
+          "legendFormat": "estimated outcomes",
           "instant": true,
           "range": false
         }
       ],
       "fieldConfig": {"defaults": {"unit": "short", "noValue": "No data"}, "overrides": []},
+      "options": {
+        "reduceOptions": {"calcs": ["last"], "values": false},
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "API scrape state",
+      "description": "Actual Prometheus up status of the selected target. DOWN is observed failure; No data means the time series is absent.",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 6, "w": 4, "x": 16, "y": 6},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"arquitectura-api\",instance=\"$api_instance\"}",
+          "legendFormat": "target scrape",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "gray", "value": null}, {"color": "red", "value": 0}, {"color": "green", "value": 1}]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {"0": {"text": "DOWN", "color": "red", "index": 0}, "1": {"text": "UP", "color": "green", "index": 1}}
+            },
+            {"type": "special", "options": {"match": "null", "result": {"text": "No data", "color": "gray", "index": 2}}}
+          ]
+        },
+        "overrides": []
+      },
       "options": {
         "reduceOptions": {"calcs": ["last"], "values": false},
         "colorMode": "value",
@@ -190,29 +246,56 @@
       }
     },
     {
-      "id": 11,
+      "id": 14,
       "type": "stat",
-      "title": "API scrape / Result instrumentation",
-      "description": "Target scrape 1=observed, 0=down; second value is actual distinct Result counter dimensions present (12 expected today). No data when target or counters missing. Host target is optional.",
+      "title": "Result counter series",
+      "description": "Actual distinct startup counter dimensions, 12 expected with the current Result package. Fewer means incomplete instrumentation; no data means absent or API down.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "gridPos": {"h": 6, "w": 8, "x": 16, "y": 6},
+      "gridPos": {"h": 6, "w": 4, "x": 20, "y": 6},
       "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=\"arquitectura-api\",instance=\"$api_instance\"}",
-          "legendFormat": "target scrape",
-          "instant": true,
-          "range": false
-        },
         {
           "refId": "B",
           "expr": "count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
-          "legendFormat": "Result counter series (12 expected)",
+          "legendFormat": "counter completeness",
           "instant": true,
           "range": false
         }
       ],
-      "fieldConfig": {"defaults": {"unit": "short", "noValue": "No data"}, "overrides": []},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "gray", "value": null}, {"color": "orange", "value": 0}, {"color": "green", "value": 12}]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {"text": "0/12 incomplete", "color": "orange", "index": 0},
+                "1": {"text": "1/12 incomplete", "color": "orange", "index": 1},
+                "2": {"text": "2/12 incomplete", "color": "orange", "index": 2},
+                "3": {"text": "3/12 incomplete", "color": "orange", "index": 3},
+                "4": {"text": "4/12 incomplete", "color": "orange", "index": 4},
+                "5": {"text": "5/12 incomplete", "color": "orange", "index": 5},
+                "6": {"text": "6/12 incomplete", "color": "orange", "index": 6},
+                "7": {"text": "7/12 incomplete", "color": "orange", "index": 7},
+                "8": {"text": "8/12 incomplete", "color": "orange", "index": 8},
+                "9": {"text": "9/12 incomplete", "color": "orange", "index": 9},
+                "10": {"text": "10/12 incomplete", "color": "orange", "index": 10},
+                "11": {"text": "11/12 incomplete", "color": "orange", "index": 11},
+                "12": {"text": "12/12 ready", "color": "green", "index": 12}
+              }
+            },
+            {
+              "type": "special",
+              "options": {"match": "null", "result": {"text": "No data", "color": "gray", "index": 13}}
+            }
+          ]
+        },
+        "overrides": []
+      },
       "options": {
         "reduceOptions": {"calcs": ["last"], "values": false},
         "colorMode": "value",
@@ -250,27 +333,27 @@
       "id": 5,
       "type": "timeseries",
       "title": "Result duration quantiles",
-      "description": "Estimated percentiles from real second-based histogram buckets; gaps are missing measurements.",
+      "description": "Estimated percentiles from real second-based histogram buckets; gaps are missing measurements. Provisional sample guard: >=10 estimated sampled histogram observations in 5m and >=80% of estimated Result outcomes represented; insufficient or cold-series coverage is No data, not a latency measurement.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 12, "y": 12},
       "targets": [
         {
           "refId": "A",
-          "expr": "(histogram_quantile(0.5, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
+          "expr": "(histogram_quantile(0.5, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) / sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) >= 12)",
           "legendFormat": "p50",
           "instant": false,
           "range": true
         },
         {
           "refId": "B",
-          "expr": "(histogram_quantile(0.95, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
+          "expr": "(histogram_quantile(0.95, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) / sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) >= 12)",
           "legendFormat": "p95",
           "instant": false,
           "range": true
         },
         {
           "refId": "C",
-          "expr": "(histogram_quantile(0.99, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1)",
+          "expr": "(histogram_quantile(0.99, sum by (le) (rate(resul_tus_result_duration_seconds_bucket{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m]))) and on() (sum(rate(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0)) and on() (up{job=\"arquitectura-api\",instance=\"$api_instance\"} == 1) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 10) and on() (sum(increase(resul_tus_result_duration_seconds_count{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) / sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) >= 0.8) and on() (sum(increase(resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"}[5m])) > 0) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job=\"arquitectura-api\",instance=\"$api_instance\"})) >= 12)",
           "legendFormat": "p99",
           "instant": false,
           "range": true
