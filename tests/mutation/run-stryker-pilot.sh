@@ -110,6 +110,18 @@ case "$scope" in
       Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
       Arquitectura.Tests/Modules/LabRequestTraceTests.cs)
     ;;
+  weather-core)
+    config=tests/mutation/stryker-weather-core.json
+    test_classes=(Arquitectura.Tests.Modules.WeatherCommandValidatorTests Arquitectura.Tests.Modules.WeatherForecastHandlerTests
+      Arquitectura.Tests.Modules.WeatherForecastMapperTests Arquitectura.Tests.Mediator.ContractValidationGoldenTests)
+    scope_files=(Modules/Weather/Modules.Weather/Features/Weather/Validators/WeatherForecastValidators.cs
+      Modules/Weather/Modules.Weather/Features/Weather/WeatherVersion.cs
+      Modules/Weather/Modules.Weather/Features/Weather/Handlers/WeatherForecastHandlers.cs
+      Modules/Weather/Modules.Weather/Features/Weather/Mapping/WeatherForecastMapper.cs
+      Modules/Weather/Modules.Weather/Contracts/WeatherQueries.cs Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      Arquitectura.Tests/Modules/{WeatherCommandValidatorTests,WeatherForecastHandlerTests,WeatherForecastMapperTests}.cs
+      Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

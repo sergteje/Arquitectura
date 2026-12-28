@@ -1322,6 +1322,124 @@
         "Only LabRequestTrace.cs and exact LabRequestTraceTests class; pure direct validators and strict in-process current user/repository doubles. SQL bilateral scope/version/cycle/atomicity and real document permissions not mutated; MUT-07/live.",
         "CompileError and Ignored retained outside valid denominator; no whole-backend score. Historical exact proof retained, no claim of rerun at new master."
       ]
+    },
+    {
+      "scope": "weather-core",
+      "proofCommit": "99b04293bc0acaaf97bc450be1d75a31e4d23cd4",
+      "baselineByClass": {
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1,
+        "Arquitectura.Tests.Modules.WeatherCommandValidatorTests": 12,
+        "Arquitectura.Tests.Modules.WeatherForecastHandlerTests": 15,
+        "Arquitectura.Tests.Modules.WeatherForecastMapperTests": 5
+      },
+      "baselineTests": 33,
+      "selected": [
+        {
+          "testCases": 33,
+          "discovered": 1488
+        }
+      ],
+      "durationSeconds": 41.3355117,
+      "counts": {
+        "Killed": 41,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 5
+      },
+      "files": [
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/Handlers/WeatherForecastHandlers.cs",
+          "counts": {
+            "Killed": 6,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "5825c8ea9c112dedb13d8ec9f825cdca5a6fea5c"
+        },
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/Mapping/WeatherForecastMapper.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "c8c3d6e43b740a79cf9d00289ca4a35f3b3f406b"
+        },
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/Validators/WeatherForecastValidators.cs",
+          "counts": {
+            "Killed": 31,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "32b136b3147a058a7af64babe558fa6f247e27e4"
+        },
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/WeatherVersion.cs",
+          "counts": {
+            "Killed": 4,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "ae0e0b14211db69aa08b437d47527363bab5225c"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "a5e46237dbe19a3096f880ed1214b596cdd1565b"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherCommandValidatorTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "99b1114dd575476ce2c71690bdf4070d0b205487"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherForecastHandlerTests.cs",
+          "reportedTestCases": 15,
+          "blobSha": "6b104fb008fd930c2289f4d3b96f4191b3fd4d38"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherForecastMapperTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "1c92d5d8bec429cb68943091a5f54495a2d150e1"
+        }
+      ],
+      "score": {
+        "detected": 41,
+        "valid": 42,
+        "percent": 97.61904761904762
+      },
+      "issue": 328,
+      "status": "accepted",
+      "run": {
+        "id": 52191416394,
+        "attempt": 1,
+        "jobId": 161391788505,
+        "artifactId": 18008163382,
+        "artifactSha256": "c6e6e95d11e28c4c5f3fe6529970cc4d91af4d799e5135c79e7f814d5c891a8a",
+        "artifactBytes": 694052,
+        "artifactExpiresAt": "2027-01-03T23:59:19Z"
+      },
+      "limitations": [
+        "Only four Weather core files; strict mocks and direct validators/mapper; fresh-read policy #377 reflected in rerun. SQL, live Redis and rowversion CAS real infrastructure not mutated.",
+        "WeatherForecastMapper.cs reviewed with zero generated mutants (5 mapping tests), no score attributed. WeatherVersion survivor #53 is equivalent on the observable typed invalid-version path (null fallback); retained in denominator."
+      ]
     }
   ]
 }
