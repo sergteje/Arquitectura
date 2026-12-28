@@ -1,5 +1,5 @@
-import {useId,useState} from 'react'
-import {ChevronDown} from 'lucide-react'
+import {useState} from 'react'
+import {SectionDisclosure} from '@/shared/ui/sectionDisclosure'
 import {Button} from '@/components/ui/button'
 import {TextField,SelectField} from '@/components/ui/fields'
 import { InlineFeedback,StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
@@ -17,7 +17,6 @@ import {downloadBlob} from '@/shared/utils/downloadBlob'
 export function LabRequestTracePanel({record}:{record:LabRequest}){
   const locale=useUiLocale()
   const scope=useOrganizationScope()
-  const contentId=useId()
   const [open,setOpen]=useState(false)
   const [focus,setFocus]=useState(record)
   const [trace,setTrace]=useState<RequestTrace|null>(null)
@@ -67,11 +66,7 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
   const linkButtonClass='h-auto min-h-11 min-w-0 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere] px-0 py-2 text-left sm:min-h-9'
   return <OperationalPanel density="compact" aria-label={t('trace.title')}>
-    <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between gap-2 whitespace-normal px-0 text-left text-base font-semibold sm:min-h-9"
-      aria-expanded={open} aria-controls={open?contentId:undefined} disabled={busy} onClick={()=>open?setOpen(false):show()}>
-      {t('trace.title')}<ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform ${open?'rotate-180':''}`}/>
-    </Button>
-    {open && <div id={contentId} className="min-w-0 space-y-4">
+    <SectionDisclosure title={t('trace.title')} open={open} disabled={busy} onOpenChange={next=>next?show():setOpen(false)}>
       {failure && <InlineFeedback tone="destructive" role="alert">{failure==='transport'?t('trace.failed'):problemMessage({status:failure.status,code:failure.code},t('trace.failed'))}</InlineFeedback>}
       {busy && <InlineFeedback tone="info" role="status">{t('labRequests.loading')}</InlineFeedback>}
       {trace && <>
@@ -136,6 +131,6 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
           </fieldset>}
         </div>}
       </>}
-    </div>}
+    </SectionDisclosure>
   </OperationalPanel>
 }

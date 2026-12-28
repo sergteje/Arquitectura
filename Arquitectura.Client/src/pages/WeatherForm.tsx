@@ -7,6 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/date-picker'
+import { toDateOnly } from '@/shared/utils/dateOnly'
 import {
   Form,
   FormControl,
@@ -50,7 +52,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   const form = useForm<ForecastFormData>({
     resolver: zodResolver(forecastSchema),
     defaultValues: {
-      date: forecast?.date || new Date().toISOString().split('T')[0],
+      date: forecast?.date || toDateOnly(new Date()),
       temperatureC: forecast?.temperatureC ?? 20,
       summary: forecast?.summary ?? '',
     },
@@ -137,7 +139,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
                   <Calendar aria-hidden="true" className="mr-1.5 inline size-4 text-muted-foreground" />{t('weather.date')}
                 </FormLabel>
                 <FormControl>
-                  <Input type="date" {...field} className="min-w-0 max-sm:min-h-11" />
+                  <DatePicker {...field} onValueChange={field.onChange} className="min-w-0 max-sm:min-h-11" />
                 </FormControl>
                 <FormMessage />
               </FormItem>
