@@ -88,6 +88,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "datatable-scoped-query-service" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Scoped/LabRequestGridQueryRules.cs", "Scoped/LabRequestGridService.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestScopedGridTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests" }),
+    "documents-service" => ("Modules/Documents/Modules.Documents",
+        new[] { "Features/DocumentService.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentServiceTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -131,6 +134,10 @@ if (scope == "datatable-validators" && !testClasses.Select(testClass => baseline
 // Exact selected class counts for the scoped service and query-rules proof.
 if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 39, 16 }))
     throw new InvalidDataException("Scoped query/service baseline differs from the 55 expected test cases");
+
+// Fixed Documents core proof: exactly the ten existing isolated cases.
+if (scope == "documents-service" && baselineCounts[testClasses[0]] != 10)
+    throw new InvalidDataException("Documents service baseline differs from the 10 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
