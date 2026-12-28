@@ -83,4 +83,27 @@ public class WeatherCommandValidatorTests
         new DeleteWeatherForecastCommandValidator().TestValidate(new DeleteWeatherForecastCommand(42, version))
             .IsValid.Should().Be(valid);
     }
+
+    [Fact]
+    public void TodayIsAValidForecastDateIncludingTemperatureAndSummaryBounds()
+    {
+        // Retry only if UTC day rolls over across validation; production reads UTC now.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var cold = _validator.TestValidate(new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
+            {
+                Date = today, TemperatureC = -100, Summary = new string('s', 500)
+            }));
+            var hot = _validator.TestValidate(new CreateWeatherForecastCommand(new CreateWeatherForecastRequest
+            {
+                Date = today, TemperatureC = 100, Summary = "Warm"
+            }));
+            if (today != DateOnly.FromDateTime(DateTime.UtcNow) && attempt == 0)
+                continue;
+            cold.IsValid.Should().BeTrue();
+            hot.IsValid.Should().BeTrue();
+            break;
+        }
+    }
 }
