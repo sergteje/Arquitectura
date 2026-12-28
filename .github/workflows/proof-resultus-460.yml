@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:
           global-json-file: global.json
@@ -41,7 +41,16 @@ jobs:
                   assert set(old[tfm])==set(graph), (path, set(graph)-set(old[tfm]), set(old[tfm])-set(graph))
                   for package,entry in graph.items():
                       previous=old[tfm][package]
-                      if package not in versions:
+                      if entry['type']=='Project':
+                          assert previous['type']=='Project',(path,package)
+                          permitted=dict(previous)
+                          permitted['dependencies']=dict(previous.get('dependencies',{}))
+                          for dep in permitted['dependencies']:
+                              if dep in versions:
+                                  permitted['dependencies'][dep]=f'[{versions[dep]}, )'
+                          if 'dependencies' not in previous: permitted.pop('dependencies')
+                          assert entry==permitted,(path,package,entry,permitted)
+                      elif package not in versions:
                           assert entry==previous,(path,package,entry,previous)
                       else:
                           assert entry['resolved']==versions[package],(path,package,entry)
