@@ -1,0 +1,98 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AttachmentList, type AttachmentItem } from '@/shared/ui/attachmentList'
+import { AttachmentExamples } from '@/modules/laboratory/features/component-suite/AttachmentExamples'
+import { setUiLocale, t } from '@/lib/uiText'
+
+const fixture: AttachmentItem = { id: '9007199254740993', fileName: 'invoice.pdf', sizeBytes: 12345, contentType: 'application/pdf', transfer: { kind: 'ready' } }
+beforeEach(()=>setUiLocale('es-ES'))
+afterEach(()=>{cleanup();setUiLocale('es-ES');vi.restoreAllMocks()})
+
+describe('private attachment presentation', ()=>{
+  it('only exposes explicit actions and keeps exact item identity and localized size', ()=>{
+    const download = vi.fn()
+    const {rerender}=render(<AttachmentList label="Documentos" items={[fixture]} actions={()=>({onDownload:download})}/>)
+    expect(screen.getByText('PDF · 12,1 KiB')).toBeVisible()
+    expect(screen.queryByRole('button',{name:/Eliminar|Vista previa/})).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button',{name:'Descargar invoice.pdf'}))
+    expect(download).toHaveBeenCalledExactlyOnceWith(fixture)
+    rerender(<AttachmentList label="Documentos" items={[fixture]} actions={()=>({})}/>)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+  it('read-only preserves reading but hides mutation; disabled blocks actions', ()=>{
+    const del=vi.fn(), download=vi.fn(), preview=vi.fn()
+    const actions=()=>({onDelete:del,onDownload:download,onPreview:preview})
+    const {rerender}=render(<AttachmentList label="Documentos" items={[fixture]} actions={actions} readOnly/>)
+    expect(screen.queryByRole('button',{name:/Eliminar/})).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button',{name:'Vista previa de invoice.pdf'}))
+    expect(preview).toHaveBeenCalledExactlyOnceWith(fixture)
+    rerender(<AttachmentList label="Documentos" items={[fixture]} actions={actions} disabled/>)
+    for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
+    fireEvent.click(screen.getByRole('button',{name:'Eliminar invoice.pdf'}))
+    expect(del).not.toHaveBeenCalled()
+  })
+  it('honors progress, indeterminate transfer, cancel and retry states', ()=>{
+    const cancel=vi.fn(),retry=vi.fn(),download=vi.fn()
+    const actions=()=>({onCancel:cancel,onRetry:retry,onDownload:download})
+    const uploading={...fixture,transfer:{kind:'uploading' as const,progress:25}}
+    const view=(item:AttachmentItem)=><AttachmentList label="Documentos" items={[item]} actions={actions}/>
+    const {rerender}=render(view(uploading))
+    expect(screen.getByRole('progressbar',{name:'Progreso de invoice.pdf'})).toHaveAttribute('value','25')
+    expect(screen.queryByRole('button',{name:/Descargar/})).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button',{name:'Cancelar invoice.pdf'}))
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(uploading)
+    rerender(view({...fixture,transfer:{kind:'uploading'}}))
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('value')
+    rerender(view({...fixture,transfer:{kind:'error'}}))
+    expect(screen.getByRole('alert')).toHaveTextContent(t('attachment.transferFailed'))
+    fireEvent.click(screen.getByRole('button',{name:'Reintentar invoice.pdf'}))
+    expect(retry).toHaveBeenCalledExactlyOnceWith({...fixture,transfer:{kind:'error'}})
+  })
+  it('does not disclose content in loading/error/empty states and localizes labels', ()=>{
+    const view=(state:'ready'|'loading'|'error',items:AttachmentItem[])=><AttachmentList label="Documentos" items={items} actions={()=>({})} state={state}/>
+    const {rerender}=render(view('loading',[fixture]))
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy','true')
+    expect(screen.queryByText(fixture.fileName)).not.toBeInTheDocument()
+    rerender(view('error',[fixture]))
+    expect(screen.getByRole('alert')).toHaveTextContent(t('attachment.listFailed'))
+    setUiLocale('en-US')
+    rerender(view('ready',[]))
+    expect(screen.getByRole('status')).toHaveTextContent('No attachments.')
+    rerender(view('ready',[fixture]))
+    expect(screen.getByText('PDF · 12.1 KiB')).toBeVisible()
+  })
+  it('runs isolated simulated transfer, failure and retry, then discards state on scope change', ()=>{
+    const fetch = vi.spyOn(globalThis,'fetch')
+    render(<AttachmentExamples/>)
+    fireEvent.click(screen.getByRole('button',{name:'Simular carga'}))
+    fireEvent.click(screen.getByRole('button',{name:'Avanzar progreso'}))
+    expect(screen.getByRole('progressbar')).toHaveAttribute('value','25')
+    fireEvent.click(screen.getByRole('button',{name:'Simular fallo'}))
+    expect(screen.getByRole('alert')).toBeVisible()
+    fireEvent.click(screen.getByRole('button',{name:'Reintentar DEMO-02.xlsx'}))
+    expect(screen.getByRole('progressbar')).toHaveAttribute('value','0')
+    fireEvent.click(screen.getByRole('button',{name:'Cancelar DEMO-02.xlsx'}))
+    expect(screen.getByText('Cancelado')).toBeVisible()
+    fireEvent.click(screen.getByRole('button',{name:'Reintentar DEMO-02.xlsx'}))
+    for (let i=0;i<4;i++) fireEvent.click(screen.getByRole('button',{name:'Avanzar progreso'}))
+    expect(screen.getByRole('button',{name:'Descargar DEMO-02.xlsx'})).toBeEnabled()
+    fireEvent.click(screen.getByRole('checkbox',{name:'Permitir lectura'}))
+    expect(screen.queryByRole('list',{name:'Adjuntos y transferencias'})).not.toBeInTheDocument()
+    expect(screen.queryByText('DEMO-02.xlsx')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Ámbito ficticio'),{target:{value:'B'}})
+    expect(screen.getByText('No hay adjuntos.')).toBeVisible()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('previews metadata only and confirms local deletion', ()=>{
+    render(<AttachmentExamples/>)
+    fireEvent.click(screen.getByRole('button',{name:'Vista previa de DEMO-01.pdf'}))
+    const preview=screen.getByRole('dialog',{name:'Vista previa'})
+    expect(within(preview).getByText('DEMO-01.pdf')).toBeVisible()
+    expect(preview.querySelector('iframe,object,embed,img,a')).toBeNull()
+    fireEvent.keyDown(preview,{key:'Escape'})
+    fireEvent.click(screen.getByRole('button',{name:'Eliminar DEMO-01.pdf'}))
+    const confirm=screen.getByRole('alertdialog',{name:'Eliminar'})
+    fireEvent.click(within(confirm).getByRole('button',{name:'Eliminar'}))
+    expect(screen.getByText('No hay adjuntos.')).toBeVisible()
+  })
+})

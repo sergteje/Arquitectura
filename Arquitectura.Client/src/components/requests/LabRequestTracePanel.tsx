@@ -1,8 +1,9 @@
-import {useId,useState} from 'react'
-import {ChevronDown} from 'lucide-react'
+import {useState} from 'react'
+import {SectionDisclosure} from '@/shared/ui/sectionDisclosure'
 import {Button} from '@/components/ui/button'
 import {TextField,SelectField} from '@/components/ui/fields'
 import { InlineFeedback,StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
+import {AttachmentList} from '@/shared/ui/attachmentList'
 import {requestStateTone} from './requestStateTone'
 import {useOrganizationScope,useScopedOperation} from '@/components/organizations/organizationScope'
 import {t,useUiLocale} from '@/lib/uiText'
@@ -16,7 +17,6 @@ import {downloadBlob} from '@/shared/utils/downloadBlob'
 export function LabRequestTracePanel({record}:{record:LabRequest}){
   const locale=useUiLocale()
   const scope=useOrganizationScope()
-  const contentId=useId()
   const [open,setOpen]=useState(false)
   const [focus,setFocus]=useState(record)
   const [trace,setTrace]=useState<RequestTrace|null>(null)
@@ -66,11 +66,7 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
   const date=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'})
   const linkButtonClass='h-auto min-h-11 min-w-0 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere] px-0 py-2 text-left sm:min-h-9'
   return <OperationalPanel density="compact" aria-label={t('trace.title')}>
-    <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between gap-2 whitespace-normal px-0 text-left text-base font-semibold sm:min-h-9"
-      aria-expanded={open} aria-controls={open?contentId:undefined} disabled={busy} onClick={()=>open?setOpen(false):show()}>
-      {t('trace.title')}<ChevronDown aria-hidden="true" className={`size-4 shrink-0 transition-transform ${open?'rotate-180':''}`}/>
-    </Button>
-    {open && <div id={contentId} className="min-w-0 space-y-4">
+    <SectionDisclosure title={t('trace.title')} open={open} disabled={busy} onOpenChange={next=>next?show():setOpen(false)}>
       {failure && <InlineFeedback tone="destructive" role="alert">{failure==='transport'?t('trace.failed'):problemMessage({status:failure.status,code:failure.code},t('trace.failed'))}</InlineFeedback>}
       {busy && <InlineFeedback tone="info" role="status">{t('labRequests.loading')}</InlineFeedback>}
       {trace && <>
@@ -126,17 +122,15 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
         </div>
         {scope.permissions.includes('documents.read') && <div className="min-w-0 space-y-3 border-t border-border pt-4">
           <h5 className="text-sm font-semibold">{t('trace.attachments')}</h5>
-          {trace.attachments.length===0 ? <p className="text-sm text-muted-foreground">{t('trace.empty')}</p>
-            : <ul className="divide-y divide-border rounded-md border border-border">{trace.attachments.map(doc=><li key={doc.id} className="min-w-0 space-y-1 px-3 pb-3">
-              <Button type="button" variant="link" className={linkButtonClass} disabled={busy} onClick={()=>download(doc)}>{doc.fileName}</Button>
-              <p className="text-xs text-muted-foreground">{t('trace.linkedVersion')}: <span className="break-all font-mono text-foreground">{doc.sourceVersion}</span></p>
-            </li>)}</ul>}
+          <AttachmentList label={t('trace.attachments')} items={trace.attachments.map(doc=>({...doc,transfer:{kind:'ready' as const}}))}
+            actions={()=>({onDownload:download})} disabled={busy} readOnly
+            renderDetails={doc=><p className="text-xs text-muted-foreground">{t('trace.linkedVersion')}: <span className="break-all font-mono text-foreground">{doc.sourceVersion}</span></p>}/>
           {trace.canAttach && <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-md border border-border bg-muted/40 p-3">
             <TextField fieldClassName="min-w-0" label={t('trace.file')} type="file" accept=".pdf,.csv,.xlsx" onChange={e=>setFile(e.target.files?.[0]??null)}/>
             <Button type="button" className="min-h-11 sm:min-h-9" disabled={!file} onClick={attach}>{t('trace.attach')}</Button>
           </fieldset>}
         </div>}
       </>}
-    </div>}
+    </SectionDisclosure>
   </OperationalPanel>
 }

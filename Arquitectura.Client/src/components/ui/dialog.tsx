@@ -32,8 +32,8 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName
 
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { placement?: 'center' | 'sheet' }
+>(({ className, children, placement = 'center', ...props }, ref) => {
   useUiLocale()
   return (
   <DialogPortal>
@@ -41,7 +41,10 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 grid w-[calc(100%_-_2rem)] max-w-lg max-h-[calc(100dvh_-_2rem)] -translate-x-1/2 -translate-y-1/2 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground shadow-lg sm:p-6",
+        "fixed z-50 grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto border bg-card p-4 text-card-foreground shadow-lg sm:p-6",
+        placement === 'sheet'
+          ? "inset-y-0 right-0 h-dvh w-full max-w-full content-start sm:max-w-xl sm:rounded-l-lg"
+          : "left-1/2 top-1/2 w-[calc(100%_-_2rem)] max-w-lg max-h-[calc(100dvh_-_2rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg",
         className
       )}
       {...props}

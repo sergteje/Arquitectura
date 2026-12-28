@@ -1,9 +1,8 @@
 import { useEffect,useLayoutEffect,useId,useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { FormActions } from '@/shared/ui/formActions'
-import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { TextField } from '@/components/ui/fields'
+import { TextField, TextareaField } from '@/components/ui/fields'
 import { FormStatusMessage, type FormStatus } from '@/components/common'
 import { scopeGridFilters,gridQueryKeys } from '@/components/data-grid/adapters/query/gridQueryKeys'
 import { useOrganizationScope, useScopedOperation } from '@/components/organizations/organizationScope'
@@ -141,11 +140,8 @@ function RequestDraft({id,loaded,onCancel,onSuccess,onStatusChange,onWorkflowCom
       <TextField id={prefix+'-subject'} label={t('labRequests.subject')} fieldClassName="min-w-0" className="max-sm:min-h-11"
         required value={subject} maxLength={200} error={validate&&!validSubject?t('labRequests.subjectInvalid'):undefined}
         onChange={event=>setSubject(event.target.value)} />
-      {scope.permissions.includes('requests.notes.read')&&<div className="min-w-0 space-y-1.5">
-        <Label htmlFor={prefix+'-notes'}>{t('labRequests.notes')}</Label>
-        <textarea id={prefix+'-notes'} className="min-h-24 w-full resize-y rounded-md border border-input bg-card p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          value={notes} maxLength={1000} onChange={event=>setNotes(event.target.value)}/>
-      </div>}
+      {scope.permissions.includes('requests.notes.read')&&<TextareaField id={prefix+'-notes'} label={t('labRequests.notes')} fieldClassName="min-w-0"
+        value={notes} maxLength={1000} onChange={event=>setNotes(event.target.value)}/>}
       <RequestLinesEditor prefix={prefix} lines={lines} currency={currency} pricingLocked={!!record?.pricing} writable={writable}
         showErrors={validate} onLines={setLines} onCurrency={setCurrency}/>
       {schema&&<CustomValueFields schema={schema} values={values} disabled={!writable||saving||uncertain||workflowState.blocked} showErrors={validate}
