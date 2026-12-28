@@ -1,7 +1,7 @@
 name: Stryker mutation pilot
 on:
   push:
-    branches: [proof/mutation-335-preferences-views-v1]
+    branches: [proof/mutation-335-preferences-views-v2]
   workflow_dispatch:
     inputs:
       scope:
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mutation:
-    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/proof/mutation-335-preferences-views-v1'))
+    if: github.repository == 'sergteje/Arquitectura' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') || (github.event_name == 'push' && github.ref == 'refs/heads/proof/mutation-335-preferences-views-v2'))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

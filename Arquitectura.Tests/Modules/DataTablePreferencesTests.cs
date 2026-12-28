@@ -522,4 +522,62 @@ public class DataTablePreferencesTests
             Token);
         saveResult.ShouldFail().Code.Should().Be("SAVE_CONFIG_ERROR");
     }
+    [Theory]
+    [InlineData("comfortable", "left", 1, 100)]
+    [InlineData("compact", "right", 100, 200)]
+    [InlineData("spacious", "RIGHT", 20, 140)]
+    public async Task SavePreferences_AcceptsDocumentedDensitiesPinsAndInclusiveBounds(
+        string density, string pin, int pageSize, int width)
+    {
+        var definition = Definition();
+        var preferences = new DataTablePreferencesDto
+        {
+            Density = density,
+            PageSize = pageSize,
+            Columns = [new() { Key = "date", Order = 1, Width = width, Pinned = pin }],
+            Sorting = [new() { Id = "DATE", Desc = true }]
+        };
+        var response = new DataTablePreferencesResponseDto { Revision = 8, Preferences = preferences };
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var token = cts.Token;
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", token))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(definition));
+        repository.Setup(x => x.SaveUserPreferencesAsync(7, "WeatherForecasts", 1, 7, preferences, token))
+            .ReturnsAsync(Result<DataTablePreferencesResponseDto>.Success(response));
+
+        var handler = new SaveDataTablePreferencesCommandHandler(repository.Object, registry.Object);
+        var result = await handler.Handle(new("WeatherForecasts", 7,
+            new() { ExpectedRevision = 7, Preferences = preferences }), token);
+        result.ShouldSucceed().Should().BeSameAs(response);
+        repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", token), Times.Once);
+        repository.Verify(x => x.SaveUserPreferencesAsync(7, "WeatherForecasts", 1, 7, preferences, token), Times.Once);
+        registry.Verify(x => x.IsRegistered("WeatherForecasts"), Times.Once);
+        repository.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SavePreferences_RejectsZeroWidthEvenWithoutDefinitionMinWidth()
+    {
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", Token))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        var handler = new SaveDataTablePreferencesCommandHandler(repository.Object, registry.Object);
+
+        var result = await handler.Handle(new("WeatherForecasts", 7, new()
+        {
+            Preferences = new() { Columns = [new() { Key = "TemperatureC", Order = 1, Width = 0 }] }
+        }), Token);
+        result.ShouldFail().Error.Code.Should().Be("INVALID_PREFERENCES");
+        repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", Token), Times.Once);
+        registry.Verify(x => x.IsRegistered("WeatherForecasts"), Times.Once);
+        repository.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+    }
+
 }
