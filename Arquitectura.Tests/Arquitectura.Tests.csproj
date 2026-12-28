@@ -35,6 +35,7 @@
     <ProjectReference Include="..\Modules\Auth\Modules.Auth.Infrastructure\Modules.Auth.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Documents\Modules.Documents.Api\Modules.Documents.Api.csproj" />
     <ProjectReference Include="..\Modules\Documents\Modules.Documents.Infrastructure\Modules.Documents.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\DataTable\Modules.DataTable\Modules.DataTable.csproj" />
     <ProjectReference Include="..\Modules\DataTable\Modules.DataTable.Api\Modules.DataTable.Api.csproj" />
     <ProjectReference Include="..\Modules\DataTable\Modules.DataTable.Infrastructure\Modules.DataTable.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\LabRequests\Modules.LabRequests\Modules.LabRequests.csproj" />
