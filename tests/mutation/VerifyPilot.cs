@@ -182,9 +182,9 @@ if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineC
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
 
-// Cache invalidation: exact two direct unit test cases.
-if (scope == "cache-invalidation" && baselineCounts[testClasses[0]] != 2)
-    throw new InvalidDataException("Cache invalidation baseline differs from the 2 expected test cases");
+// Cache invalidation: exact three direct unit test cases.
+if (scope == "cache-invalidation" && baselineCounts[testClasses[0]] != 3)
+    throw new InvalidDataException("Cache invalidation baseline differs from the 3 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

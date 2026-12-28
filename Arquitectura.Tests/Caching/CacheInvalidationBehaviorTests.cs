@@ -1,6 +1,7 @@
 using BuildingBlocks.Abstractions.Caching;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.Behaviors;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using ResulTus;
@@ -52,5 +53,42 @@ public sealed class CacheInvalidationBehaviorTests
         cache.Verify(x => x.InvalidateGenerationAsync("weather", CancellationToken.None), Times.Once);
         cache.Verify(x => x.InvalidateGenerationAsync("lab", CancellationToken.None), Times.Once);
         cache.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task InvalidationLogsFailureWithRetainedTtlAndSuccessForTheCorrectPrefixes()
+    {
+        var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
+        cache.Setup(x => x.InvalidateGenerationAsync("weather", CancellationToken.None)).ReturnsAsync(false);
+        cache.Setup(x => x.InvalidateGenerationAsync("lab", CancellationToken.None)).ReturnsAsync(true);
+        var logger = new Mock<ILogger<CacheInvalidationBehavior<Write, string>>>();
+        var behavior = new CacheInvalidationBehavior<Write, string>(cache.Object, logger.Object);
+
+        var result = await behavior.Handle(new(),
+            (_, _) => ValueTask.FromResult(Result<string, RequestError>.Success("committed")),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("committed", result.ShouldSucceed());
+        cache.Verify(x => x.InvalidateGenerationAsync("weather", CancellationToken.None), Times.Once);
+        cache.Verify(x => x.InvalidateGenerationAsync("lab", CancellationToken.None), Times.Once);
+        cache.VerifyNoOtherCalls();
+
+        var events = logger.Invocations.Where(invocation => invocation.Method.Name == nameof(ILogger.Log)).ToArray();
+        Assert.Collection(events,
+            failed =>
+            {
+                Assert.Equal(LogLevel.Warning, Assert.IsType<LogLevel>(failed.Arguments[0]));
+                var state = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(failed.Arguments[2]);
+                Assert.Contains(state, field => field.Key == "CachePrefix" && Equals(field.Value, "weather"));
+                Assert.Contains("TTL", state.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("failed", state.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            },
+            succeeded =>
+            {
+                Assert.Equal(LogLevel.Information, Assert.IsType<LogLevel>(succeeded.Arguments[0]));
+                var state = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(succeeded.Arguments[2]);
+                Assert.Contains(state, field => field.Key == "CachePrefix" && Equals(field.Value, "lab"));
+                Assert.Contains("invalidated", state.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            });
     }
 }
