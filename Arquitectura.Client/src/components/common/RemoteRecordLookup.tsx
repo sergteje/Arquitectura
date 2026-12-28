@@ -1,5 +1,5 @@
 import { useUiLocale, t } from '@/lib/uiText'
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,20 +28,10 @@ export interface RemoteRecordLookupProps<T> {
   onSelect: (item: T) => void
 }
 
-export function RemoteRecordLookup<T>(props: RemoteRecordLookupProps<T>) {
-  const epoch = useAuthStore((state) => state.sessionEpoch)
-  const authenticated = useAuthStore((state) => state.isAuthenticated)
-  if (!authenticated || !props.scopeKey.trim() || !props.sourceKey.trim()) return null
-  return <ScopedLookup key={JSON.stringify([epoch, props.scopeKey, props.sourceKey])} {...props} epoch={epoch} />
-}
-
-function ScopedLookup<T>({
-  sourceKey, scopeKey, loadPage, getId, getLabel, onSelect, epoch,
-}: RemoteRecordLookupProps<T> & { epoch: number }) {
+function useRemoteLookupPage<T>({
+  sourceKey, scopeKey, loadPage, getId, epoch, active = true,
+}: Omit<RemoteRecordLookupProps<T>, 'getLabel' | 'onSelect'> & { epoch: number; active?: boolean }) {
   const locale = useUiLocale()
-  const inputId = useId()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLUListElement>(null)
   const [text, setText] = useState('')
   const [page, setPage] = useState(1)
   const search = text.trim()
@@ -51,7 +41,7 @@ function ScopedLookup<T>({
     // Change the key immediately on typing, rather than keep old results selectable
     // while the debounce timer or an out-of-order network response is pending.
     queryKey: ['recordLookup', epoch, scopeKey, sourceKey, locale, search, page],
-    enabled: !debouncing,
+    enabled: active && !debouncing,
     placeholderData: undefined,
     retry: false,
     staleTime: 0,
@@ -69,8 +59,47 @@ function ScopedLookup<T>({
     },
   })
 
-  const pending = debouncing || query.isPending || query.isFetching
-  const items = !pending && !query.isError ? query.data?.items ?? [] : []
+  const pending = active && (debouncing || query.isPending || query.isFetching)
+  const items = active && !pending && !query.isError ? query.data?.items ?? [] : []
+
+  function updateText(value: string) {
+    if (value.trim() !== search) setPage(1)
+    setText(value)
+  }
+  return { text, updateText, page, setPage, pending, items, query }
+}
+
+type LookupLeaseProps<T> = Omit<RemoteRecordLookupProps<T>, 'getLabel' | 'onSelect'> & {
+  active?: boolean
+  children: (state: ReturnType<typeof useRemoteLookupPage<T>>, isCurrent: () => boolean) => ReactNode
+}
+
+/** A single authenticated query lease shared by the existing navigation lookup
+ * and form combobox. Remount all presentation state when scope/source/session changes. */
+export function RemoteLookupLease<T>(props: LookupLeaseProps<T>) {
+  const epoch = useAuthStore(state => state.sessionEpoch)
+  const authenticated = useAuthStore(state => state.isAuthenticated)
+  if (!authenticated || !props.scopeKey.trim() || !props.sourceKey.trim()) return null
+  return <ScopedLookupLease key={JSON.stringify([epoch, props.scopeKey, props.sourceKey])} {...props} epoch={epoch}/>
+}
+function ScopedLookupLease<T>({children, ...props}: LookupLeaseProps<T> & {epoch: number}) {
+  const state = useRemoteLookupPage(props)
+  return children(state, () => isCurrentSession(props.epoch))
+}
+
+export function RemoteRecordLookup<T>({getLabel,onSelect,...source}: RemoteRecordLookupProps<T>) {
+  return <RemoteLookupLease {...source}>{(state,isCurrent) =>
+    <LookupPresentation state={state} getId={source.getId} getLabel={getLabel} onSelect={onSelect} isCurrent={isCurrent}/>
+  }</RemoteLookupLease>
+}
+
+function LookupPresentation<T>({state,getId,getLabel,onSelect,isCurrent}: Pick<RemoteRecordLookupProps<T>, 'getId' | 'getLabel' | 'onSelect'> & {
+  state: ReturnType<typeof useRemoteLookupPage<T>>; isCurrent: () => boolean
+}) {
+  const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  const { text, updateText, page, setPage, pending, items, query } = state
 
   function focusResult(event: KeyboardEvent, index: number) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -89,10 +118,7 @@ function ScopedLookup<T>({
         id={inputId}
         type="search"
         value={text}
-        onChange={event => {
-          if (event.target.value.trim() !== search) setPage(1)
-          setText(event.target.value)
-        }}
+        onChange={event => updateText(event.target.value)}
         onKeyDown={event => {
           if (event.key === 'ArrowDown') focusResult(event, -1)
         }}
@@ -115,7 +141,7 @@ function ScopedLookup<T>({
               className="h-auto w-full justify-start whitespace-normal text-left"
               onKeyDown={event => focusResult(event, index)}
               onClick={() => {
-                if (isCurrentSession(epoch)) onSelect(item)
+                if (isCurrent()) onSelect(item)
               }}
             >{getLabel(item)}</Button>
           </li>

@@ -1,6 +1,5 @@
-import { forwardRef, useId, useState, type ComponentProps } from 'react'
+import { forwardRef, lazy, Suspense, useId, useState, type ComponentProps } from 'react'
 import { CalendarDays } from 'lucide-react'
-import { Calendar } from './calendar'
 import { Button } from './button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './dialog'
 import { TextField } from './fields'
@@ -8,6 +7,13 @@ import { Input } from './input'
 import { isDateAllowed, isRangeAllowed, monthDateRange, todayDateOnly, type DateLimits, type DateRange } from '@/shared/utils/dateOnly'
 import { cn } from '@/lib/utils'
 import { t, useUiLocale } from '@/lib/uiText'
+
+const Calendar = lazy(() => import('./calendar').then(module => ({ default: module.Calendar })))
+
+function CalendarLoading() {
+  useUiLocale()
+  return <p role="status" className="min-h-32 text-center text-sm text-muted-foreground">{t('dates.calendarLoading')}</p>
+}
 
 type DatePickerProps = Omit<ComponentProps<typeof Input>, 'type' | 'defaultValue' | 'value' | 'onChange' | 'min' | 'max'> & {
   value: string
@@ -39,7 +45,7 @@ export const DatePicker = forwardRef<HTMLInputElement, DatePickerProps>(function
         <DialogTrigger asChild><Button type="button" size="icon" variant="outline" disabled={blocked || readOnly} aria-label={calendarLabel ?? t('dates.open')} className="shrink-0 max-sm:size-11"><CalendarDays aria-hidden="true" className="size-4"/></Button></DialogTrigger>
         <DialogContent className="max-w-[25rem]">
           <DialogHeader><DialogTitle>{calendarLabel ?? t('dates.open')}</DialogTitle><DialogDescription>{t('dates.calendarHint')}</DialogDescription></DialogHeader>
-          <Calendar mode="single" value={value} onValueChange={select} limits={limits} disabled={blocked} readOnly={readOnly} autoFocus />
+          <Suspense fallback={<CalendarLoading/>}><Calendar mode="single" value={value} onValueChange={select} limits={limits} disabled={blocked} readOnly={readOnly} autoFocus /></Suspense>
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="outline" disabled={blocked || readOnly || !isDateAllowed(today, limits)} onClick={() => select(today)}>{t('dates.today')}</Button>
             <Button type="button" variant="outline" disabled={blocked || readOnly} onClick={() => select('')}>{t('dates.clear')}</Button>
@@ -91,7 +97,7 @@ export function DateRangePicker({ value, onValueChange, limits, presets = [], di
       <DialogTrigger asChild><Button type="button" variant="outline" disabled={blocked || readOnly}><CalendarDays className="size-4" aria-hidden="true"/>{calendarLabel ?? t('dates.openRange')}</Button></DialogTrigger>
       <DialogContent className="max-w-[25rem]">
         <DialogHeader><DialogTitle>{calendarLabel ?? t('dates.openRange')}</DialogTitle><DialogDescription>{t('dates.rangeHint')}</DialogDescription></DialogHeader>
-        <Calendar mode="range" value={value} onValueChange={onValueChange} limits={limits} disabled={blocked} readOnly={readOnly} autoFocus />
+        <Suspense fallback={<CalendarLoading/>}><Calendar mode="range" value={value} onValueChange={onValueChange} limits={limits} disabled={blocked} readOnly={readOnly} autoFocus /></Suspense>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('dates.presets')}>
           {availablePresets.map(preset => <Button key={`${preset.label}:${preset.value.start}:${preset.value.end}`} type="button" variant="outline" disabled={blocked || readOnly || !isRangeAllowed(preset.value, limits)} onClick={() => selectPreset(preset.value)}>{preset.label}</Button>)}
         </div>

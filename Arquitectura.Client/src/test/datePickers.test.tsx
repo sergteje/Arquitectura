@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Calendar } from '@/components/ui/calendar'
@@ -45,7 +45,7 @@ describe('Date-only calendar contract', () => {
     fireEvent.click(screen.getByRole('button', { name: /, 7 de febrero de 2027/ }))
     expect(select).toHaveBeenLastCalledWith('2027-02-07')
   })
-  it('supports date entry, form serialization, closed-day errors, calendar selection and clearing', () => {
+  it('supports date entry, form serialization, closed-day errors, calendar selection and clearing', async () => {
     function Example() {
       const [date, setDate] = useState('2027-02-08')
       return <form aria-label="Example"><label htmlFor="date">Date</label><DatePicker id="date" name="date" value={date} onValueChange={setDate} limits={limits}/></form>
@@ -57,15 +57,20 @@ describe('Date-only calendar contract', () => {
     fireEvent.change(input, { target: { value: '2027-02-07' } })
     expect(input).toHaveAttribute('aria-invalid', 'false')
     expect(new FormData(screen.getByRole('form') as HTMLFormElement).get('date')).toBe('2027-02-07')
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir calendario' }))
+    const trigger = screen.getByRole('button', { name: 'Abrir calendario' })
+    trigger.focus()
+    fireEvent.click(trigger)
     const modal = screen.getByRole('dialog')
-    fireEvent.click(within(modal).getByRole('button', { name: /14 de febrero de 2027/ }))
+    const currentDay = await within(modal).findByRole('button', { name: /, 7 de febrero de 2027/ })
+    await waitFor(() => expect(currentDay).toHaveFocus())
+    fireEvent.click(await within(modal).findByRole('button', { name: /14 de febrero de 2027/ }))
     expect(input).toHaveValue('2027-02-14')
+    await waitFor(() => expect(trigger).toHaveFocus())
     fireEvent.click(screen.getByRole('button', { name: 'Abrir calendario' }))
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar' }))
     expect(input).toHaveValue('')
   })
-  it('localizes English calendar controls, validates range drafts and disables invalid presets', () => {
+  it('localizes English calendar controls, validates range drafts and disables invalid presets', async () => {
     setUiLocale('en-US')
     function Example() {
       const [range, setRange] = useState<DateRange>({ start: '2027-02-01', end: '2027-02-15' })
@@ -78,7 +83,7 @@ describe('Date-only calendar contract', () => {
     expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Select date range' }))
     const modal = screen.getByRole('dialog')
-    expect(within(modal).getByRole('combobox', { name: 'Month' })).toBeVisible()
+    expect(await within(modal).findByRole('combobox', { name: 'Month' })).toBeVisible()
     expect(within(modal).getByRole('button', { name: 'Blocked February' })).toBeDisabled()
     fireEvent.click(within(modal).getByRole('button', { name: 'March' }))
     expect(screen.getByLabelText('From')).toHaveValue('2027-03-01')
