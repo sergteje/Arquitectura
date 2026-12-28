@@ -400,41 +400,65 @@ public class DataTableViewsTests
             Times.Once);
     }
 
-    public static IEnumerable<object[]> InvalidViewConfigurations()
+    private static DataTableViewConfigurationDto InvalidViewConfigurations(string testCase) => testCase switch
     {
-        yield return [new DataTableViewConfigurationDto { SchemaVersion = 2 }];
-        yield return [new DataTableViewConfigurationDto { Density = "dense" }];
-        yield return [new DataTableViewConfigurationDto { GroupBy = ["Missing"] }];
-        yield return [new DataTableViewConfigurationDto
+        "UnknownSchema" => new DataTableViewConfigurationDto { SchemaVersion = 2 },
+        "UnknownDensity" => new DataTableViewConfigurationDto { Density = "dense" },
+        "UnknownGroup" => new DataTableViewConfigurationDto { GroupBy = ["Missing"] },
+        "GroupSortMismatch" => new DataTableViewConfigurationDto
         {
             GroupBy = ["Summary"],
             Sorting = [new DataTableSortDto { Id = "Date" }]
-        }];
-        yield return [new DataTableViewConfigurationDto { GroupBy = ["Summary", "summary"] }];
-        yield return [new DataTableViewConfigurationDto { GroupBy = ["Summary", "Date", "TemperatureC", "Fixed"] }];
-        yield return [new DataTableViewConfigurationDto { PageSize = 0 }];
-        yield return [new DataTableViewConfigurationDto { PageSize = 101 }];
-        yield return [new DataTableViewConfigurationDto { Filters = [null!] }];
-        yield return [new DataTableViewConfigurationDto { Filters = [new DataTableFilterDto { Id = "Missing", Operator = "equals" }] }];
-        yield return [new DataTableViewConfigurationDto { Filters = [new DataTableFilterDto { Id = "Summary", Operator = "greaterThan", Value = Value("1") }] }];
-        yield return [new DataTableViewConfigurationDto { Filters = [new DataTableFilterDto { Id = "TemperatureC", Operator = "between", Value = Value("10") }] }];
-        yield return [new DataTableViewConfigurationDto { Sorting = [null!] }];
-        yield return [new DataTableViewConfigurationDto { Sorting = [new DataTableSortDto { Id = "Missing" }] }];
-        yield return [new DataTableViewConfigurationDto { Sorting = [new DataTableSortDto { Id = "Fixed" }] }];
-        yield return [new DataTableViewConfigurationDto { Sorting = [new DataTableSortDto { Id = "Date" }, new DataTableSortDto { Id = "date", Desc = true }] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [null!] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Missing", Order = 1 }] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "date", Order = 2 }] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "Summary", Order = 1 }] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 99 }] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 201 }] }];
-        yield return [new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Pinned = "middle" }] }];
-    }
+        },
+        "DuplicateGroupCase" => new DataTableViewConfigurationDto { GroupBy = ["Summary", "summary"] },
+        "TooManyGroups" => new DataTableViewConfigurationDto { GroupBy = ["Summary", "Date", "TemperatureC", "Fixed"] },
+        "PageZero" => new DataTableViewConfigurationDto { PageSize = 0 },
+        "PageAboveMax" => new DataTableViewConfigurationDto { PageSize = 101 },
+        "NullFilter" => new DataTableViewConfigurationDto { Filters = [null!] },
+        "UnknownFilter" => new DataTableViewConfigurationDto { Filters = [new DataTableFilterDto { Id = "Missing", Operator = "equals" }] },
+        "UnsupportedOperator" => new DataTableViewConfigurationDto { Filters = [new DataTableFilterDto { Id = "Summary", Operator = "greaterThan", Value = Value("1") }] },
+        "BetweenScalar" => new DataTableViewConfigurationDto { Filters = [new DataTableFilterDto { Id = "TemperatureC", Operator = "between", Value = Value("10") }] },
+        "NullSort" => new DataTableViewConfigurationDto { Sorting = [null!] },
+        "UnknownSort" => new DataTableViewConfigurationDto { Sorting = [new DataTableSortDto { Id = "Missing" }] },
+        "UnsortableColumn" => new DataTableViewConfigurationDto { Sorting = [new DataTableSortDto { Id = "Fixed" }] },
+        "DuplicateSortCase" => new DataTableViewConfigurationDto { Sorting = [new DataTableSortDto { Id = "Date" }, new DataTableSortDto { Id = "date", Desc = true }] },
+        "NullColumn" => new DataTableViewConfigurationDto { Columns = [null!] },
+        "UnknownColumn" => new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Missing", Order = 1 }] },
+        "DuplicateColumnCase" => new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "date", Order = 2 }] },
+        "DuplicateOrder" => new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "Summary", Order = 1 }] },
+        "WidthBelowMin" => new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 99 }] },
+        "WidthAboveMax" => new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 201 }] },
+        "UnknownPin" => new DataTableViewConfigurationDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Pinned = "middle" }] },
+        _ => throw new ArgumentOutOfRangeException(nameof(testCase))
+    };
 
     [Theory]
-    [MemberData(nameof(InvalidViewConfigurations))]
-    public async Task CreateView_InvalidConfiguration_ReturnsInvalidViewConfigurationWithoutSaving(DataTableViewConfigurationDto configuration)
+    [InlineData("UnknownSchema")]
+    [InlineData("UnknownDensity")]
+    [InlineData("UnknownGroup")]
+    [InlineData("GroupSortMismatch")]
+    [InlineData("DuplicateGroupCase")]
+    [InlineData("TooManyGroups")]
+    [InlineData("PageZero")]
+    [InlineData("PageAboveMax")]
+    [InlineData("NullFilter")]
+    [InlineData("UnknownFilter")]
+    [InlineData("UnsupportedOperator")]
+    [InlineData("BetweenScalar")]
+    [InlineData("NullSort")]
+    [InlineData("UnknownSort")]
+    [InlineData("UnsortableColumn")]
+    [InlineData("DuplicateSortCase")]
+    [InlineData("NullColumn")]
+    [InlineData("UnknownColumn")]
+    [InlineData("DuplicateColumnCase")]
+    [InlineData("DuplicateOrder")]
+    [InlineData("WidthBelowMin")]
+    [InlineData("WidthAboveMax")]
+    [InlineData("UnknownPin")]
+    public async Task CreateView_InvalidConfiguration_ReturnsInvalidViewConfigurationWithoutSaving(string testCase)
     {
+        var configuration = InvalidViewConfigurations(testCase);
         var (repository, registry) = Mocks(Definition());
         var handler = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
 
@@ -771,4 +795,109 @@ public class DataTableViewsTests
         var deleteResult = await deleteRepository.DeleteUserViewAsync(7, 5, Token);
         deleteResult.ShouldFail().Code.Should().Be("RESET_CONFIG_ERROR");
     }
+    [Theory]
+    [InlineData("comfortable", "left", 1, 100)]
+    [InlineData("compact", "right", 100, 200)]
+    [InlineData("spacious", "RIGHT", 20, 140)]
+    public async Task CreateView_AcceptsDocumentedDensitiesPinsBoundsAndNestedFilters(
+        string density, string pin, int pageSize, int width)
+    {
+        var definition = Definition();
+        var configuration = new DataTableViewConfigurationDto
+        {
+            Density = density,
+            PageSize = pageSize,
+            Columns = [new() { Key = "date", Order = 1, Width = width, Pinned = pin }],
+            Sorting = [new() { Id = "DATE", Desc = true }],
+            FilterGroup = new() { Operator = "and", Groups = [
+                new() { Operator = "or", Filters = [new() { Id = "summary", Operator = "contains", Value = Value("\"sun\"") }] }
+            ] }
+        };
+        var view = SampleView(configuration: configuration);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var token = cts.Token;
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", token))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(definition));
+        repository.Setup(x => x.CreateUserViewAsync(7, "WeatherForecasts", "My view", "desc", configuration, false, false, token))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(view));
+
+        var handler = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
+        (await handler.Handle(new("WeatherForecasts", 7, SaveRequest(configuration: configuration)), token))
+            .ShouldSucceed().Should().BeSameAs(view);
+        repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", token), Times.Once);
+        repository.Verify(x => x.CreateUserViewAsync(7, "WeatherForecasts", "My view", "desc", configuration, false, false, token), Times.Once);
+        registry.Verify(x => x.IsRegistered("WeatherForecasts"), Times.Once);
+        repository.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateView_RejectsZeroUnboundedWidthOrInvalidNestedFilterWithoutSaving(bool nestedFilter)
+    {
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", Token))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition()));
+        var configuration = nestedFilter
+            ? new DataTableViewConfigurationDto
+            {
+                FilterGroup = new() { Operator = "and", Filters = [new() { Id = "Missing", Operator = "equals", Value = Value("\"sun\"") }] }
+            }
+            : new DataTableViewConfigurationDto { Columns = [new() { Key = "TemperatureC", Order = 1, Width = 0 }] };
+        var handler = new CreateDataTableViewCommandHandler(repository.Object, registry.Object);
+        (await handler.Handle(new("WeatherForecasts", 7, SaveRequest(configuration: configuration)), Token))
+            .ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
+        repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", Token), Times.Once);
+        registry.Verify(x => x.IsRegistered("WeatherForecasts"), Times.Once);
+        repository.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ViewByIdDeleteAndDefault_RejectUnregisteredTableBeforeLoadingOwnership()
+    {
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("Users")).Returns(false);
+        var r = repository.Object;
+        var p = registry.Object;
+        (await new GetDataTableViewQueryHandler(r, p).Handle(new("Users", 7, 5), Token))
+            .ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        (await new DeleteDataTableViewCommandHandler(r, p).Handle(new("Users", 7, 5), Token))
+            .ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        (await new SetDefaultDataTableViewCommandHandler(r, p).Handle(new("Users", 7, 5), Token))
+            .ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        registry.Verify(x => x.IsRegistered("Users"), Times.Exactly(3));
+        registry.VerifyNoOtherCalls();
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateView_RejectEmptyDefinitionEvenWhenAllConfigurationIsInherited()
+    {
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", Token))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(Definition() with { Columns = [] }));
+        repository.Setup(x => x.GetUserViewByIdAsync(7, 5, Token))
+            .ReturnsAsync(Result<DataTableViewDto>.Success(SampleView()));
+        var request = SaveRequest(configuration: new());
+        (await new CreateDataTableViewCommandHandler(repository.Object, registry.Object)
+            .Handle(new("WeatherForecasts", 7, request), Token)).ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        (await new UpdateDataTableViewCommandHandler(repository.Object, registry.Object)
+            .Handle(new("WeatherForecasts", 7, 5, request), Token)).ShouldFail().Error.Code.Should().Be("TABLE_NOT_FOUND");
+        repository.Verify(x => x.GetDefinitionAsync("WeatherForecasts", Token), Times.Exactly(2));
+        repository.Verify(x => x.GetUserViewByIdAsync(7, 5, Token), Times.Once);
+        registry.Verify(x => x.IsRegistered("WeatherForecasts"), Times.Exactly(2));
+        repository.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+    }
+
 }

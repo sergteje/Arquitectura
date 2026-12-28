@@ -224,4 +224,148 @@ public sealed class LabRequestScopedGridTests
         repository.VerifyNoOtherCalls(); provider.VerifyNoOtherCalls();
         legacy.VerifyNoOtherCalls(); registry.VerifyNoOtherCalls();
     }
+    [Theory]
+    [InlineData(0L, 12, 12, true)]
+    [InlineData(-1L, 12, 12, true)]
+    [InlineData(101L, 0, 0, true)]
+    [InlineData(101L, -1, -1, true)]
+    [InlineData(101L, 12, 13, true)]
+    [InlineData(101L, 12, 12, false)]
+    public async Task AllSettingsHandlers_RejectInvalidOrUnservedScopeBeforeAnyPersistence(
+        long organizationId, int actor, int requestUser, bool configured)
+    {
+        var legacy = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var repository = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var provider = new Mock<ILabRequestGridProvider>(MockBehavior.Strict);
+        LabRequestGridService? scoped = configured ? new(repository.Object, provider.Object) : null;
+        var demand = new OrganizationGridDemand(organizationId, actor);
+        var r = legacy.Object;
+        var p = registry.Object;
+        var payload = new SaveDataTablePreferencesRequestDto { Preferences = new() };
+        var viewPayload = new SaveDataTableViewRequestDto { Name = "Private view", Configuration = new() };
+        (await new GetDataTablePreferencesQueryHandler(r, p, scoped).Handle(new("LabRequests", requestUser) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new SaveDataTablePreferencesCommandHandler(r, p, scoped).Handle(new("LabRequests", requestUser, payload) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new DeleteDataTablePreferencesCommandHandler(r, p, scoped).Handle(new("LabRequests", requestUser) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new GetDataTableViewsQueryHandler(r, p, scoped).Handle(new("LabRequests", requestUser) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new GetDataTableViewQueryHandler(r, p, scoped).Handle(new("LabRequests", requestUser, 5) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new CreateDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", requestUser, viewPayload) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new UpdateDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", requestUser, 5, viewPayload) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new DeleteDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", requestUser, 5) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new SetDefaultDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", requestUser, 5) { OrganizationScope = demand }, Token))
+            .ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        legacy.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+        repository.VerifyNoOtherCalls();
+        provider.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ScopedPreferencesHandlers_PreserveExactActorRevisionPayloadOperationAndToken()
+    {
+        var legacy = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var repository = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var provider = new Mock<ILabRequestGridProvider>(MockBehavior.Strict);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var token = cts.Token;
+        var preferences = new DataTablePreferencesDto { Columns = [new() { Key = "Subject", Order = 1, Pinned = "right" }] };
+        var previous = new DataTablePreferencesResponseDto { Revision = 7, Preferences = preferences };
+        var saved = new DataTablePreferencesResponseDto { Revision = 8, Preferences = preferences };
+        var payload = new SaveDataTablePreferencesRequestDto { ExpectedRevision = 7, Preferences = preferences };
+        repository.Setup(x => x.GetDefinitionAsync(101, 12, null, token))
+            .ReturnsAsync(Result<LabRequestGridDefinition>.Success(new(Own, Definition())));
+        repository.Setup(x => x.PreferencesAsync(Own, GridPreferenceOperation.Get, null, token))
+            .ReturnsAsync(Result<DataTablePreferencesResponseDto>.Success(previous));
+        repository.Setup(x => x.PreferencesAsync(Own, GridPreferenceOperation.Save, payload, token))
+            .ReturnsAsync(Result<DataTablePreferencesResponseDto>.Success(saved));
+        repository.Setup(x => x.PreferencesAsync(Own, GridPreferenceOperation.Delete, null, token))
+            .ReturnsAsync(Result<DataTablePreferencesResponseDto>.Success(new()));
+        var scoped = new LabRequestGridService(repository.Object, provider.Object);
+        var demand = new OrganizationGridDemand(101, 12);
+        var r = legacy.Object;
+        var p = registry.Object;
+        (await new GetDataTablePreferencesQueryHandler(r, p, scoped).Handle(new("LabRequests", 12) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().BeSameAs(previous);
+        (await new SaveDataTablePreferencesCommandHandler(r, p, scoped).Handle(new("LabRequests", 12, payload) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().BeSameAs(saved);
+        (await new DeleteDataTablePreferencesCommandHandler(r, p, scoped).Handle(new("LabRequests", 12) { OrganizationScope = demand }, token))
+            .ShouldSucceed();
+        repository.Verify(x => x.GetDefinitionAsync(101, 12, null, token), Times.Exactly(3));
+        repository.Verify(x => x.PreferencesAsync(Own, GridPreferenceOperation.Get, null, token), Times.Once);
+        repository.Verify(x => x.PreferencesAsync(Own, GridPreferenceOperation.Save, payload, token), Times.Once);
+        repository.Verify(x => x.PreferencesAsync(Own, GridPreferenceOperation.Delete, null, token), Times.Once);
+        repository.VerifyNoOtherCalls();
+        legacy.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+        provider.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ScopedViewHandlers_PreserveExactActorPayloadOperationIdAndToken()
+    {
+        var legacy = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var repository = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var provider = new Mock<ILabRequestGridProvider>(MockBehavior.Strict);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var token = cts.Token;
+        var configuration = new DataTableViewConfigurationDto { Columns = [new() { Key = "Subject", Order = 1 }] };
+        var view = new DataTableViewDto(5, "LabRequests", "Private view", null, configuration, false, false, true, null, null);
+        var updated = view with { Name = "Updated view" };
+        var marked = updated with { IsDefault = true };
+        var other = view with { Id = 7, Name = "Another view" };
+        var create = new SaveDataTableViewRequestDto { Name = view.Name, Configuration = configuration };
+        var update = new SaveDataTableViewRequestDto { Name = updated.Name, Configuration = configuration };
+        repository.Setup(x => x.GetDefinitionAsync(101, 12, null, token))
+            .ReturnsAsync(Result<LabRequestGridDefinition>.Success(new(Own, Definition())));
+        repository.Setup(x => x.ViewsAsync(Own, GridViewOperation.List, null, null, token))
+            .ReturnsAsync(Result<List<DataTableViewDto>>.Success([view, other]));
+        repository.Setup(x => x.ViewsAsync(Own, GridViewOperation.Get, 5, null, token))
+            .ReturnsAsync(Result<List<DataTableViewDto>>.Success([view]));
+        repository.Setup(x => x.ViewsAsync(Own, GridViewOperation.Create, null, create, token))
+            .ReturnsAsync(Result<List<DataTableViewDto>>.Success([view]));
+        repository.Setup(x => x.ViewsAsync(Own, GridViewOperation.Update, 5, update, token))
+            .ReturnsAsync(Result<List<DataTableViewDto>>.Success([updated]));
+        repository.Setup(x => x.ViewsAsync(Own, GridViewOperation.Default, 5, null, token))
+            .ReturnsAsync(Result<List<DataTableViewDto>>.Success([marked]));
+        repository.Setup(x => x.ViewsAsync(Own, GridViewOperation.Delete, 5, null, token))
+            .ReturnsAsync(Result<List<DataTableViewDto>>.Success([]));
+        var scoped = new LabRequestGridService(repository.Object, provider.Object);
+        var demand = new OrganizationGridDemand(101, 12);
+        var r = legacy.Object;
+        var p = registry.Object;
+        (await new GetDataTableViewsQueryHandler(r, p, scoped).Handle(new("LabRequests", 12) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().Equal(view, other);
+        (await new GetDataTableViewQueryHandler(r, p, scoped).Handle(new("LabRequests", 12, 5) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().BeSameAs(view);
+        (await new CreateDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", 12, create) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().BeSameAs(view);
+        (await new UpdateDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", 12, 5, update) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().BeSameAs(updated);
+        (await new SetDefaultDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", 12, 5) { OrganizationScope = demand }, token))
+            .ShouldSucceed().Should().BeSameAs(marked);
+        (await new DeleteDataTableViewCommandHandler(r, p, scoped).Handle(new("LabRequests", 12, 5) { OrganizationScope = demand }, token))
+            .ShouldSucceed();
+        repository.Verify(x => x.GetDefinitionAsync(101, 12, null, token), Times.Exactly(6));
+        repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.List, null, null, token), Times.Once);
+        repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.Get, 5, null, token), Times.Once);
+        repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.Create, null, create, token), Times.Once);
+        repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.Update, 5, update, token), Times.Once);
+        repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.Default, 5, null, token), Times.Once);
+        repository.Verify(x => x.ViewsAsync(Own, GridViewOperation.Delete, 5, null, token), Times.Once);
+        repository.VerifyNoOtherCalls();
+        legacy.VerifyNoOtherCalls();
+        registry.VerifyNoOtherCalls();
+        provider.VerifyNoOtherCalls();
+    }
+
 }
