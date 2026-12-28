@@ -58,7 +58,16 @@ export function RecordComboboxField({
     filter: filteredItems !== undefined ? null : (item: RecordOption, query: string) =>
       contains(item, query, record => [record.label, record.code, record.id].filter(Boolean).join(' ')),
     inputValue: search,
-    onInputValueChange: onSearchChange,
+    onInputValueChange: onSearchChange ? (next: string, details: Combobox.Root.ChangeEventDetails) => {
+      // Base UI normally clears a multiple filter when the popup closes. For a
+      // server window, dismissing the list must not erase the failed query/page
+      // before the user can retry it. Item selection and explicit clear still reset.
+      if (details.reason === 'input-clear' && !details.isItemPress) {
+        details.cancel()
+        return
+      }
+      onSearchChange(next)
+    } : undefined,
     autoHighlight: true,
   }
   return <Field {...field}>{control => {
