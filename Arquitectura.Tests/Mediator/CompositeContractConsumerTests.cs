@@ -124,7 +124,7 @@ public sealed class CompositeContractConsumerTests
         });
         Assert.False(dispatched);
 
-        var log = Assert.Single(logs.Messages.Where(message => message.Contains("Validation rejected", StringComparison.Ordinal)));
+        var log = Assert.Single(logs.Messages, message => message.Contains("Validation rejected", StringComparison.Ordinal));
         Assert.Contains(nameof(ListLabRequestsQuery), log);
         Assert.Contains("Page", log);
         if (collectAll) Assert.Contains("PageSize", log);
@@ -171,7 +171,7 @@ public sealed class CompositeContractConsumerTests
         Assert.Equal(1, dispatched);
         Assert.Equal(new[] { "shape", "policy" }, firstProbe.Calls.Select(call => call.Step));
         Assert.Equal(new[] { "shape", "policy" }, secondProbe.Calls.Select(call => call.Step));
-        Assert.Single(logs.Messages.Where(message => message.Contains("Validation rejected", StringComparison.Ordinal)));
+        Assert.Single(logs.Messages, message => message.Contains("Validation rejected", StringComparison.Ordinal));
     }
 
     [Fact]
