@@ -143,6 +143,15 @@ case "$scope" in
       Modules/Organizations/Modules.Organizations/Errors/OrganizationJobErrors.cs Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
       Arquitectura.Tests/OrganizationJobs/OrganizationJobPanelTests.cs)
     ;;
+  datatable-query-rules)
+    config=tests/mutation/stryker-datatable-query-rules.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableGridDataTests Arquitectura.Tests.Modules.DataTableDataProbeTests Arquitectura.Tests.Modules.LabRequestScopedGridTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableQueryRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableGroupByRules.cs
+      Modules/DataTable/Modules.DataTable/Contracts/GroupByJsonConverter.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Arquitectura.Tests/Modules/{DataTableGridDataTests,DataTableDataProbeTests,LabRequestScopedGridTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
