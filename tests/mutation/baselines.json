@@ -2057,6 +2057,151 @@
         "V1 110/220 (50%), 58 survivors and 52 NoCoverage; 39 original non-serializable DTO theory cases retained exactly as primitive named InlineData (existing MTP disclosure precedent in #311). V2 19 meaningful public contract cases cover guards, exact scope/actor/operation/payload/revision/token, inclusive bounds and nested filter-only, unregistered/empty definitions. All 100 non-static remaining detected; no product/dependency changes. Historical proof, not rerun on newer master.",
         "Ten remaining survivors are static initializer strings (PreferencesRules IDs 537–541 and ViewRules 1294–1298). All documented densities comfortable/compact/spacious and pins left/right are exercised in real successful public handler tests. Stryker raw JSON marks each static=true, log captured 0 static mutation coverage and tested against (all) with active ID in reused MTP runner; apparent initialization limitation, not equivalence and not excluded from denominator. 87 CompileError and 12 Ignored excluded only as reported."
       ]
+    },
+    {
+      "scope": "datatable-export-contract",
+      "proofCommit": "662f1d3f0c36b885cbb1c7f47dadade95dc27c80",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableExportContractTests": 57,
+        "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests": 16,
+        "Arquitectura.Tests.Modules.DataTableExportPayloadTests": 11,
+        "Arquitectura.Tests.Modules.GridAccessPolicyTests": 5,
+        "Arquitectura.Tests.Modules.DataTableExposureTests": 12,
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1
+      },
+      "baselineTests": 102,
+      "selected": [
+        {
+          "testCases": 102,
+          "discovered": 1642
+        }
+      ],
+      "durationSeconds": 93.1979948,
+      "counts": {
+        "Killed": 161,
+        "Survived": 6,
+        "Timeout": 0,
+        "NoCoverage": 3,
+        "CompileError": 43,
+        "Ignored": 22
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 5
+          },
+          "blobSha": "6db86698928fce213da51849dc579e46b2ee57ea"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs",
+          "counts": {
+            "Killed": 17,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 2,
+            "CompileError": 16,
+            "Ignored": 2
+          },
+          "blobSha": "f85a7dc743f16be1393e2b2e28b89438a097e2fa"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs",
+          "counts": {
+            "Killed": 14,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 3
+          },
+          "blobSha": "0399b72d2b0edf65097cfa2f2fa1b94804f485cf"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs",
+          "counts": {
+            "Killed": 64,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 18,
+            "Ignored": 8
+          },
+          "blobSha": "0459f87f1c0c36e477af1f3be6c572c4aa43abef"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs",
+          "counts": {
+            "Killed": 56,
+            "Survived": 4,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 4
+          },
+          "blobSha": "15a2d2681336d42d4eaef5a1f41dd83fcc866529"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportContractTests.cs",
+          "reportedTestCases": 57,
+          "blobSha": "a23945e09d794d4a1e9e4bac0a6f6230e1068d9f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedExportContractTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "4d244fa8fa51422e243caf4973dba09eaebbce35"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportPayloadTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "78c42022e07435cc6942b853731da2d82c5a025f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/GridAccessPolicyTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "e21dc8c703bb10a67cc0a87be3de5cdc50b9ef23"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExposureTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "c84cbb9cfe3baa9c0110a896176ab735cd7693bd"
+        },
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "a5e46237dbe19a3096f880ed1214b596cdd1565b"
+        }
+      ],
+      "score": {
+        "detected": 161,
+        "valid": 170,
+        "percent": 94.70588235294117
+      },
+      "issue": 336,
+      "status": "accepted",
+      "run": {
+        "id": 52258554536,
+        "attempt": 1,
+        "jobId": 161606523523,
+        "artifactId": 18034861607,
+        "artifactSha256": "fa49605d1f591012dc0890fe9822fe2a5bd651b90f9abd10e2fd1ad178473298",
+        "artifactBytes": 833285,
+        "artifactExpiresAt": "2027-01-04T08:42:26Z"
+      },
+      "limitations": [
+        "Five DataTable core files; strict in-process doubles, pure JSON and memory stream. No actual SQL, filesystem, host, queue or storage runtime I/O in selected tests; no infrastructure or persistence authorization mutated.",
+        "V1 110/170 (64.71%), 51 survivors and 9 NoCoverage, 53/53 selected of1593. Three dedicated classes extract 35 existing pure cases byte-identically from mixed tests; GridAccessPolicyTests, DataTableExposureTests and ContractValidationGoldenTests unchanged. V2 adds 49 real contract cases (102/102, same six exact classes) and detects 51 more mutants; product/dependencies unchanged. Whole tree parity between the tests-only merge #416 and exact V2 proof except its three mutation tooling files and temporary trigger; helper and project/props/SDK/audit inputs identical.",
+        "Six survivors: status IDs 163/181/206/214 are live UTC exact-tick comparisons without deterministic product clock; no clock manipulation. Create ID308 fallback null after verified JSON array, default deserializer never null; equivalent. Shape ID512 changes malformed-array catch return but null out value remains and real validator requires non-null; observable result unchanged.",
+        "Three NoCoverage: Create ID255 defensive null response after repository success is outside non-null contract; Shape IDs495/508 non-array fallback paths guarded by IsFilterArray. No artificial inputs; all nine retained in denominator. CompileError43, Ignored22 excluded only as reported.",
+        "Historical pre-fix proof, not rerun on later master: independently discovered unsupported format plus null filename can advertise a scoped ready URL; separate #415 fixes product behavior and needs its own validation. No claim score after #415 or for whole module/backend."
+      ]
     }
   ]
 }

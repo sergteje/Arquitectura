@@ -174,6 +174,19 @@ case "$scope" in
       Arquitectura.Tests/Modules/{DataTablePreferencesTests,DataTableViewsTests,LabRequestScopedGridTests}.cs
       Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
     ;;
+  datatable-export-contract)
+    config=tests/mutation/stryker-datatable-export-contract.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableExportContractTests Arquitectura.Tests.Modules.LabRequestScopedExportContractTests Arquitectura.Tests.Modules.DataTableExportPayloadTests Arquitectura.Tests.Modules.GridAccessPolicyTests Arquitectura.Tests.Modules.DataTableExposureTests Arquitectura.Tests.Mediator.ContractValidationGoldenTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs
+      Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Arquitectura.Tests/Modules/{DataTableExportContractTests,LabRequestScopedExportContractTests,DataTableExportPayloadTests,GridAccessPolicyTests,DataTableExposureTests,DataTableExportTests,LabRequestScopedExportTests,VerifierNestedFilterProbes,GridDataTestDoubles}.cs
+      Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

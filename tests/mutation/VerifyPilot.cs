@@ -79,6 +79,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "datatable-preferences-views" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Features/DataTable/Validators/DataTablePreferencesRules.cs", "Features/DataTable/Validators/DataTableViewRules.cs", "Features/DataTable/Handlers/DataTablePreferencesHandlers.cs", "Features/DataTable/Handlers/DataTableViewsHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
+    "datatable-export-contract" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Contracts/DataTableDtos.cs", "Features/DataTable/Validators/DataTableExportShapeRules.cs", "Persistence/ExportFilterPayload.cs", "Features/DataTable/Handlers/DataTableHandlers.cs", "Features/DataTable/Handlers/DataTableExportStatusHandlers.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests", "Arquitectura.Tests.Modules.DataTableExportPayloadTests", "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.DataTableExposureTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -110,6 +113,10 @@ foreach (var path in xml)
 }
 if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
+
+// Verify the exact selected export contract pass count per class.
+if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1 }))
+    throw new InvalidDataException("Export contract baseline differs from the 102 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
