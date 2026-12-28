@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import { ActionExamples, OverlayExamples } from './ActionExamples'
 import { FormExamples } from './FormExamples'
+import { FieldControlExamples } from './FieldControlExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
@@ -11,6 +12,7 @@ import { CompositeExamples } from './CompositeExamples'
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
   { id: 'forms', title: 'suite.forms', description: 'suite.formsDescription', Example: FormExamples },
+  { id: 'field-controls', title: 'suite.fields.section', description: 'suite.fields.description', Example: FieldControlExamples },
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
