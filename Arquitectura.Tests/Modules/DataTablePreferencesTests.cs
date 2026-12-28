@@ -328,30 +328,47 @@ public class DataTablePreferencesTests
             Times.Never);
     }
 
-    public static IEnumerable<object[]> InvalidPreferencesCases()
+    private static DataTablePreferencesDto InvalidPreferencesCases(string testCase) => testCase switch
     {
-        yield return [new DataTablePreferencesDto { Columns = null!, Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = null! }];
-        yield return [new DataTablePreferencesDto { Columns = [null!], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = [null!] }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = [], Density = "dense" }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = [], PageSize = 101 }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Missing", Order = 1 }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "date", Order = 2 }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "Summary", Order = 1 }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 99 }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 201 }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 0 }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Pinned = "middle" }], Sorting = [] }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = [new DataTableSortDto { Id = "Missing" }] }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = [new DataTableSortDto { Id = "Fixed" }] }];
-        yield return [new DataTablePreferencesDto { Columns = [], Sorting = [new DataTableSortDto { Id = "Date" }, new DataTableSortDto { Id = "date", Desc = true }] }];
-    }
+        "NullColumns" => new DataTablePreferencesDto { Columns = null!, Sorting = [] },
+        "NullSorting" => new DataTablePreferencesDto { Columns = [], Sorting = null! },
+        "NullColumn" => new DataTablePreferencesDto { Columns = [null!], Sorting = [] },
+        "NullSort" => new DataTablePreferencesDto { Columns = [], Sorting = [null!] },
+        "UnknownDensity" => new DataTablePreferencesDto { Columns = [], Sorting = [], Density = "dense" },
+        "PageAboveMax" => new DataTablePreferencesDto { Columns = [], Sorting = [], PageSize = 101 },
+        "UnknownColumn" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Missing", Order = 1 }], Sorting = [] },
+        "DuplicateColumnCase" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "date", Order = 2 }], Sorting = [] },
+        "DuplicateOrder" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1 }, new DataTableColumnPreferenceDto { Key = "Summary", Order = 1 }], Sorting = [] },
+        "WidthBelowMin" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 99 }], Sorting = [] },
+        "WidthAboveMax" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 201 }], Sorting = [] },
+        "WidthZero" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Width = 0 }], Sorting = [] },
+        "UnknownPin" => new DataTablePreferencesDto { Columns = [new DataTableColumnPreferenceDto { Key = "Date", Order = 1, Pinned = "middle" }], Sorting = [] },
+        "UnknownSort" => new DataTablePreferencesDto { Columns = [], Sorting = [new DataTableSortDto { Id = "Missing" }] },
+        "UnsortableColumn" => new DataTablePreferencesDto { Columns = [], Sorting = [new DataTableSortDto { Id = "Fixed" }] },
+        "DuplicateSortCase" => new DataTablePreferencesDto { Columns = [], Sorting = [new DataTableSortDto { Id = "Date" }, new DataTableSortDto { Id = "date", Desc = true }] },
+        _ => throw new ArgumentOutOfRangeException(nameof(testCase))
+    };
 
     [Theory]
-    [MemberData(nameof(InvalidPreferencesCases))]
-    public async Task SavePreferences_InvalidDocument_ReturnsInvalidPreferencesWithoutSaving(DataTablePreferencesDto preferences)
+    [InlineData("NullColumns")]
+    [InlineData("NullSorting")]
+    [InlineData("NullColumn")]
+    [InlineData("NullSort")]
+    [InlineData("UnknownDensity")]
+    [InlineData("PageAboveMax")]
+    [InlineData("UnknownColumn")]
+    [InlineData("DuplicateColumnCase")]
+    [InlineData("DuplicateOrder")]
+    [InlineData("WidthBelowMin")]
+    [InlineData("WidthAboveMax")]
+    [InlineData("WidthZero")]
+    [InlineData("UnknownPin")]
+    [InlineData("UnknownSort")]
+    [InlineData("UnsortableColumn")]
+    [InlineData("DuplicateSortCase")]
+    public async Task SavePreferences_InvalidDocument_ReturnsInvalidPreferencesWithoutSaving(string testCase)
     {
+        var preferences = InvalidPreferencesCases(testCase);
         var (repository, registry) = Mocks(Definition());
         var handler = new SaveDataTablePreferencesCommandHandler(repository.Object, registry.Object);
 
