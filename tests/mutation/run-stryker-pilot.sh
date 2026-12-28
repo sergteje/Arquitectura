@@ -215,6 +215,17 @@ case "$scope" in
       Modules/Weather/Modules.Weather/Modules.Weather.csproj
       Arquitectura.Tests/Caching/QueryCachingExtensionsTests.cs Arquitectura.Tests/Modules/WeatherForecastHandlerTests.cs)
     ;;
+  sql-error-classification)
+    config=tests/mutation/stryker-sql-error-classification.json
+    test_classes=(Arquitectura.Tests.Persistence.SqlErrorClassificationTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.AspNetCore/ResultStatus.cs
+      BuildingBlocks/BuildingBlocks.AspNetCore/BuildingBlocks.AspNetCore.csproj
+      Arquitectura.Tests/Persistence/SqlErrorClassificationTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

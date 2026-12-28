@@ -91,6 +91,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "query-caching" => ("BuildingBlocks/BuildingBlocks.Abstractions",
         new[] { "Caching/QueryCachingExtensions.cs" },
         new[] { "Arquitectura.Tests.Caching.QueryCachingExtensionsTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests" }),
+    "sql-error-classification" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Persistence/SqlErrorClassification.cs" },
+        new[] { "Arquitectura.Tests.Persistence.SqlErrorClassificationTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -138,6 +141,10 @@ if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass =
 // Exact selected class counts for the query caching proof.
 if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 15 }))
     throw new InvalidDataException("Query caching baseline differs from the 24 expected test cases");
+
+// Exact selected class count for pure SQL error classification.
+if (scope == "sql-error-classification" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 64 }))
+    throw new InvalidDataException("SQL error classification baseline differs from the 64 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
