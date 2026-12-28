@@ -1,0 +1,74 @@
+groups:
+  - name: arquitectura-local-observability
+    rules:
+      - alert: ArquitecturaApiScrapeUnavailable
+        expr: |
+          up{job="arquitectura-api",instance="api:8080"} == 0
+          or absent(up{job="arquitectura-api",instance="api:8080"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Required compose API scrape unavailable
+          description: The required api:8080 target is down or absent. The optional host.docker.internal target is not alerted.
+      - alert: ArquitecturaResultCounterMissing
+        expr: |
+          (up{job="arquitectura-api",instance="api:8080"} == 1)
+          unless on (job, instance)
+            (count by (job, instance) (
+              count by (job, instance, outcome, error_type) (
+                resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}
+              )
+            ) >= 12)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Result outcome instrumentation incomplete
+          description: Required API is reachable but fewer than 12 bounded Result counter series are actually present; verify the collector and startup initialization.
+      - alert: ArquitecturaTechnicalResultFailures
+        expr: |
+          (
+            sum by (job, instance) (
+              increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m])
+            )
+            /
+            sum by (job, instance) (
+              increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m])
+            )
+          ) > 0.05
+          and on (job, instance)
+            (sum by (job, instance) (increase(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m])) >= 20)
+          and on (job, instance)
+            (up{job="arquitectura-api",instance="api:8080"} == 1)
+          and on (job, instance)
+            (count by (job, instance) (
+              count by (job, instance, outcome, error_type) (
+                resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}
+              )
+            ) >= 12)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sustained technical Result failure ratio over 5%
+          description: A provisional threshold exceeded for 10 minutes with at least 20 estimated Result outcomes per 5-minute window; expected business failures and Cancelled are excluded.
+      - alert: ArquitecturaHttpRouteP95Slow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (job, instance, http_route, le) (
+              rate(http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route=~"/api/.*",http_route!~"/api/organizations/notifications-hub(/.*)?"}[5m])
+            )
+          ) > 1
+          and on (job, instance, http_route)
+            (sum by (job, instance, http_route) (
+              increase(http_server_request_duration_seconds_count{job="arquitectura-api",instance="api:8080",http_route=~"/api/.*",http_route!~"/api/organizations/notifications-hub(/.*)?"}[5m])
+            ) >= 20)
+          and on (job, instance)
+            (up{job="arquitectura-api",instance="api:8080"} == 1)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sustained API route p95 above one second
+          description: Provisional threshold on histogram interpolation for 10 minutes and at least 20 estimated completed requests per route in 5 minutes; excludes SignalR long-poll and non-API endpoints.

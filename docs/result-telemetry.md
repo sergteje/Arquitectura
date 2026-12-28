@@ -81,3 +81,104 @@ branches were retired; do not restore the push trigger).
 
 Compare the default version to the DLL from that specific build, not the
 historical proof SHA: informational versions may include distinct revisions.
+
+## Dashboard and local alert semantics (#450)
+
+The `arq-results` dashboard displays the selected API instance (default
+`api:8080` in Compose) and the current evaluation instant. The four Result
+ratio/rate cards require a healthy scrape and the complete finite set of
+counter dimensions; the ratios also require a positive denominator. Idle
+with a healthy target is distinct from missing data or a down target. At
+startup the real meter provider initializes the success series and each
+finite error category with `Add(0)`; it does not fabricate histogram
+observations. The dashboard does not use a zero-vector fallback or display
+stale last-known values as current. A failed operation is expected for
+Validation, NotFound, Conflict, Unauthorized or Forbidden; Cancelled is
+separate. Other failure categories (including unknown categories) count as
+technical failures. This categorization is a provisional observability
+policy, not a change to Result semantics.
+
+Latency quantiles use the seconds histogram already configured above. A
+short-window quantile is suppressed unless at least 10 histogram
+observations are estimated in the five-minute window and its estimated
+count covers at least 80% of estimated outcomes. These provisional guards
+avoid pretending that a cold-start histogram contains all new series.
+The dashboard exposes both estimated counts and explicitly indicates
+insufficient samples/missing data. Prometheus `increase` extrapolates;
+its counts may differ from direct cumulative counts, and quantiles are
+bucket interpolation, not exact measurements. The separate HTTP route
+p95 excludes hub long-poll and non-API traffic, requiring at least 20
+estimated route completions in five minutes. Hub statuses and 499 are
+shown separately; route labels remain templates, not individual URLs.
+
+Local Prometheus rules (no external notification configuration):
+
+- Required Compose API scrape missing/down for two minutes.
+- Incomplete finite Result counter dimensions for two minutes.
+- Technical failure ratio >5% for ten minutes, with at least 20 estimated
+  Results per five-minute window.
+- API HTTP route p95 >1 second for ten minutes, with at least 20 estimated
+  route completions per five-minute window.
+
+These thresholds are provisional laboratory policy, not production SLOs.
+The optional host target does not trigger the required Compose target
+alert. Incomplete/missing telemetry is not considered healthy by default.
+The rule syntax/semantics can be verified in a disposable runner using
+`promtool check rules prometheus/rules/result-observability.yml` and
+`promtool test rules tests/observability/prometheus-rules.test.yml`.
+The isolated proof used actual Prometheus/promtool 3.17.0; 12 fixture groups
+cover absence, down, idle, completeness, reset, expected/cancelled/technical
+failures, traffic floor, long-poll separation and cold/warm histogram guards.
+
+### Isolated evidence and limitations
+
+All proofs used disposable SQL Server/Redis/API/Grafana/Prometheus with
+synthetic records and no production services. Immutable GitHub Actions
+runs on the proof branch are retained; its only push trigger was retired
+by forward commit `db83c0ae0c59125911ab4a5ad8cd34716e7aaef3`.
+Do not restore the push trigger on a shared or production deployment.
+
+| Proof | Exact commit | Run | Evidence |
+| --- | --- | --- | --- |
+| V1 | `62d32dcd18923c3b0d93977faf949840d1e837fe` | 52348740739 | Real seed/two scrapes; harness evaluated before second scrape, stopped before workload. |
+| V2 | `01e4928ae22415475c45620654895986bc351d6c` | 52349696828 | Idle verified, real workload/fault executed; assertion wrongly combined cancellation and SQL fault. |
+| V3 | `bfbf932f9207b4b0fbb4c446630dfbea86182845` | 52350688184 | Separate fault/cancel deltas, actual down/reset and Grafana; revealed insufficient histogram sample/neutral no-data issue. |
+| V4 | `2c783eda9055eb5b8cd7f76878ae16e2baa74d9e` | 52352678520 | Full real proof, 12 rule fixture groups, cold/warm/down/reset with sample gate. |
+| V5 | `3515f2136835a0d2aabc02b6f542807e50d14900` | 52355122319 | Actual repeated visual/workload proof, same 14 panel targets and exact runtime/rule/fixture blobs, concise titles and scroll capture. |
+
+V4: 25 cumulative Result observations in the cold workload (20 successful,
+1 Validation, 1 Conflict, 1 NotFound, 2 Unexpected; no Cancelled). The
+five-minute estimated sampled histogram count was 1.266 against 25.162
+estimated outcomes (~5% coverage); no quantiles were shown. A further 120
+actual warm cache reads yielded estimates 138.150 vs 146.386 (~94.37%),
+with interpolated p50 ~0.512ms and p95 ~0.972ms. This is a small warm-cache
+functional workload, not a load benchmark, an overhead comparison or a
+production latency promise. The actual down alert fired; current cards
+showed missing data (and explicit target down), followed by an actual
+restart with reset counters and 12 finite initialized zero series.
+
+The deliberately blocked SQL request aborted by its client produced HTTP
+499, zero persisted rows and an Unexpected Result with error code
+`DATABASE_ERROR`, not Cancelled. A separate controlled SQL fault (temporarily
+missing stored procedure, restored) produced HTTP 500 and one additional
+Unexpected. The dashboard faithfully represents the observed categories;
+no product reclassification was made here. Diagnosis is tracked separately
+(#451). The V4 result above is historical, not a prediction after future
+cancellation changes.
+
+V4 artifact 18073519582 (ZIP integrity/CRC verified, SHA-256
+`6d14abe188384d4df08d0190ab67c9e7c3f0a0429d5399c826b7d623dd48f29a`);
+V5 artifact 18076226407 (49 entries, CRC verified, SHA-256
+`dc00b289053c01596340087daad17db538582f516498dc59e99175a29e460b40`).
+V5 repeated the real cold/warm/down/idle states. Actual screenshots at
+1440/800/390px contained no horizontal document overflow; 14 panels visited
+in every state/size, plus 24 mobile section captures. A warm mobile capture
+showed p50 508µs/p95 966µs and estimates 138/152 for sample/outcome counts;
+cold displayed insufficient sample/no data, down red DOWN and neutral
+missing counter data, idle UP/12 ready. Grafana's native narrow tablet
+counter title can ellipsize, and sticky navigation can obscure headings
+in full-page captures; mobile sectional captures show the actual heading
+and value together. No pixel-perfect claim. Evidence was sanitized and OCR
+checked for credential patterns; raw auth payloads and private logs were
+not retained. V5 did not repeat the sustained-alert/reset and promtool
+checks because their configuration and product blobs are identical to V4.
