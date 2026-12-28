@@ -13,6 +13,7 @@ using Hangfire.States;
 using Hangfire.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.Options;
 using Moq;
 using ResulTus;
@@ -24,15 +25,6 @@ namespace Arquitectura.Tests.Notifications;
 
 public class FailureAlertDeduplicatorTests
 {
-    private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        private DateTimeOffset _now = now;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan delta) => _now += delta;
-    }
-
     private static FailureAlert Alert(string code = "INTERNAL_ERROR", string? stackFrame = "at Foo()", string source = "Source") =>
         new(code, ErrorType.Unexpected, source, stackFrame, null, null, null, null, null, DateTimeOffset.UtcNow);
 
@@ -136,15 +128,6 @@ public class BackgroundJobFailureAlertQueueTests
         TraceId: null,
         OccurredAt: DateTimeOffset.UtcNow);
 
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = DateTimeOffset.Parse("2026-12-22T10:00:00Z");
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan delta) => _now += delta;
-    }
-
     private sealed class CapturingJobQueue : IBackgroundJobQueue
     {
         public List<Expression> Calls { get; } = [];
@@ -177,7 +160,7 @@ public class BackgroundJobFailureAlertQueueTests
             Enabled = enabled,
             DeduplicationWindowMinutes = 15
         });
-        var clock = new FakeTimeProvider();
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-22T10:00:00Z"));
         var deduplicator = new FailureAlertDeduplicator(clock);
         var jobs = new CapturingJobQueue();
         var queue = new BackgroundJobFailureAlertQueue(
@@ -535,15 +518,6 @@ public class BackgroundJobJobLifecycleEventQueueTests
         outcome == JobLifecycleOutcome.Succeeded ? 250 : null,
         outcome == JobLifecycleOutcome.Failed ? "System.InvalidOperationException" : null);
 
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = DateTimeOffset.Parse("2026-12-22T10:00:00Z");
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan delta) => _now += delta;
-    }
-
     private sealed class CapturingJobQueue : IBackgroundJobQueue
     {
         public List<Expression> Calls { get; } = [];
@@ -579,7 +553,7 @@ public class BackgroundJobJobLifecycleEventQueueTests
             JobEventWindowMinutes = 15,
             EventRecipients = eventRecipients ?? new NotificationEventRecipients()
         });
-        var clock = new FakeTimeProvider();
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-22T10:00:00Z"));
         var deduplicator = new FailureAlertDeduplicator(clock);
         var jobs = new CapturingJobQueue();
         var queue = new BackgroundJobJobLifecycleEventQueue(
@@ -865,15 +839,6 @@ public class JobLifecycleNotificationFilterTests
 
 public class RedisFailureAlertDeduplicatorTests
 {
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset _now = DateTimeOffset.Parse("2026-12-22T10:00:00Z");
-
-        public override DateTimeOffset GetUtcNow() => _now;
-
-        public void Advance(TimeSpan delta) => _now += delta;
-    }
-
     [Fact]
     public void RedisFailure_FallsBackToInMemoryDeduplication()
     {
@@ -882,7 +847,7 @@ public class RedisFailureAlertDeduplicatorTests
             .Throws(new InvalidOperationException("redis down"));
         var deduplicator = new RedisFailureAlertDeduplicator(
             multiplexer.Object,
-            new FakeTimeProvider(),
+            new FakeTimeProvider(DateTimeOffset.Parse("2026-12-22T10:00:00Z")),
             NullLogger<RedisFailureAlertDeduplicator>.Instance);
         var window = TimeSpan.FromMinutes(15);
 

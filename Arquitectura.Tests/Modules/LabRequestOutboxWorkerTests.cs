@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using Modules.LabRequests.Infrastructure.DependencyInjection;
 using Modules.LabRequests.Infrastructure.Jobs;
 using Modules.LabRequests.Persistence;
@@ -194,17 +195,20 @@ public sealed class LabRequestOutboxWorkerTests
             return Task.FromResult(Result<List<LabRequestOutboxEvent>>.Success([]));
         });
         using var provider=Services(repository,consumer);
-        var time=new ManualTimerProvider();
+        var time=new ObservedTimeProvider();
         var logger=new RecordingLogger<LabRequestOutboxWorker>();
         using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,logger);
         await worker.StartAsync(token);
         try
         {
-            var timer=await time.Timer.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
-            time.Period.Should().Be(TimeSpan.FromSeconds(15));
-            timer.Tick();
+            var registration=await time.TimerRegistration.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+            registration.DueTime.Should().Be(TimeSpan.FromSeconds(15));
+            registration.Period.Should().Be(TimeSpan.FromSeconds(15));
+            time.Advance(TimeSpan.FromSeconds(15)-TimeSpan.FromTicks(1));
+            Volatile.Read(ref passes).Should().Be(0);
+            time.Advance(TimeSpan.FromTicks(1));
             await first.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
-            timer.Tick();
+            time.Advance(TimeSpan.FromSeconds(15));
             await second.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
             passes.Should().Be(2);
         }
@@ -236,14 +240,16 @@ public sealed class LabRequestOutboxWorkerTests
                 return Result.Success();
             });
         using var provider=Services(repository,consumer);
-        var time=new ManualTimerProvider();
+        var time=new ObservedTimeProvider();
         var logger=new RecordingLogger<LabRequestOutboxWorker>();
         using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,logger);
         await worker.StartAsync(token);
         try
         {
-            var timer=await time.Timer.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
-            timer.Tick();
+            var registration=await time.TimerRegistration.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+            registration.DueTime.Should().Be(TimeSpan.FromSeconds(15));
+            registration.Period.Should().Be(TimeSpan.FromSeconds(15));
+            time.Advance(TimeSpan.FromSeconds(15));
             await delivering.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
         }
         finally
@@ -267,14 +273,16 @@ public sealed class LabRequestOutboxWorkerTests
         repository.Setup(x=>x.ClaimAsync(20,120,It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<List<LabRequestOutboxEvent>>.Failure(CommonErrors.DatabaseError()));
         using var provider=Services(repository,consumer);
-        var time=new ManualTimerProvider();
+        var time=new ObservedTimeProvider();
         var logged=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),time,new StopAfterWarningLogger(stop,logged));
         await worker.StartAsync(stop.Token);
         try
         {
-            var timer=await time.Timer.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
-            timer.Tick();
+            var registration=await time.TimerRegistration.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
+            registration.DueTime.Should().Be(TimeSpan.FromSeconds(15));
+            registration.Period.Should().Be(TimeSpan.FromSeconds(15));
+            time.Advance(TimeSpan.FromSeconds(15));
             await logged.Task.WaitAsync(TimeSpan.FromSeconds(5),token);
             await worker.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5),token);
             worker.ExecuteTask.IsCompletedSuccessfully.Should().BeTrue();
@@ -314,25 +322,18 @@ public sealed class LabRequestOutboxWorkerTests
         return services.BuildServiceProvider();
     }
 
-    private sealed class ManualTimerProvider : TimeProvider
+    // BackgroundService starts on a separate task, so observe timer registration before
+    // advancing the official clock. Timer behavior and disposal remain FakeTimeProvider's.
+    private sealed class ObservedTimeProvider : FakeTimeProvider
     {
-        public TaskCompletionSource<ManualTimer> Timer { get; }=new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public TimeSpan Period { get; private set; }
+        public TaskCompletionSource<(TimeSpan DueTime,TimeSpan Period)> TimerRegistration { get; }=
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public override ITimer CreateTimer(TimerCallback callback,object? state,TimeSpan dueTime,TimeSpan period)
         {
-            Period=period;
-            var timer=new ManualTimer(callback,state);
-            Timer.TrySetResult(timer);
+            var timer=base.CreateTimer(callback,state,dueTime,period);
+            TimerRegistration.TrySetResult((dueTime,period));
             return timer;
         }
-    }
-
-    private sealed class ManualTimer(TimerCallback callback,object? state) : ITimer
-    {
-        private bool _disposed;
-        public void Tick() { if(!_disposed)callback(state); }
-        public bool Change(TimeSpan dueTime,TimeSpan period)=>!_disposed;
-        public void Dispose()=>_disposed=true;
-        public ValueTask DisposeAsync() { Dispose();return ValueTask.CompletedTask; }
     }
 }

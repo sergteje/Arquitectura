@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Abstractions.Jobs;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Modules.Notifications.Contracts;
 using Modules.Notifications.Errors;
 using Modules.Notifications.Features;
@@ -251,16 +252,23 @@ public sealed class OrganizationInboxTests
         repository.Setup(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, ct))
             .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, Org, 42)));
         var wake = new Mock<INotificationWakePublisher>(MockBehavior.Strict);
-        var fakeTime = new ManualDeadlineTimeProvider();
+        var fakeTime = new FakeTimeProvider(new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
+        bool? cancelledBeforeDeadline = null;
+        bool? cancelledAtDeadline = null;
         wake.Setup(x => x.WakeAsync(Org, 42, It.IsAny<CancellationToken>()))
             .Returns((long _, int _, CancellationToken token) =>
             {
-                fakeTime.Expire();
+                fakeTime.Advance(TimeSpan.FromSeconds(3) - TimeSpan.FromTicks(1));
+                cancelledBeforeDeadline = token.IsCancellationRequested;
+                fakeTime.Advance(TimeSpan.FromTicks(1));
+                cancelledAtDeadline = token.IsCancellationRequested;
                 return Task.FromCanceled<Result>(token);
             });
         var consumer = new LabNotificationOutboxConsumer(repository.Object, wake.Object, fakeTime, NullLogger<LabNotificationOutboxConsumer>.Instance);
         (await consumer.ConsumeAsync(source, ct)).IsSuccess.Should().BeTrue();
-        fakeTime.Delay.Should().Be(TimeSpan.FromSeconds(3));
+        // Assert outside the receiver: production intentionally recovers a failed optional wake.
+        cancelledBeforeDeadline.Should().BeFalse();
+        cancelledAtDeadline.Should().BeTrue();
         caller.IsCancellationRequested.Should().BeFalse();
 
         wake.Setup(x => x.WakeAsync(Org, 42, It.IsAny<CancellationToken>()))
@@ -272,30 +280,6 @@ public sealed class OrganizationInboxTests
         Func<Task> cancelled = () => consumer.ConsumeAsync(source, ct);
         await cancelled.Should().ThrowAsync<OperationCanceledException>();
         repository.Verify(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, ct), Times.Exactly(2));
-    }
-
-    private sealed class ManualDeadlineTimeProvider : TimeProvider
-    {
-        private TimerCallback? _callback;
-        private object? _state;
-        public TimeSpan Delay { get; private set; }
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            Delay = dueTime;
-            _callback = callback;
-            _state = state;
-            return new FixtureTimer();
-        }
-
-        public void Expire() => _callback?.Invoke(_state);
-
-        private sealed class FixtureTimer : ITimer
-        {
-            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
-            public void Dispose() { }
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
-        }
     }
 
     private static LabRequestOutboxEvent Event() => new(Guid.NewGuid(), 7, 91, 92, 3,
