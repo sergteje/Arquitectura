@@ -39,6 +39,38 @@ public sealed class DocumentServiceTests
     }
 
     [Fact]
+    public async Task Upload_ZeroDeclaredLengthFailsBeforePermissionOrReservation()
+    {
+        using var content = new MemoryStream([1]);
+        var result = await Service.UploadAsync(1, "abc.pdf", DocumentFilePolicy.Pdf, 0, content, Token);
+
+        Assert.True(result.TryGetError(out var error));
+        Assert.Equal("DOCUMENT_INVALID", error.Code);
+        Assert.Empty(_permissions.Invocations);
+        Assert.Empty(_repository.Invocations);
+        Assert.Empty(_files.Invocations);
+        Assert.Equal(0, content.Position);
+    }
+
+    [Fact]
+    public async Task Upload_MaxDeclaredLengthReachesReservationWithoutOpeningStorage()
+    {
+        Allow(OrganizationPermissionCodes.WriteDocuments);
+        using var content = new MemoryStream([1]);
+        _repository.Setup(x => x.ReserveAsync(1, 7, It.IsAny<Guid>(), "abc.pdf", DocumentFilePolicy.Pdf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result<DocumentReservation>.Success(DocumentReservation.NotAvailable));
+
+        var result = await Service.UploadAsync(1, "abc.pdf", DocumentFilePolicy.Pdf, DocumentFilePolicy.MaxBytes, content, Token);
+
+        Assert.True(result.TryGetError(out var error));
+        Assert.Equal("DOCUMENT_NOT_AVAILABLE", error.Code);
+        _permissions.Verify(x => x.RequireAsync(1, OrganizationPermissionCodes.WriteDocuments, Token), Times.Once);
+        _repository.Verify(x => x.ReserveAsync(1, 7, It.IsAny<Guid>(), "abc.pdf", DocumentFilePolicy.Pdf, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Empty(_files.Invocations);
+        Assert.Equal(0, content.Position);
+    }
+
+    [Fact]
     public async Task Upload_RequiresCurrentActorAndPermissionBeforeReservation()
     {
         using var content = new MemoryStream([1]);
@@ -56,16 +88,19 @@ public sealed class DocumentServiceTests
     }
 
     [Theory]
-    [InlineData(DocumentReservation.NotAvailable)]
-    [InlineData(DocumentReservation.QuotaExceeded)]
-    public async Task Upload_FailedReservationDoesNotTouchDisk(DocumentReservation reservation)
+    [InlineData(DocumentReservation.NotAvailable, "DOCUMENT_NOT_AVAILABLE")]
+    [InlineData(DocumentReservation.QuotaExceeded, "DOCUMENT_QUOTA")]
+    public async Task Upload_FailedReservationDoesNotTouchDisk(DocumentReservation reservation, string expectedCode)
     {
         Allow(OrganizationPermissionCodes.WriteDocuments);
         using var content = new MemoryStream([1]);
         _repository.Setup(x => x.ReserveAsync(1, 7, It.IsAny<Guid>(), "abc.pdf", DocumentFilePolicy.Pdf, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result<DocumentReservation>.Success(reservation));
 
-        Assert.True((await Service.UploadAsync(1, "abc.pdf", DocumentFilePolicy.Pdf, 1, content, Token)).IsFailure);
+        var result = await Service.UploadAsync(1, "abc.pdf", DocumentFilePolicy.Pdf, 1, content, Token);
+        Assert.True(result.IsFailure);
+        Assert.True(result.TryGetError(out var error));
+        Assert.Equal(expectedCode, error.Code);
         Assert.Empty(_files.Invocations);
     }
 
