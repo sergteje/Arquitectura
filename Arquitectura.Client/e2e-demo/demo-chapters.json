@@ -1,0 +1,127 @@
+{
+  "sourceFrontend": "f7a8b4e50fb06f84de6fa2ca72199e9a00d2ec2d",
+  "expectedScenarioCount": 11,
+  "chapters": [
+    {
+      "id": "01",
+      "title": "Presentación de Suite 2.0",
+      "expectedScenes": 3,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Presentación de Suite 2.0"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Selectores buscables",
+      "expectedScenes": 15,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Selectores buscables"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Grupos de entrada y controles",
+      "expectedScenes": 13,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Grupos de entrada y controles"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Calendario y fechas",
+      "expectedScenes": 15,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Calendario y fechas"
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "title": "Selectores jerárquicos",
+      "expectedScenes": 11,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Selectores jerárquicos"
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "title": "Panel lateral y ficha",
+      "expectedScenes": 13,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Panel lateral y ficha"
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "title": "Maestro-detalle y contexto",
+      "expectedScenes": 13,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Maestro-detalle y contexto"
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "title": "Productividad y atajos",
+      "expectedScenes": 8,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Productividad y atajos"
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "title": "Adjuntos y transferencias",
+      "expectedScenes": 15,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Adjuntos y transferencias"
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "title": "Gráficos y dashboard",
+      "expectedScenes": 16,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Gráficos y dashboard"
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "title": "Tema idioma y adaptación responsive",
+      "expectedScenes": 9,
+      "cases": [
+        {
+          "file": "suite2.demo.ts",
+          "title": "Tema idioma y adaptación responsive"
+        }
+      ]
+    }
+  ]
+}
