@@ -2749,6 +2749,182 @@
         "PdfReportJobErrors.cs was an explicit target and generated zero mutants. Stable public error codes exercised by existing contract; reviewed zero-generated, not mutated. Other empty report file arrays are excluded, not counted. No native PDF rendering or durable job/infrastructure mutation is claimed.",
         "Tests merged first #436 on master 3904dd947bc56dd7a33be824603978cd8ec664db; exact Documents and Abstractions subtrees, selected test and shared test project, SDK/props/audit metadata match proof. Only accepted unselected cache test/tooling and sibling unselected DocumentService test differ. Historical snapshot only; no retrospective rerun or global score."
       ]
+    },
+    {
+      "scope": "sql-error-classification",
+      "proofCommit": "1d9b2afba417bffa0da008de40e0ddb3152dcd2c",
+      "baselineByClass": {
+        "Arquitectura.Tests.Persistence.SqlErrorClassificationTests": 64
+      },
+      "baselineTests": 64,
+      "selected": [
+        {
+          "testCases": 64,
+          "discovered": 1678
+        }
+      ],
+      "durationSeconds": 65.204936,
+      "counts": {
+        "Killed": 10,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 2,
+        "Ignored": 2
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 2,
+            "Ignored": 2
+          },
+          "blobSha": "448d50be58d4557c3bd2705d4bcb0a27c7f56086"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Persistence/SqlErrorClassificationTests.cs",
+          "reportedTestCases": 64,
+          "blobSha": "d01988408ac884fd52622d138e4d720b38c5109f"
+        }
+      ],
+      "score": {
+        "detected": 10,
+        "valid": 10,
+        "percent": 100.0
+      },
+      "issue": 439,
+      "status": "accepted",
+      "run": {
+        "id": 52318835285,
+        "attempt": 1,
+        "jobId": 161808036747,
+        "artifactId": 18059992914,
+        "artifactSha256": "1971aca04d2a26ee60d04637ef57df64890cd0af6590f6a622c1e8c2b544065a",
+        "artifactBytes": 773463,
+        "artifactExpiresAt": "2027-01-04T14:50:32Z"
+      },
+      "limitations": [
+        "Pure SQL error classification contract: synthetic exception/number/fallback only, no SQL connection, host, filesystem, provider or service. Five genuine Facts strengthen exact permanent codes, null guard ParamName and lazy module fallback/redaction; original 59 preserved, selected 64/1678. V1 and V2 report the same 10/10 valid mutants, not an increase.",
+        "Caveat: the raw MTP static initializer attribution is not independently semantic: seven static Killed entries have empty coveredBy, aggregate capture reports zero static mutations, and killedBy lists vary between runs (#1550/#1552/#1554 attributed only an unrelated Timeout test in V2). Keep tool-reported 10/10 as historical result, do not claim clean semantic 100% or assign static kills to new tests. CE/I excluded only as reported.",
+        "Tests-only #441 merged at 7f13f5e39b6a94618a7f30c55cc7986d7e7e00b6; exact selected tests/core subtrees/test project, SDK/props/audit metadata preserved from the historical proof; sibling tests unselected. No retrospective mutation rerun or aggregate score."
+      ]
+    },
+    {
+      "scope": "abstractions-domain",
+      "proofCommit": "a2a12fa04ac5666be199638e20f1d17dbcfb3106",
+      "baselineByClass": {
+        "Arquitectura.Tests.Domain.EntityTests": 6,
+        "Arquitectura.Tests.Domain.AuditableEntityTests": 3,
+        "Arquitectura.Tests.Domain.SpecificationTests": 6,
+        "Arquitectura.Tests.Domain.PaginatedResultTests": 7
+      },
+      "baselineTests": 22,
+      "selected": [
+        {
+          "testCases": 22,
+          "discovered": 1679
+        }
+      ],
+      "durationSeconds": 51.5973215,
+      "counts": {
+        "Killed": 28,
+        "Survived": 3,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 4,
+        "Ignored": 4,
+        "RuntimeError": 1
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Domain/Entity.cs",
+          "counts": {
+            "Killed": 15,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 1,
+            "RuntimeError": 1
+          },
+          "blobSha": "8e7bf1da42c482aa07c81f1c02d6819e62cefb87"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Specifications/Specification.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 3,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 3,
+            "RuntimeError": 0
+          },
+          "blobSha": "73b3c90d3d3279def08de2418b6bf43bbf81b0e8"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Pagination/Pagination.cs",
+          "counts": {
+            "Killed": 12,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0,
+            "RuntimeError": 0
+          },
+          "blobSha": "a531c37f39aaf148e25eec702cb453a24a8d1dc1"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Domain/EntityTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "f20461da795dea28cf3848d6373be6c548c3d15b"
+        },
+        {
+          "path": "Arquitectura.Tests/Domain/SpecificationTests.cs",
+          "reportedTestCases": 13,
+          "blobSha": "0f183f7852fc4c3cf0a06217d7e17f9393ca23f4"
+        }
+      ],
+      "score": {
+        "detected": 28,
+        "valid": 32,
+        "percent": 87.5
+      },
+      "issue": 440,
+      "status": "accepted",
+      "run": {
+        "id": 52319894637,
+        "attempt": 1,
+        "jobId": 161811656084,
+        "artifactId": 18060656399,
+        "artifactSha256": "bbf2e8ae4cb4c4dc76b5cd49e9a9131569866d2c2bb6a7eb1429dacdab653bad",
+        "artifactBytes": 729104,
+        "artifactExpiresAt": "2027-01-04T14:56:29Z"
+      },
+      "limitations": [
+        "Pure in-process entity/row version, expression composition and pagination. Six real Facts cover null/nonentity/reference equality, version content, NoneSpecification, long Skip and page factory/partial/empty/previous bounds; original 16 retained, selected 22/1679. No SQL, EF translation, concurrency/rowversion persistence, external I/O, host or new dependencies.",
+        "V1 raw report has one RuntimeError and strict verifier failed, no accepted score. V2 initial compilation failed CS8602; V2b reorders two assertions without suppressing nullable checks. V2b has exactly one RuntimeError (#85 recursive Entity inequality replacement, repeated MTP host crash). Strict verifier accepts only this exact documented fingerprint and keeps it non-detected in denominator; other RuntimeErrors fail. Stryker prints 90.32% excluding RuntimeError; canonical conservative score is 28/32=87.5%.",
+        "Three Specification survivors replace parameter name x with an empty string; compiled predicate semantics unchanged, equivalent for observable predicate behavior, not removed from denominator and no artificial name-only assertions. Four CE/four I excluded only as reported.",
+        "Tests-only #441 merged at 7f13f5e39b6a94618a7f30c55cc7986d7e7e00b6; exact selected tests/core subtrees/test project, SDK/props/audit metadata preserved from the historical proof; sibling tests unselected. No retrospective mutation rerun or aggregate score."
+      ],
+      "scoreDefinition": {
+        "detected": "Killed + Timeout",
+        "valid": "Killed + Timeout + Survived + NoCoverage + RuntimeError",
+        "excluded": [
+          "CompileError",
+          "Ignored"
+        ],
+        "meaning": "Per-snapshot conservative override: exact singleton recursive RuntimeError remains non-detected in the valid denominator, not credited as Killed; no global score."
+      }
     }
   ]
 }

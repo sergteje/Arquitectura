@@ -240,6 +240,27 @@ case "$scope" in
       BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
       Arquitectura.Tests/Documents/PdfReportJobServiceTests.cs)
     ;;
+  sql-error-classification)
+    config=tests/mutation/stryker-sql-error-classification.json
+    test_classes=(Arquitectura.Tests.Persistence.SqlErrorClassificationTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.AspNetCore/ResultStatus.cs
+      BuildingBlocks/BuildingBlocks.AspNetCore/BuildingBlocks.AspNetCore.csproj
+      Arquitectura.Tests/Persistence/SqlErrorClassificationTests.cs)
+    ;;
+  abstractions-domain)
+    config=tests/mutation/stryker-abstractions-domain.json
+    test_classes=(Arquitectura.Tests.Domain.EntityTests Arquitectura.Tests.Domain.AuditableEntityTests
+      Arquitectura.Tests.Domain.SpecificationTests Arquitectura.Tests.Domain.PaginatedResultTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Domain/Entity.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Specifications/Specification.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Pagination/Pagination.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Domain/{EntityTests,SpecificationTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
