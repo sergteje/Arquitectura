@@ -215,6 +215,16 @@ case "$scope" in
       Modules/Weather/Modules.Weather/Modules.Weather.csproj
       Arquitectura.Tests/Caching/QueryCachingExtensionsTests.cs Arquitectura.Tests/Modules/WeatherForecastHandlerTests.cs)
     ;;
+  abstractions-domain)
+    config=tests/mutation/stryker-abstractions-domain.json
+    test_classes=(Arquitectura.Tests.Domain.EntityTests Arquitectura.Tests.Domain.AuditableEntityTests
+      Arquitectura.Tests.Domain.SpecificationTests Arquitectura.Tests.Domain.PaginatedResultTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Domain/Entity.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Specifications/Specification.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Pagination/Pagination.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Domain/{EntityTests,SpecificationTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
