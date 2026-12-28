@@ -203,6 +203,18 @@ case "$scope" in
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
       Arquitectura.Tests/Modules/{LabRequestScopedGridTests,LabRequestScopedExportContractTests,LabRequestScopedExportTests}.cs)
     ;;
+  query-caching)
+    config=tests/mutation/stryker-query-caching.json
+    test_classes=(Arquitectura.Tests.Caching.QueryCachingExtensionsTests Arquitectura.Tests.Modules.WeatherForecastHandlerTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Caching/QueryCachingExtensions.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Caching/IDistributedCacheService.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/PipelineMarkers.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Modules/Weather/Modules.Weather/Contracts/WeatherQueries.cs
+      Modules/Weather/Modules.Weather/Features/Weather/Handlers/WeatherForecastHandlers.cs
+      Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      Arquitectura.Tests/Caching/QueryCachingExtensionsTests.cs Arquitectura.Tests/Modules/WeatherForecastHandlerTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

@@ -88,6 +88,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "datatable-scoped-query-service" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Scoped/LabRequestGridQueryRules.cs", "Scoped/LabRequestGridService.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestScopedGridTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests" }),
+    "query-caching" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Caching/QueryCachingExtensions.cs" },
+        new[] { "Arquitectura.Tests.Caching.QueryCachingExtensionsTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -131,6 +134,10 @@ if (scope == "datatable-validators" && !testClasses.Select(testClass => baseline
 // Exact selected class counts for the scoped service and query-rules proof.
 if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 39, 16 }))
     throw new InvalidDataException("Scoped query/service baseline differs from the 55 expected test cases");
+
+// Exact selected class counts for the query caching proof.
+if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6, 15 }))
+    throw new InvalidDataException("Query caching baseline differs from the 21 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
