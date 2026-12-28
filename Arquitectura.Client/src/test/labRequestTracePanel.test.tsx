@@ -71,3 +71,21 @@ describe('trace operational scope',()=>{
     expect(screen.getByText(/Target fixture/)).toBeVisible()
   })
 })
+
+it('renders attachment metadata from scoped trace; never offers link deletion or private URLs',async()=>{
+  const attachment={id:'00000000-0000-0000-0000-000000000001',fileName:'fixture.pdf',contentType:'application/pdf',sizeBytes:1024,sourceVersion:version,expiresAt:'2026-12-27T00:00:00Z'}
+  vi.spyOn(labRequestsApi,'get').mockResolvedValue(organizationSuccess(fixture))
+  vi.spyOn(labRequestTraceApi,'read').mockResolvedValue(organizationSuccess({...trace,attachments:[attachment]}))
+  const download=vi.spyOn(labRequestTraceApi,'download').mockResolvedValue(organizationFailure('http',403))
+  view()
+  fireEvent.click(screen.getByRole('button',{name:'Trazabilidad y adjuntos'}))
+  expect(await screen.findByText('PDF · 1 KiB')).toBeVisible()
+  expect(screen.queryByRole('button',{name:/Eliminar fixture.pdf|Vista previa de fixture.pdf/})).not.toBeInTheDocument()
+  const button=screen.getByRole('button',{name:'Descargar fixture.pdf'})
+  await waitFor(()=>expect(button).toBeEnabled())
+  fireEvent.click(button)
+  await waitFor(()=>expect(download).toHaveBeenCalledOnce())
+  expect(download.mock.calls[0][0].organizationId).toBe(orgId)
+  expect(download.mock.calls[0][1].id).toBe(attachment.id)
+  expect(await screen.findByRole('alert')).toBeVisible()
+})

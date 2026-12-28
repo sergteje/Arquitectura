@@ -8,6 +8,7 @@ import { FieldControlExamples } from './FieldControlExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
+import { AttachmentExamples } from './AttachmentExamples'
 import { ProductivityExamples } from './ProductivityExamples'
 import { HierarchyExamples } from './HierarchyExamples'
 import { SheetExamples } from './SheetExamples'
@@ -28,6 +29,7 @@ const sections = [
   { id: 'selectors', title: 'suite.selects', description: 'suite.selectsDescription', Example: SelectionExamples },
   { id: 'hierarchy', title: 'suite.hierarchy', description: 'suite.hierarchyDescription', Example: HierarchyExamples },
   { id: 'sheets', title: 'suite.sheets', description: 'suite.sheetsDescription', Example: SheetExamples },
+  { id: 'attachments', title: 'suite.attachments', description: 'suite.attachmentsDescription', Example: AttachmentExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
 
 function ExampleSection({ id, title, description, children }: {
