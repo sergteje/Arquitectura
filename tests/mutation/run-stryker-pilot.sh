@@ -136,6 +136,13 @@ case "$scope" in
       Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
       Arquitectura.Tests/Modules/{OrganizationSettingsTests,DocumentSeriesTests}.cs)
     ;;
+  organizations-job-panel)
+    config=tests/mutation/stryker-organizations-job-panel.json
+    test_classes=(Arquitectura.Tests.OrganizationJobs.OrganizationJobPanelTests)
+    scope_files=(Modules/Organizations/Modules.Organizations/Features/OrganizationJobPanel.cs
+      Modules/Organizations/Modules.Organizations/Errors/OrganizationJobErrors.cs Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      Arquitectura.Tests/OrganizationJobs/OrganizationJobPanelTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
