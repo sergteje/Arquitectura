@@ -94,6 +94,32 @@ public sealed class PdfReportJobServiceTests
     }
 
     [Fact]
+    public async Task AlreadyCancelledTokenShortCircuitsValidationAuthorizationAndRepository()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.Cancel();
+        var token = cancellation.Token;
+
+        // The cancellation boundary precedes even validation of an invalid create request.
+        var invalid = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Service.CreateAsync(1, 0, new("unsupported"), token));
+        Assert.Equal(token, invalid.CancellationToken);
+        var create = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Service.CreateAsync(1, 9, null, token));
+        Assert.Equal(token, create.CancellationToken);
+        var status = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Service.StatusAsync(1, _jobId, token));
+        Assert.Equal(token, status.CancellationToken);
+        var cancel = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Service.CancelAsync(1, _jobId, token));
+        Assert.Equal(token, cancel.CancellationToken);
+
+        Assert.Empty(_current.Invocations);
+        Assert.Empty(_permissions.Invocations);
+        Assert.Empty(_repository.Invocations);
+    }
+
+    [Fact]
     public void ReportErrorContractUsesStablePublicCodes()
     {
         Assert.Equal("PDF_JOB_INVALID", PdfReportJobErrors.Invalid().Code);
