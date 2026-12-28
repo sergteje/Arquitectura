@@ -103,6 +103,13 @@ case "$scope" in
       Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
       Arquitectura.Tests/Modules/{LabRequestTests,LabRequestHistoryTests,LabCustomFieldServiceTests,DocumentSeriesTests}.cs)
     ;;
+  lab-request-trace)
+    config=tests/mutation/stryker-lab-request-trace.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestTraceTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Features/LabRequestTrace.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Arquitectura.Tests/Modules/LabRequestTraceTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

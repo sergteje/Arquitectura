@@ -1258,6 +1258,70 @@
         "Only four LabRequests core files, fixed direct validators and strict-mock service classes; DocumentSeries class includes direct IsDocumentNumber call, no Organizations mutation.",
         "LabRequestHandlers reviewed zero generated mutants, no per-file score. Real SQL authorization/CAS/transaction/locking not mutated; CompileError and Ignored retained outside denominator."
       ]
+    },
+    {
+      "scope": "lab-request-trace",
+      "proofCommit": "cd90a635eb532bb7440a8af50b21d9e28e7afb44",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabRequestTraceTests": 4
+      },
+      "baselineTests": 4,
+      "selected": [
+        {
+          "testCases": 4,
+          "discovered": 1478
+        }
+      ],
+      "durationSeconds": 48.7471772,
+      "counts": {
+        "Killed": 44,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 7,
+        "Ignored": 3
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestTrace.cs",
+          "counts": {
+            "Killed": 44,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 7,
+            "Ignored": 3
+          },
+          "blobSha": "51b857070d3fb0bb8659360a3ae113a88f8afb0c"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestTraceTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "c9440abf57e1127066fe61a529111b0fb678d04f"
+        }
+      ],
+      "score": {
+        "detected": 44,
+        "valid": 44,
+        "percent": 100
+      },
+      "issue": 327,
+      "status": "accepted",
+      "run": {
+        "id": 52145549538,
+        "attempt": 1,
+        "jobId": 161244202154,
+        "artifactId": 17989528701,
+        "artifactSha256": "a068ceb3415d6187db177007ed5f633cb33848f01c21d9b9a4c77c458b318516",
+        "artifactBytes": 688591,
+        "artifactExpiresAt": "2027-01-03T17:33:37Z"
+      },
+      "limitations": [
+        "Only LabRequestTrace.cs and exact LabRequestTraceTests class; pure direct validators and strict in-process current user/repository doubles. SQL bilateral scope/version/cycle/atomicity and real document permissions not mutated; MUT-07/live.",
+        "CompileError and Ignored retained outside valid denominator; no whole-backend score. Historical exact proof retained, no claim of rerun at new master."
+      ]
     }
   ]
 }
