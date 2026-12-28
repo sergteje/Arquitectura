@@ -107,6 +107,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "organization-inbox" => ("Modules/Notifications/Modules.Notifications",
         new[] { "Features/OrganizationInbox.cs", "Features/OrganizationNotificationSubscriptionAccess.cs", "Features/OrganizationInboxHandlers.cs", "Contracts/NotificationScopeId.cs" },
         new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
+    "cache-invalidation" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Behaviors/CacheInvalidationBehavior.cs" },
+        new[] { "Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -178,6 +181,10 @@ if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineC
 // Verify the exact selected inbox contract pass count.
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
+
+// Cache invalidation: exact two direct unit test cases.
+if (scope == "cache-invalidation" && baselineCounts[testClasses[0]] != 2)
+    throw new InvalidDataException("Cache invalidation baseline differs from the 2 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
