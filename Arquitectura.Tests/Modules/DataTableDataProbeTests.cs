@@ -218,5 +218,168 @@ public class DataTableDataProbeTests
         ResultStatus.Map(DataTableErrors.PageSizeOutOfRange(100)).Should().Be(400);
         ResultStatus.Map(DataTableErrors.TableNotFound("x")).Should().Be(404);
     }
-}
+    [Fact]
+    public void GroupByJson_NormalizesBlankKeysAndRoundTripsInOrder()
+    {
+        Parse("""{"groupBy":"  Summary  "}""").GroupBy.Should().Equal("Summary");
+        Parse("""{"groupBy":"  "}""").GroupBy.Should().BeNull();
+        Parse("""{"groupBy":[]}""").GroupBy.Should().BeNull();
+        Parse("""{"groupBy":["  "," "]}""").GroupBy.Should().BeNull();
+        Parse("""{"groupBy":[" Summary ",""," Date "]}""").GroupBy.Should().Equal("Summary", "Date");
 
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var request = new DataTableQueryRequestDto { GroupBy = ["Summary", "Date"] };
+        var body = JsonSerializer.SerializeToElement(request, options);
+        body.GetProperty("groupBy").EnumerateArray().Select(value => value.GetString())
+            .Should().Equal("Summary", "Date");
+        Parse(body.GetRawText()).GroupBy.Should().Equal("Summary", "Date");
+        JsonSerializer.SerializeToElement(new DataTableQueryRequestDto(), options)
+            .GetProperty("groupBy").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData("""{"groupBy":42}""", "GroupBy must be a string or an array of strings.")]
+    [InlineData("""{"groupBy":["Summary",null]}""", "GroupBy entries must be strings.")]
+    [InlineData("""{"groupBy":["Summary",42]}""", "GroupBy entries must be strings.")]
+    public void GroupByJson_RejectsMalformedWireShapes(string body, string message)
+    {
+        Action deserialize = () => Parse(body);
+        deserialize.Should().Throw<JsonException>().WithMessage("*" + message + "*");
+    }
+
+    [Fact]
+    public void GroupByValidator_ReportsIndexedRequiredColumn()
+    {
+        var result = new GetDataTableGridDataQueryValidator().Validate(new GetDataTableGridDataQuery(
+            "WeatherForecasts", new DataTableQueryRequestDto { GroupBy = ["Summary", " ", "Date"] }));
+        result.TryGetError(out var errors).Should().BeTrue();
+        var issue = errors!.Issues.Should().ContainSingle().Which;
+        issue.Field.Should().Be("Request.GroupBy[1]");
+        issue.Code.Should().Be("Contract.NotEmpty");
+        issue.Message.Should().Be("GroupBy column is required");
+    }
+
+    [Fact]
+    public void QueryRules_EnforceLowerPageAndCompleteGroupingBoundaries()
+    {
+        var definition = Def();
+        Error? Check(DataTableQueryRequestDto request) => DataTableQueryRules.Validate(request, definition);
+        Check(new() { PageSize = 1 }).Should().BeNull();
+        (Check(new() { PageSize = 0 })?.Code).Should().Be("PAGE_SIZE_OUT_OF_RANGE");
+        Check(new() { GroupBy = ["Summary", "Date", "TemperatureC"], Sorting = [new() { Id = "Date" }] })
+            .Should().BeNull();
+        (Check(new() { GroupBy = ["Summary", "Date", "TemperatureC", "Id"] })?.Code)
+            .Should().Be("INVALID_TABLE_REQUEST");
+        Check(new() { GroupBy = [], Sorting = [new() { Id = "Date" }] }).Should().BeNull();
+
+        DataTableGroupValueDto Key(string id, string value) => new() { Id = id, Value = Json(value) };
+        var path = new List<DataTableGroupValueDto> { Key("Summary", "\"clouds\""), Key("Date", "\"2026-12-27\""), Key("TemperatureC", "10") };
+        Check(new() { GroupBy = [], GroupPath = path }).Should().BeNull();
+        (Check(new() { GroupPath = [.. path, Key("Id", "7")] })?.Code).Should().Be("INVALID_TABLE_REQUEST");
+        (Check(new() { GroupPath = [null!] })?.Code).Should().Be("INVALID_TABLE_REQUEST");
+        (Check(new() { GroupPath = [Key("", "1")] })?.Code).Should().Be("INVALID_TABLE_REQUEST");
+        (Check(new() { GroupPath = [Key("CreatedAt", "\"2026-12-27\"")],
+            Filters = [new() { Id = "missing", Operator = "equals", Value = Json("1") }] })?.Code)
+            .Should().Be("INVALID_GROUP_COLUMN");
+    }
+
+    [Fact]
+    public void QueryRules_MalformedNullKeysReturnStableValidationErrors()
+    {
+        var definition = Def();
+        Error? Check(DataTableQueryRequestDto request) => DataTableQueryRules.Validate(request, definition);
+        Check(new() { GroupBy = [null!] }).Should().Be(DataTableErrors.InvalidGroupColumn(string.Empty));
+        Check(new() { GroupBy = [" "] }).Should().Be(DataTableErrors.InvalidGroupColumn(" "));
+        Check(new() { Sorting = [new() { Id = null! }] }).Should().Be(DataTableErrors.InvalidSortColumn(string.Empty));
+        Check(new() { Sorting = [new() { Id = "unknown" }] }).Should().Be(DataTableErrors.InvalidSortColumn("unknown"));
+        Check(new() { Filters = [new() { Id = null!, Operator = "equals" }] })
+            .Should().Be(DataTableErrors.InvalidFilterColumn(string.Empty));
+        Check(new() { Filters = [new() { Id = "unknown", Operator = "equals" }] })
+            .Should().Be(DataTableErrors.InvalidFilterColumn("unknown"));
+        Check(new() { Filters = [new() { Id = "Summary", Operator = null! }] })
+            .Should().Be(DataTableErrors.InvalidFilterOperator("Summary", string.Empty));
+        Check(new() { Filters = [new() { Id = "Summary", Operator = "unknown" }] })
+            .Should().Be(DataTableErrors.InvalidFilterOperator("Summary", "unknown"));
+    }
+
+    [Theory]
+    [InlineData("string", "\"material\"", "1")]
+    [InlineData("enum", "\"Material\"", "1")]
+    [InlineData("status", "\"Open\"", "false")]
+    [InlineData("integer", "17", "\"17\"")]
+    [InlineData("decimal", "17.25", "\"17.25\"")]
+    [InlineData("number", "17.25", "true")]
+    [InlineData("currency", "17.25", "\"17.25\"")]
+    [InlineData("percentage", "17.25", "{}")]
+    [InlineData("boolean", "true", "\"true\"")]
+    [InlineData("boolean", "false", "0")]
+    [InlineData("date", "\"2026-12-27\"", "42")]
+    [InlineData("datetime", "\"2026-12-27T13:45:00\"", "\"not-a-date\"")]
+    [InlineData("time", "\"13:45:00\"", "42")]
+    [InlineData("time", "\"13:45\"", "\"not-a-time\"")]
+    [InlineData("custom", "\"text\"", "[]")]
+    [InlineData("custom", "42", "{}")]
+    [InlineData("custom", "true", "null")]
+    [InlineData("custom", "false", "[]")]
+    public void QueryRules_EnforceEverySemanticScalarType(string type, string valid, string invalid)
+    {
+        var definition = Def() with { Columns = [Col("Value", type, true, true, ["equals", "in", "notIn"])] };
+        Error? Check(string op, string value) => DataTableQueryRules.Validate(
+            new() { Filters = [new() { Id = "Value", Operator = op, Value = Json(value) }] }, definition);
+        Check("equals", valid).Should().BeNull();
+        Check("equals", invalid).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("in", "[" + valid + "]").Should().BeNull();
+        Check("notIn", "[" + valid + "]").Should().BeNull();
+        Check("in", "[" + valid + "," + invalid + "]").Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+    }
+
+    [Fact]
+    public void QueryRules_RejectUnknownTypeMissingValuesAndMalformedArrays()
+    {
+        var definition = Def() with { Columns = [Col("Value", "unsupported", true, true, ["equals"])] };
+        DataTableQueryRules.Validate(new() { Filters = [new() { Id = "Value", Operator = "equals", Value = Json("1") }] },
+            definition).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+
+        definition = Def() with { Columns = [Col("Value", "number", true, true, ["equals", "between", "in", "notIn"])] };
+        Error? Check(string op, JsonElement? value) => DataTableQueryRules.Validate(
+            new() { Filters = [new() { Id = "Value", Operator = op, Value = value }] }, definition);
+        Check("equals", null).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("equals", Json("null")).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("equals", default(JsonElement)).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("in", Json("1")).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("in", Json("[]")).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("between", Json("[1,2]")).Should().BeNull();
+        Check("between", Json("[1]")).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("between", Json("[1,\"bad\"]")).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("equals", Json("1e100")).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+        Check("equals", Json("1." + new string('0', 98))).Should().BeNull();
+        Check("equals", Json("1." + new string('0', 99))).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+    }
+
+    [Fact]
+    public void QueryRules_AcceptExactJsonBudgetAndRejectOneExtraCharacter()
+    {
+        var definition = Def() with { Columns = [Col("Value", "string", true, true, ["in"])] };
+        JsonElement ArrayWithTail(int tail) => JsonSerializer.SerializeToElement(
+            Enumerable.Repeat(new string('x', 500), 65).Append(new string('x', tail)).ToArray());
+        var atLimit = ArrayWithTail(69);
+        atLimit.GetRawText().Length.Should().Be(DataTableLimits.MaxFilterValueBudget);
+        var over = ArrayWithTail(70);
+        over.GetRawText().Length.Should().Be(DataTableLimits.MaxFilterValueBudget + 1);
+        Error? Check(JsonElement value) => DataTableQueryRules.Validate(
+            new() { Filters = [new() { Id = "Value", Operator = "in", Value = value }] }, definition);
+        Check(atLimit).Should().BeNull();
+        Check(over).Should().Be(DataTableErrors.InvalidFilterValue("Value"));
+    }
+
+    [Fact]
+    public void QueryRules_EnforceTotalGroupCountAcrossSiblingBranches()
+    {
+        DataTableFilterGroupDto Leaf() => new() { Operator = "and", Filters = [new() { Id = "Summary", Operator = "isEmpty" }] };
+        DataTableFilterGroupDto Branch(int leaves) => new() { Operator = "or", Groups = Enumerable.Range(0, leaves).Select(_ => Leaf()).ToList() };
+        Error? Check(DataTableFilterGroupDto root) => DataTableQueryRules.Validate(new() { FilterGroup = root }, Def());
+        Check(new() { Operator = "and", Groups = [Branch(8), Branch(9)] }).Should().BeNull(); // 20 group nodes
+        Check(new() { Operator = "and", Groups = [Branch(9), Branch(9)] }).Should().Be(DataTableErrors.InvalidTableRequest());
+    }
+
+}

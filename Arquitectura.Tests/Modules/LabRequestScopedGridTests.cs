@@ -4,6 +4,7 @@ using FluentAssertions;
 using Moq;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Features.DataTable.Handlers;
+using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Infrastructure.Persistence.Scoped;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Providers;
@@ -176,5 +177,13 @@ public sealed class LabRequestScopedGridTests
         var scoped=new LabRequestGridService(repository.Object,provider.Object);
         (await scoped.PreferencesAsync(101,12,"LabRequests",GridPreferenceOperation.Get,null,Token)).ShouldFail();
         (await scoped.ViewsAsync(101,12,"LabRequests",GridViewOperation.List,null,null,Token)).ShouldFail();
+    }
+    [Fact]
+    public void DefinitionAwareQueryRejectsMixedVisibleAndHiddenColumns()
+    {
+        DataTableQueryRules.Validate(new(), Definition(), Own.Required).Should().BeNull();
+        (DataTableQueryRules.Validate(new(), Definition(true), Own.Required)?.Code)
+            .Should().Be("TABLE_NOT_FOUND");
+        DataTableQueryRules.Validate(new(), Definition(true), Full.Required).Should().BeNull();
     }
 }
