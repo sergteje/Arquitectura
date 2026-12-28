@@ -3,6 +3,7 @@ import {ChevronDown} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {TextField,SelectField} from '@/components/ui/fields'
 import { InlineFeedback,StatusBadge, OperationalPanel } from '@/shared/ui/operationalFeedback'
+import {AttachmentList} from '@/shared/ui/attachmentList'
 import {requestStateTone} from './requestStateTone'
 import {useOrganizationScope,useScopedOperation} from '@/components/organizations/organizationScope'
 import {t,useUiLocale} from '@/lib/uiText'
@@ -126,11 +127,9 @@ export function LabRequestTracePanel({record}:{record:LabRequest}){
         </div>
         {scope.permissions.includes('documents.read') && <div className="min-w-0 space-y-3 border-t border-border pt-4">
           <h5 className="text-sm font-semibold">{t('trace.attachments')}</h5>
-          {trace.attachments.length===0 ? <p className="text-sm text-muted-foreground">{t('trace.empty')}</p>
-            : <ul className="divide-y divide-border rounded-md border border-border">{trace.attachments.map(doc=><li key={doc.id} className="min-w-0 space-y-1 px-3 pb-3">
-              <Button type="button" variant="link" className={linkButtonClass} disabled={busy} onClick={()=>download(doc)}>{doc.fileName}</Button>
-              <p className="text-xs text-muted-foreground">{t('trace.linkedVersion')}: <span className="break-all font-mono text-foreground">{doc.sourceVersion}</span></p>
-            </li>)}</ul>}
+          <AttachmentList label={t('trace.attachments')} items={trace.attachments.map(doc=>({...doc,transfer:{kind:'ready' as const}}))}
+            actions={()=>({onDownload:download})} disabled={busy} readOnly
+            renderDetails={doc=><p className="text-xs text-muted-foreground">{t('trace.linkedVersion')}: <span className="break-all font-mono text-foreground">{doc.sourceVersion}</span></p>}/>
           {trace.canAttach && <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-md border border-border bg-muted/40 p-3">
             <TextField fieldClassName="min-w-0" label={t('trace.file')} type="file" accept=".pdf,.csv,.xlsx" onChange={e=>setFile(e.target.files?.[0]??null)}/>
             <Button type="button" className="min-h-11 sm:min-h-9" disabled={!file} onClick={attach}>{t('trace.attach')}</Button>
