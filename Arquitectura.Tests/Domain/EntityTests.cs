@@ -47,8 +47,8 @@ public class EntityTests
         Entity? missing = null;
         Entity entity = new TestEntity { Id = 13 };
         entity.Equals(entity).Should().BeTrue();
-        entity.Equals(null).Should().BeFalse();
         entity.Equals(new object()).Should().BeFalse();
+        entity.Equals(null).Should().BeFalse();
         (missing == null).Should().BeTrue();
         (missing == entity).Should().BeFalse();
         (entity == missing).Should().BeFalse();
