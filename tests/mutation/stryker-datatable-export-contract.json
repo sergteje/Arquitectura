@@ -1,0 +1,31 @@
+{
+  "stryker-config": {
+    "project": "Modules.DataTable.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.DataTableExportContractTests|ClassName=Arquitectura.Tests.Modules.LabRequestScopedExportContractTests|ClassName=Arquitectura.Tests.Modules.DataTableExportPayloadTests|ClassName=Arquitectura.Tests.Modules.GridAccessPolicyTests|ClassName=Arquitectura.Tests.Modules.DataTableExposureTests|ClassName=Arquitectura.Tests.Mediator.ContractValidationGoldenTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Contracts/DataTableDtos.cs",
+      "**/Features/DataTable/Validators/DataTableExportShapeRules.cs",
+      "**/Persistence/ExportFilterPayload.cs",
+      "**/Features/DataTable/Handlers/DataTableHandlers.cs",
+      "**/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
