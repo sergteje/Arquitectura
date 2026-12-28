@@ -203,6 +203,20 @@ case "$scope" in
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
       Arquitectura.Tests/Modules/{LabRequestScopedGridTests,LabRequestScopedExportContractTests,LabRequestScopedExportTests}.cs)
     ;;
+  pdf-report-jobs)
+    config=tests/mutation/stryker-pdf-report-jobs.json
+    test_classes=(Arquitectura.Tests.Documents.PdfReportJobServiceTests)
+    scope_files=(Modules/Documents/Modules.Documents/Features/PdfReportJobService.cs
+      Modules/Documents/Modules.Documents/Errors/PdfReportJobErrors.cs
+      Modules/Documents/Modules.Documents/Contracts/PdfReportJobContracts.cs
+      Modules/Documents/Modules.Documents/Persistence/IPdfReportJobRepository.cs
+      Modules/Documents/Modules.Documents/Modules.Documents.csproj
+      Modules/Documents/Modules.Documents.Api/Modules.Documents.Api.csproj
+      Modules/Documents/Modules.Documents.Infrastructure/Modules.Documents.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Identity/{ICurrentUser,IOrganizationPermissionAccess}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      Arquitectura.Tests/Documents/PdfReportJobServiceTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
