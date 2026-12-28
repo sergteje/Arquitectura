@@ -1,0 +1,45 @@
+name: Private TC445 native lock proof
+on:
+  push:
+    branches: [proof/testcontainers445]
+    paths: ['.github/workflows/proof-testcontainers445-lock.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'sergteje/Arquitectura'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Restore test-only native graph, no test execution
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(dotnet --version)" = 11.0.101
+          project=tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj
+          dotnet restore "$project" --use-lock-file -p:RestoreLockedMode=false --configfile .github/nuget-audit.config --force --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+          dotnet list "$project" package --include-transitive --format json --no-restore > "$RUNNER_TEMP/packages.json"
+          dotnet list "$project" package --vulnerable --include-transitive --format json --no-restore > "$RUNNER_TEMP/vulnerabilities.json"
+          cp tests/TestcontainersPilot/packages.lock.json "$RUNNER_TEMP/packages.lock.json"
+          python3 - "$RUNNER_TEMP/vulnerabilities.json" <<'PY'
+          import json,sys
+          p=json.load(open(sys.argv[1]))
+          assert len(p['projects']) == 1 and not p.get('problems') and not p['projects'][0].get('problems')
+          assert not any(v.get('vulnerabilities') for proj in p['projects'] for f in proj.get('frameworks',[]) for key in ('topLevelPackages','transitivePackages') for v in f.get(key,[]))
+          print('TC445 NuGet full native audit PASS')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tc445-lock-evidence
+          path: |
+            ${{ runner.temp }}/packages.json
+            ${{ runner.temp }}/vulnerabilities.json
+            ${{ runner.temp }}/packages.lock.json
+          retention-days: 7
+          if-no-files-found: error
