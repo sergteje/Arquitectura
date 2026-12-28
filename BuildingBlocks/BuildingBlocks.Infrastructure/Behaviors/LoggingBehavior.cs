@@ -19,10 +19,12 @@ namespace BuildingBlocks.Infrastructure.Behaviors;
 /// <typeparam name="TResponse">The success payload type.</typeparam>
 /// <param name="logger">The logger.</param>
 /// <param name="alertQueue">The failure alert queue (a no-op default when notifications are not wired).</param>
+/// <param name="timeProvider">The UTC clock used when reporting a failure alert.</param>
 [ResulTus.Mediator.PipelineBehavior(20)]
 public sealed class LoggingBehavior<TRequest, TResponse>(
     ILogger<LoggingBehavior<TRequest, TResponse>> logger,
-    IFailureAlertQueue alertQueue)
+    IFailureAlertQueue alertQueue,
+    TimeProvider timeProvider)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
@@ -73,7 +75,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
                         UserId: null,
                         CorrelationId: null,
                         TraceId: Activity.Current?.TraceId.ToString(),
-                        OccurredAt: DateTimeOffset.UtcNow));
+                        OccurredAt: timeProvider.GetUtcNow()));
                 }
             }
             else
