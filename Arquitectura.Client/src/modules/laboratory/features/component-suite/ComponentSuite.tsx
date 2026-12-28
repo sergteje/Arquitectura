@@ -12,6 +12,7 @@ import { AttachmentExamples } from './AttachmentExamples'
 import { ProductivityExamples } from './ProductivityExamples'
 import { HierarchyExamples } from './HierarchyExamples'
 import { SheetExamples } from './SheetExamples'
+import { WizardExamples } from './WizardExamples'
 import { MasterDetailExamples, type SuiteContextRoute } from './MasterDetailExamples'
 const DateExamples = lazy(() => import('./DateExamples').then(module => ({ default: module.DateExamples })))
 const SelectionExamples = lazy(() => import('./SelectionExamples').then(module => ({ default: module.SelectionExamples })))
@@ -32,6 +33,7 @@ const sections = [
   { id: 'hierarchy', title: 'suite.hierarchy', description: 'suite.hierarchyDescription', Example: HierarchyExamples },
   { id: 'sheets', title: 'suite.sheets', description: 'suite.sheetsDescription', Example: SheetExamples },
   { id: 'attachments', title: 'suite.attachments', description: 'suite.attachmentsDescription', Example: AttachmentExamples },
+  { id: 'wizard', title: 'suite.wizard.section', description: 'suite.wizard.description', Example: WizardExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
 
 function ExampleSection({ id, title, description, children }: {
