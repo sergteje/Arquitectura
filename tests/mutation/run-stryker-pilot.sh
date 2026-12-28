@@ -261,6 +261,23 @@ case "$scope" in
       BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
       Arquitectura.Tests/Domain/{EntityTests,SpecificationTests}.cs)
     ;;
+  organization-inbox)
+    config=tests/mutation/stryker-organization-inbox.json
+    test_classes=(Arquitectura.Tests.Modules.OrganizationInboxTests)
+    scope_files=(Modules/Notifications/Modules.Notifications/Features/OrganizationInbox.cs
+      Modules/Notifications/Modules.Notifications/Features/OrganizationNotificationSubscriptionAccess.cs
+      Modules/Notifications/Modules.Notifications/Features/OrganizationInboxHandlers.cs
+      Modules/Notifications/Modules.Notifications/Contracts/NotificationScopeId.cs
+      Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj
+      Modules/Notifications/Modules.Notifications/Contracts/NotificationContracts.cs
+      Modules/Notifications/Modules.Notifications/Contracts/INotificationWakePublisher.cs
+      Modules/Notifications/Modules.Notifications/Contracts/IOrganizationNotificationSubscriptionAccess.cs
+      Modules/Notifications/Modules.Notifications/Errors/OrganizationNotificationErrors.cs
+      Modules/Notifications/Modules.Notifications/Persistence/IOrganizationNotificationRepository.cs
+      Modules/Notifications/Modules.Notifications.Infrastructure/Jobs/LabNotificationOutboxConsumer.cs
+      Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
+      Arquitectura.Tests/Modules/OrganizationInboxTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

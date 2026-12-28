@@ -2925,6 +2925,107 @@
         ],
         "meaning": "Per-snapshot conservative override: exact singleton recursive RuntimeError remains non-detected in the valid denominator, not credited as Killed; no global score."
       }
+    },
+    {
+      "scope": "organization-inbox",
+      "proofCommit": "1e77b4f2338636c8b9edd4a0dc82ad354c0b7c86",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.OrganizationInboxTests": 13
+      },
+      "baselineTests": 13,
+      "selected": [
+        {
+          "testCases": 13,
+          "discovered": 1677
+        }
+      ],
+      "durationSeconds": 72.4567341,
+      "counts": {
+        "Killed": 25,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 8,
+        "Ignored": 2
+      },
+      "files": [
+        {
+          "path": "Modules/Notifications/Modules.Notifications/Features/OrganizationInbox.cs",
+          "counts": {
+            "Killed": 13,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 8,
+            "Ignored": 2
+          },
+          "blobSha": "5afedde657c55f081e0052fc26ce320819098104"
+        },
+        {
+          "path": "Modules/Notifications/Modules.Notifications/Features/OrganizationNotificationSubscriptionAccess.cs",
+          "counts": {
+            "Killed": 7,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "b84ce52f161c59bfacf8c4345207188e662ecd7f"
+        },
+        {
+          "path": "Modules/Notifications/Modules.Notifications/Features/OrganizationInboxHandlers.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "c733a78daba74b08bb57d183c561ff97997fc376"
+        },
+        {
+          "path": "Modules/Notifications/Modules.Notifications/Contracts/NotificationScopeId.cs",
+          "counts": {
+            "Killed": 5,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "54584cfeb7b6fd067ea702e5e5744a076b9ca546"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationInboxTests.cs",
+          "reportedTestCases": 13,
+          "blobSha": "83ebefa4f303cde5ff8cf8dbae16fdfffae0b52e"
+        }
+      ],
+      "score": {
+        "detected": 25,
+        "valid": 25,
+        "percent": 100
+      },
+      "issue": 438,
+      "status": "accepted",
+      "run": {
+        "id": 52318756373,
+        "attempt": 1,
+        "jobId": 161807766389,
+        "artifactId": 18060665793,
+        "artifactSha256": "8b12720ffed5a10d3d81ab048b8a7c88a0502c3f63d41fc928c3205d5a5a0bbf",
+        "artifactBytes": 712876,
+        "artifactExpiresAt": "2027-01-04T14:50:14Z"
+      },
+      "limitations": [
+        "Pure scoped inbox, subscription access and scope identity; strict in-process doubles and fake time. Original nine plus four genuine new cases: inclusive page limits (two cases), zero actor denied before repository read/mark, public handler result/actor/scope/token forwarding. V1 22/25, V2 25/25 same denominator; survivors #14/#16/#25 now killed. No SQL, SignalR, filesystem, host, or services.",
+        "OrganizationInboxHandlers.cs explicit target generates zero mutants, reviewed via public contract only; no score. Consumer tests selected and unchanged but no infrastructure mutation is claimed. Eight compile-invalid and two ignored excluded only as reported.",
+        "Tests/ref #446 integrated first on master e4f64d8c7add92bcbd5f0f94094de1e8836bee88; 18 exact proof input blobs including selected targets/tests/projects/SDK/props/reporter. Direct test-only core reference already transitive. Other unselected tests/tooling changed; historical proof, no retrospective mutation rerun or aggregate score."
+      ]
     }
   ]
 }

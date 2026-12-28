@@ -104,6 +104,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Domain/Entity.cs", "Specifications/Specification.cs", "Pagination/Pagination.cs" },
         new[] { "Arquitectura.Tests.Domain.EntityTests", "Arquitectura.Tests.Domain.AuditableEntityTests",
             "Arquitectura.Tests.Domain.SpecificationTests", "Arquitectura.Tests.Domain.PaginatedResultTests" }),
+    "organization-inbox" => ("Modules/Notifications/Modules.Notifications",
+        new[] { "Features/OrganizationInbox.cs", "Features/OrganizationNotificationSubscriptionAccess.cs", "Features/OrganizationInboxHandlers.cs", "Contracts/NotificationScopeId.cs" },
+        new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -171,6 +174,10 @@ if (scope == "sql-error-classification" && !testClasses.Select(testClass => base
 // #440 exact fixed entity, audit, specification and paging baseline.
 if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6, 3, 6, 7 }))
     throw new InvalidDataException("Abstractions domain baseline differs from the 22 expected test cases");
+
+// Verify the exact selected inbox contract pass count.
+if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
+    throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
