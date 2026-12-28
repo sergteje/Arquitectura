@@ -1,0 +1,29 @@
+{
+  "stryker-config": {
+    "project": "BuildingBlocks.Abstractions.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Domain.EntityTests|ClassName=Arquitectura.Tests.Domain.AuditableEntityTests|ClassName=Arquitectura.Tests.Domain.SpecificationTests|ClassName=Arquitectura.Tests.Domain.PaginatedResultTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Domain/Entity.cs",
+      "**/Specifications/Specification.cs",
+      "**/Pagination/Pagination.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}

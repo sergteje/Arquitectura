@@ -91,13 +91,21 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "query-caching" => ("BuildingBlocks/BuildingBlocks.Abstractions",
         new[] { "Caching/QueryCachingExtensions.cs" },
         new[] { "Arquitectura.Tests.Caching.QueryCachingExtensionsTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests" }),
+    "abstractions-domain" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Domain/Entity.cs", "Specifications/Specification.cs", "Pagination/Pagination.cs" },
+        new[] { "Arquitectura.Tests.Domain.EntityTests", "Arquitectura.Tests.Domain.AuditableEntityTests",
+            "Arquitectura.Tests.Domain.SpecificationTests", "Arquitectura.Tests.Domain.PaginatedResultTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
     throw new InvalidDataException("Scope evidence does not match the selected shard");
 var expectedRoot = Path.GetFullPath(projectDirectory, Path.GetFullPath(args[2]));
 var files = relativeFiles.Select(file => Path.GetFileName(file)).ToArray();
-string[] statuses = ["Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "Ignored"];
+// Only #440 has one documented recursive-operator runtime mutant. Other shards retain
+// the existing exact status vocabulary and reject any unexpected RuntimeError.
+string[] statuses = scope == "abstractions-domain"
+    ? ["Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "Ignored", "RuntimeError"]
+    : ["Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "Ignored"];
 
 // Run exactly the unmutated class(es) with the unchanged xUnit/MTP runner.
 var baselinePath = Path.Combine(output, "baseline");
@@ -139,6 +147,10 @@ if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass =
 if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 15 }))
     throw new InvalidDataException("Query caching baseline differs from the 24 expected test cases");
 
+// #440 exact fixed entity, audit, specification and paging baseline.
+if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6, 3, 6, 7 }))
+    throw new InvalidDataException("Abstractions domain baseline differs from the 22 expected test cases");
+
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
@@ -161,6 +173,7 @@ var observedPaths = new HashSet<string>(StringComparer.Ordinal);
 var counts = statuses.ToDictionary(status => status, _ => 0);
 var perFile = files.ToDictionary(file => file, _ => statuses.ToDictionary(status => status, _ => 0));
 var examples = new Dictionary<string, object>();
+var validatedRuntimeErrors = 0;
 foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
 {
     var path = Path.GetRelativePath(expectedRoot, Path.GetFullPath(entry.Name)).Replace('\\', '/');
@@ -181,6 +194,33 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
             if (status != "Ignored") throw new InvalidDataException("Mutation escaped scoped files: " + entry.Name);
             continue;
         }
+        if (status == "RuntimeError")
+        {
+            // V1 #85 replaces the inner equality in operator != with the same operator,
+            // recursively invoking itself. Never credit this crashed test host as killed.
+            var location = mutant.GetProperty("location");
+            var start = location.GetProperty("start");
+            var end = location.GetProperty("end");
+            const string originalLine = "    public static bool operator !=(Entity? left, Entity? right) => !(left == right);";
+            var sourceLine = File.ReadLines(Path.Combine(expectedRoot, path)).Skip(56).FirstOrDefault();
+            var reportLine = entry.Value.GetProperty("source").GetString()?.Split('\n').ElementAtOrDefault(56)?.TrimEnd('\r');
+            // Require both retries of the same host, then the explicit runtime-error line
+            // and the precise mutant's equality run. A different crash is not accepted.
+            var repeatedCrash = Regex.IsMatch(log,
+                @"MtpRunner-(?<runner>\d+): Test run for Arquitectura\.Tests\.dll failed on attempt 1/2; discarding crashed server.*?MtpRunner-\k<runner>: Test run for Arquitectura\.Tests\.dll failed on attempt 2/2; discarding crashed server.*?MtpRunner-\k<runner>: A test host crashed during this run; reporting a runtime error for the affected mutant\(s\)\.\r?\n[^\r\n]*Test run for 85: Equality mutation",
+                RegexOptions.Singleline);
+            if (scope != "abstractions-domain" || path != "Domain/Entity.cs" || validatedRuntimeErrors != 0
+                || mutant.GetProperty("id").GetString() != "85" || mutant.GetProperty("mutatorName").GetString() != "Equality mutation"
+                || mutant.GetProperty("replacement").GetString() != "left != right"
+                || mutant.GetProperty("statusReason").GetString() != "The test host crashed or became unreachable while testing this mutant"
+                || mutant.GetProperty("static").GetBoolean() || mutant.GetProperty("killedBy").GetArrayLength() != 0
+                || mutant.GetProperty("coveredBy").GetArrayLength() == 0
+                || start.GetProperty("line").GetInt32() != 57 || start.GetProperty("column").GetInt32() != 70
+                || end.GetProperty("line").GetInt32() != 57 || end.GetProperty("column").GetInt32() != 83
+                || sourceLine != originalLine || reportLine != originalLine || originalLine[69..82] != "left == right" || !repeatedCrash)
+                throw new InvalidDataException("RuntimeError does not match the documented recursive Entity operator mutant");
+            validatedRuntimeErrors++;
+        }
         counts[status]++;
         perFile[file][status]++;
         if (status is "Killed" or "Survived")
@@ -198,6 +238,8 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
 }
 if (!expectedPaths.SetEquals(observedPaths))
     throw new InvalidDataException("One or more scoped files are absent from the report");
+if (scope == "abstractions-domain" && validatedRuntimeErrors != 1)
+    throw new InvalidDataException("Expected exactly the documented recursive Entity operator RuntimeError");
 // Preserve the proven numerics participation gate. For the new HTTP shard, a
 // forwarding-only file may legitimately have no significant mutants; report
 // zero honestly instead of guessing a score or dropping it from the ledger.
@@ -206,7 +248,9 @@ if (scope == "numerics" && (perFile.Values.Any(file => file.Where(kv => kv.Key i
     throw new InvalidDataException("No real killed mutant or one of four numerics files did not participate");
 
 var detected = counts["Killed"] + counts["Timeout"];
-var total = detected + counts["Survived"] + counts["NoCoverage"];
+// Count the documented runtime error conservatively as a non-detected valid attempt.
+var total = detected + counts["Survived"] + counts["NoCoverage"]
+    + (counts.TryGetValue("RuntimeError", out var runtimeErrors) ? runtimeErrors : 0);
 var summary = new
 {
     source = File.ReadAllText(Path.Combine(output, "checkout.sha")).Trim(),
@@ -225,6 +269,15 @@ var summary = new
     score = total == 0 ? (double?)null : 100d * detected / total,
     examples
 };
-var json = JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true });
+var options = new JsonSerializerOptions { WriteIndented = true };
+var json = scope == "abstractions-domain"
+    ? JsonSerializer.Serialize(new
+    {
+        summary.source, summary.tool, summary.scope, summary.scopeFiles, summary.baselineByClass,
+        summary.baselineTests, summary.strykerSelected, summary.counts, summary.perFile, summary.score,
+        summary.examples,
+        scoreDefinition = "(Killed + Timeout) / (Killed + Timeout + Survived + NoCoverage + RuntimeError)"
+    }, options)
+    : JsonSerializer.Serialize(summary, options);
 File.WriteAllText(Path.Combine(output, "mutation-summary.json"), json + Environment.NewLine);
 Console.WriteLine(json);

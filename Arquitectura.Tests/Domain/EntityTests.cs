@@ -42,6 +42,33 @@ public class EntityTests
     }
 
     [Fact]
+    public void EqualityHandlesNullNonEntityAndSameInstance()
+    {
+        Entity? missing = null;
+        Entity entity = new TestEntity { Id = 13 };
+        entity.Equals(entity).Should().BeTrue();
+        entity.Equals(null).Should().BeFalse();
+        entity.Equals(new object()).Should().BeFalse();
+        (missing == null).Should().BeTrue();
+        (missing == entity).Should().BeFalse();
+        (entity == missing).Should().BeFalse();
+        (missing != entity).Should().BeTrue();
+        (entity != missing).Should().BeTrue();
+        (missing != null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void VersionableEntityComparesLoadedVersionByContent()
+    {
+        var entity = new TestVersionableEntity();
+        entity.IsOriginalVersion([1, 2, 3]).Should().BeFalse();
+        entity.Version = [1, 2, 3];
+        entity.IsOriginalVersion([1, 2, 3]).Should().BeTrue();
+        entity.IsOriginalVersion([1, 2, 4]).Should().BeFalse();
+        entity.IsOriginalVersion([1, 2]).Should().BeFalse();
+    }
+
+    [Fact]
     public void GetHashCode_SameId_ShouldBeSame()
     {
         // Arrange
@@ -110,3 +137,5 @@ internal class TestAuditableEntity : AuditableEntity
 {
     public string? Name { get; set; }
 }
+
+internal class TestVersionableEntity : VersionableEntity;
