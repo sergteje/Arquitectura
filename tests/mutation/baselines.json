@@ -2202,6 +2202,156 @@
         "Three NoCoverage: Create ID255 defensive null response after repository success is outside non-null contract; Shape IDs495/508 non-array fallback paths guarded by IsFilterArray. No artificial inputs; all nine retained in denominator. CompileError43, Ignored22 excluded only as reported.",
         "Historical pre-fix proof, not rerun on later master: independently discovered unsupported format plus null filename can advertise a scoped ready URL; separate #415 fixes product behavior and needs its own validation. No claim score after #415 or for whole module/backend."
       ]
+    },
+    {
+      "scope": "datatable-export-contract",
+      "proofCommit": "87eb9df8b33dd24414d112c09197963a39813193",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableExportContractTests": 57,
+        "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests": 16,
+        "Arquitectura.Tests.Modules.DataTableExportPayloadTests": 11,
+        "Arquitectura.Tests.Modules.GridAccessPolicyTests": 5,
+        "Arquitectura.Tests.Modules.DataTableExposureTests": 12,
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1,
+        "Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests": 2
+      },
+      "baselineTests": 104,
+      "selected": [
+        {
+          "testCases": 104,
+          "discovered": 1644
+        }
+      ],
+      "durationSeconds": 67.9406289,
+      "counts": {
+        "Killed": 163,
+        "Survived": 6,
+        "Timeout": 0,
+        "NoCoverage": 3,
+        "CompileError": 43,
+        "Ignored": 22
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 5
+          },
+          "blobSha": "6db86698928fce213da51849dc579e46b2ee57ea"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs",
+          "counts": {
+            "Killed": 17,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 2,
+            "CompileError": 16,
+            "Ignored": 2
+          },
+          "blobSha": "f85a7dc743f16be1393e2b2e28b89438a097e2fa"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs",
+          "counts": {
+            "Killed": 14,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 3
+          },
+          "blobSha": "0399b72d2b0edf65097cfa2f2fa1b94804f485cf"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs",
+          "counts": {
+            "Killed": 64,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 18,
+            "Ignored": 8
+          },
+          "blobSha": "0459f87f1c0c36e477af1f3be6c572c4aa43abef"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs",
+          "counts": {
+            "Killed": 58,
+            "Survived": 4,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 4
+          },
+          "blobSha": "e83bee455bc2cce712989971f3d25ab21e0e6130"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportContractTests.cs",
+          "reportedTestCases": 57,
+          "blobSha": "a23945e09d794d4a1e9e4bac0a6f6230e1068d9f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedExportContractTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "4d244fa8fa51422e243caf4973dba09eaebbce35"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportPayloadTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "78c42022e07435cc6942b853731da2d82c5a025f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/GridAccessPolicyTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "e21dc8c703bb10a67cc0a87be3de5cdc50b9ef23"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExposureTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "c84cbb9cfe3baa9c0110a896176ab735cd7693bd"
+        },
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "a5e46237dbe19a3096f880ed1214b596cdd1565b"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedExportMalformedProjectionTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "3d96ea7b81b904f45387566073a92d44c17e173a"
+        }
+      ],
+      "score": {
+        "detected": 163,
+        "valid": 172,
+        "percent": 94.76744186046511
+      },
+      "issue": 336,
+      "status": "accepted",
+      "run": {
+        "id": 52267744750,
+        "attempt": 1,
+        "jobId": 161636814179,
+        "artifactId": 18039211865,
+        "artifactSha256": "0ba23de99a4983c156a375290340437ce203ec7331053da7a77bf3ec862edd4b",
+        "artifactBytes": 836537,
+        "artifactExpiresAt": "2027-01-04T09:39:58Z"
+      },
+      "limitations": [
+        "Distinct accepted post-fix snapshot of the same #336 scope after #415/#418; the preceding 20 snapshots remain immutable. Only the status handler target blob changed and two real regression cases were added by #418. Seven exact classes, no SQL/filesystem/host/services or production infrastructure I/O; no product changes in this revalidation.",
+        "Both new regression cases are identified in raw Stryker testFiles and killedBy: hashes c4ca0180f6056be4fe0d35b5c3c99f498704cdba1375948e11e8e6cb1aee3acd and 8eb59d6a7d0bee625a7fcd3cd86c3c12fa0e22e1891e4b858a3f40e899ac771d killed guard inversion #165 and altered logical #158/#159. Status +2 K and +2 valid relative to historical V2; other four target counts unchanged. Actual 163/172 not a comparison on identical mutant denominators.",
+        "Six survivors: status #164/#183/#208/#216 UTC exact-tick comparisons without deterministic product clock; Create #310 fallback after JSON Array cannot yield null with default deserializer; Shape #514 malformed-array catch bool leaves result null which public validator rejects. Three NC: Create #257 defensive null response outside non-null repository success contract, Shape #497/#510 non-array fallbacks guarded by IsFilterArray.",
+        "All nine retained in denominator; 43 CompileError and 22 Ignored excluded only as reported. No score for unmeasured files/module/backend. Actual proof on approved post-fix checkout, no retrospective replacement of pre-fix evidence."
+      ]
     }
   ]
 }
