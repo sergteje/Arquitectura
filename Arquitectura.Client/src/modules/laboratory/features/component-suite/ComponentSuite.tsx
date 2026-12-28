@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { lazy, Suspense, useId, type ReactNode } from 'react'
 import { Blocks } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
@@ -8,12 +8,18 @@ import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
 
+const LazyCharts = lazy(() => import('./ChartExamples'))
+function Charts() {
+  return <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{t('suite.chartLoading')}</p>}><LazyCharts/></Suspense>
+}
+
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
   { id: 'forms', title: 'suite.forms', description: 'suite.formsDescription', Example: FormExamples },
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
+  { id: 'charts', title: 'suite.charts', description: 'suite.chartsDescription', Example: Charts },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: () => ReactNode }[]
 
@@ -21,7 +27,7 @@ function ExampleSection({ id, title, description, children }: {
   id: string; title: UiTextKey; description: UiTextKey; children: ReactNode
 }) {
   const heading = useId()
-  return <section id={id} aria-labelledby={heading} className="min-w-0 scroll-mt-4">
+  return <section id={id} aria-labelledby={heading} className={'min-w-0 scroll-mt-4' + (id === 'charts' ? ' xl:col-span-2' : '')}>
     <Card className="min-w-0 shadow-sm">
       <CardHeader className="p-4 sm:p-5">
         <h2 id={heading} className="text-lg font-semibold tracking-tight">{t(title)}</h2>
