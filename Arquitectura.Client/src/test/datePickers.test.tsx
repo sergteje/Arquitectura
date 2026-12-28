@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { WeatherForm } from '@/pages/WeatherForm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Calendar } from '@/components/ui/calendar'
 import { DatePicker, DateRangePicker } from '@/components/ui/date-picker'
@@ -23,6 +25,16 @@ describe('Date-only calendar contract', () => {
     expect(todayDateOnly(new Date(2027, 2, 28, 23, 59))).toBe('2027-03-28')
     expect(monthDateRange('2028-02-13')).toEqual({ start: '2028-02-01', end: '2028-02-29' })
     expect(monthDateRange('2027-12-31')).toEqual({ start: '2027-12-01', end: '2027-12-31' })
+  })
+  it('preserves Weather creation default as the backend UTC day, even at local midnight boundaries', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2027-01-01T00:30:00Z'))
+      render(<QueryClientProvider client={new QueryClient()}>
+        <WeatherForm onCancel={vi.fn()} onSuccess={vi.fn()} onStatusChange={vi.fn()}/>
+      </QueryClientProvider>)
+      expect(screen.getByLabelText('Fecha')).toHaveValue('2027-01-01')
+    } finally { vi.useRealTimers() }
   })
   it('checks caller fiscal restrictions and inclusive closed periods without date arithmetic', () => {
     expect(isDateAllowed('2027-02-07', limits)).toBe(true)

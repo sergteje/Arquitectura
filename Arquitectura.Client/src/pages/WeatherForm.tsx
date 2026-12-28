@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
-import { todayDateOnly } from '@/shared/utils/dateOnly'
+import { toDateOnly } from '@/shared/utils/dateOnly'
 import {
   Form,
   FormControl,
@@ -52,7 +52,7 @@ export function WeatherForm({ forecast, onCancel, onSuccess, onStatusChange }: W
   const form = useForm<ForecastFormData>({
     resolver: zodResolver(forecastSchema),
     defaultValues: {
-      date: forecast?.date || todayDateOnly(),
+      date: forecast?.date || toDateOnly(new Date()),
       temperatureC: forecast?.temperatureC ?? 20,
       summary: forecast?.summary ?? '',
     },
