@@ -14,7 +14,12 @@ const chartAxis = { fill: 'var(--color-muted-foreground)', fontSize: 11 }
 const chartTooltip = { backgroundColor: 'var(--color-popover)', color: 'var(--color-popover-foreground)', borderColor: 'var(--color-border)', borderRadius: '0.5rem' }
 const chartMargin = { left: 0, right: 12, top: 8, bottom: 0 }
 const grid = <CartesianGrid stroke="var(--color-border)" vertical={false}/>
-const tooltipStyle = { contentStyle: chartTooltip, labelStyle: {color: 'var(--color-foreground)'}, itemStyle: {color: 'var(--color-foreground)'} }
+const tooltipStyle = {
+  contentStyle: { ...chartTooltip, whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.875rem' } as const,
+  // Reserve the widest Y axis and right chart margin so the tooltip fits the plot view box.
+  wrapperStyle: { maxWidth: 'calc(100% - 72px)' }, isAnimationActive: false,
+  labelStyle: {color: 'var(--color-foreground)'}, itemStyle: {color: 'var(--color-foreground)'},
+}
 
 export default function ChartExamples() {
   const locale = useUiLocale(), { resolvedTheme } = useTheme()

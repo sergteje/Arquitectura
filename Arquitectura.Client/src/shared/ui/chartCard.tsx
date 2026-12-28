@@ -18,7 +18,9 @@ export function ChartCard({ title, summary, series, children, detailId, detailLa
       </ul>
     </CardHeader>
     <CardContent className="min-w-0 p-4 pt-2">
-      <div className="h-60 min-w-0">{children}</div>
+      {/* ResizeObserver can briefly retain the old plot width on viewport shrink.
+          Clip only horizontal chart overflow, not the detail table or vertical tooltip. */}
+      <div className="h-60 min-w-0 overflow-x-clip">{children}</div>
       <a href={'#' + detailId} className="inline-flex min-h-9 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">{detailLabel}</a>
     </CardContent>
   </Card>
