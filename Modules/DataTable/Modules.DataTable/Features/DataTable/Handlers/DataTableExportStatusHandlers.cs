@@ -26,7 +26,9 @@ public sealed class GetDataTableExportStatusQueryHandler(IDataTableRepository re
             var scoped = await scopedRepository.GetExportAsync(scope.OrganizationId,scope.ActorUserId,request.RequestId,cancellationToken);
             return scoped.Map(record =>
             {
-                var ready=record.Status=="Completed" && record.ExpiresAt>DateTime.UtcNow && record.FileName==ExpectedFileName(record);
+                var expected = ExpectedFileName(record);
+                var ready = record.Status == "Completed" && record.ExpiresAt > DateTime.UtcNow
+                    && expected is not null && record.FileName == expected;
                 return new DataTableExportStatusDto
                 {
                     RequestId=record.RequestId,Status=record.Status,FileName=record.FileName,Error=record.ErrorMessage,
