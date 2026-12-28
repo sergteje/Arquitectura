@@ -20,12 +20,12 @@ namespace Arquitectura.Tests.Modules;
 
 public sealed class LabRequestScopedExportTests
 {
-    private static CancellationToken Token=>TestContext.Current.CancellationToken;
-    private static readonly LabRequestGridAccess Scope=new(101,12,LabRequestGridAccessMask.OwnRows);
-    private static readonly DataTableDefinitionDto Definition=new("LabRequests","Requests",null,1,1,100,"comfortable",
+    internal static CancellationToken Token=>TestContext.Current.CancellationToken;
+    internal static readonly LabRequestGridAccess Scope=new(101,12,LabRequestGridAccessMask.OwnRows);
+    internal static readonly DataTableDefinitionDto Definition=new("LabRequests","Requests",null,1,1,100,"comfortable",
         new(true,true,true,true,true,true,true),[new("Id","ID",null,"string",null,null,true,1,null,null,null,null,true,true,false,true,true,true,true,null,["equals","in"],null,null)]);
 
-    private static ExportRequestRecord Record(Guid id,string status="Pending") =>
+    internal static ExportRequestRecord Record(Guid id,string status="Pending") =>
         new(id,"LabRequests",status,"[]",null,"[]",1,1,true,null,null,null,null,null,DateTime.UtcNow,null,null,"csv",101,1,12);
 
     [Fact]
@@ -196,36 +196,6 @@ public sealed class LabRequestScopedExportTests
         scoped.VerifyNoOtherCalls();
         registry.VerifyNoOtherCalls();
         storage.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task ScopedExportHandlerGuardsDemandAndReadyFileName()
-    {
-        var id=Guid.NewGuid();var global=new Mock<IDataTableRepository>(MockBehavior.Strict);
-        var registry=new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
-        var queue=new Mock<IExportJobQueue>(MockBehavior.Strict);
-        var scoped=new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
-        var storage=new Mock<IExportFileStorage>(MockBehavior.Strict);
-        var demand=new OrganizationGridDemand(101,12);
-        var request=new DataTableExportRequestDto{TableKey="LabRequests",AllFiltered=true,Page=1,PageSize=1,Filters=System.Text.Json.JsonSerializer.SerializeToElement(Array.Empty<object>()),Sorting=[]};
-        var create=new CreateDataTableExportCommandHandler(global.Object,registry.Object,queue.Object,scoped.Object);
-        (await create.Handle(new(13,request){OrganizationScope=demand},Token)).ShouldFail();
-        scoped.Setup(x=>x.GetDefinitionAsync(101,12,null,Token)).ReturnsAsync(Result<LabRequestGridDefinition>.Success(new(Scope,Definition)));
-        scoped.Setup(x=>x.CreateExportAsync(Scope,It.IsAny<ExportRequestPayload>(),Token)).ReturnsAsync(Result<DataTableExportResponseDto>.Success(new(){RequestId=id}));
-        queue.Setup(x=>x.Enqueue(id,12)).Throws(new InvalidOperationException("ambiguous enqueue"));
-        (await create.Handle(new(12,request){OrganizationScope=demand},Token)).ShouldSucceed();
-        (await create.Handle(new(12,new DataTableExportRequestDto{TableKey="LabRequests",Format="bad"}){OrganizationScope=demand},Token)).ShouldFail();
-        var status=new GetDataTableExportStatusQueryHandler(global.Object,scoped.Object);
-        var download=new GetDataTableExportDownloadQueryHandler(global.Object,storage.Object,scoped.Object);
-        (await status.Handle(new(id,13){OrganizationScope=demand},Token)).ShouldFail();
-        (await download.Handle(new(id,13){OrganizationScope=demand},Token)).ShouldFail();
-        scoped.Setup(x=>x.GetExportAsync(101,12,id,Token)).ReturnsAsync(Result<ExportRequestRecord>.Success(Record(id)));
-        (await status.Handle(new(id,12){OrganizationScope=demand},Token)).ShouldSucceed().DownloadUrl.Should().BeNull();
-        (await download.Handle(new(id,12){OrganizationScope=demand},Token)).ShouldFail();
-        scoped.Setup(x=>x.GetExportAsync(101,12,id,Token)).ReturnsAsync(Result<ExportRequestRecord>.Success(Record(id,"Completed") with
-            {FileName="wrong-file.csv",ExpiresAt=DateTime.UtcNow.AddHours(1)}));
-        (await download.Handle(new(id,12){OrganizationScope=demand},Token)).ShouldFail();
-        storage.VerifyNoOtherCalls();global.VerifyNoOtherCalls();
     }
 
     private static ExportFileStorage Storage(string directory)=>new(Options.Create(new DataTableExportOptions{OutputDirectory=directory}),NullLogger<ExportFileStorage>.Instance);
