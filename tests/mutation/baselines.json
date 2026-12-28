@@ -1801,6 +1801,149 @@
         "DataTableGroupByRules NC #517: null guarded by both query and view validator call sites. GroupByJsonConverter NC #81/#116/#117: default System.Text.Json skips converter null read/write; #85/#105: non-null String token cannot produce GetString null fallback; #111/#112: final malformed JSON reader throws before returns false, non-final streaming path isn't used by the serializer. No direct artificial call added to satisfy mutation score. All 8 NC retained in denominator.",
         "V1 209/280; V2 270/280; V3 additional real unary isNotEmpty case detects #829. CompileError 61 and Ignored 35 retained outside valid denominator. No product/dependency changes; direct test-only ref already transitive. Historical proof not rerun on newer master."
       ]
+    },
+    {
+      "scope": "datatable-definitions-execution",
+      "proofCommit": "f5a097545f69ab602b8a3f4f8b4f9749b109f69f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableDefinitionTests": 9,
+        "Arquitectura.Tests.Modules.GridAggregatePlanTests": 5,
+        "Arquitectura.Tests.Modules.DataTableExposureTests": 12,
+        "Arquitectura.Tests.Modules.DataTableBaselineProbesTests": 21,
+        "Arquitectura.Tests.Modules.DataTableGridDataTests": 19,
+        "Arquitectura.Tests.Modules.LabRequestScopedGridTests": 18
+      },
+      "baselineTests": 84,
+      "selected": [
+        {
+          "testCases": 84,
+          "discovered": 1537
+        }
+      ],
+      "durationSeconds": 56.5844339,
+      "counts": {
+        "Killed": 100,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 37,
+        "Ignored": 5
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableOperators.cs",
+          "counts": {
+            "Killed": 51,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 3,
+            "Ignored": 0
+          },
+          "blobSha": "0a114d9c2812b948c2c35d474baff5cb41495bff"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Providers/GridAggregatePlan.cs",
+          "counts": {
+            "Killed": 9,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 25,
+            "Ignored": 0
+          },
+          "blobSha": "298da1f63d8ff20e7d17381a1857846abade3751"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Providers/GridDataProviderRegistry.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 2
+          },
+          "blobSha": "330eee196b8598515c3cb46920e46c1505ba6932"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableDefinitionHandlers.cs",
+          "counts": {
+            "Killed": 19,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 2
+          },
+          "blobSha": "4e9ba74b2dde3345c4cd000cdaa00f776376d2f5"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs",
+          "counts": {
+            "Killed": 11,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 5,
+            "Ignored": 1
+          },
+          "blobSha": "2b1e0cff36251facd6e546215041b55f96824a7c"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableDefinitionTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "bf92f744ec0698f7fca0f5eda67530803590cfd1"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/GridAggregatePlanTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "3d942e55e3ea5d97308f20e71475669695d1b3e9"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExposureTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "c84cbb9cfe3baa9c0110a896176ab735cd7693bd"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableBaselineProbesTests.cs",
+          "reportedTestCases": 21,
+          "blobSha": "54bc45d7d101081d673cbfd9bbb3d55bbf3d5855"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableGridDataTests.cs",
+          "reportedTestCases": 19,
+          "blobSha": "79e847923370484d3c49e3569d3a540acc1f4a9c"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedGridTests.cs",
+          "reportedTestCases": 18,
+          "blobSha": "e219aff6d0f7c58a1504e5efa302776eb3add3e6"
+        }
+      ],
+      "score": {
+        "detected": 100,
+        "valid": 100,
+        "percent": 100
+      },
+      "issue": 334,
+      "status": "accepted",
+      "run": {
+        "id": 52211762689,
+        "attempt": 1,
+        "jobId": 161457091202,
+        "artifactId": 18016438029,
+        "artifactSha256": "7825b7ac0229ba7963bb8750f7e0f99195aa51256d0d49e02b89e24629101e54",
+        "artifactBytes": 779211,
+        "artifactExpiresAt": "2027-01-04T02:47:13Z"
+      },
+      "limitations": [
+        "Only five DataTable core files; strict in-process doubles, no SQL execution, aggregate computation, actual authorization or infrastructure mutation.",
+        "V1 60/100, 30 survivors and 10 NoCoverage; V2 exact operator catalog, numeric aliases and malformed metadata, provider registry exposure, scoped definition/list/data positive and zero/negative boundaries. Three new cases; all 40 remaining detected. No product/dependency changes. Historical proof not rerun on newer master.",
+        "CompileError 37 and Ignored 5 remain outside valid denominator; no score for other files or whole module."
+      ]
     }
   ]
 }
