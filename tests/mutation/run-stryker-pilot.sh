@@ -152,6 +152,17 @@ case "$scope" in
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
       Arquitectura.Tests/Modules/{DataTableGridDataTests,DataTableDataProbeTests,LabRequestScopedGridTests}.cs)
     ;;
+  datatable-definitions-execution)
+    config=tests/mutation/stryker-datatable-definitions-execution.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableDefinitionTests Arquitectura.Tests.Modules.GridAggregatePlanTests Arquitectura.Tests.Modules.DataTableExposureTests Arquitectura.Tests.Modules.DataTableBaselineProbesTests Arquitectura.Tests.Modules.DataTableGridDataTests Arquitectura.Tests.Modules.LabRequestScopedGridTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Contracts/DataTableOperators.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridAggregatePlan.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridDataProviderRegistry.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableDefinitionHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Arquitectura.Tests/Modules/{DataTableDefinitionTests,GridAggregatePlanTests,DataTableExposureTests,DataTableBaselineProbesTests,DataTableGridDataTests,LabRequestScopedGridTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
