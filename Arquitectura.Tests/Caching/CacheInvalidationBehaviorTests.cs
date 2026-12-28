@@ -12,7 +12,7 @@ namespace Arquitectura.Tests.Caching;
 
 public sealed class CacheInvalidationBehaviorTests
 {
-    private sealed record Write : IRequest<string>, ICacheInvalidatingRequest
+    public sealed record Write : IRequest<string>, ICacheInvalidatingRequest
     {
         public IReadOnlyList<string> CacheKeyPrefixes => ["weather", "lab"];
     }
