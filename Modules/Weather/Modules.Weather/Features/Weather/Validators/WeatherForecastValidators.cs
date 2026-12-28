@@ -8,11 +8,12 @@ namespace Modules.Weather.Features.Weather.Validators;
 public sealed class CreateWeatherForecastCommandValidator : ContractValidator<CreateWeatherForecastCommand>
 {
     /// <summary>Initializes the validator.</summary>
-    public CreateWeatherForecastCommandValidator()
+    /// <param name="timeProvider">The UTC clock used when validating each request.</param>
+    public CreateWeatherForecastCommandValidator(TimeProvider timeProvider)
     {
         RuleFor(x => x.Request.Date)
             .NotEmpty().WithMessage("Date is required")
-            .Must(date => date >= DateOnly.FromDateTime(DateTime.UtcNow))
+            .Must(date => date >= DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime))
             .WithMessage("Date cannot be in the past");
 
         RuleFor(x => x.Request.TemperatureC)
