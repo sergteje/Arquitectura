@@ -1,8 +1,12 @@
 name: Stryker mutation pilot
-# Temporary isolated proof #433, retired forward after execution.
 on:
-  push:
-    branches: [proof/mut433-pdf-jobs-v1]
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Fixed isolated mutation shard
+        type: choice
+        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts, lab-request-workflow, auth-declarations, lab-request-service-validation, lab-request-trace, weather-core, organizations-invitations, organizations-settings-series, organizations-job-panel, datatable-query-rules, datatable-definitions-execution, datatable-preferences-views, datatable-export-contract, datatable-validators, datatable-scoped-query-service]
+        default: numerics
 permissions:
   contents: read
 concurrency:
@@ -10,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mutation:
-    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/mut433-pdf-jobs-v1'
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -24,12 +28,12 @@ jobs:
             11.0.101
       - name: Verify pinned tool and run isolated allowlisted shard
         env:
-          MUTATION_SCOPE: pdf-report-jobs
+          MUTATION_SCOPE: ${{ inputs.scope }}
         run: bash tests/mutation/run-stryker-pilot.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: stryker-pdf-report-jobs-pilot
+          name: stryker-${{ inputs.scope }}-pilot
           path: ${{ runner.temp }}/stryker-pilot-report/
           if-no-files-found: warn
           retention-days: 7
