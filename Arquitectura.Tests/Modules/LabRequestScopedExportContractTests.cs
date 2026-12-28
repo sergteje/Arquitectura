@@ -45,4 +45,121 @@ public sealed class LabRequestScopedExportContractTests
         (await download.Handle(new(id,12){OrganizationScope=demand},Token)).ShouldFail();
         storage.VerifyNoOtherCalls();global.VerifyNoOtherCalls();
     }
+
+    [Theory]
+    [InlineData(false, 101L, 12, 12)]
+    [InlineData(true, 0L, 12, 12)]
+    [InlineData(true, -1L, 12, 12)]
+    [InlineData(true, 101L, 12, 13)]
+    public async Task ScopedExport_InvalidDemandOrMissingRepositoryFailsClosed(bool repositoryConfigured, long organizationId, int actor, int user)
+    {
+        var id = Guid.NewGuid();
+        var global = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var queue = new Mock<IExportJobQueue>(MockBehavior.Strict);
+        var scoped = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var storage = new Mock<IExportFileStorage>(MockBehavior.Strict);
+        var repository = repositoryConfigured ? scoped.Object : null;
+        var demand = new OrganizationGridDemand(organizationId, actor);
+        var request = new DataTableExportRequestDto { TableKey = "LabRequests", Page = 1, PageSize = 1, Sorting = [],
+            Filters = System.Text.Json.JsonSerializer.SerializeToElement(Array.Empty<object>()) };
+        var create = new CreateDataTableExportCommandHandler(global.Object, registry.Object, queue.Object, repository);
+        var status = new GetDataTableExportStatusQueryHandler(global.Object, repository);
+        var download = new GetDataTableExportDownloadQueryHandler(global.Object, storage.Object, repository);
+        (await create.Handle(new(user, request) { OrganizationScope = demand }, Token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await status.Handle(new(id, user) { OrganizationScope = demand }, Token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await download.Handle(new(id, user) { OrganizationScope = demand }, Token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        global.VerifyNoOtherCalls(); registry.VerifyNoOtherCalls(); queue.VerifyNoOtherCalls(); scoped.VerifyNoOtherCalls(); storage.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("csv", "text/csv")]
+    [InlineData("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    public async Task ScopedExport_ReadyStatusAndDownloadUseExactScopeNameAndToken(string format, string mediaType)
+    {
+        var id = Guid.NewGuid();
+        var fileName = $"LabRequests-{id:N}.{format}";
+        var demand = new OrganizationGridDemand(101, 12);
+        var global = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var scoped = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var storage = new Mock<IExportFileStorage>(MockBehavior.Strict);
+        var record = Record(id, "Completed") with { Format = format, FileName = fileName, ExpiresAt = DateTime.UtcNow.AddHours(1) };
+        scoped.Setup(x => x.GetExportAsync(101, 12, id, Token)).ReturnsAsync(Result<ExportRequestRecord>.Success(record));
+        await using var content = new MemoryStream("fixture"u8.ToArray());
+        storage.Setup(x => x.OpenScopedReadAsync(fileName, Token)).ReturnsAsync(Result<DataTableExportDownload>.Success(new(content, fileName, mediaType)));
+        var status = (await new GetDataTableExportStatusQueryHandler(global.Object, scoped.Object)
+            .Handle(new(id, 12) { OrganizationScope = demand }, Token)).ShouldSucceed();
+        status.RequestId.Should().Be(id);
+        status.Status.Should().Be("Completed");
+        status.FileName.Should().Be(fileName);
+        status.Error.Should().BeNull();
+        status.DownloadUrl.Should().Be($"/api/organizations/101/datatable/exports/{id}/download");
+        var download = (await new GetDataTableExportDownloadQueryHandler(global.Object, storage.Object, scoped.Object)
+            .Handle(new(id, 12) { OrganizationScope = demand }, Token)).ShouldSucceed();
+        download.FileName.Should().Be(fileName);
+        download.ContentType.Should().Be(mediaType);
+        download.Content.Should().BeSameAs(content);
+        scoped.Verify(x => x.GetExportAsync(101, 12, id, Token), Times.Exactly(2));
+        storage.Verify(x => x.OpenScopedReadAsync(fileName, Token), Times.Once);
+        scoped.VerifyNoOtherCalls(); storage.VerifyNoOtherCalls(); global.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("pending", "EXPORT_NOT_READY")]
+    [InlineData("failed", "EXPORT_NOT_READY")]
+    [InlineData("expired", "EXPORT_NOT_FOUND")]
+    [InlineData("no-expiry", "EXPORT_NOT_FOUND")]
+    [InlineData("no-filename", "EXPORT_NOT_FOUND")]
+    [InlineData("wrong-filename", "EXPORT_NOT_FOUND")]
+    [InlineData("unsupported-format", "EXPORT_NOT_FOUND")]
+    [InlineData("wrong-case", "EXPORT_NOT_FOUND")]
+    public async Task ScopedExport_UnreadyExpiredOrWrongNameNeverOpensStorage(string scenario, string expectedError)
+    {
+        var id = Guid.NewGuid();
+        var demand = new OrganizationGridDemand(101, 12);
+        var global = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var scoped = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var storage = new Mock<IExportFileStorage>(MockBehavior.Strict);
+        var format = scenario == "unsupported-format" ? "pdf" : "csv";
+        var state = scenario switch { "pending" => "Pending", "failed" => "Failed", _ => "Completed" };
+        string? fileName = scenario switch
+        {
+            "no-filename" => null,
+            "wrong-filename" => $"LabRequests-{Guid.NewGuid():N}.{format}",
+            "wrong-case" => $"LabRequests-{id:N}.CSV",
+            _ => $"LabRequests-{id:N}.{format}"
+        };
+        DateTime? expiry = scenario switch { "expired" => DateTime.UtcNow.AddHours(-1), "no-expiry" => null, _ => DateTime.UtcNow.AddHours(1) };
+        var record = Record(id, state) with { Format = format, FileName = fileName, ExpiresAt = expiry,
+            ErrorMessage = state == "Failed" ? "fixture export failed" : null };
+        scoped.Setup(x => x.GetExportAsync(101, 12, id, Token)).ReturnsAsync(Result<ExportRequestRecord>.Success(record));
+        var status = (await new GetDataTableExportStatusQueryHandler(global.Object, scoped.Object)
+            .Handle(new(id, 12) { OrganizationScope = demand }, Token)).ShouldSucceed();
+        status.RequestId.Should().Be(id);
+        status.Status.Should().Be(state);
+        status.FileName.Should().Be(fileName);
+        status.Error.Should().Be(record.ErrorMessage);
+        status.DownloadUrl.Should().BeNull();
+        (await new GetDataTableExportDownloadQueryHandler(global.Object, storage.Object, scoped.Object)
+            .Handle(new(id, 12) { OrganizationScope = demand }, Token)).ShouldFail().Error.Code.Should().Be(expectedError);
+        scoped.Verify(x => x.GetExportAsync(101, 12, id, Token), Times.Exactly(2));
+        scoped.VerifyNoOtherCalls(); storage.VerifyNoOtherCalls(); global.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ScopedExport_RepositoryForbiddenIsPreservedWithoutGlobalFallback()
+    {
+        var id = Guid.NewGuid();
+        var demand = new OrganizationGridDemand(101, 12);
+        var global = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var scoped = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var storage = new Mock<IExportFileStorage>(MockBehavior.Strict);
+        scoped.Setup(x => x.GetExportAsync(101, 12, id, Token)).ReturnsAsync(Result<ExportRequestRecord>.Failure(LabRequestGridErrors.Forbidden()));
+        (await new GetDataTableExportStatusQueryHandler(global.Object, scoped.Object)
+            .Handle(new(id, 12) { OrganizationScope = demand }, Token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await new GetDataTableExportDownloadQueryHandler(global.Object, storage.Object, scoped.Object)
+            .Handle(new(id, 12) { OrganizationScope = demand }, Token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        scoped.Verify(x => x.GetExportAsync(101, 12, id, Token), Times.Exactly(2));
+        scoped.VerifyNoOtherCalls(); storage.VerifyNoOtherCalls(); global.VerifyNoOtherCalls();
+    }
 }

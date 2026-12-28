@@ -685,4 +685,192 @@ public sealed class DataTableExportContractTests
         provider.VerifyNoOtherCalls();
         storage.VerifyNoOtherCalls();
     }
+
+    [Fact]
+    public void ExportDtos_PreserveWireDefaultsAndExactFormats()
+    {
+        var request = new DataTableExportRequestDto();
+        request.TableKey.Should().BeEmpty();
+        request.SortDirection.Should().Be("asc");
+        request.Format.Should().Be("csv");
+        request.HasQueryShapeProperties.Should().BeFalse();
+        new DataTableExportResponseDto().Message.Should().BeEmpty();
+        new DataTableExportStatusDto().Status.Should().BeEmpty();
+        DataTableExportFormats.IsSupported("csv").Should().BeTrue();
+        DataTableExportFormats.IsSupported("xlsx").Should().BeTrue();
+        foreach (var unsupported in new string?[] { null, "", "CSV", "XLSX", "pdf" })
+            DataTableExportFormats.IsSupported(unsupported).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("{\"page\":null}")]
+    [InlineData("{\"pageSize\":null}")]
+    [InlineData("{\"search\":null}")]
+    [InlineData("{\"sorting\":null}")]
+    [InlineData("{\"allFiltered\":false}")]
+    public void ExportJson_ExplicitNullOrFalseIsNotAnOmittedLegacyShape(string json)
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var request = JsonSerializer.Deserialize<DataTableExportRequestDto>(json, options)!;
+        request.HasQueryShapeProperties.Should().BeTrue();
+        var validator = new CreateDataTableExportCommandValidator();
+        validator.TestValidate(new CreateDataTableExportCommand(7, request))
+            .ShouldHaveValidationErrorFor(command => command.Request.Page);
+        var omitted = JsonSerializer.Deserialize<DataTableExportRequestDto>("{}", options)!;
+        omitted.HasQueryShapeProperties.Should().BeFalse();
+        validator.TestValidate(new CreateDataTableExportCommand(7, omitted)).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("page")]
+    [InlineData("pageSize")]
+    [InlineData("search")]
+    [InlineData("sorting")]
+    [InlineData("group")]
+    [InlineData("allFiltered")]
+    [InlineData("array")]
+    public void ExportShape_ExplicitValuesStillRequireQueryFieldsWhenPresenceBitIsReset(string property)
+    {
+        // Endpoints copy the DTO and explicitly propagate the original presence bit last.
+        var request = property switch
+        {
+            "page" => new DataTableExportRequestDto { Page = 1, HasQueryShapeProperties = false },
+            "pageSize" => new DataTableExportRequestDto { PageSize = 20, HasQueryShapeProperties = false },
+            "search" => new DataTableExportRequestDto { Search = "cold", HasQueryShapeProperties = false },
+            "sorting" => new DataTableExportRequestDto { Sorting = [], HasQueryShapeProperties = false },
+            "group" => new DataTableExportRequestDto { FilterGroup = new() { Operator = "and" }, HasQueryShapeProperties = false },
+            "allFiltered" => new DataTableExportRequestDto { AllFiltered = true, HasQueryShapeProperties = false },
+            _ => new DataTableExportRequestDto { Filters = Value("[]"), HasQueryShapeProperties = false }
+        };
+        request.HasQueryShapeProperties.Should().BeFalse();
+        var result = new CreateDataTableExportCommandValidator().TestValidate(new CreateDataTableExportCommand(7, request));
+        if (property == "page")
+            result.ShouldHaveValidationErrorFor(command => command.Request.PageSize);
+        else
+            result.ShouldHaveValidationErrorFor(command => command.Request.Page);
+    }
+
+    [Theory]
+    [InlineData(DataTableLimits.MaxFilters, true)]
+    [InlineData(DataTableLimits.MaxFilters + 1, false)]
+    public void ExportValidator_EnforcesLegacyFilterObjectCount(int count, bool expected)
+    {
+        var filters = JsonSerializer.Serialize(Enumerable.Range(0, count).ToDictionary(index => $"column{index}", _ => "x"));
+        var request = new DataTableExportRequestDto { Filters = Value(filters) };
+        var result = new CreateDataTableExportCommandValidator().TestValidate(new CreateDataTableExportCommand(7, request));
+        result.IsValid.Should().Be(expected);
+        if (!expected)
+            result.ShouldHaveValidationErrorFor(command => command.Request.Filters)
+                .WithMessage($"At most {DataTableLimits.MaxFilters} filters are allowed");
+    }
+
+    [Theory]
+    [InlineData("[\"invalid\"]")]
+    [InlineData("[1]")]
+    [InlineData("[null]")]
+    [InlineData("[{}]")]
+    public void ExportValidator_RejectsMalformedQueryFilterEntries(string json)
+    {
+        var request = new DataTableExportRequestDto { Page = 1, PageSize = 20, Sorting = [], Filters = Value(json) };
+        new CreateDataTableExportCommandValidator().TestValidate(new CreateDataTableExportCommand(7, request))
+            .ShouldHaveValidationErrorFor(command => command.Request.Filters);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExportHandler_RejectsEachMissingPaginationFieldIndependently(bool missingPage)
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var request = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts", Page = missingPage ? null : 1, PageSize = missingPage ? 20 : null,
+            Sorting = [], Filters = Value("[]")
+        };
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+        (await handler.Handle(new CreateDataTableExportCommand(7, request), Token))
+            .ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
+        repository.Verify(x => x.CreateExportRequestAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<ExportRequestPayload>(), It.IsAny<CancellationToken>()), Times.Never);
+        queue.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task LegacyExport_UsesEqualsForDateAndContainsForText()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var id = Guid.NewGuid();
+        ExportRequestPayload? payload = null;
+        repository.Setup(x => x.CreateExportRequestAsync(7, "WeatherForecasts", It.IsAny<ExportRequestPayload>(), Token))
+            .Callback<int, string, ExportRequestPayload, CancellationToken>((_, _, value, _) => payload = value)
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Success(new() { RequestId = id }));
+        var request = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts", SortColumn = "Date", Filters = Value("{\"Date\":\"2027-01-01\",\"Summary\":\"cold\"}")
+        };
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+        (await handler.Handle(new CreateDataTableExportCommand(7, request), Token)).ShouldSucceed().RequestId.Should().Be(id);
+        payload.Should().NotBeNull();
+        var (filters, group) = ExportFilterPayload.Read(payload!.FiltersJson);
+        group.Should().BeNull();
+        filters.Select(filter => (filter.Id, filter.Operator)).Should().Equal(("Date", "equals"), ("Summary", "contains"));
+        payload.SortDirection.Should().Be("asc");
+        payload.SortingJson.Should().Contain("\"desc\":false");
+        queue.Verify(x => x.Enqueue(id, 7), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExportHandler_AcceptsExactSearchSortingAndFilterLimits()
+    {
+        var (repository, registry, queue) = ExportMocks();
+        var definition = Definition();
+        definition = definition with { Columns = [.. definition.Columns,
+            definition.Columns[0] with { Key = "TemperatureC", Title = "Temperature" },
+            definition.Columns[1] with { Key = "CreatedAt", Title = "Created" }] };
+        repository.Setup(x => x.GetDefinitionAsync("WeatherForecasts", Token))
+            .ReturnsAsync(Result<DataTableDefinitionDto>.Success(definition));
+        var id = Guid.NewGuid();
+        ExportRequestPayload? captured = null;
+        repository.Setup(x => x.CreateExportRequestAsync(7, "WeatherForecasts", It.IsAny<ExportRequestPayload>(), Token))
+            .Callback<int, string, ExportRequestPayload, CancellationToken>((_, _, value, _) => captured = value)
+            .ReturnsAsync(Result<DataTableExportResponseDto>.Success(new() { RequestId = id }));
+        var filters = Enumerable.Range(0, DataTableLimits.MaxFilters).Select(_ => new DataTableFilterDto
+            { Id = "Summary", Operator = "contains", Value = Value("\"x\"") }).ToList();
+        var request = new DataTableExportRequestDto
+        {
+            TableKey = "WeatherForecasts", Page = 1, PageSize = 20,
+            Search = new string('s', DataTableLimits.MaxSearchLength),
+            Sorting = definition.Columns.Take(DataTableLimits.MaxSorting).Select(column => new DataTableSortDto { Id = column.Key }).ToList(),
+            Filters = JsonSerializer.SerializeToElement(filters, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+        };
+        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
+        (await handler.Handle(new CreateDataTableExportCommand(7, request), Token)).ShouldSucceed();
+        captured.Should().NotBeNull();
+        captured!.Search.Should().HaveLength(DataTableLimits.MaxSearchLength);
+        ExportFilterPayload.Read(captured.FiltersJson).Filters.Should().HaveCount(DataTableLimits.MaxFilters);
+        using var sorting = JsonDocument.Parse(captured.SortingJson);
+        sorting.RootElement.GetArrayLength().Should().Be(DataTableLimits.MaxSorting);
+        queue.Verify(x => x.Enqueue(id, 7), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("Processing", "/tmp/private.csv", false)]
+    [InlineData("Completed", null, false)]
+    [InlineData("Completed", "", false)]
+    [InlineData("Completed", " ", false)]
+    [InlineData("Completed", "/tmp/private.csv", true)]
+    public async Task GlobalExportStatus_RequiresCompletedAndPublishedPath(string state, string? path, bool expectedReady)
+    {
+        var id = Guid.NewGuid();
+        var repository = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        repository.Setup(x => x.GetExportRequestAsync(7, id, Token)).ReturnsAsync(Result<ExportRequestRecord>.Success(Record(id, status: state) with
+        { FilePath = path, FileName = "private.csv", ExpiresAt = DateTime.UtcNow.AddHours(1) }));
+        var result = (await new GetDataTableExportStatusQueryHandler(repository.Object)
+            .Handle(new GetDataTableExportStatusQuery(id, 7), Token)).ShouldSucceed();
+        result.RequestId.Should().Be(id);
+        result.Status.Should().Be(state);
+        result.FileName.Should().Be("private.csv");
+        result.DownloadUrl.Should().Be(expectedReady ? $"/api/datatable/exports/{id}/download" : null);
+        repository.Verify(x => x.GetExportRequestAsync(7, id, Token), Times.Once);
+        repository.VerifyNoOtherCalls();
+    }
 }

@@ -86,4 +86,25 @@ public sealed class DataTableExportPayloadTests
             Times.Never);
         queue.VerifyNoOtherCalls();
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t\r\n")]
+    [InlineData("null")]
+    public void ExportPayload_EmptyAndJsonNullRestoreEmptyFlatFilters(string? json)
+    {
+        var (filters, group) = ExportFilterPayload.Read(json);
+        filters.Should().BeEmpty();
+        group.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("""{"filters":[],"filterGroup":null}""")]
+    [InlineData("""{"filters":null,"filterGroup":{"operator":"and","filters":[],"groups":[]}}""")]
+    public void ExportPayload_InvalidGroupedMembersPreserveDiagnostic(string json)
+    {
+        FluentActions.Invoking(() => ExportFilterPayload.Read(json)).Should().Throw<JsonException>()
+            .WithMessage("The stored grouped export filter payload is invalid.");
+    }
 }

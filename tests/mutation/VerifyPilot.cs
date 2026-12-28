@@ -114,9 +114,9 @@ foreach (var path in xml)
 if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
 
-// The export extraction must preserve the exact existing pass count per class.
-if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 29, 1, 5, 5, 12, 1 }))
-    throw new InvalidDataException("Export contract baseline differs from the 53 preserved test cases");
+// Verify the exact selected export contract pass count per class.
+if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1 }))
+    throw new InvalidDataException("Export contract baseline differs from the 102 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
