@@ -68,6 +68,8 @@ public static class Extensions
             {
                 tracing.AddSource(builder.Environment.ApplicationName)
                     .AddSource(ResultDiagnostics.SourceName)
+                    // Shared technical job ActivitySource; avoid a ServiceDefaults -> Infrastructure reference.
+                    .AddSource("Arquitectura.BackgroundJobs")
                     // The data providers do not publish spans on their own. These two adapters turn
                     // their diagnostics into activities, so a slow request shows the query behind it.
                     .AddSqlClientInstrumentation()

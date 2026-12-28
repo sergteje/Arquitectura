@@ -7,7 +7,7 @@ BEGIN
     DECLARE @Claimed TABLE(EventId UNIQUEIDENTIFIER PRIMARY KEY, LeaseId UNIQUEIDENTIFIER NOT NULL);
     DECLARE @Result TABLE(EventId UNIQUEIDENTIFIER,OrganizationId BIGINT,ActorUserId INT,RecipientUserId INT,
         RequestId BIGINT,EventType VARCHAR(32),State VARCHAR(16),OccurredAtUtc DATETIMEOFFSET(7),CorrelationId CHAR(32),
-        LeaseId UNIQUEIDENTIFIER,LeaseUntilUtc DATETIMEOFFSET(7),AttemptCount INT);
+        LeaseId UNIQUEIDENTIFIER,LeaseUntilUtc DATETIMEOFFSET(7),AttemptCount INT,TraceParent VARCHAR(55));
     IF @BatchSize IS NULL OR @BatchSize NOT BETWEEN 1 AND 50 OR @LeaseSeconds IS NULL OR @LeaseSeconds NOT BETWEEN 10 AND 120
     BEGIN
         SELECT * FROM @Result;
@@ -36,7 +36,7 @@ BEGIN
         INSERT @Result
         SELECT a.EventId,a.OrganizationId,a.ActorUserId,o.RecipientUserId,a.RequestId,
             'lab-request.'+a.ChangeType,a.CurrentState,TODATETIMEOFFSET(a.OccurredAtUtc,'+00:00'),a.CorrelationId,
-            c.LeaseId,TODATETIMEOFFSET(o.LeaseUntilUtc,'+00:00'),o.AttemptCount
+            c.LeaseId,TODATETIMEOFFSET(o.LeaseUntilUtc,'+00:00'),o.AttemptCount,o.TraceParent
         FROM @Claimed c JOIN dbo.LabRequestAudit a ON a.EventId=c.EventId JOIN dbo.LabRequestOutbox o ON o.EventId=c.EventId;
         COMMIT TRANSACTION;
         SELECT * FROM @Result ORDER BY OccurredAtUtc,EventId;

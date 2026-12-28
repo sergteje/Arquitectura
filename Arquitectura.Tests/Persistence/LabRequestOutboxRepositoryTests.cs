@@ -8,8 +8,10 @@ namespace Arquitectura.Tests.Persistence;
 
 public sealed class LabRequestOutboxRepositoryTests
 {
-    [Fact]
-    public async Task ClaimsTypedMetadataAndSettlesWithExactEventAndLease()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("00-1234567890abcdef1234567890abcdef-1234567890abcdef-01")]
+    public async Task ClaimsTypedMetadataAndSettlesWithExactEventAndLease(string? traceParent)
     {
         var token=TestContext.Current.CancellationToken;
         var id=Guid.NewGuid();
@@ -20,7 +22,7 @@ public sealed class LabRequestOutboxRepositoryTests
             ("ActorUserId",typeof(int),42),("RecipientUserId",typeof(int),43),("RequestId",typeof(long),9007199254741001L),
             ("EventType",typeof(string),"lab-request.submitted"),("State",typeof(string),"submitted"),
             ("OccurredAtUtc",typeof(DateTimeOffset),now),("CorrelationId",typeof(string),Guid.NewGuid().ToString("N")),
-            ("LeaseId",typeof(Guid),lease),("LeaseUntilUtc",typeof(DateTimeOffset),now.AddMinutes(2)),("AttemptCount",typeof(int),2)]))
+            ("LeaseId",typeof(Guid),lease),("LeaseUntilUtc",typeof(DateTimeOffset),now.AddMinutes(2)),("AttemptCount",typeof(int),2),("TraceParent",typeof(string),(object?)traceParent ?? DBNull.Value)]))
         {
             var repository=new LabRequestOutboxRepository(fixture.ConnectionFactory,new RecordingLogger<LabRequestOutboxRepository>());
             var item=(await repository.ClaimAsync(20,120,token)).ShouldSucceed().Single();
@@ -28,6 +30,7 @@ public sealed class LabRequestOutboxRepositoryTests
             item.LeaseId.Should().Be(lease);
             item.OrganizationId.Should().Be(9007199254740993L);
             item.RecipientUserId.Should().Be(43);
+            item.TraceParent.Should().Be(traceParent);
             item.RequestId.Should().Be(9007199254741001L);
             fixture.Value("BatchSize").Should().Be(20);
             fixture.Value("LeaseSeconds").Should().Be(120);
