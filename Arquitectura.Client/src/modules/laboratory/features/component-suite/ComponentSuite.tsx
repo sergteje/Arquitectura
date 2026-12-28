@@ -8,6 +8,7 @@ import { FieldControlExamples } from './FieldControlExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
+import { ProductivityExamples } from './ProductivityExamples'
 import { HierarchyExamples } from './HierarchyExamples'
 import { SheetExamples } from './SheetExamples'
 import { MasterDetailExamples, type SuiteContextRoute } from './MasterDetailExamples'
@@ -22,6 +23,7 @@ const sections = [
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
   { id: 'dates', title: 'suite.dates', description: 'suite.datesDescription', Example: DateExamples },
+  { id: 'productivity', title: 'suite.productivity.title', description: 'suite.productivity.description', Example: ProductivityExamples },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
   { id: 'selectors', title: 'suite.selects', description: 'suite.selectsDescription', Example: SelectionExamples },
   { id: 'hierarchy', title: 'suite.hierarchy', description: 'suite.hierarchyDescription', Example: HierarchyExamples },
