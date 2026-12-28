@@ -169,6 +169,15 @@ Read [FRONTEND_ARCHITECTURE.md](FRONTEND_ARCHITECTURE.md) before any frontend ch
 approved target architecture, migration boundaries, session/scope invariants, UI conventions and
 acceptance criteria. Distinguish current structure from target; do not make a mass folder migration.
 
+
+Mandatory for every UI change: follow the [25 enterprise visual design rules](FRONTEND_ARCHITECTURE.md#61-normas-de-diseño-visual-empresarial--fe-rules-454)
+and the [visual acceptance gate](FRONTEND_ARCHITECTURE.md#111-gate-visual-obligatorio--fe-rules-454).
+Reuse current tokens/components; use real functionality with safe fictional fixtures, never invented
+features. Before completion, open the real application and individually review actual desktop,
+tablet and mobile captures of relevant states, theme/locale, contrast and keyboard behavior.
+Fix problems, recapture and review; link safe evidence on the PR when applicable. Code review or a
+green CI alone is not visual acceptance. Documentation-only changes do not require a UI redesign.
+
 ```
 src/components/data-grid/  src/components/  src/pages/  src/lib/constants.ts (API_BASE)
 ```
