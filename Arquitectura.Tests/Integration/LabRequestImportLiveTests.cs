@@ -26,6 +26,7 @@ public sealed class LabRequestImportLiveTests
     public async Task PrivateImportIsScopedImmutableAtomicAndIdempotent()
     {
         var token = TestContext.Current.CancellationToken;
+        using var traceProbe=new OutboxTraceProbe();
         var storage = Path.Combine(Path.GetTempPath(), "arquitectura-import-live-" + Guid.NewGuid().ToString("N"));
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -152,7 +153,16 @@ public sealed class LabRequestImportLiveTests
             await db.ExecuteAsync(new CommandDefinition($"DROP TRIGGER dbo.[{trigger}];", cancellationToken: token));
 
             // Two concurrent commits against the same preview return the same persisted receipt.
+            var importCaller=OutboxTraceProbe.ResetClientOrigin(a);
             var commits = await Task.WhenAll(Commit(a, orgA, doc, token), Commit(a, orgA, doc, token));
+            var importOrigins=(await db.QueryAsync<string>(new CommandDefinition("""
+                SELECT o.TraceParent FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
+                WHERE a.OrganizationId=@orgA ORDER BY a.RequestId
+                """,new{orgA},cancellationToken:token))).ToArray();
+            importOrigins.Should().HaveCount(2).And.OnlyContain(origin=>traceProbe.IsObservedServer(origin));
+            var importOrigin=importOrigins.Distinct().Should().ContainSingle().Subject;
+            importOrigin.Should().StartWith(importCaller[..36]).And.NotBe(importCaller);
+            OutboxTraceProbe.ResetClientOrigin(a);
             commits[0].Should().Be(commits[1]);
             commits[0].PreviewId.Should().Be(doc);
             commits[0].RequestCount.Should().Be(2);
@@ -175,13 +185,14 @@ public sealed class LabRequestImportLiveTests
             // One audit event and durable outbox intent per actual imported request; replay cannot
             // duplicate either. All events carry one opaque server-created import correlation.
             var audit = (await db.QueryAsync(new CommandDefinition("""
-                SELECT a.RequestId,a.ChangeType,a.CorrelationId,o.EventId
+                SELECT a.RequestId,a.ChangeType,a.CorrelationId,o.EventId,o.TraceParent
                 FROM dbo.LabRequestAudit a JOIN dbo.LabRequestOutbox o ON o.EventId=a.EventId
                 WHERE a.OrganizationId=@orgA ORDER BY a.RequestId
                 """,new{orgA},cancellationToken:token))).ToArray();
             audit.Length.Should().Be(2);
             audit.Select(x=>(long)x.RequestId).Distinct().Should().HaveCount(2);
             audit.Select(x=>(string)x.ChangeType).Should().OnlyContain(x=>x=="created");
+            audit.Select(x=>(string)x.TraceParent).Should().OnlyContain(origin=>origin==importOrigin);
             var correlation=audit.Select(x=>(string)x.CorrelationId).Distinct().Single();
             Guid.TryParseExact(correlation,"N",out _).Should().BeTrue();
 

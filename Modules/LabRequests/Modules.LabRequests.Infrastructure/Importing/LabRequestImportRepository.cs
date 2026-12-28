@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Diagnostics;
 using System.Text.Json;
@@ -48,6 +49,7 @@ public sealed class LabRequestImportRepository(IDbConnectionFactory connectionFa
         ExecuteAsync<LabRequestImportReceipt>("dbo.sp_LabRequestImport_Commit", new
         {
             ActorUserId = actorUserId, OrganizationId = organizationId, PreviewId = previewId,
+            TraceParent = DurableJobTrace.CaptureServerTraceParent(),
         }, value => value.PreviewId==previewId && value.RequestCount is >=1 and <=LabRequestImportReader.MaximumDataRows
             && value.CommittedAt!=default && value.CommittedAt.Offset==TimeSpan.Zero, token);
 

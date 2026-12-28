@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Globalization;
 using System.Text.Json;
@@ -35,7 +36,7 @@ public sealed class LabRequestSubmissionRepository(IUnitOfWorkFactory unitOfWork
             // Pass the exact transaction acquired by IUnitOfWork, never open a second connection.
             var parameters = new DynamicParameters(new { ActorUserId = actorUserId, OrganizationId = organizationId,
                 RequestId = requestId, IdempotencyKey = idempotencyKey, ExpectedVersion = expectedVersion,
-                CorrelationId = LabRequestCorrelation.Generate() });
+                CorrelationId = LabRequestCorrelation.Generate(), TraceParent = DurableJobTrace.CaptureServerTraceParent() });
             parameters.Add("EffectiveCorrelationId", dbType: DbType.AnsiString, direction: ParameterDirection.Output, size: 32);
             var response = await unit.Connection.QuerySingleAsync<SqlResponse>(new CommandDefinition(
                 "dbo.sp_LabRequest_Submit", parameters,

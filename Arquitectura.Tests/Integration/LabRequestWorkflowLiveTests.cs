@@ -31,6 +31,7 @@ public sealed class LabRequestWorkflowLiveTests
     public async Task NeutralWorkflowAuthorizesSeparatelyReplaysAtomicallyAndExposesOnlyScopedSafeHistory()
     {
         var token=TestContext.Current.CancellationToken;
+        using var traceProbe=new OutboxTraceProbe();
         var storage=Path.Combine(Path.GetTempPath(),"arquitectura-workflow-pdf-fixture-"+Guid.NewGuid().ToString("N"));
         using var root=new WebApplicationFactory<global::Program>();
         using var factory=root.WithWebHostBuilder(builder=>
@@ -115,14 +116,26 @@ public sealed class LabRequestWorkflowLiveTests
             before.CanExecute.Should().BeFalse();
             (await Read(owner,org,id,token)).CanApprove.Should().BeFalse();
             (await Read(submitter,org,id,token)).CanReject.Should().BeFalse();
+            var approveCaller=OutboxTraceProbe.ResetClientOrigin(approver);
             var (approved,approvedJson)=await Success(Transition(approver,org,id,"approve","Approve._:-",submitted.Version,token),token);
+            var approveOrigin=await db.QuerySingleAsync<string>(new CommandDefinition("""
+                SELECT o.TraceParent FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
+                WHERE a.OrganizationId=@org AND a.RequestId=@id AND a.ChangeType='approved'
+                """,new{org,id},cancellationToken:token));
+            approveOrigin.Should().StartWith(approveCaller[..36]).And.NotBe(approveCaller);
+            traceProbe.IsObservedServer(approveOrigin).Should().BeTrue();
             approved.State.Should().Be("approved");
             approved.Version.Should().NotBe(submitted.Version);
             var readyForExecution=await Read(owner,org,id,token);
             readyForExecution.CanExecute.Should().BeTrue();
             readyForExecution.CanApprove.Should().BeFalse();
             (await Read(submitter,org,id,token)).CanExecute.Should().BeFalse();
+            var replayCaller=OutboxTraceProbe.ResetClientOrigin(approver);
             var (replay,replayJson)=await Success(Transition(approver,org,id,"approve","Approve._:-",submitted.Version.ToLowerInvariant(),token),token);
+            (await db.QuerySingleAsync<string>(new CommandDefinition("""
+                SELECT o.TraceParent FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
+                WHERE a.OrganizationId=@org AND a.RequestId=@id AND a.ChangeType='approved'
+                """,new{org,id},cancellationToken:token))).Should().Be(approveOrigin).And.NotStartWith(replayCaller[..36]);
             replay.Should().BeEquivalentTo(approved);
             replayJson.Should().Be(approvedJson);
             approvedJson.Should().NotContain("private-fixture-notes");

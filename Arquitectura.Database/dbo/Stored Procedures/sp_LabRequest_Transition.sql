@@ -1,7 +1,7 @@
 CREATE PROCEDURE dbo.sp_LabRequest_Transition
     @OrganizationId BIGINT,@ActorUserId INT,@RequestId BIGINT,@Operation NVARCHAR(MAX),
     @IdempotencyKey NVARCHAR(MAX),@ExpectedVersion VARBINARY(MAX),
-    @CorrelationId VARCHAR(MAX)=NULL,@EffectiveCorrelationId VARCHAR(32)=NULL OUTPUT
+    @CorrelationId VARCHAR(MAX)=NULL,@EffectiveCorrelationId VARCHAR(32)=NULL OUTPUT, @TraceParent VARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -82,7 +82,7 @@ BEGIN
                 DECLARE @BeforeCount INT=(SELECT COUNT(*) FROM dbo.LabRequestLines
                     WHERE OrganizationId=@OrganizationId AND RequestId=@RequestId),@Recorded BIT;
                 EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,@TargetState,
-                    @SourceState,@ExpectedVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT;
+                    @SourceState,@ExpectedVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT,@TraceParent;
                 IF ISNULL(@Recorded,0)<>1 SET @Status=9;
                 ELSE
                 BEGIN

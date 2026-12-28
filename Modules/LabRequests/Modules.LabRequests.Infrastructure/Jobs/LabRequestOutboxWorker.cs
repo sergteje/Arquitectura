@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using BuildingBlocks.Infrastructure.Jobs;
 using BuildingBlocks.Abstractions.Jobs;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -59,16 +61,40 @@ public sealed class LabRequestOutboxWorker(IServiceScopeFactory scopes, TimeProv
         foreach (var item in batch)
         {
             token.ThrowIfCancellationRequested();
-            var delivery = await ConsumeAsync(item, consumers, token);
-            var settled = delivery.IsSuccess
-                ? await repository.CompleteAsync(item.EventId, item.LeaseId, token)
-                : await repository.FailAsync(item.EventId, item.LeaseId, token);
-            if (delivery.TryGetError(out var deliveryError))
-                firstFailure ??= deliveryError;
-            if (settled.TryGetError(out var settleError))
-                firstFailure ??= settleError;
-            else if (!settled.TryGetValue(out var owned) || !owned)
-                firstFailure ??= LabRequestOutboxErrors.LeaseLost();
+            // The durable attempt is a new root, linked to the persisted origin when valid.
+            // Never inherit a request/test polling context or let one attempt leak into the next.
+            var previous = Activity.Current;
+            Activity.Current = null;
+            try
+            {
+                using var attempt = DurableJobTrace.StartConsumer("lab-request.outbox.consume", item.TraceParent);
+                if (item.CorrelationId is { Length: 32 } && Guid.TryParseExact(item.CorrelationId, "N", out _))
+                    attempt?.SetTag("lab.audit.correlation", item.CorrelationId);
+                attempt?.SetTag("job.attempt", item.AttemptCount);
+                var delivery = await ConsumeAsync(item, consumers, token);
+                var settled = delivery.IsSuccess
+                    ? await repository.CompleteAsync(item.EventId, item.LeaseId, token)
+                    : await repository.FailAsync(item.EventId, item.LeaseId, token);
+                if (delivery.TryGetError(out var deliveryError))
+                {
+                    attempt?.SetStatus(ActivityStatusCode.Error);
+                    firstFailure ??= deliveryError;
+                }
+                if (settled.TryGetError(out var settleError))
+                {
+                    attempt?.SetStatus(ActivityStatusCode.Error);
+                    firstFailure ??= settleError;
+                }
+                else if (!settled.TryGetValue(out var owned) || !owned)
+                {
+                    attempt?.SetStatus(ActivityStatusCode.Error);
+                    firstFailure ??= LabRequestOutboxErrors.LeaseLost();
+                }
+            }
+            finally
+            {
+                Activity.Current = previous;
+            }
         }
         return firstFailure is { } failure ? Result.Failure(failure) : Result.Success();
     }
