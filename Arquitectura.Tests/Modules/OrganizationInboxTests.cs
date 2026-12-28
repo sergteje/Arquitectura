@@ -103,6 +103,69 @@ public sealed class OrganizationInboxTests
         repository.Verify(x => x.CheckScopeAsync(Org, 42, ct), Times.Exactly(2));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(100)]
+    public async Task PageLimitEndpointsAreInclusive(int limit)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var actor = new Mock<ICurrentUser>();
+        actor.SetupGet(x => x.IsAuthenticated).Returns(true);
+        actor.SetupGet(x => x.UserId).Returns(42);
+        var repository = new Mock<IOrganizationNotificationRepository>(MockBehavior.Strict);
+        var page = new OrganizationNotificationPageDto([], null, "0");
+        repository.Setup(x => x.ListAsync(Org, 42, null, limit, ct))
+            .ReturnsAsync(Result<OrganizationNotificationPageDto>.Success(page));
+        var inbox = new OrganizationInbox(actor.Object, repository.Object);
+
+        (await inbox.ListAsync(new(Org, null, limit), ct)).ShouldSucceed().Should().Be(page);
+        repository.Verify(x => x.ListAsync(Org, 42, null, limit, ct), Times.Once);
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task AuthenticatedZeroActorCannotReadOrMarkNotifications()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var actor = new Mock<ICurrentUser>();
+        actor.SetupGet(x => x.IsAuthenticated).Returns(true);
+        actor.SetupGet(x => x.UserId).Returns(0);
+        var repository = new Mock<IOrganizationNotificationRepository>(MockBehavior.Strict);
+        var inbox = new OrganizationInbox(actor.Object, repository.Object);
+
+        (await inbox.ListAsync(new(Org, null, 30), ct)).ShouldFail().Code.Should().Be("AUTH_REQUIRED");
+        (await inbox.MarkReadAsync(new(Org, "1"), ct)).ShouldFail().Code.Should().Be("AUTH_REQUIRED");
+        repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandlersPreserveScopeSignedActorTokenAndRepositoryDecisions()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var actor = new Mock<ICurrentUser>();
+        actor.SetupGet(x => x.IsAuthenticated).Returns(true);
+        actor.SetupGet(x => x.UserId).Returns(42);
+        var repository = new Mock<IOrganizationNotificationRepository>(MockBehavior.Strict);
+        var page = new OrganizationNotificationPageDto([], "9007199254740995", "0");
+        repository.SetupSequence(x => x.ListAsync(Org, 42, long.MaxValue, 30, ct))
+            .ReturnsAsync(Result<OrganizationNotificationPageDto>.Success(page))
+            .ReturnsAsync(Result<OrganizationNotificationPageDto>.Failure(OrganizationNotificationErrors.Forbidden()));
+        repository.SetupSequence(x => x.MarkReadAsync(Org, 42, long.MaxValue, ct))
+            .ReturnsAsync(Result<bool>.Success(false))
+            .ReturnsAsync(Result<bool>.Failure(OrganizationNotificationErrors.NotFound()));
+        var inbox = new OrganizationInbox(actor.Object, repository.Object);
+        var list = new ListOrganizationNotificationsHandler(inbox);
+        var mark = new MarkOrganizationNotificationReadHandler(inbox);
+
+        (await list.Handle(new(Org, long.MaxValue.ToString(), 30), ct)).ShouldSucceed().Should().Be(page);
+        (await list.Handle(new(Org, long.MaxValue.ToString(), 30), ct)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        (await mark.Handle(new(Org, long.MaxValue.ToString()), ct)).ShouldSucceed().Should().BeFalse();
+        (await mark.Handle(new(Org, long.MaxValue.ToString()), ct)).ShouldFail().Error.Code.Should().Be("NOTIFICATION_NOT_FOUND");
+        repository.Verify(x => x.ListAsync(Org, 42, long.MaxValue, 30, ct), Times.Exactly(2));
+        repository.Verify(x => x.MarkReadAsync(Org, 42, long.MaxValue, ct), Times.Exactly(2));
+        repository.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task ReceiverTrustsOnlyDurablyReloadedScopeAndTreatsWakeAsBestEffort()
     {
