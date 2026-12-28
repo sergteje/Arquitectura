@@ -1,6 +1,7 @@
 using BuildingBlocks.Abstractions.Caching;
 using BuildingBlocks.Abstractions.Mediator;
 using FluentAssertions;
+using Moq;
 using ResulTus;
 using Xunit;
 
@@ -191,5 +192,56 @@ public class QueryCachingExtensionsTests
             _ => throw new InvalidOperationException("The fresh cache entry must survive"), token);
         Assert.True(cached.TryGetValue(out var value));
         Assert.Equal("new", value!.Value);
+    }
+
+    [Fact]
+    public async Task GetOrSetAsync_NullCacheRejectsBeforeInvokingFactory()
+    {
+        var factoryCalls = 0;
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            var result = await QueryCachingExtensions.GetOrSetAsync<Payload>(null!, new CacheableQuery("invalid"),
+                _ =>
+                {
+                    factoryCalls++;
+                    return Task.FromResult(Result<Payload>.Success(new Payload("unexpected")));
+                }, TestContext.Current.CancellationToken);
+            Assert.True(result.IsSuccess);
+        });
+        Assert.Equal("cache", error.ParamName);
+        Assert.Equal(0, factoryCalls);
+    }
+
+    [Fact]
+    public async Task GetOrSetAsync_NullQueryRejectsBeforeCacheOrFactory()
+    {
+        var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
+        var factoryCalls = 0;
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            var result = await cache.Object.GetOrSetAsync<Payload>(null!, _ =>
+            {
+                factoryCalls++;
+                return Task.FromResult(Result<Payload>.Success(new Payload("unexpected")));
+            }, TestContext.Current.CancellationToken);
+            Assert.True(result.IsSuccess);
+        });
+        Assert.Equal("query", error.ParamName);
+        Assert.Equal(0, factoryCalls);
+        cache.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task GetOrSetAsync_NullFactoryRejectsBeforeCacheLookup()
+    {
+        var cache = new Mock<IDistributedCacheService>(MockBehavior.Strict);
+        var error = await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+        {
+            var result = await cache.Object.GetOrSetAsync<Payload>(new CacheableQuery("invalid"), null!,
+                TestContext.Current.CancellationToken);
+            Assert.True(result.IsSuccess);
+        });
+        Assert.Equal("factory", error.ParamName);
+        cache.VerifyNoOtherCalls();
     }
 }
