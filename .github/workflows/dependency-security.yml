@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [master]
   push:
-    branches: [master]
+    branches: [master, proof/resultus-packages-460-v1 ]
   schedule:
     - cron: '15 5 * * 1'
   workflow_dispatch:

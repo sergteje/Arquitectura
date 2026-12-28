@@ -73,9 +73,9 @@
       },
       "ResulTus.Analyzers": {
         "type": "Direct",
-        "requested": "[1.9.1, )",
-        "resolved": "1.9.1",
-        "contentHash": "gV8pXlB45EAsHWiLQIkN3xIB4X41laDg/MNn3TpPZErTkLQBwg6oW0qDnF9yX4XR3rZn09z60zqVSAR4L5Y4vA=="
+        "requested": "[1.10.0, )",
+        "resolved": "1.10.0",
+        "contentHash": "ZWNIriHdq/yPgYz4VE5VhSoEJg6sjd1SGQWYvfU5glPph7KLpBsk6KZnabN5XEKNXTFmJn1SnhD9+iMsrhyrhw=="
       },
       "ResulTus.AspNetCore": {
         "type": "Direct",
@@ -89,12 +89,12 @@
       },
       "ResulTus.Testing": {
         "type": "Direct",
-        "requested": "[1.10.1, )",
-        "resolved": "1.10.1",
-        "contentHash": "rkrNL0m81RjqNeSZ3YbFI4redxRilH2M9/U/rAzlNxxEtjGi2iw4SjYZEy6xujmmUFvhBaXA0I8afV7yIDI7ZQ==",
+        "requested": "[1.11.0, )",
+        "resolved": "1.11.0",
+        "contentHash": "/zkmCQN+J4diISiA1zQ/XHallFoe57Px3R6wJNQsQfqOS/umLmbmfI31AODiWFjR9Fm41QAgcRst3HyjsoFeUw==",
         "dependencies": {
-          "ResulTus": "1.8.0",
-          "ResulTus.Contracts": "1.1.1"
+          "ResulTus": "1.9.0",
+          "ResulTus.Contracts": "1.3.0"
         }
       },
       "ResulTus.Validation": {
@@ -772,7 +772,7 @@
           "Modules.Weather.Api": "[1.0.0, )",
           "Modules.Weather.Infrastructure": "[1.0.0, )",
           "ResulTus.AspNetCore": "[1.13.0, )",
-          "ResulTus.Contracts.Mediator": "[1.1.1, )",
+          "ResulTus.Contracts.Mediator": "[1.2.1, )",
           "ResulTus.Mediator": "[1.11.0, )",
           "ResulTus.SourceGenerators": "[1.9.3, )",
           "Scalar.AspNetCore": "[3.6.0, )"
@@ -828,7 +828,7 @@
           "MimeKit": "[5.2.0, )",
           "QuestPDF": "[2026.9.2, )",
           "ResulTus": "[1.9.0, )",
-          "ResulTus.Contracts.Mediator": "[1.1.1, )",
+          "ResulTus.Contracts.Mediator": "[1.2.1, )",
           "ResulTus.Diagnostics": "[1.11.1, )",
           "ResulTus.Extensions": "[1.10.0, )",
           "ResulTus.Logging": "[1.10.0, )",
@@ -847,7 +847,7 @@
         "dependencies": {
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.9.0, )",
-          "ResulTus.Contracts": "[1.2.0, )",
+          "ResulTus.Contracts": "[1.3.1, )",
           "ResulTus.Extensions": "[1.10.0, )",
           "ResulTus.Mediator": "[1.11.0, )",
           "ResulTus.SourceGenerators": "[1.9.3, )"
@@ -880,7 +880,7 @@
         "dependencies": {
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.9.0, )",
-          "ResulTus.Contracts": "[1.2.0, )",
+          "ResulTus.Contracts": "[1.3.1, )",
           "ResulTus.Extensions": "[1.10.0, )",
           "ResulTus.Mediator": "[1.11.0, )",
           "ResulTus.SourceGenerators": "[1.9.3, )"
@@ -937,11 +937,11 @@
         "dependencies": {
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.9.0, )",
-          "ResulTus.Contracts": "[1.2.0, )",
+          "ResulTus.Contracts": "[1.3.1, )",
           "ResulTus.Extensions": "[1.10.0, )",
           "ResulTus.Mediator": "[1.11.0, )",
           "ResulTus.SourceGenerators": "[1.9.3, )",
-          "ResulTus.Workflow": "[0.4.0, )"
+          "ResulTus.Workflow": "[0.5.0, )"
         }
       },
       "modules.labrequests.api": {
@@ -1023,9 +1023,9 @@
         "dependencies": {
           "BuildingBlocks.Abstractions": "[1.0.0, )",
           "ResulTus": "[1.9.0, )",
-          "ResulTus.Contracts": "[1.2.0, )",
+          "ResulTus.Contracts": "[1.3.1, )",
           "ResulTus.Extensions": "[1.10.0, )",
-          "ResulTus.Mapper": "[1.3.0, )",
+          "ResulTus.Mapper": "[1.4.0, )",
           "ResulTus.Mediator": "[1.11.0, )",
           "ResulTus.SourceGenerators": "[1.9.3, )"
         }
@@ -1303,21 +1303,22 @@
       },
       "ResulTus.Contracts": {
         "type": "CentralTransitive",
-        "requested": "[1.2.0, )",
-        "resolved": "1.2.0",
-        "contentHash": "5A5jAyLA/lU8ETSKgi0MwTlmmoWphr/xlqbH1BGG4F4oPFFW4Pd0RdeK2DmBFS94PhQx1apIG5PsvwZdzemw5Q==",
+        "requested": "[1.3.1, )",
+        "resolved": "1.3.1",
+        "contentHash": "NiYSGbgc9fM1Ud+8LO5+WfBlbLiGGKaXxt2e21m69AoXNWbJMAxF9dIuF9hRms0PKi5ww0PW17xTKx/O9cUJCw==",
         "dependencies": {
+          "ResulTus": "1.9.0",
           "ResulTus.Validation": "1.9.0"
         }
       },
       "ResulTus.Contracts.Mediator": {
         "type": "CentralTransitive",
-        "requested": "[1.1.1, )",
-        "resolved": "1.1.1",
-        "contentHash": "qzfe1AodMpKl8ziFQsfMctAVaXyMGBMfqRkN3Sedm5abpmeMB2vHpFWT29IaVZlvxlCIMbvjJOvcw1e9PEG5Yw==",
+        "requested": "[1.2.1, )",
+        "resolved": "1.2.1",
+        "contentHash": "6x9FInyka9q1ZGaEC/7ZAcK+gzZhKzBthYuejWx3fnDIkC18kLqHKQpt1TFEGiQmU+akwKw544MLE6XwwOwKAQ==",
         "dependencies": {
-          "ResulTus.Contracts": "1.1.1",
-          "ResulTus.Mediator": "1.9.0"
+          "ResulTus.Contracts": "1.3.1",
+          "ResulTus.Mediator": "1.11.0"
         }
       },
       "ResulTus.Diagnostics": {
@@ -1349,9 +1350,9 @@
       },
       "ResulTus.Mapper": {
         "type": "CentralTransitive",
-        "requested": "[1.3.0, )",
-        "resolved": "1.3.0",
-        "contentHash": "/eGINGM1xup4JqzFGMQAEDrfdQysJ/CTWB7wUrreHdnn8g7lKzOuzR7wt31dC9WxiLroSxN6X/GmN0f/t3OQkQ=="
+        "requested": "[1.4.0, )",
+        "resolved": "1.4.0",
+        "contentHash": "6NzJIypvFk/5KilmchOvUmDHynAkge5RBRl6DzDeZkjUBe07Ag/Kn+8ElqDZquWvAvVnvBcjv4v5G5dkEYQqTg=="
       },
       "ResulTus.Mediator": {
         "type": "CentralTransitive",
@@ -1386,9 +1387,9 @@
       },
       "ResulTus.Workflow": {
         "type": "CentralTransitive",
-        "requested": "[0.4.0, )",
-        "resolved": "0.4.0",
-        "contentHash": "fQ430PzRhzQxIcVcpTrto0CjPF1iEGVUmzEjFFePmq/VgdnYzBfzMFwrExXrqBNI6lP526KA8HUGCYb6QYActA==",
+        "requested": "[0.5.0, )",
+        "resolved": "0.5.0",
+        "contentHash": "YbqjQUYd/ek0buMON5O4CdU2UShBZXkP0lIzlB2tFXGicMeQ270cKS04INIDfvI7vH/4XcoQ3OKekWBOw4488g==",
         "dependencies": {
           "ResulTus": "1.9.0"
         }

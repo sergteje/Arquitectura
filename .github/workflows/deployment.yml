@@ -1,7 +1,7 @@
 name: Deployment smoke
 on:
   push:
-    branches: [master]
+    branches: [master, proof/resultus-packages-460-v1 ]
   pull_request:
     branches: [master]
   schedule:

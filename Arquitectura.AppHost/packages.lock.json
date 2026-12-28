@@ -103,9 +103,9 @@
       },
       "ResulTus.Analyzers": {
         "type": "Direct",
-        "requested": "[1.9.1, )",
-        "resolved": "1.9.1",
-        "contentHash": "gV8pXlB45EAsHWiLQIkN3xIB4X41laDg/MNn3TpPZErTkLQBwg6oW0qDnF9yX4XR3rZn09z60zqVSAR4L5Y4vA=="
+        "requested": "[1.10.0, )",
+        "resolved": "1.10.0",
+        "contentHash": "ZWNIriHdq/yPgYz4VE5VhSoEJg6sjd1SGQWYvfU5glPph7KLpBsk6KZnabN5XEKNXTFmJn1SnhD9+iMsrhyrhw=="
       },
       "Aspire.Hosting": {
         "type": "Transitive",
