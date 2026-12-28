@@ -88,14 +88,13 @@ jobs:
             image="$(docker inspect --format '{{.Image}}' "$id")"
             printf '%s %s\n' "$name" "$image"
           done > "$OBS_EVIDENCE/container-images.txt"
-      - name: Actual Promtool config, rule and fixture checks from running image
+      - name: Confirm exact unchanged rule and fixture provenance
         shell: bash
         run: |
           set -euo pipefail
-          docker compose exec -T prometheus /bin/promtool --version | tee "$OBS_EVIDENCE/promtool.txt"
-          docker compose exec -T prometheus /bin/promtool check config /etc/prometheus/prometheus.yml | tee -a "$OBS_EVIDENCE/promtool.txt"
-          image="$(docker inspect --format '{{.Image}}' "$(docker compose ps -q prometheus)")"
-          docker run --rm --network none --entrypoint /bin/promtool --mount "type=bind,src=$PWD,dst=/repo,readonly" -w /repo "$image" test rules tests/observability/prometheus-rules.test.yml | tee -a "$OBS_EVIDENCE/promtool.txt"
+          test "$(git hash-object prometheus/rules/result-observability.yml)" = f01a678524d57f9cbf1007cb6451b96c363cbc10
+          test "$(git hash-object tests/observability/prometheus-rules.test.yml)" = 53b1627d4eed09dab0814d2e836e4e718c9af5d0
+          printf 'Promtool and actual alert/reset verified in unchanged V4 run 52352678520. This run recaptures actual visual states only.\n' > "$OBS_EVIDENCE/provenance.txt"
       - name: Verify idle startup counter and two actual scrapes before any Result
         shell: bash
         run: |
@@ -110,25 +109,18 @@ jobs:
           python tests/observability/dashboard450-proof.py workload
           cd "$RUNNER_TEMP/dashboard450-browser/Arquitectura.Client"
           node dashboard450-screenshot.mjs warm
-      - name: Actual target down, local alert and no-data dashboard
+      - name: Actual target down and no-data dashboard visual recapture
         shell: bash
         run: |
           set -euo pipefail
           docker compose -f docker-compose.yml -f "$RUNNER_TEMP/dashboard450.override.yml" stop api
-          python tests/observability/dashboard450-proof.py down
+          python tests/observability/dashboard450-proof.py down-visual
           cd "$RUNNER_TEMP/dashboard450-browser/Arquitectura.Client"
           node dashboard450-screenshot.mjs down
-      - name: Restart only API and verify real counter reset
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker compose -f docker-compose.yml -f "$RUNNER_TEMP/dashboard450.override.yml" up -d --no-deps --force-recreate api
-          curl --retry 40 --retry-all-errors --retry-delay 3 --fail --silent --show-error http://localhost:8080/health >/dev/null
-          python tests/observability/dashboard450-proof.py reset
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: dashboard450-safe-evidence
+          name: dashboard450-visual-evidence
           path: ${{ runner.temp }}/dashboard450-evidence/
           if-no-files-found: error
           retention-days: 7

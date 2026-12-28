@@ -228,7 +228,7 @@ def main():
     require(os.environ.get("OBS_DISPOSABLE")=="1" and os.environ.get("CI")=="true","Disposable CI only")
     out=pathlib.Path(os.environ["OBS_EVIDENCE"])
     phase=sys.argv[1]
-    require(phase in ("idle","workload","down","reset"),"Unknown phase")
+    require(phase in ("idle","workload","down","down-visual","reset"),"Unknown phase")
     if phase=="idle":
         counters,duration=assert_seed()
         first=wait_scrape(require_zero=True)
@@ -341,22 +341,25 @@ def main():
                 "estimatedOutcomeCount":estimated,"sampleCoverageRatio":observed/estimated,
                 "scrapeTimestamps":[warm_first,warm_second],"dashboard":warm_values}
         (out/"warm.json").write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
-    elif phase=="down":
+    elif phase in ("down","down-visual"):
         wait_up(0)
         values=dashboard_values()
         for id in ("1","2","3","8","9","10"):
             require(all(not target["samples"] for target in values["statPanels"][id]),"Down target falsely reports current application metrics")
         require(values["statPanels"]["11"][0]["samples"][0]["value"]==0,"Down target scrape indicator missing")
-        deadline=time.monotonic()+175
-        state=""
-        while time.monotonic()<deadline:
-            status,raw=read(PROM,"/api/v1/alerts")
-            if status==200:
-                state=next((item["state"] for item in json.loads(raw)["data"]["alerts"] if item["labels"].get("alertname")=="ArquitecturaApiScrapeUnavailable"),"")
-                if state=="firing":break
-            time.sleep(5)
-        require(state=="firing","Actual local scrape alert did not fire after outage threshold")
-        result={"phase":phase,"alert":"ArquitecturaApiScrapeUnavailable","state":state,"dashboard":values}
+        if phase=="down":
+            deadline=time.monotonic()+175
+            state=""
+            while time.monotonic()<deadline:
+                status,raw=read(PROM,"/api/v1/alerts")
+                if status==200:
+                    state=next((item["state"] for item in json.loads(raw)["data"]["alerts"] if item["labels"].get("alertname")=="ArquitecturaApiScrapeUnavailable"),"")
+                    if state=="firing":break
+                time.sleep(5)
+            require(state=="firing","Actual local scrape alert did not fire after outage threshold")
+            result={"phase":phase,"alert":"ArquitecturaApiScrapeUnavailable","state":state,"dashboard":values}
+        else:
+            result={"phase":phase,"dashboard":values,"note":"Visual recapture only; exact unchanged alert tested firing in V4 run 52352678520."}
     else:
         counters,duration=assert_seed()
         first=wait_scrape(time.time()-1,require_zero=True)

@@ -4,7 +4,7 @@
   "tags": ["arquitectura", "resul-tus"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "refresh": "30s",
   "time": {"from": "now-3h", "to": "now"},
   "templating": {
@@ -31,7 +31,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Technical Result failure ratio (5m)",
+      "title": "Technical % (5m)",
       "description": "Failure, Timeout, Unexpected, None, Unknown and unrecognized failure types. No data when target unavailable, idle, or series missing. Provisional alert >5% for 10m with at least 20 Results/5m. Requires all 12 seeded counter dimensions; incomplete instrumentation is no data.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 6, "x": 0, "y": 0},
@@ -73,7 +73,7 @@
     {
       "id": 8,
       "type": "stat",
-      "title": "Expected Result failure ratio (5m)",
+      "title": "Expected % (5m)",
       "description": "Validation, NotFound, Conflict, Unauthorized and Forbidden. Business rejections, not infrastructure errors. No data when idle or unavailable. Requires all 12 seeded counter dimensions; incomplete instrumentation is no data.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 6, "x": 6, "y": 0},
@@ -97,7 +97,7 @@
     {
       "id": 9,
       "type": "stat",
-      "title": "Cancelled Result ratio (5m)",
+      "title": "Cancelled % (5m)",
       "description": "Cancelled Result values only; thrown cancellation/HTTP termination may not produce a Result. No data when idle or unavailable. Requires all 12 seeded counter dimensions; incomplete instrumentation is no data.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 6, "x": 12, "y": 0},
@@ -121,7 +121,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Results / s (5m)",
+      "title": "Results/s (5m)",
       "description": "Actual measured Result rates; zero when observed idle, no data when target or counters unavailable. Requires all 12 seeded counter dimensions; incomplete instrumentation is no data.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 6, "x": 18, "y": 0},
@@ -145,8 +145,8 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Result latency p50 / p95 (5m)",
-      "description": "Histogram bucket interpolation in seconds. No fake zero observations; no data without measured duration. May be noisy at low sample counts. Provisional sample guard: >=10 estimated sampled histogram observations in 5m and >=80% of estimated Result outcomes represented; insufficient or cold-series coverage is No data, not a latency measurement.",
+      "title": "Latency p50 / p95",
+      "description": "Result latency percentiles over 5m. Histogram bucket interpolation in seconds. No fake zero observations; no data without measured duration. May be noisy at low sample counts. Provisional sample guard: >=10 estimated sampled histogram observations in 5m and >=80% of estimated Result outcomes represented; insufficient or cold-series coverage is No data, not a latency measurement.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 8, "x": 0, "y": 6},
       "targets": [
@@ -176,8 +176,8 @@
     {
       "id": 10,
       "type": "stat",
-      "title": "Result sampling coverage (5m)",
-      "description": "Estimated window counts, not exact event totals. Counter series are initialized at zero, duration series are never fabricated. Newly created histogram series may lose the first observation in Prometheus rate/increase. Quantiles require >=10 histogram observations and >=80% estimated outcome coverage.",
+      "title": "Samples / outcomes",
+      "description": "Result sample coverage over 5m. Estimated window counts, not exact event totals. Counter series are initialized at zero, duration series are never fabricated. Newly created histogram series may lose the first observation in Prometheus rate/increase. Quantiles require >=10 histogram observations and >=80% estimated outcome coverage.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 8, "x": 8, "y": 6},
       "targets": [
@@ -207,7 +207,7 @@
     {
       "id": 11,
       "type": "stat",
-      "title": "API scrape state",
+      "title": "API",
       "description": "Actual Prometheus up status of the selected target. DOWN is observed failure; No data means the time series is absent.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 4, "x": 16, "y": 6},
@@ -248,7 +248,7 @@
     {
       "id": 14,
       "type": "stat",
-      "title": "Result counter series",
+      "title": "Counters",
       "description": "Actual distinct startup counter dimensions, 12 expected with the current Result package. Fewer means incomplete instrumentation; no data means absent or API down.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 6, "w": 4, "x": 20, "y": 6},
@@ -306,7 +306,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Results by outcome and error type",
+      "title": "Outcomes by error type",
       "description": "Bounded actual outcome/error_type tags; no error code, request ID or unbounded labels.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 0, "y": 12},
@@ -332,7 +332,7 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Result duration quantiles",
+      "title": "Result percentiles",
       "description": "Estimated percentiles from real second-based histogram buckets; gaps are missing measurements. Provisional sample guard: >=10 estimated sampled histogram observations in 5m and >=80% of estimated Result outcomes represented; insufficient or cold-series coverage is No data, not a latency measurement.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 12, "y": 12},
@@ -372,8 +372,8 @@
     {
       "id": 6,
       "type": "timeseries",
-      "title": "HTTP API requests by status (without hub)",
-      "description": "API route templates only. Statuses are HTTP outcomes, not Result taxonomy; 5xx may happen without a measured Result.",
+      "title": "HTTP API status",
+      "description": "Ordinary API requests by status over 5m, excludes notification hub. API route templates only. Statuses are HTTP outcomes, not Result taxonomy; 5xx may happen without a measured Result.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 0, "y": 21},
       "targets": [
@@ -398,8 +398,8 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "HTTP API p95 by route (without hub)",
-      "description": "Excludes notification long-poll and non-API endpoints (health, alive, metrics). Requires >=20 estimated completed requests per route in 5m. 1s provisional alert for 10m sustained.",
+      "title": "HTTP p95 by route",
+      "description": "HTTP API p95 by route over 5m, without hub. Excludes notification long-poll and non-API endpoints (health, alive, metrics). Requires >=20 estimated completed requests per route in 5m. 1s provisional alert for 10m sustained.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 12, "y": 21},
       "targets": [
@@ -424,8 +424,8 @@
     {
       "id": 12,
       "type": "timeseries",
-      "title": "Notification hub traffic / client termination",
-      "description": "Separate SignalR long-poll protocol; 499 is client-side termination when reported, not a technical Result failure. Do not mix long-lived requests into ordinary HTTP latency.",
+      "title": "Hub status / 499",
+      "description": "Notification hub traffic and client termination over 5m. Separate SignalR long-poll protocol; 499 is client-side termination when reported, not a technical Result failure. Do not mix long-lived requests into ordinary HTTP latency.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 0, "y": 30},
       "targets": [
@@ -450,8 +450,8 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "HTTP API observations by route (5m)",
-      "description": "Estimated completed requests per route; sample floor used by p95 panel. No health/metrics or long polling.",
+      "title": "HTTP route samples",
+      "description": "HTTP request observations per route in 5m. Estimated completed requests per route; sample floor used by p95 panel. No health/metrics or long polling.",
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "gridPos": {"h": 9, "w": 12, "x": 12, "y": 30},
       "targets": [
