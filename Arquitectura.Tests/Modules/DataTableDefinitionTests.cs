@@ -144,7 +144,7 @@ public class DataTableDefinitionTests
     [Fact]
     public void Operators_DefaultsFollowDataType()
     {
-        DataTableOperators.Defaults("string").Should().Contain(["equals", "contains", "isNotEmpty"]);
+        DataTableOperators.Defaults("string").Should().Equal("equals", "notEquals", "contains", "notContains", "startsWith", "endsWith", "isEmpty", "isNotEmpty");
         DataTableOperators.Defaults("number").Should().Equal(
             "equals", "notEquals", "greaterThan", "greaterThanOrEqual", "lessThan", "lessThanOrEqual", "between");
         DataTableOperators.Defaults("date").Should().Equal(
@@ -152,6 +152,12 @@ public class DataTableDefinitionTests
         DataTableOperators.Defaults("boolean").Should().Equal("isTrue", "isFalse");
         DataTableOperators.Defaults("status").Should().Equal("equals", "notEquals", "in", "notIn");
         DataTableOperators.Defaults("custom").Should().BeEmpty();
+        DataTableOperators.Defaults(null).Should().BeEmpty();
+        DataTableOperators.Defaults("time").Should().Equal("equals", "before", "after", "between");
+        foreach (var type in new[] { "integer", "decimal", "currency", "percentage", "NUMBER" })
+            DataTableOperators.Defaults(type).Should().Equal("equals", "notEquals", "greaterThan", "greaterThanOrEqual", "lessThan", "lessThanOrEqual", "between");
+        DataTableOperators.Defaults("DateTime").Should().Equal("equals", "before", "after", "between", "isToday", "isThisMonth");
+        DataTableOperators.Defaults("enum").Should().Equal("equals", "notEquals", "in", "notIn");
     }
 
     [Fact]
@@ -183,5 +189,22 @@ public class DataTableDefinitionTests
         column.GetProperty("allowedOperators").GetArrayLength().Should().Be(6);
         column.GetProperty("metadata").ValueKind.Should().Be(JsonValueKind.Object);
         column.GetProperty("metadata").GetProperty("options")[0].GetProperty("value").GetString().Should().Be("Hot");
+    }
+    [Fact]
+    public void Registry_OnlyResolvesRegisteredSharedProviders()
+    {
+        var weather = new StubGridDataProvider();
+        var protectedProvider = new StubGridDataProvider("LabRequests");
+        var registry = new GridDataProviderRegistry([weather, protectedProvider]);
+        registry.IsRegistered("weatherforecasts").Should().BeTrue();
+        registry.Resolve("weatherforecasts").Should().BeSameAs(weather);
+        foreach (var key in new string?[] { null, "Users", "LabRequests" })
+        {
+            registry.IsRegistered(key).Should().BeFalse();
+            registry.Resolve(key).Should().BeNull();
+        }
+        var empty = new GridDataProviderRegistry([]);
+        empty.IsRegistered("WeatherForecasts").Should().BeFalse();
+        empty.Resolve("WeatherForecasts").Should().BeNull();
     }
 }

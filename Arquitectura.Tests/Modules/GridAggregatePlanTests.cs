@@ -90,4 +90,19 @@ public sealed class GridAggregatePlanTests
 
         act.Should().Throw<ArgumentNullException>();
     }
+    [Fact]
+    public void Build_SupportsNumericAliasesAndIgnoresMalformedMetadata()
+    {
+        var plan = GridAggregatePlan.Build(Definition(
+            Column("MinPrice", "CURRENCY", "{\"aggregate\":\" MIN \"}"),
+            Column("Share", "percentage", "{\"other\":\"max\",\"aggregate\":\"sum\"}"),
+            Column("Quantity", "INTEGER", "{\"aggregate\":\"MAX\"}"),
+            Column("Score", "NUMBER", "{\"aggregate\":\"sum\"}"),
+            Column("NonObject", "number", "[]"),
+            Column("WrongType", "number", "{\"aggregate\":42}"),
+            Column("WrongKey", "number", "{\"other\":\"avg\"}"),
+            Column("NullValue", "number", "{\"aggregate\":null}")));
+
+        plan.Should().Be("[{\"column\":\"MinPrice\",\"function\":\"min\"},{\"column\":\"Share\",\"function\":\"sum\"},{\"column\":\"Quantity\",\"function\":\"max\"},{\"column\":\"Score\",\"function\":\"sum\"}]");
+    }
 }
