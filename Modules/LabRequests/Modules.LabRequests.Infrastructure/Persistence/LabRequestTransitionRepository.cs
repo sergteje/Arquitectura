@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Globalization;
 using System.Text.Json;
@@ -54,7 +55,8 @@ public sealed class LabRequestTransitionRepository(IDbConnectionFactory connecti
             await unit.BeginTransactionAsync(ct);
             var parameters = new DynamicParameters(new { ActorUserId = actorUserId, OrganizationId = organizationId,
                 RequestId = requestId, Operation = plan.Operation, IdempotencyKey = idempotencyKey,
-                ExpectedVersion = expectedVersion, CorrelationId = LabRequestCorrelation.Generate() });
+                ExpectedVersion = expectedVersion, CorrelationId = LabRequestCorrelation.Generate(),
+                TraceParent = DurableJobTrace.CaptureServerTraceParent() });
             parameters.Add("EffectiveCorrelationId", dbType: DbType.AnsiString, direction: ParameterDirection.Output, size: 32);
             var row = await unit.Connection.QuerySingleAsync<SqlResponse>(new CommandDefinition("dbo.sp_LabRequest_Transition",
                 parameters, transaction: unit.Transaction, commandType: CommandType.StoredProcedure, cancellationToken: ct));

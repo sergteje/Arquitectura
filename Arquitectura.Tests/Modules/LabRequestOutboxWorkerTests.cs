@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using BuildingBlocks.Infrastructure.Jobs;
 using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Jobs;
@@ -156,6 +158,62 @@ public sealed class LabRequestOutboxWorkerTests
         (await worker.DispatchAsync(token)).ShouldFail().Code.Should().Be("LAB_OUTBOX_CONSUMER_FAILED");
         receiver.Verify(x=>x.ConsumeAsync(item,token),Times.Once);
         repository.Verify(x=>x.CompleteAsync(item.EventId,item.LeaseId,token),Times.Once);
+    }
+
+    [Fact]
+    public async Task EachClaimedAttemptStartsIndependentConsumerRootAndLinksOnlyValidOrigin()
+    {
+        var token=TestContext.Current.CancellationToken;
+        const string origin="00-1234567890abcdef1234567890abcdef-1234567890abcdef-01";
+        var first=Event() with { TraceParent=origin };
+        var retry=first with { LeaseId=Guid.NewGuid(),AttemptCount=2 };
+        var legacy=Event();
+        var malformed=Event() with { TraceParent=origin+"extra" };
+        var items=new[]{first,retry,legacy,malformed};
+        var repository=new Mock<ILabRequestOutboxRepository>(MockBehavior.Strict);
+        var receiver=new Mock<ILabRequestOutboxConsumer>(MockBehavior.Strict);
+        receiver.SetupGet(x=>x.Name).Returns("receiver");
+        repository.Setup(x=>x.ClaimAsync(20,120,token)).ReturnsAsync(Result<List<LabRequestOutboxEvent>>.Success(items.ToList()));
+        var active=new List<Activity>();
+        var completed=new List<Activity>();
+        using var listener=new ActivityListener
+        {
+            ShouldListenTo=source=>source.Name==DurableJobTrace.SourceName,
+            Sample=(ref ActivityCreationOptions<ActivityContext> _)=>ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped=activity=>{if(items.Any(item=>Equals(activity.GetTagItem("lab.audit.correlation"),item.CorrelationId)))completed.Add(activity);}
+        };
+        ActivitySource.AddActivityListener(listener);
+        foreach(var item in items)
+        {
+            receiver.Setup(x=>x.ConsumeAsync(item,token)).Callback(()=>active.Add(Activity.Current!)).ReturnsAsync(Result.Success());
+            repository.Setup(x=>x.CompleteAsync(item.EventId,item.LeaseId,token)).ReturnsAsync(Result<bool>.Success(true));
+        }
+        using var provider=Services(repository,receiver);
+        using var ambient=new Activity("unrelated-poll").SetIdFormat(ActivityIdFormat.W3C).Start();
+        using var worker=new LabRequestOutboxWorker(provider.GetRequiredService<IServiceScopeFactory>(),TimeProvider.System,new RecordingLogger<LabRequestOutboxWorker>());
+        (await worker.DispatchAsync(token)).ShouldSucceed();
+        Activity.Current.Should().BeSameAs(ambient);
+        completed.Should().Equal(active);
+        completed.Should().HaveCount(4);
+        completed.Select(span=>span.TraceId).Should().OnlyHaveUniqueItems();
+        foreach(var span in completed)
+        {
+            span.Kind.Should().Be(ActivityKind.Consumer);
+            span.ParentId.Should().BeNull();
+            span.TraceId.Should().NotBe(ambient.TraceId);
+            span.StatusDescription.Should().BeNullOrEmpty();
+            span.TagObjects.Select(tag=>tag.Key).Should().BeEquivalentTo("lab.audit.correlation","job.attempt");
+            span.Baggage.Should().BeEmpty();
+        }
+        foreach(var span in completed.Take(2))
+        {
+            var link=span.Links.Should().ContainSingle().Subject;
+            link.Context.TraceId.ToHexString().Should().Be("1234567890abcdef1234567890abcdef");
+            link.Context.SpanId.ToHexString().Should().Be("1234567890abcdef");
+            link.Context.TraceState.Should().BeNull();
+        }
+        completed[2].Links.Should().BeEmpty();
+        completed[3].Links.Should().BeEmpty();
     }
 
     [Fact]

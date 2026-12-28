@@ -1,7 +1,7 @@
 CREATE PROCEDURE dbo.sp_LabRequest_Save
     @OrganizationId BIGINT, @ActorUserId INT, @RequestId BIGINT=NULL, @ExpectedVersion VARBINARY(MAX)=NULL,
     @Subject NVARCHAR(MAX), @Notes NVARCHAR(MAX)=NULL, @LinesJson NVARCHAR(MAX), @CorrelationId VARCHAR(MAX)=NULL,
-    @ExpectedCustomSchemaVersion VARBINARY(MAX)=NULL, @CustomValuesJson NVARCHAR(MAX)=NULL, @PricingJson NVARCHAR(MAX)=NULL
+    @ExpectedCustomSchemaVersion VARBINARY(MAX)=NULL, @CustomValuesJson NVARCHAR(MAX)=NULL, @PricingJson NVARCHAR(MAX)=NULL, @TraceParent VARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -146,7 +146,7 @@ BEGIN
                 BEGIN
                 DECLARE @Recorded BIT;
                 EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,@ChangeType,
-                    @BeforeState,@BeforeVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT;
+                    @BeforeState,@BeforeVersion,@BeforeCount,@CorrelationId,@Recorded OUTPUT,@TraceParent;
                 IF ISNULL(@Recorded,0)<>1 SET @Status=9;
                 ELSE SET @Payload=(
                 SELECT CONVERT(VARCHAR(20),r.OrganizationId) AS organizationId,
