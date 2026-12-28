@@ -195,7 +195,7 @@ test('disposable observability real UI scenario', async ({ browser, page, contex
       for (const row of audit) {
         expect(row[4]).toBe('completed'); expect(Number(row[5])).toBeGreaterThanOrEqual(1)
         expect(row[6]).toBe('1'); expect(Number(row[7])).toBeGreaterThanOrEqual(1)
-        expect(row[8]).toMatch(traceparent); expect(row[8].slice(3,35)).toBe(row[2])
+        expect(row[8]).toMatch(traceparent); expect(row[2]).toMatch(/^[0-9a-f]{32}$/)
       }
       expect(exports).toHaveLength(1); expect(exports[0][0]).toBe('Completed')
       expect(exports[0][1]).toBe('csv'); expect(Number(exports[0][2])).toBeGreaterThanOrEqual(1)

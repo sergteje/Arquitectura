@@ -166,18 +166,20 @@ if not correlated:
 # The SQL evidence records precisely the four outbox origins and the single filtered export.
 # Only these origins count, regardless of unrelated background activity or polling volume.
 wanted={}
+audit_correlations={}
 for row in data["notes"]["audit"]:
     match=re.fullmatch(r"00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}",row[8])
-    if not match or match[1]!=row[2] or row[4]!="completed" or row[6]!="1":
+    if not match or not safe_hex(row[2]) or row[4]!="completed" or row[6]!="1":
         raise RuntimeError("Missing durable outbox origin/receipt")
     wanted[(match[1],match[2])]=("lab-request.outbox.consume",row[0])
+    audit_correlations[(match[1],match[2])]=row[2]
 for row in data["notes"]["export"]:
     match=re.fullmatch(r"00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}",row[5])
     if not match or row[0]!="Completed":
         raise RuntimeError("Missing durable export origin")
     wanted[(match[1],match[2])]=("datatable.export.consume","filtered-csv")
-if len(wanted)!=5:
-    raise RuntimeError("Expected five distinct persisted HTTP origins")
+if len(wanted)!=5 or len(set(audit_correlations.values()))!=4:
+    raise RuntimeError("Expected five distinct persisted HTTP origins and four independent audit correlations")
 
 browser_trace_ids={r["suppliedTraceId"] for r in data["requests"] if r.get("suppliedTraceId")}
 if any(trace_id not in browser_trace_ids for trace_id,span_id in wanted):
@@ -214,8 +216,16 @@ while time.monotonic()<deadline and set(links)!=set(wanted):
                              and s["tags"].get("span.kind")=="server" and s["service"]=="Arquitectura.Host"
                              and s["serviceVersion"]==expected_version]
                     if len(origins)==1:
+                        audit_id=audit_correlations.get(origin)
+                        # LabRequestCorrelation.Generate is an independent opaque server-generated
+                        # GUID. SetEffective tags the committed correlation on the mediator activity.
+                        # It is not the W3C trace ID, which comes from the actual local server span.
+                        if audit_id is not None and not any(s["tags"].get("lab.audit.correlation")==audit_id
+                                                           for s in source_trace.get("spans",[])):
+                            raise RuntimeError("Persisted domain audit correlation absent from origin trace")
                         links.setdefault(origin,{})
                         links[origin][worker_trace]={"operation":operation,"action":wanted[origin][1],
+                            "auditCorrelationId":audit_id,
                             "workerTraceId":worker_trace,"workerSpanId":worker_span,
                             "originTraceId":origin[0],"originSpanId":origin[1],
                             "referenceType":"FOLLOWS_FROM","originKind":"server","workerKind":"consumer"}
