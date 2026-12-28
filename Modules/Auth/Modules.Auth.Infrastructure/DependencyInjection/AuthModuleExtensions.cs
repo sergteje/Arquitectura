@@ -2,6 +2,7 @@ using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Modules.Auth.Contracts;
 using Modules.Auth.Features.Auth.Validators;
@@ -28,6 +29,7 @@ public static class AuthModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services
             .AddContractRequestValidation<LoginCommand, AuthResponse>(new LoginCommandValidator())
             .AddContractRequestValidation<RegisterCommand, AuthResponse>(new RegisterCommandValidator())

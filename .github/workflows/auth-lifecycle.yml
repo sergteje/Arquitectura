@@ -1,7 +1,7 @@
 name: Auth lifecycle
 on:
   push:
-    branches: [master]
+    branches: [master, proof/time443-auth-v1]
   pull_request:
     branches: [master]
   workflow_dispatch:
