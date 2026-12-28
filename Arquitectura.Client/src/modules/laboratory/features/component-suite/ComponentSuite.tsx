@@ -8,6 +8,7 @@ import { FieldControlExamples } from './FieldControlExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
+import { HierarchyExamples } from './HierarchyExamples'
 const DateExamples = lazy(() => import('./DateExamples').then(module => ({ default: module.DateExamples })))
 const SelectionExamples = lazy(() => import('./SelectionExamples').then(module => ({ default: module.SelectionExamples })))
 
@@ -21,6 +22,7 @@ const sections = [
   { id: 'dates', title: 'suite.dates', description: 'suite.datesDescription', Example: DateExamples },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
   { id: 'selectors', title: 'suite.selects', description: 'suite.selectsDescription', Example: SelectionExamples },
+  { id: 'hierarchy', title: 'suite.hierarchy', description: 'suite.hierarchyDescription', Example: HierarchyExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
 
 function ExampleSection({ id, title, description, children }: {
