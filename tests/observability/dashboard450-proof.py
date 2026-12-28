@@ -248,10 +248,14 @@ def main():
         blocked=cancel_weather(token,{**body,"summary":"proof450 cancellation fixture"})
         time.sleep(2)
         ca,_,cahttp=direct()
-        cancellation={"observedSqlBlocking":blocked,"cancelledResultDelta":ca[("failure","Cancelled")]-cb[("failure","Cancelled")],
+        cancellation={"observedSqlBlocking":blocked,
+            "resultDeltasByCategory":counter_json({k:v-cb[k] for k,v in ca.items() if v!=cb[k]}),
+            "cancelledResultDelta":ca[("failure","Cancelled")]-cb[("failure","Cancelled")],
+            "httpStatusDeltas":{route+" / "+code:v-chttp.get((route,code),0) for (route,code),v in cahttp.items() if v!=chttp.get((route,code),0) and route.startswith("/api/")},
             "http499Delta":sum(v-chttp.get(k,0) for k,v in cahttp.items() if k[1]=="499"),
             "writtenRows":sql_count("SELECT COUNT(*) FROM dbo.WeatherForecasts WHERE Summary=N'proof450 cancellation fixture'")}
         # Real database fault injection: rename only the disposable create procedure, then restore.
+        pre_fault,_,_=direct()
         sql("EXEC sys.sp_rename N'dbo.WeatherForecast_Create',N'WeatherForecast_Create_Proof450';")
         try:
             actual(actions,"technical SQL procedure missing","/api/weatherforecast/",500,payload=body,token=token)
@@ -261,7 +265,13 @@ def main():
         require(after[("failure","Validation")]-before[("failure","Validation")]==1,"Expected first Validation not counted")
         require(after[("failure","Conflict")]-before[("failure","Conflict")]==1,"Expected first Conflict not counted")
         require(after[("failure","NotFound")]-before[("failure","NotFound")]==1,"Expected first NotFound not counted")
-        require(after[("failure","Unexpected")]-before[("failure","Unexpected")]==1,"Actual technical SQL failure not counted")
+        fault_deltas=counter_json({k:v-pre_fault[k] for k,v in after.items() if v!=pre_fault[k]})
+        # Client cancellation can itself produce a classified SQL failure. The separate
+        # snapshot is required to attribute only the actual missing-procedure failure.
+        (out/"workload-direct.json").write_text(json.dumps({"actions":actions,"cancellation":cancellation,
+            "technicalFaultResultDeltas":fault_deltas,"directCounters":counter_json(after),
+            "histogramObservationCount":sum(afterhist.values())},indent=2,allow_nan=False)+"\n")
+        require(fault_deltas=={"failure/Unexpected":1.0},"Actual technical SQL fault did not generate exactly one Unexpected Result")
         require(sum(afterhist.values())-sum(beforehist.values())==sum(after.values())-sum(before.values()),"Actual outcome/duration counts disagree")
         first=wait_scrape(time.time()-1)
         second=wait_scrape(first)
@@ -269,7 +279,7 @@ def main():
         require(stats["1"][0]["samples"][0]["value"]>0 and stats["8"][0]["samples"][0]["value"]>0,"First technical/expected event has vanished from Prometheus rate")
         require(stats["9"][0]["samples"][0]["value"]>=0,"Cancellation ratio missing after actual traffic")
         # No raw response stored, only actual observed quantities.
-        result={"phase":phase,"actions":actions,"cancellation":cancellation,"directCounters":counter_json(after),
+        result={"phase":phase,"actions":actions,"cancellation":cancellation,"technicalFaultResultDeltas":fault_deltas,"directCounters":counter_json(after),
             "histogramObservationCount":sum(afterhist.values()),"scrapeTimestamps":[first,second],
             "prometheusFirstFailureIncrease":{name:samples(f'increase({COUNTER}{{{SEL},outcome="failure",error_type="{name}"}}[5m])') for name in ("Validation","Conflict","NotFound","Unexpected","Cancelled")},
             "dashboard":values}
