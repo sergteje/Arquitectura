@@ -3,6 +3,7 @@ using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.Infrastructure.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Features.DataTable.Validators;
 using Modules.DataTable.Infrastructure.Jobs;
@@ -32,6 +33,7 @@ public static class DataTableModuleExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services
             .AddContractRequestValidation<GetDataTableGridDataQuery, PaginatedResponse<Dictionary<string, object>>>(
                 new GetDataTableGridDataQueryValidator())

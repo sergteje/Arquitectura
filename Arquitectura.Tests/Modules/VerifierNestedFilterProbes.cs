@@ -252,7 +252,7 @@ public class VerifierNestedFilterProbes
                 registry.Object,
                 new ExportFileStorage(
                     Options.Create(new DataTableExportOptions { OutputDirectory = output }),
-                    new RecordingLogger<ExportFileStorage>()),
+                    new RecordingLogger<ExportFileStorage>(), TimeProvider.System),
                 new RecordingLogger<DataTableExportJob>());
             await job.ExecuteAsync(requestId, 7, TestContext.Current.CancellationToken);
 
