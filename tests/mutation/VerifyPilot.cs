@@ -91,6 +91,12 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "query-caching" => ("BuildingBlocks/BuildingBlocks.Abstractions",
         new[] { "Caching/QueryCachingExtensions.cs" },
         new[] { "Arquitectura.Tests.Caching.QueryCachingExtensionsTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests" }),
+    "documents-service" => ("Modules/Documents/Modules.Documents",
+        new[] { "Features/DocumentService.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentServiceTests" }),
+    "pdf-report-jobs" => ("Modules/Documents/Modules.Documents",
+        new[] { "Features/PdfReportJobService.cs", "Errors/PdfReportJobErrors.cs" },
+        new[] { "Arquitectura.Tests.Documents.PdfReportJobServiceTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -138,6 +144,14 @@ if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass =
 // Exact selected class counts for the query caching proof.
 if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 15 }))
     throw new InvalidDataException("Query caching baseline differs from the 24 expected test cases");
+
+// Fixed Documents core proof: ten retained cases plus two boundary tests.
+if (scope == "documents-service" && baselineCounts[testClasses[0]] != 12)
+    throw new InvalidDataException("Documents service baseline differs from the 12 expected test cases");
+
+// #433 exact fixed service and generated error contract baseline.
+if (scope == "pdf-report-jobs" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 8 }))
+    throw new InvalidDataException("PDF report service baseline differs from the 8 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

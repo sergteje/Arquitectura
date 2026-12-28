@@ -2607,6 +2607,148 @@
         "Mutant #8 inverted the cached-null condition. Both V1 and V2 logs record an MTP RPC timeout/restart on that mutant, consistent with the late-reader test waiting for a factory that the inversion bypasses. Stryker classified Killed with seven explicit independent non-race killedBy cases exercising hit, miss and failures; no mutants classified Timeout. Do not equate reported Timeout=0 with no per-test infrastructure timeout.",
         "Tests merged first #434 on master 10fcfc06493bc5974962c9605d3b1c044ea5f027. Exact target, tests, helper contracts, Weather consumer, core/test projects, SDK/props/audit metadata match proof; only proof tooling and retired workflow differ. Historical snapshot only, no retrospective rerun or global score."
       ]
+    },
+    {
+      "scope": "documents-service",
+      "proofCommit": "6abfe04676803eb503d764aeb4c511ef7e591bc0",
+      "baselineByClass": {
+        "Arquitectura.Tests.Documents.DocumentServiceTests": 12
+      },
+      "baselineTests": 12,
+      "selected": [
+        {
+          "testCases": 12,
+          "discovered": 1669
+        }
+      ],
+      "durationSeconds": 57.6027795,
+      "counts": {
+        "Killed": 16,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 6,
+        "Ignored": 3
+      },
+      "files": [
+        {
+          "path": "Modules/Documents/Modules.Documents/Features/DocumentService.cs",
+          "counts": {
+            "Killed": 16,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 6,
+            "Ignored": 3
+          },
+          "blobSha": "b890271a25fa5ca14038025ce83e72ee8d6766d5"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Documents/DocumentServiceTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "fcab88fdf47890c6412786d361a508bceff4a722"
+        }
+      ],
+      "score": {
+        "detected": 16,
+        "valid": 17,
+        "percent": 94.11764705882354
+      },
+      "issue": 432,
+      "status": "accepted",
+      "run": {
+        "id": 52298838527,
+        "attempt": 1,
+        "jobId": 161740331147,
+        "artifactId": 18049804127,
+        "artifactSha256": "70cfbecb719c85a4e6c6b1fac43583cc9f2f1199cfc5f91161fec6ff4a336dac",
+        "artifactBytes": 711325,
+        "artifactExpiresAt": "2027-01-04T12:54:13Z"
+      },
+      "limitations": [
+        "Fixed Documents service only, strict permission/repository/file-store doubles and MemoryStream, no real SQL/filesystem/host/services. Two boundary tests added and existing reservation theory strengthened; all 10 original cases retained. Selected 12/1669; V1 11/17 vs V2 16/17, same denominator.",
+        "The remaining survivor #9 removes the two-minute upload deadline scheduling statement. Real behavior is not deterministically tested by this isolated scope; not equivalent and retained in the valid denominator. No artificial waiting or production clock seam was introduced. Seven other report file arrays are empty because excluded, not reviewed zero-mutant targets.",
+        "Tests merged first #436 on master 3904dd947bc56dd7a33be824603978cd8ec664db; exact Documents and Abstractions subtrees, selected test and shared test project, SDK/props/audit metadata match proof. Only accepted unselected cache test/tooling and sibling unselected PDF service test differ. Historical snapshot only; no retrospective rerun or global score."
+      ]
+    },
+    {
+      "scope": "pdf-report-jobs",
+      "proofCommit": "f65f2614ed3cb421901d1d6c24b44b1b1c343ac5",
+      "baselineByClass": {
+        "Arquitectura.Tests.Documents.PdfReportJobServiceTests": 8
+      },
+      "baselineTests": 8,
+      "selected": [
+        {
+          "testCases": 8,
+          "discovered": 1668
+        }
+      ],
+      "durationSeconds": 48.1325938,
+      "counts": {
+        "Killed": 12,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 8,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Documents/Modules.Documents/Features/PdfReportJobService.cs",
+          "counts": {
+            "Killed": 12,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 8,
+            "Ignored": 0
+          },
+          "blobSha": "676ee436c6155b845300b34362ee2fef5807a9b5"
+        },
+        {
+          "path": "Modules/Documents/Modules.Documents/Errors/PdfReportJobErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "1cef5064d9d87e4cd555d400fe3aa1ca0844978e"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Documents/PdfReportJobServiceTests.cs",
+          "reportedTestCases": 8,
+          "blobSha": "3dc869b469cadcdf05679f4af24bf7d6f9f0de58"
+        }
+      ],
+      "score": {
+        "detected": 12,
+        "valid": 12,
+        "percent": 100.0
+      },
+      "issue": 433,
+      "status": "accepted",
+      "run": {
+        "id": 52298689313,
+        "attempt": 1,
+        "jobId": 161739833783,
+        "artifactId": 18049949172,
+        "artifactSha256": "9d35d2966399cb12e94318a513cda28708ad2403bdc11262f7c2ae05251b78d6",
+        "artifactBytes": 708631,
+        "artifactExpiresAt": "2027-01-04T12:53:03Z"
+      },
+      "limitations": [
+        "Fixed PDF report job core service and generated error contract only. Strict actor/permission/repository doubles; no SQL/filesystem/host/worker/renderer/services. One genuine already-requested cancellation case added, retaining 7 originals. Selected 8/1668; V1 10/12 vs V2 12/12, same denominator. Two deleted cancellation guards (#27, #38) now detected.",
+        "PdfReportJobErrors.cs was an explicit target and generated zero mutants. Stable public error codes exercised by existing contract; reviewed zero-generated, not mutated. Other empty report file arrays are excluded, not counted. No native PDF rendering or durable job/infrastructure mutation is claimed.",
+        "Tests merged first #436 on master 3904dd947bc56dd7a33be824603978cd8ec664db; exact Documents and Abstractions subtrees, selected test and shared test project, SDK/props/audit metadata match proof. Only accepted unselected cache test/tooling and sibling unselected DocumentService test differ. Historical snapshot only; no retrospective rerun or global score."
+      ]
     }
   ]
 }
