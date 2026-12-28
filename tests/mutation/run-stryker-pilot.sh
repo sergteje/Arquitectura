@@ -163,6 +163,17 @@ case "$scope" in
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
       Arquitectura.Tests/Modules/{DataTableDefinitionTests,GridAggregatePlanTests,DataTableExposureTests,DataTableBaselineProbesTests,DataTableGridDataTests,LabRequestScopedGridTests}.cs)
     ;;
+  datatable-preferences-views)
+    config=tests/mutation/stryker-datatable-preferences-views.json
+    test_classes=(Arquitectura.Tests.Modules.DataTablePreferencesTests Arquitectura.Tests.Modules.DataTableViewsTests Arquitectura.Tests.Modules.LabRequestScopedGridTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTablePreferencesRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableViewRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTablePreferencesHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableViewsHandlers.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Arquitectura.Tests/Modules/{DataTablePreferencesTests,DataTableViewsTests,LabRequestScopedGridTests}.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
