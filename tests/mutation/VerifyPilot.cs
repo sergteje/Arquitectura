@@ -135,9 +135,9 @@ if (scope == "datatable-validators" && !testClasses.Select(testClass => baseline
 if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 39, 16 }))
     throw new InvalidDataException("Scoped query/service baseline differs from the 55 expected test cases");
 
-// Fixed Documents core proof: exactly the ten existing isolated cases.
-if (scope == "documents-service" && baselineCounts[testClasses[0]] != 10)
-    throw new InvalidDataException("Documents service baseline differs from the 10 expected test cases");
+// Fixed Documents core proof: ten retained cases plus two boundary tests.
+if (scope == "documents-service" && baselineCounts[testClasses[0]] != 12)
+    throw new InvalidDataException("Documents service baseline differs from the 12 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
