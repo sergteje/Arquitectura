@@ -302,4 +302,81 @@ public class SqlErrorClassificationTests
 
         ResultStatus.Map(error).Should().Be(expectedStatus);
     }
+
+    [Fact]
+    public void PermanentClassification_UsesOnlyExactDeploymentAndPermissionCodes()
+    {
+        (int Number, string Code)[] permanent =
+        [
+            (2812, "DATABASE_PROCEDURE_MISSING"), (207, "DATABASE_COLUMN_MISSING"),
+            (208, "DATABASE_OBJECT_MISSING"), (102, "DATABASE_QUERY_INVALID"),
+            (229, "DATABASE_PERMISSION_DENIED")
+        ];
+        foreach (var (number, code) in permanent)
+        {
+            var classified = SqlErrorClassification.Classify(number, CommonErrors.DatabaseError);
+            classified.Code.Should().Be(code);
+            SqlErrorClassification.IsPermanent(classified).Should().BeTrue();
+            SqlErrorClassification.IsPermanent(Error.Unexpected(code.ToLowerInvariant(), "fixture")).Should().BeFalse();
+        }
+
+        foreach (var number in new[] { -2, 1222, 1205, 2627, 245, 4060, 50000 })
+            SqlErrorClassification.IsPermanent(SqlErrorClassification.Classify(number, CommonErrors.DatabaseError)).Should().BeFalse();
+        SqlErrorClassification.IsPermanent(Error.Unexpected("DATABASE_PERMISSION_DENIED_EXTRA", "fixture")).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Classify_NullExceptionRejectsBeforeInvokingFallback()
+    {
+        var calls = 0;
+        var error = Assert.Throws<ArgumentNullException>(() => SqlErrorClassification.Classify(null!, () =>
+        {
+            calls++;
+            return CommonErrors.DatabaseError();
+        }));
+        Assert.Equal("exception", error.ParamName);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public void Classify_ExceptionRequiresNonNullFallbackEvenForKnownTimeout()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() =>
+            SqlErrorClassification.Classify(new TimeoutException(), null!));
+        Assert.Equal("fallback", error.ParamName);
+    }
+
+    [Fact]
+    public void Classify_NumberRequiresNonNullFallbackEvenForKnownNumber()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => SqlErrorClassification.Classify(2812, null!));
+        Assert.Equal("fallback", error.ParamName);
+    }
+
+    [Fact]
+    public void Classify_FallbackIsLazyAndPreservesOnlyTheCallerError()
+    {
+        var calls = 0;
+        var moduleError = Error.Unexpected("MODULE_FALLBACK", "Safe module message.");
+        Error Fallback()
+        {
+            calls++;
+            return moduleError;
+        }
+
+        SqlErrorClassification.Classify(2812, Fallback).Code.Should().Be("DATABASE_PROCEDURE_MISSING");
+        SqlErrorClassification.Classify(new TimeoutException("private server detail"), Fallback)
+            .Code.Should().Be("DATABASE_TIMEOUT");
+        calls.Should().Be(0);
+
+        SqlErrorClassification.Classify(50000, Fallback).Should().Be(moduleError);
+        calls.Should().Be(1);
+        SqlErrorClassification.Classify(new InvalidOperationException("private server detail"), Fallback)
+            .Should().Be(moduleError);
+        calls.Should().Be(2);
+
+        var shared = SqlErrorClassification.Classify(new InvalidOperationException("private server detail"));
+        shared.Should().Be(CommonErrors.DatabaseError());
+        shared.Message.Should().NotContain("private server detail");
+    }
 }
