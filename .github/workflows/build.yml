@@ -6,7 +6,7 @@ name: Build
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, proof/resultus-consumers-461-v1 ]
   pull_request:
     branches: [ master ]
   workflow_dispatch:
@@ -37,6 +37,21 @@ jobs:
 
       - name: Build (Release)
         run: dotnet build Arquitectura.Cli.slnf -c Release
+
+      - name: Focused published consumer API proof
+        run: |
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-class "Arquitectura.Tests.Mediator.CompositeContractConsumerTests" --results-directory "$env:RUNNER_TEMP/consumer-proof-composite" --report-xunit-xml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-class "Arquitectura.Tests.Importing.ImportFileReaderTests" --results-directory "$env:RUNNER_TEMP/consumer-proof-import" --report-xunit-xml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: resultus-461-targeted-consumers
+          path: |
+            ${{ runner.temp }}/consumer-proof-composite
+            ${{ runner.temp }}/consumer-proof-import
+          if-no-files-found: warn
 
       - name: Test (Release)
         run: dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --results-directory "$env:RUNNER_TEMP/backend-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
