@@ -187,6 +187,13 @@ case "$scope" in
       Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
       Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
     ;;
+  datatable-scoped-query-service)
+    config=tests/mutation/stryker-datatable-scoped-query-service.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestScopedGridTests Arquitectura.Tests.Modules.LabRequestScopedExportContractTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Scoped/{LabRequestGridQueryRules,LabRequestGridService}.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Arquitectura.Tests/Modules/{LabRequestScopedGridTests,LabRequestScopedExportContractTests,LabRequestScopedExportTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
