@@ -68,6 +68,7 @@ internal sealed class Pilot
         Require(_runToken.Length is >= 3 and <= 80 && _runToken.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'), "Invalid run token.");
         Require(_expectedSha.Length == 64 && _expectedSha.All(Uri.IsHexDigit) && Hash(_dacpac) == _expectedSha.ToLowerInvariant(), "DACPAC SHA mismatch.");
         Require(Hash(Path.Combine(_source, SeedRelativePath)) == SeedSha, "Accepted seed SHA mismatch.");
+        Require(Hash(Path.Combine(_tool, "references", "master.dacpac")) == "c3db2d40a0d0e15220622c6de723ba8fe6213a23c8bcbcac884212733fc40ccd", "SQL160 master reference must match the installed SSDT binary.");
         Require(Environment.GetEnvironmentVariable("DOCKER_HOST") is not { } host || host.StartsWith("unix://", StringComparison.Ordinal), "Only local Unix Docker supported.");
         Require((await DockerAsync(ct, "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")).Trim().StartsWith("unix://", StringComparison.Ordinal), "Docker context must be local Unix.");
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
@@ -290,7 +291,15 @@ internal sealed class Pilot
         string version = (await ProcessAsync(dotnet, [tool, "/Version"], ct)).Trim();
         Require(Regex.IsMatch(version, @"^170\.6\.60(\.2)?$"), "Unexpected SqlPackage version.");
         string report = Path.Combine(_evidence, "fresh-report.xml"), script = Path.Combine(_evidence, "fresh-script.sql");
-        string[] common = [tool, "/SourceFile:" + _dacpac, "/TargetConnectionString:" + c.ConnectionString,
+        // DeployReport resolves DACPAC references adjacent to the source file.
+        // Copy the same build bytes into the private verified-reference directory;
+        // never publish the licensed system reference as an artifact.
+        string referenceRoot = Path.Combine(_tool, "references");
+        string source = Path.Combine(referenceRoot, "Arquitectura.Database.dacpac");
+        File.Copy(_dacpac, source, overwrite: false);
+        Require(Hash(source) == _expectedSha.ToLowerInvariant(), "Copied source DACPAC mismatch.");
+        Record("TC445 exact SSDT SQL160 master system reference verified; candidate DACPAC unchanged");
+        string[] common = [tool, "/SourceFile:" + source, "/TargetConnectionString:" + c.ConnectionString,
             "/p:BlockOnPossibleDataLoss=true", "/p:AllowTableRecreation=false", "/p:DropObjectsNotInSource=false",
             "/p:AllowIncompatiblePlatform=false", "/p:VerifyDeployment=true"];
         await ProcessAsync(dotnet, [.. common, "/Action:DeployReport", "/OutputPath:" + report], ct);

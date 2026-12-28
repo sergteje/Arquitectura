@@ -50,3 +50,43 @@ PY
 
 rm -f "$work/sqlpackage.nupkg" "$work/runtime.tar.gz"
 echo 'VERIFIED PRIVATE SQLPACKAGE TOOL READY'
+
+# SQL160 system reference: 160.2.1 matches the installed SSDT master.dacpac
+# byte-for-byte, unlike the newer published models. Development/test license;
+# keep this reference in runner temp only (not in repository or artifacts).
+curl --fail --silent --show-error --location --retry 2 \
+  https://api.nuget.org/v3-flatcontainer/microsoft.sqlserver.dacpacs.master/160.2.1/microsoft.sqlserver.dacpacs.master.160.2.1.nupkg \
+  -o "$work/master.nupkg"
+printf '%s  %s\n' 1b9e7ee1e36cbb750fd46972b05994d3efd3128916bded78f5be06decb48b748 "$work/master.nupkg" | sha256sum --check
+python3 - "$work/master.nupkg" <<'PY'
+import base64,hashlib,pathlib,sys,zipfile
+p=pathlib.Path(sys.argv[1])
+assert p.stat().st_size==211149
+assert base64.b64encode(hashlib.sha512(p.read_bytes()).digest()).decode()=='3tvWPf3JQeZXG3FiSIBHJmiN+9FPdfER9u5WAohPzQswGr1/HTRJRHONAou53lnyV8YRGRDVjR+89Tw6IkhVhQ=='
+with zipfile.ZipFile(p) as z:
+    assert z.testzip() is None and '.signature.p7s' in z.namelist()
+print('SQL160 master reference exact archive size/SHA256/SHA512/CRC verified')
+PY
+(
+  cd "$work"
+  dotnet nuget verify "$work/master.nupkg" --all --certificate-fingerprint 566a31882be208be4422f7cfd66ed09f5d4524a5994f50ccc8b05ec0528c1353
+)
+echo 'SQL160 master official signature trust PASS'
+mkdir "$work/references"
+python3 - "$work/master.nupkg" "$work/references" <<'PY'
+import hashlib,io,pathlib,sys,xml.etree.ElementTree as ET,zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    data=z.read('tools/master.dacpac')
+assert len(data)==180809 and hashlib.sha256(data).hexdigest()=='c3db2d40a0d0e15220622c6de723ba8fe6213a23c8bcbcac884212733fc40ccd'
+with zipfile.ZipFile(io.BytesIO(data)) as z:
+    assert z.testzip() is None
+    model=z.read('model.xml')
+    assert hashlib.sha256(model).hexdigest()=='6106cef26c2d25b3ed0789d34cd847406ce5701702e67f49262997647c399850'
+    root=ET.fromstring(model)
+    assert root.attrib['DspName']=='Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider'
+    assert len(root.findall('.//{*}Model/{*}Element'))==2513
+    assert b'<ContainsExportedData>true' not in z.read('Origin.xml')
+(pathlib.Path(sys.argv[2])/'master.dacpac').write_bytes(data)
+print('SQL160 MASTER EXACT INSTALLED SSDT BINARY/MODEL PASS')
+PY
+rm -f "$work/master.nupkg"
