@@ -10,6 +10,7 @@ import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
 import { AttachmentExamples } from './AttachmentExamples'
+import { PlannerExamples } from './PlannerExamples'
 import { ProductivityExamples } from './ProductivityExamples'
 import { HierarchyExamples } from './HierarchyExamples'
 import { SheetExamples } from './SheetExamples'
@@ -36,13 +37,14 @@ const sections = [
   { id: 'sheets', title: 'suite.sheets', description: 'suite.sheetsDescription', Example: SheetExamples },
   { id: 'attachments', title: 'suite.attachments', description: 'suite.attachmentsDescription', Example: AttachmentExamples },
   { id: 'wizard', title: 'suite.wizard.section', description: 'suite.wizard.description', Example: WizardExamples },
+  { id: 'planner', title: 'suite.planner', description: 'suite.plannerDescription', Example: PlannerExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
 
 function ExampleSection({ id, title, description, children }: {
   id: string; title: UiTextKey; description: UiTextKey; children: ReactNode
 }) {
   const heading = useId()
-  return <section id={id} aria-labelledby={heading} className={'min-w-0 scroll-mt-4' + (id === 'charts' ? ' xl:col-span-2' : '')}>
+  return <section id={id} aria-labelledby={heading} className={'min-w-0 scroll-mt-4' + ((id === 'charts' || id === 'planner') ? ' xl:col-span-2' : '')}>
     <Card className="min-w-0 shadow-sm">
       <CardHeader className="p-4 sm:p-5">
         <h2 id={heading} className="text-lg font-semibold tracking-tight">{t(title)}</h2>
