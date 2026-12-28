@@ -143,8 +143,8 @@ if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[
     throw new InvalidDataException("Query caching baseline differs from the 24 expected test cases");
 
 // Verify the exact selected inbox contract pass count.
-if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9 }))
-    throw new InvalidDataException("Organization inbox baseline differs from the 9 expected test cases");
+if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
+    throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
