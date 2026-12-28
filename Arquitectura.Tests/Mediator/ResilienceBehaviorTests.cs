@@ -368,13 +368,13 @@ public class ResilienceBehaviorTests
         Assert.Equal(retryCount, Assert.IsType<int>(fields["RetryCount"]));
         Assert.Equal(maxAttempts, Assert.IsType<int>(fields["MaxAttempts"]));
         Assert.Equal(delayMilliseconds, Assert.IsType<double>(fields["DelayMilliseconds"]));
-        Assert.Contains("transient", entry.Arguments[2].ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("transient", entry.Arguments[2]?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AssertExhausted(Moq.IInvocation entry, string requestName, string errorCode)
     {
         _ = AssertDiagnostic(entry, LogLevel.Error, requestName, errorCode);
-        Assert.Contains("exhausted", entry.Arguments[2].ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("exhausted", entry.Arguments[2]?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     private static Error ErrorFor(string code) => code switch
