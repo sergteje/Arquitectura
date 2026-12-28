@@ -1,0 +1,45 @@
+name: Private TC445 installed SQL160 reference inspection
+on:
+  push:
+    branches: [proof/testcontainers445]
+    paths: ['.github/workflows/proof-testcontainers445-master-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.repository == 'sergteje/Arquitectura'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect installed master system reference without copying or publishing
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.SQL.SSDT -property installationPath
+          if (-not $vs) { throw 'Installed SSDT component not found' }
+          $version = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.SQL.SSDT -property installationVersion
+          "SSDT VS $version IMAGE $env:ImageOS $env:ImageVersion"
+          $dac = Join-Path $vs 'Common7\IDE\Extensions\Microsoft\SQLDB\DAC\Microsoft.SqlServer.Dac.dll'
+          $signature = Get-AuthenticodeSignature -LiteralPath $dac
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Microsoft') { throw 'Untrusted SSDT assembly' }
+          "SSDT DAC file $((Get-Item -LiteralPath $dac).VersionInfo.FileVersion) Authenticode $($signature.Status)"
+          $master = Join-Path $vs 'Common7\IDE\Extensions\Microsoft\SQLDB\Extensions\SqlServer\160\SQLSchemas\master.dacpac'
+          if (-not (Test-Path -LiteralPath $master -PathType Leaf)) { throw 'Installed SQL160 master.dacpac missing' }
+          $env:TC445_MASTER_INSPECT = $master
+          @'
+          import hashlib, json, os, pathlib, xml.etree.ElementTree as ET, zipfile
+          path=pathlib.Path(os.environ['TC445_MASTER_INSPECT'])
+          print('INSTALLED MASTER SHA256',hashlib.sha256(path.read_bytes()).hexdigest(),'bytes',path.stat().st_size)
+          with zipfile.ZipFile(path) as z:
+              assert z.testzip() is None
+              model=z.read('model.xml')
+              root=ET.fromstring(model)
+              assert root.attrib['DspName']=='Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider'
+              elems=[(e.get('Type'),e.get('Name','')) for e in root.findall('.//{*}Model/{*}Element')]
+              print('INSTALLED MASTER MODEL SHA256',hashlib.sha256(model).hexdigest(),'identityCount',len(elems))
+              print('INSTALLED MASTER IDENTITY SHA256',hashlib.sha256(json.dumps(sorted(elems),separators=(',',':'),ensure_ascii=False).encode()).hexdigest())
+              print('INSTALLED MASTER MODEL ATTRIBUTES',json.dumps(root.attrib,sort_keys=True))
+          print('Installed reference read-only inspection PASS; no binary transmitted')
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Reference inspection failed' }
