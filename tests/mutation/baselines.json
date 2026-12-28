@@ -1944,6 +1944,119 @@
         "V1 60/100, 30 survivors and 10 NoCoverage; V2 exact operator catalog, numeric aliases and malformed metadata, provider registry exposure, scoped definition/list/data positive and zero/negative boundaries. Three new cases; all 40 remaining detected. No product/dependency changes. Historical proof not rerun on newer master.",
         "CompileError 37 and Ignored 5 remain outside valid denominator; no score for other files or whole module."
       ]
+    },
+    {
+      "scope": "datatable-preferences-views",
+      "proofCommit": "699e546fcc1011f616b91c5041bdfed6182c1408",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTablePreferencesTests": 33,
+        "Arquitectura.Tests.Modules.DataTableViewsTests": 50,
+        "Arquitectura.Tests.Modules.LabRequestScopedGridTests": 26
+      },
+      "baselineTests": 109,
+      "selected": [
+        {
+          "testCases": 109,
+          "discovered": 1593
+        }
+      ],
+      "durationSeconds": 68.277487,
+      "counts": {
+        "Killed": 210,
+        "Survived": 10,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 87,
+        "Ignored": 12
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTablePreferencesRules.cs",
+          "counts": {
+            "Killed": 43,
+            "Survived": 5,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 29,
+            "Ignored": 0
+          },
+          "blobSha": "56cc1b6a659bc776438910fd2df0f20225fbc62c"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableViewRules.cs",
+          "counts": {
+            "Killed": 49,
+            "Survived": 5,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 37,
+            "Ignored": 0
+          },
+          "blobSha": "09114eeb739f2f75862db4c952b9ba6269fc8c32"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTablePreferencesHandlers.cs",
+          "counts": {
+            "Killed": 37,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 7,
+            "Ignored": 4
+          },
+          "blobSha": "dda5e42dd2d35f4434a61410611f9228e89e9978"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableViewsHandlers.cs",
+          "counts": {
+            "Killed": 81,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 14,
+            "Ignored": 8
+          },
+          "blobSha": "5803f8540d5cfbc3a0b4de516dbc2f9e7aec2dd8"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTablePreferencesTests.cs",
+          "reportedTestCases": 33,
+          "blobSha": "9556b409085250c0e95b5f95ccf18bc8c8843285"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableViewsTests.cs",
+          "reportedTestCases": 50,
+          "blobSha": "0bbb2745fb52feaa48e19d85fa9361144612970a"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedGridTests.cs",
+          "reportedTestCases": 26,
+          "blobSha": "f47ee2ee6eef7340312f9b07e1981ba6153185bf"
+        }
+      ],
+      "score": {
+        "detected": 210,
+        "valid": 220,
+        "percent": 95.45454545454545
+      },
+      "issue": 335,
+      "status": "accepted",
+      "run": {
+        "id": 52251124763,
+        "attempt": 1,
+        "jobId": 161582410318,
+        "artifactId": 18031758142,
+        "artifactSha256": "13e4c47a9c6378ca4e8f376a8daecad63503fd82e1027249f314864ad5943f83",
+        "artifactBytes": 828974,
+        "artifactExpiresAt": "2027-01-04T07:51:59Z"
+      },
+      "limitations": [
+        "Only four DataTable core files; strict in-process doubles and ThrowingConnectionFactory (fails before connection), no SQL execution, lock/CAS, infrastructure or actual backend authorization mutation.",
+        "V1 110/220 (50%), 58 survivors and 52 NoCoverage; 39 original non-serializable DTO theory cases retained exactly as primitive named InlineData (existing MTP disclosure precedent in #311). V2 19 meaningful public contract cases cover guards, exact scope/actor/operation/payload/revision/token, inclusive bounds and nested filter-only, unregistered/empty definitions. All 100 non-static remaining detected; no product/dependency changes. Historical proof, not rerun on newer master.",
+        "Ten remaining survivors are static initializer strings (PreferencesRules IDs 537–541 and ViewRules 1294–1298). All documented densities comfortable/compact/spacious and pins left/right are exercised in real successful public handler tests. Stryker raw JSON marks each static=true, log captured 0 static mutation coverage and tested against (all) with active ID in reused MTP runner; apparent initialization limitation, not equivalence and not excluded from denominator. 87 CompileError and 12 Ignored excluded only as reported."
+      ]
     }
   ]
 }

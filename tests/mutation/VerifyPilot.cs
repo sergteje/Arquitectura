@@ -76,6 +76,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "datatable-definitions-execution" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Contracts/DataTableOperators.cs", "Providers/GridAggregatePlan.cs", "Providers/GridDataProviderRegistry.cs", "Features/DataTable/Handlers/DataTableDefinitionHandlers.cs", "Features/DataTable/Handlers/DataTableGridDataHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.DataTableDefinitionTests", "Arquitectura.Tests.Modules.GridAggregatePlanTests", "Arquitectura.Tests.Modules.DataTableExposureTests", "Arquitectura.Tests.Modules.DataTableBaselineProbesTests", "Arquitectura.Tests.Modules.DataTableGridDataTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
+    "datatable-preferences-views" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Features/DataTable/Validators/DataTablePreferencesRules.cs", "Features/DataTable/Validators/DataTableViewRules.cs", "Features/DataTable/Handlers/DataTablePreferencesHandlers.cs", "Features/DataTable/Handlers/DataTableViewsHandlers.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
