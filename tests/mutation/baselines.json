@@ -1623,6 +1623,82 @@
         "Only three Organizations core files, fixed direct service validators and strict-mock settings/series tests.",
         "OrganizationSettingsHandlers reviewed zero generated mutants, no score attributed. SQL authorization/CAS/locking/sequence and actual database behavior not mutated. CompileError excluded from valid denominator."
       ]
+    },
+    {
+      "scope": "organizations-job-panel",
+      "proofCommit": "512248062ec3298697d5a0298edd2ea9b84f21fb",
+      "baselineByClass": {
+        "Arquitectura.Tests.OrganizationJobs.OrganizationJobPanelTests": 17
+      },
+      "baselineTests": 17,
+      "selected": [
+        {
+          "testCases": 17,
+          "discovered": 1491
+        }
+      ],
+      "durationSeconds": 49.4344799,
+      "counts": {
+        "Killed": 23,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 8,
+        "Ignored": 2
+      },
+      "files": [
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Errors/OrganizationJobErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "628de4cc232596486d8df6a54520b84a237ea9aa"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationJobPanel.cs",
+          "counts": {
+            "Killed": 23,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 8,
+            "Ignored": 2
+          },
+          "blobSha": "fe5ad2eea4e7cc6fd6f03755dbeaac682a2e7d17"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/OrganizationJobs/OrganizationJobPanelTests.cs",
+          "reportedTestCases": 17,
+          "blobSha": "e8282bc91a62698e68acdceb1f93af6eec4eddd4"
+        }
+      ],
+      "score": {
+        "detected": 23,
+        "valid": 23,
+        "percent": 100
+      },
+      "issue": 332,
+      "status": "accepted",
+      "run": {
+        "id": 52191341418,
+        "attempt": 1,
+        "jobId": 161391544357,
+        "artifactId": 18009370178,
+        "artifactSha256": "fa86e2339f4fb7c9e7da9ce9604fbae4ccd6badc3c44c59bd8a18362c8bcc9dd",
+        "artifactBytes": 690122,
+        "artifactExpiresAt": "2027-01-03T23:58:58Z"
+      },
+      "limitations": [
+        "Only two Organization core files, current actor, validation and strict-mock job permission/repository contracts. Real SQL/locking/atomic PDF cancellation and Hangfire execution not mutated.",
+        "OrganizationJobErrors reviewed zero generated mutants; fixed public codes asserted, no score on declarations. CompileError and Ignored retained outside valid denominator; historical proof not rerun on newer master."
+      ]
     }
   ]
 }
