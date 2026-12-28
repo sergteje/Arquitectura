@@ -7,7 +7,7 @@ namespace BuildingBlocks.Abstractions.Jobs;
 /// and recheck its lease and current authorization before any user-visible delivery.</summary>
 public sealed record LabRequestOutboxEvent(Guid EventId, long OrganizationId, int ActorUserId, int RecipientUserId,
     long RequestId, string EventType, string State, DateTimeOffset OccurredAtUtc, string CorrelationId,
-    Guid LeaseId, DateTimeOffset LeaseUntilUtc, int AttemptCount);
+    Guid LeaseId, DateTimeOffset LeaseUntilUtc, int AttemptCount, string? TraceParent = null);
 
 /// <summary>Local durable receiver. Implementations must be idempotent on EventId and
 /// validate the current lease in the same transaction as their own durable effect.</summary>

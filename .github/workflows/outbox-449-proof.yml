@@ -1,0 +1,308 @@
+name: Outbox telemetry proof 449
+on:
+  push:
+    branches: [proof/outbox-449-v2]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database
+          path: Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: d5befd4c7ff7d1a5beb17912c3c8046fff61c333
+          path: .ci-base
+      - name: Verify upgrade baseline and candidate provenance
+        shell: pwsh
+        env:
+          EXPECTED_BASE: d5befd4c7ff7d1a5beb17912c3c8046fff61c333
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw "Candidate checkout SHA mismatch" }
+          if ((git -C .ci-base rev-parse HEAD) -ne $env:EXPECTED_BASE) { throw "Upgrade baseline checkout SHA mismatch" }
+          Write-Host "Upgrade baseline: $env:EXPECTED_BASE -> $env:GITHUB_SHA"
+      - run: msbuild .ci-base/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-baseline
+          path: .ci-base/Arquitectura.Database/bin/Release/*.dacpac
+          if-no-files-found: error
+  integration:
+    needs: database
+    runs-on: ubuntu-latest
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: CiOnly!Password42
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P CiOnly!Password42 -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+      jaeger:
+        image: jaegertracing/all-in-one:latest
+        env:
+          COLLECTOR_OTLP_ENABLED: "true"
+          SPAN_STORAGE_TYPE: memory
+        ports:
+          - 16686:16686
+          - 4317:4317
+    env:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:4317
+      OTEL_SERVICE_NAME: arquitectura-outbox-proof
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://localhost:8080
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=Arquitectura;User ID=sa;Password=CiOnly!Password42;TrustServerCertificate=True
+      Redis__Connection: localhost:6379
+      Jwt__Key: ci-test-only-key-with-at-least-32-characters
+      RateLimiting__PermitLimit: 10000
+      RateLimiting__auth__PermitLimit: 10000
+      RateLimiting__write__PermitLimit: 10000
+      RateLimiting__export__PermitLimit: 10000
+      VITE_API_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: database
+          path: dacpac
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: database-baseline
+          path: dacpac-baseline
+      - name: Deploy database and validate upgrade preserves existing data
+        env:
+          CI_SQL_PASSWORD: CiOnly!Password42
+        run: |
+          dotnet tool install --global microsoft.sqlpackage --version 170.6.60
+          sqlpackage /Action:Publish /SourceFile:dacpac-baseline/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection"
+          docker exec "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P 'CiOnly!Password42' -C -d Arquitectura -b -r1 \
+            -Q "INSERT dbo.WeatherForecasts ([Date], TemperatureC, Summary) VALUES ('20260101', 42, N'CI upgrade sentinel')"
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          INSERT dbo.TableDefinitions(TableKey,DisplayName,IsActive) VALUES(N'GridUpgradeSentinel',N'Upgrade fixture',0);
+          DECLARE @TableId INT=CONVERT(INT,SCOPE_IDENTITY());
+          -- Persist the Weather upgrade receipt in the existing synthetic preference fixture;
+          -- it must survive a different SQL connection and the DACPAC publish itself.
+          IF (SELECT COUNT(*) FROM dbo.WeatherForecasts WHERE Summary=N'CI upgrade sentinel' AND TemperatureC=42 AND [Date]=CONVERT(datetime,'20260101',112))<>1
+            THROW 51000,'Expected exactly one Weather upgrade sentinel before publish',1;
+          DECLARE @WeatherId INT,@WeatherVersion BINARY(8),@WeatherReceipt NVARCHAR(MAX);
+          SELECT @WeatherId=Id,@WeatherVersion=[Version] FROM dbo.WeatherForecasts WHERE Summary=N'CI upgrade sentinel' AND TemperatureC=42 AND [Date]=CONVERT(datetime,'20260101',112);
+          SET @WeatherReceipt=(SELECT @WeatherId AS weatherId,CONVERT(varchar(16),@WeatherVersion,2) AS weatherVersion FOR JSON PATH, WITHOUT_ARRAY_WRAPPER);
+          IF @WeatherReceipt IS NULL OR @WeatherVersion IS NULL
+            THROW 51000,'Weather upgrade receipt missing before publish',1;
+          INSERT dbo.UserTablePreferences(UserId,TableId,PreferencesJson,Revision) VALUES(987654,@TableId,@WeatherReceipt,3);
+          INSERT dbo.UserTablePreferencesHistory(UserId,TableId,PreferencesJson,Revision,ChangeType) VALUES(987654,@TableId,N'{}',3,N'UPDATE');
+          INSERT dbo.UserTableViews(UserId,TableId,Name,ConfigurationJson,IsDefault,IsShared) VALUES(987654,@TableId,N'Upgrade fixture',N'{}',1,1);
+          INSERT dbo.ExportRequests(RequestId,UserId,TableKey,Status) VALUES('15f466e3-7415-4e31-bbd2-aa4fa0febde3',987654,N'GridUpgradeSentinel',N'Failed');
+          -- Existing scoped definition from before LAB-18, with custom labels and metadata.
+          INSERT dbo.TableDefinitions(TableKey,DisplayName,DefinitionVersion,IsActive) VALUES(N'LabRequests',N'CI workflow metadata fixture',7,1);
+          DECLARE @WorkflowTable INT=CONVERT(INT,SCOPE_IDENTITY());
+          INSERT dbo.TableColumns(TableId,ColumnKey,DisplayName,DataType,MetadataJson)
+          VALUES(@WorkflowTable,N'State',N'Estado personalizado',N'status',N'{"fixture":"workflow-upgrade","options":[{"value":"draft","label":"Borrador personalizado"},{"value":"submitted","label":"Enviada personalizada"}]}');
+          DECLARE @WorkflowColumn INT=CONVERT(INT,SCOPE_IDENTITY());
+          UPDATE dbo.TableColumns SET MetadataJson=JSON_MODIFY(JSON_MODIFY(MetadataJson,'$.fixtureTableId',@WorkflowTable),'$.fixtureColumnId',@WorkflowColumn)
+          WHERE Id=@WorkflowColumn;
+          -- Pre-workflow submitted row: original submit actor is the last updater. The new
+          -- nullable immutable column must backfill once without inventing functional history.
+          INSERT dbo.Users(Email,PasswordHash,FirstName,LastName) VALUES
+          ('workflow-upgrade-creator@example.invalid','fixture','Workflow','Creator'),('workflow-upgrade-submitter@example.invalid','fixture','Workflow','Submitter');
+          DECLARE @Creator INT=(SELECT Id FROM dbo.Users WHERE Email='workflow-upgrade-creator@example.invalid'),
+            @Submitter INT=(SELECT Id FROM dbo.Users WHERE Email='workflow-upgrade-submitter@example.invalid');
+          INSERT dbo.Organizations(Name,IsActive) VALUES(N'CI workflow upgrade fixture',1);
+          DECLARE @WorkflowOrg BIGINT=CONVERT(BIGINT,SCOPE_IDENTITY());
+          INSERT dbo.LabRequests(OrganizationId,Subject,Notes,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
+          VALUES(@WorkflowOrg,N'Upgrade request',N'Upgrade note','submitted',@Creator,@Submitter,SYSUTCDATETIME(),SYSUTCDATETIME());
+          DECLARE @WorkflowRequest BIGINT=CONVERT(BIGINT,SCOPE_IDENTITY());
+          INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@WorkflowOrg,@WorkflowRequest,1,N'Upgrade line');
+          INSERT dbo.LabRequests(OrganizationId,Subject,State,CreatedByUserId,UpdatedByUserId,CreatedAtUtc,UpdatedAtUtc)
+          VALUES(@WorkflowOrg,N'Outbox legacy fixture','draft',@Creator,@Creator,SYSUTCDATETIME(),SYSUTCDATETIME());
+          DECLARE @LegacyRequest BIGINT=CONVERT(BIGINT,SCOPE_IDENTITY());
+          INSERT dbo.LabRequestLines(OrganizationId,RequestId,LineNumber,[Text]) VALUES(@WorkflowOrg,@LegacyRequest,1,N'Legacy outbox line');
+          BEGIN TRANSACTION;
+          DECLARE @Recorded BIT;
+          EXEC dbo.sp_LabRequest_RecordChange @WorkflowOrg,@LegacyRequest,@Creator,'created',NULL,NULL,0,'1234567890abcdef1234567890abcdef',@Recorded OUTPUT;
+          IF ISNULL(@Recorded,0)<>1 THROW 51000,'Legacy queue fixture failed',1;
+          COMMIT TRANSACTION;
+          GO
+          SQL
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
+            < tests/load/weather-index-shape.sql
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          DECLARE @WeatherReceipt NVARCHAR(MAX)=(SELECT p.PreferencesJson FROM dbo.UserTablePreferences p
+            INNER JOIN dbo.TableDefinitions td ON td.Id=p.TableId
+            WHERE td.TableKey=N'GridUpgradeSentinel' AND p.UserId=987654 AND p.Revision=3);
+          DECLARE @WeatherId INT=TRY_CONVERT(INT,JSON_VALUE(@WeatherReceipt,'$.weatherId')),
+                  @WeatherVersion BINARY(8)=TRY_CONVERT(BINARY(8),JSON_VALUE(@WeatherReceipt,'$.weatherVersion'),2);
+          IF @WeatherId IS NULL OR @WeatherVersion IS NULL OR LEN(JSON_VALUE(@WeatherReceipt,'$.weatherVersion'))<>16
+             OR NOT EXISTS(SELECT 1 FROM dbo.WeatherForecasts WHERE Id=@WeatherId AND [Version]=@WeatherVersion
+                AND Summary=N'CI upgrade sentinel' AND TemperatureC=42 AND [Date]=CONVERT(datetime,'20260101',112))
+            THROW 51000,'Weather upgrade lost sentinel identity, data or rowversion',1;
+          PRINT 'Weather upgrade preserved sentinel identity, data and rowversion';
+          DELETE dbo.WeatherForecasts WHERE Id=@WeatherId AND [Version]=@WeatherVersion;
+          IF @@ROWCOUNT<>1 THROW 51000,'Weather upgrade fixture cleanup failed',1;
+          SQL
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          DECLARE @TableId INT=(SELECT Id FROM dbo.TableDefinitions WHERE TableKey=N'GridUpgradeSentinel');
+          IF NOT EXISTS(SELECT 1 FROM dbo.UserTablePreferences WHERE UserId=987654 AND TableId=@TableId AND Revision=3 AND OrganizationId IS NULL AND AccessMask=0)
+             OR NOT EXISTS(SELECT 1 FROM dbo.UserTablePreferencesHistory WHERE UserId=987654 AND TableId=@TableId AND Revision=3 AND OrganizationId IS NULL AND AccessMask=0)
+             OR NOT EXISTS(SELECT 1 FROM dbo.UserTableViews WHERE UserId=987654 AND TableId=@TableId AND Name=N'Upgrade fixture' AND IsShared=1 AND IsDefault=1 AND OrganizationId IS NULL AND AccessMask=0)
+             OR NOT EXISTS(SELECT 1 FROM dbo.ExportRequests WHERE RequestId='15f466e3-7415-4e31-bbd2-aa4fa0febde3' AND OrganizationId IS NULL AND AccessMask=0)
+            THROW 51000, 'Upgrade lost existing global grid records or scope defaults', 1;
+          DELETE dbo.ExportRequests WHERE RequestId='15f466e3-7415-4e31-bbd2-aa4fa0febde3';
+          DELETE dbo.UserTablePreferencesHistory WHERE UserId=987654 AND TableId=@TableId;
+          DELETE dbo.TableDefinitions WHERE Id=@TableId;
+
+          DECLARE @WorkflowTable INT,@WorkflowColumn INT,@WorkflowMetadata NVARCHAR(MAX),@WorkflowVersion INT;
+          SELECT @WorkflowTable=td.Id,@WorkflowColumn=tc.Id,@WorkflowMetadata=tc.MetadataJson,@WorkflowVersion=td.DefinitionVersion
+          FROM dbo.TableDefinitions td JOIN dbo.TableColumns tc ON tc.TableId=td.Id WHERE td.TableKey=N'LabRequests' AND tc.ColumnKey=N'State';
+          IF @WorkflowTable IS NULL OR @WorkflowVersion<>8
+             OR ISNULL(TRY_CONVERT(INT,JSON_VALUE(@WorkflowMetadata,'$.fixtureTableId')),-1)<>@WorkflowTable
+             OR ISNULL(TRY_CONVERT(INT,JSON_VALUE(@WorkflowMetadata,'$.fixtureColumnId')),-1)<>@WorkflowColumn
+             OR ISNULL(JSON_VALUE(@WorkflowMetadata,'$.fixture'),N'')<>N'workflow-upgrade'
+             OR ISNULL(JSON_VALUE(@WorkflowMetadata,'$.options[0].label'),N'')<>N'Borrador personalizado'
+             OR ISNULL(JSON_VALUE(@WorkflowMetadata,'$.options[1].label'),N'')<>N'Enviada personalizada'
+             OR (SELECT COUNT(*) FROM OPENJSON(@WorkflowMetadata,'$.options'))<>5
+             OR (SELECT COUNT(DISTINCT JSON_VALUE([value],'$.value')) FROM OPENJSON(@WorkflowMetadata,'$.options')
+                 WHERE JSON_VALUE([value],'$.value') IN (N'draft',N'submitted',N'approved',N'rejected',N'executed'))<>5
+             THROW 51000,'Workflow State metadata upgrade lost data or canonical options',1;
+          DECLARE @WorkflowOrg BIGINT=(SELECT Id FROM dbo.Organizations WHERE Name=N'CI workflow upgrade fixture');
+          DECLARE @WorkflowRequest BIGINT=(SELECT RequestId FROM dbo.LabRequests WHERE OrganizationId=@WorkflowOrg AND Subject=N'Upgrade request');
+          IF NOT EXISTS(SELECT 1 FROM dbo.LabRequests r JOIN dbo.Users u ON u.Id=r.SubmittedByUserId
+              WHERE r.OrganizationId=@WorkflowOrg AND r.RequestId=@WorkflowRequest AND r.State='submitted'
+                AND r.Notes=N'Upgrade note' AND u.Email='workflow-upgrade-submitter@example.invalid')
+             OR EXISTS(SELECT 1 FROM dbo.LabRequestAudit WHERE OrganizationId=@WorkflowOrg AND RequestId=@WorkflowRequest)
+             THROW 51000,'Workflow submitter backfill lost data or fabricated history',1;
+          IF NOT EXISTS(SELECT 1 FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
+              JOIN dbo.LabRequests r ON r.RequestId=a.RequestId AND r.OrganizationId=a.OrganizationId
+              WHERE r.OrganizationId=@WorkflowOrg AND r.Subject=N'Outbox legacy fixture' AND o.TraceParent IS NULL
+                AND o.State='pending' AND o.AttemptCount=0 AND a.CorrelationId='1234567890abcdef1234567890abcdef')
+              THROW 51000,'Outbox upgrade lost legacy row or invented trace context',1;
+          PRINT 'Outbox upgrade preserved existing event, state and null trace origin';
+          UPDATE dbo.TableColumns SET MetadataJson=JSON_MODIFY(MetadataJson,'$.fixtureBackfillVersion',
+            (SELECT CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2) FROM dbo.LabRequests WHERE OrganizationId=@WorkflowOrg AND RequestId=@WorkflowRequest))
+          WHERE Id=@WorkflowColumn;
+          GO
+          SQL
+          # Republish the same schema with the old fixture rows retained: no second version bump,
+          # duplicate options or rowversion change. Then remove only the disposable fixtures.
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
+            < tests/load/weather-index-shape.sql
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 <<'SQL'
+          DECLARE @Metadata NVARCHAR(MAX),@DefinitionVersion INT,@WorkflowTable INT;
+          SELECT @Metadata=tc.MetadataJson,@DefinitionVersion=td.DefinitionVersion,@WorkflowTable=td.Id
+          FROM dbo.TableDefinitions td JOIN dbo.TableColumns tc ON tc.TableId=td.Id WHERE td.TableKey=N'LabRequests' AND tc.ColumnKey=N'State';
+          DECLARE @WorkflowOrg BIGINT=(SELECT Id FROM dbo.Organizations WHERE Name=N'CI workflow upgrade fixture');
+          IF ISNULL(@DefinitionVersion,0)<>8 OR (SELECT COUNT(*) FROM OPENJSON(@Metadata,'$.options'))<>5
+             OR NOT EXISTS(SELECT 1 FROM dbo.LabRequests WHERE OrganizationId=@WorkflowOrg
+               AND CONVERT(VARCHAR(16),CONVERT(BINARY(8),Version),2)=JSON_VALUE(@Metadata,'$.fixtureBackfillVersion'))
+             THROW 51000,'Workflow metadata or submitter backfill is not idempotent',1;
+          DELETE o FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId WHERE a.OrganizationId=@WorkflowOrg;
+          DELETE dbo.LabRequestAudit WHERE OrganizationId=@WorkflowOrg;
+          DELETE dbo.LabRequestLines WHERE OrganizationId=@WorkflowOrg;
+          DELETE dbo.LabRequests WHERE OrganizationId=@WorkflowOrg;
+          DELETE dbo.Organizations WHERE Id=@WorkflowOrg;
+          DELETE dbo.Users WHERE Email IN ('workflow-upgrade-creator@example.invalid','workflow-upgrade-submitter@example.invalid');
+          DELETE dbo.TableDefinitions WHERE Id=@WorkflowTable AND TableKey=N'LabRequests';
+          GO
+          SQL
+      - name: Seed DataTable metadata
+        env:
+          CI_SQL_PASSWORD: CiOnly!Password42
+        run: |
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d Arquitectura -b -r1 \
+            < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+      # Three coverage suites use one build at exactly this job's checkout SHA. No cross-run reports.
+      - name: Build instrumentable test and application binaries
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release
+          set -o pipefail
+          # Bind all three reports to this exact set of assembly and PDB bytes. Coverlet must restore them after instrumentation.
+          mkdir -p "$RUNNER_TEMP/coverage-provenance"
+          git rev-parse HEAD > "$RUNNER_TEMP/coverage-provenance/commit.txt"
+          find Arquitectura.Tests/bin/Release/net11.0 -maxdepth 1 -type f \
+            \( -name 'Arquitectura.*.dll' -o -name 'Arquitectura.*.pdb' -o -name 'BuildingBlocks.*.dll' -o -name 'BuildingBlocks.*.pdb' -o -name 'Modules.*.dll' -o -name 'Modules.*.pdb' \) \
+            -print0 | sort -z | xargs -r -0 sha256sum > "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+          test -s "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+      - name: Ordinary coverage
+        # Match the ordinary Build job's configuration; live services are for the filtered suites only.
+        run: |
+          env -u OTEL_EXPORTER_OTLP_ENDPOINT -u OTEL_SERVICE_NAME -u ASPNETCORE_ENVIRONMENT -u ASPNETCORE_URLS -u ConnectionStrings__DefaultConnection -u Redis__Connection -u Jwt__Key -u RateLimiting__PermitLimit -u RateLimiting__auth__PermitLimit -u RateLimiting__write__PermitLimit -u RateLimiting__export__PermitLimit dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --results-directory "$RUNNER_TEMP/ordinary-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+      - name: Live SQL and Redis contracts
+        env:
+          RUN_LIVE_INTEGRATION: "1"
+        run: |
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-trait "Category=LiveIntegration" --results-directory "$RUNNER_TEMP/live-test-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+      - name: Live auth coverage
+        env:
+          RUN_AUTH_INTEGRATION: "1"
+        run: |
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-trait "Category=AuthLive" --results-directory "$RUNNER_TEMP/auth-coverage-results" --report-xunit-xml --coverlet --coverlet-output-format cobertura --coverlet-include "[Arquitectura.Host]*" --coverlet-include "[BuildingBlocks.*]*" --coverlet-include "[Modules.*]*"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+      - name: Module coverage gate and negative regression fixture
+        run: |
+          set -o pipefail
+          dotnet run --file .github/scripts/CheckCoverage.cs -- --self-test
+          dotnet run --file .github/scripts/CheckCoverage.cs -- "$RUNNER_TEMP/ordinary-test-results" "$RUNNER_TEMP/live-test-results" "$RUNNER_TEMP/auth-coverage-results" | tee "$RUNNER_TEMP/module-coverage.txt"
+      - name: Fresh candidate database and actual outbox contract
+        env:
+          RUN_AUTH_INTEGRATION: "1"
+          CI_SQL_PASSWORD: CiOnly!Password42
+        run: |
+          export ConnectionStrings__DefaultConnection="${ConnectionStrings__DefaultConnection/Database=Arquitectura;/Database=ArquitecturaOutboxFresh;}"
+          sqlpackage /Action:Publish /SourceFile:dacpac/Arquitectura.Database.dacpac /TargetConnectionString:"$ConnectionStrings__DefaultConnection" /p:BlockOnPossibleDataLoss=True
+          docker exec -i "${{ job.services.sql.id }}" /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$CI_SQL_PASSWORD" -C -d ArquitecturaOutboxFresh -b -r1 \
+            < Arquitectura.Database/dbo/Seed/DataTable_Metadata_Seed.sql
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --filter-class Arquitectura.Tests.Integration.LabRequestOutboxLiveTests --report-xunit-xml --results-directory "$RUNNER_TEMP/fresh-outbox"
+          sha256sum -c "$RUNNER_TEMP/coverage-provenance/binaries.sha256"
+      - name: Verify actual exported Jaeger worker links to HTTP server spans
+        run: |
+          python tests/observability/outbox449-proof.py "$RUNNER_TEMP/coverage-provenance/jaeger-links.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: outbox-449-evidence
+          path: |
+            ${{ runner.temp }}/ordinary-test-results
+            ${{ runner.temp }}/live-test-results
+            ${{ runner.temp }}/auth-coverage-results
+            ${{ runner.temp }}/fresh-outbox
+            ${{ runner.temp }}/module-coverage.txt
+            ${{ runner.temp }}/coverage-provenance
+          if-no-files-found: error

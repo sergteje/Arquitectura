@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Globalization;
 using System.Text.Json;
@@ -68,6 +69,7 @@ public sealed class LabRequestRepository(IDbConnectionFactory connectionFactory,
         var result = await ExecuteAsync<LabRequestDto>("dbo.sp_LabRequest_Save", new { ActorUserId = actorUserId, OrganizationId = organizationId,
             RequestId = requestId, ExpectedVersion = expectedVersion, body.Subject, body.Notes,
             LinesJson = JsonSerializer.Serialize(body.Lines, JsonOptions), CorrelationId = correlation,
+            TraceParent = DurableJobTrace.CaptureServerTraceParent(),
             PricingJson = calculated is null ? null : JsonSerializer.Serialize(calculated, JsonOptions),
             ExpectedCustomSchemaVersion = body.CustomFields is { } custom ? Convert.FromHexString(custom.SchemaVersion!) : null,
             CustomValuesJson = body.CustomFields is { } values ? JsonSerializer.Serialize(values.Values, JsonOptions) : null }, value => ValidDetail(value, organizationId, requestId)

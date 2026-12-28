@@ -8,6 +8,7 @@ CREATE TABLE dbo.LabRequestOutbox (
     LeaseUntilUtc DATETIME2(7) NULL,
     CompletedAtUtc DATETIME2(7) NULL,
     LastErrorCode VARCHAR(32) COLLATE Latin1_General_100_BIN2 NULL,
+    TraceParent VARCHAR(55) COLLATE Latin1_General_100_BIN2 NULL,
     CONSTRAINT PK_LabRequestOutbox PRIMARY KEY CLUSTERED(EventId),
     CONSTRAINT UQ_LabRequestOutbox_EventRecipient UNIQUE(EventId,RecipientUserId),
     CONSTRAINT FK_LabRequestOutbox_Audit FOREIGN KEY(EventId) REFERENCES dbo.LabRequestAudit(EventId),

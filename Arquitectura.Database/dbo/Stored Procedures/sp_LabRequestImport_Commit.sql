@@ -1,5 +1,5 @@
 CREATE PROCEDURE dbo.sp_LabRequestImport_Commit
-    @OrganizationId BIGINT, @ActorUserId INT, @PreviewId UNIQUEIDENTIFIER
+    @OrganizationId BIGINT, @ActorUserId INT, @PreviewId UNIQUEIDENTIFIER, @TraceParent VARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -128,7 +128,7 @@ BEGIN
                         SELECT @OrganizationId,@RequestId,1,LineText FROM @Rows WHERE RowNumber=@Next;
                     SET @Recorded=0;
                     EXEC dbo.sp_LabRequest_RecordChange @OrganizationId,@RequestId,@ActorUserId,'created',
-                        NULL,NULL,0,@AuditCorrelation,@Recorded OUTPUT;
+                        NULL,NULL,0,@AuditCorrelation,@Recorded OUTPUT,@TraceParent;
                     IF ISNULL(@Recorded,0)<>1 SET @Status=9;
                     ELSE SET @Written+=1;
                     SET @Previous=@Next;

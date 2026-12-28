@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Globalization;
 using System.Net;
@@ -35,6 +37,7 @@ public sealed class LabRequestOutboxLiveTests
     public async Task MutationsAtomicallyAuditAndEnqueueThenRecoverCrashDuplicateAndExhaustedDelivery()
     {
         var token=TestContext.Current.CancellationToken;
+        using var traceProbe=new OutboxTraceProbe();
         using var root=new WebApplicationFactory<global::Program>();
         using var factory=root.WithWebHostBuilder(builder=>
         {
@@ -64,13 +67,16 @@ public sealed class LabRequestOutboxLiveTests
             owner.DefaultRequestHeaders.TryAddWithoutValidation("traceparent",$"00-{untrustedTrace}-1234567890abcdef-01");
             var first=await Create(owner,org,new(privateMarker,privateMarker,[privateMarker]),token);
             var requestId=long.Parse(first.RequestId,CultureInfo.InvariantCulture);
+            var callerUpdate=OutboxTraceProbe.ResetClientOrigin(actor);
             using(var changed=await actor.PutAsJsonAsync(Route(org,requestId),new SaveLabRequestBody(privateMarker+" changed",
                 privateMarker,[privateMarker,"Second"],first.Version),token))
                 changed.StatusCode.Should().Be(HttpStatusCode.OK);
             var current=await Read(owner,org,requestId,token);
             var submissionKey="audit-"+Guid.NewGuid().ToString("N");
+            var callerSubmit=OutboxTraceProbe.ResetClientOrigin(actor);
             using(var submitted=await Submit(actor,org,requestId,submissionKey,current.Version,token))
                 submitted.StatusCode.Should().Be(HttpStatusCode.OK);
+            var callerReplay=OutboxTraceProbe.ResetClientOrigin(actor);
             using(var replay=await Submit(actor,org,requestId,submissionKey,current.Version,token))
                 replay.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -96,13 +102,21 @@ public sealed class LabRequestOutboxLiveTests
                 """,new{org},cancellationToken:token));
             safeAudit.Should().NotContain(privateMarker).And.NotContain("fixture-untrusted-correlation-text").And.NotContain(untrustedTrace);
             audit.Select(x=>x.CorrelationId).Should().OnlyHaveUniqueItems();
+            var origins=(await db.QueryAsync<string?>(new CommandDefinition("""
+                SELECT o.TraceParent FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
+                WHERE a.OrganizationId=@org AND a.RequestId=@requestId ORDER BY a.AuditId
+                """,new{org,requestId},cancellationToken:token))).ToArray();
+            origins.Should().HaveCount(3).And.OnlyContain(origin=>traceProbe.IsObservedServer(origin));
+            origins[0].Should().StartWith("00-"+untrustedTrace+"-").And.NotBe($"00-{untrustedTrace}-1234567890abcdef-01");
+            origins[1].Should().StartWith(callerUpdate[..36]).And.NotBe(callerUpdate);
+            origins[2].Should().StartWith(callerSubmit[..36]).And.NotBe(callerSubmit).And.NotStartWith(callerReplay[..36]);
             // SQL's private telemetry output is the original persisted event correlation,
             // never the candidate generated for the latest replay.
             await using(var replayTx=(SqlTransaction)await db.BeginTransactionAsync(token))
             {
                 var candidate=Guid.NewGuid().ToString("N");
                 var replayParameters=new DynamicParameters(new{OrganizationId=org,ActorUserId=actorId,
-                    RequestId=requestId,IdempotencyKey=submissionKey,ExpectedVersion=Convert.FromHexString(current.Version),CorrelationId=candidate});
+                    RequestId=requestId,IdempotencyKey=submissionKey,ExpectedVersion=Convert.FromHexString(current.Version),CorrelationId=candidate,TraceParent=callerReplay});
                 replayParameters.Add("EffectiveCorrelationId",dbType:DbType.AnsiString,direction:ParameterDirection.Output,size:32);
                 var sqlReplay=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Submit",
                     replayParameters,replayTx,commandType:CommandType.StoredProcedure,cancellationToken:token));
@@ -115,6 +129,8 @@ public sealed class LabRequestOutboxLiveTests
                 WHERE a.OrganizationId=@org AND o.State='pending' AND o.RecipientUserId=@ownerId;
                 """,new{org,ownerId},cancellationToken:token));
             pending.Should().Be(3,"a replay does not add another event, and each recipient derives from the persisted owner");
+            (await db.QuerySingleAsync<string>(new CommandDefinition("SELECT TraceParent FROM dbo.LabRequestOutbox WHERE EventId=@id",
+                new{id=audit[2].EventId},cancellationToken:token))).Should().Be(origins[2]);
 
             // Failure in outbox insertion occurs after the functional header/lines and audit write.
             // Rollback must leave no orphan audit/outbox rows and no new request identity.
@@ -151,6 +167,7 @@ public sealed class LabRequestOutboxLiveTests
             firstClaim.OrganizationId.Should().Be(org);
             firstClaim.RecipientUserId.Should().Be(ownerId);
             firstClaim.AttemptCount.Should().Be(1);
+            firstClaim.TraceParent.Should().Be(origins[0]);
             // Completion before the idempotent receiver effect is forbidden.
             (await outbox.CompleteAsync(firstClaim.EventId,firstClaim.LeaseId,token)).ShouldSucceed().Should().BeFalse();
             (await receipt.ConsumeAsync(firstClaim,token)).IsSuccess.Should().BeTrue();
@@ -196,6 +213,7 @@ public sealed class LabRequestOutboxLiveTests
             recovered.EventId.Should().Be(firstClaim.EventId);
             recovered.LeaseId.Should().NotBe(firstClaim.LeaseId);
             recovered.AttemptCount.Should().Be(2);
+            recovered.TraceParent.Should().Be(firstClaim.TraceParent);
             (await recoveredRepo.RecordReceiptAsync(firstClaim.EventId,firstClaim.LeaseId,token)).ShouldSucceed().Should().BeFalse();
             (await recoveredRepo.CompleteAsync(firstClaim.EventId,firstClaim.LeaseId,token)).ShouldSucceed().Should().BeFalse();
             (await recoveredRepo.FailAsync(firstClaim.EventId,firstClaim.LeaseId,token)).ShouldSucceed().Should().BeFalse();
@@ -235,6 +253,7 @@ public sealed class LabRequestOutboxLiveTests
                 var retry=(await recoveredRepo.ClaimAsync(1,120,token)).ShouldSucceed().Single();
                 retry.EventId.Should().Be(exhausted.EventId);
                 retry.LeaseId.Should().NotBe(exhausted.LeaseId);
+                retry.TraceParent.Should().Be(exhausted.TraceParent);
                 exhausted=retry;
             }
             (await recoveredRepo.ClaimAsync(20,120,token)).ShouldSucceed().Should().BeEmpty();
@@ -264,16 +283,56 @@ public sealed class LabRequestOutboxLiveTests
 
             // Exercise the configured actual worker pass. An independent committed event is claimed,
             // local receipt recorded and acked only after its registered receiver succeeds.
+            var workerCaller=OutboxTraceProbe.ResetClientOrigin(owner);
             var another=await Create(owner,org,new("Worker fixture",null,["Line"]),token);
             var anotherId=long.Parse(another.RequestId,CultureInfo.InvariantCulture);
             using var worker=new LabRequestOutboxWorker(factory.Services.GetRequiredService<IServiceScopeFactory>(),
                 TimeProvider.System,NullLogger<LabRequestOutboxWorker>.Instance);
+            var workerOrigin=await db.QuerySingleAsync<string>(new CommandDefinition("""
+                SELECT o.TraceParent FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
+                WHERE a.OrganizationId=@org AND a.RequestId=@anotherId
+                """,new{org,anotherId},cancellationToken:token));
+            workerOrigin.Should().StartWith(workerCaller[..36]).And.NotBe(workerCaller);
+            traceProbe.IsObservedServer(workerOrigin).Should().BeTrue();
+            var workerSpans=new List<Activity>();
+            using var workerListener=new ActivityListener
+            {
+                ShouldListenTo=source=>source.Name==DurableJobTrace.SourceName,
+                Sample=(ref ActivityCreationOptions<ActivityContext> _)=>ActivitySamplingResult.AllDataAndRecorded,
+                ActivityStopped=workerSpans.Add
+            };
+            ActivitySource.AddActivityListener(workerListener);
             (await worker.DispatchAsync(token)).IsSuccess.Should().BeTrue();
+            var workerSpan=workerSpans.Should().ContainSingle().Subject;
+            workerSpan.ParentId.Should().BeNull();
+            var workerLink=workerSpan.Links.Should().ContainSingle().Subject;
+            workerLink.Context.TraceId.ToHexString().Should().Be(workerOrigin.Substring(3,32));
+            workerLink.Context.SpanId.ToHexString().Should().Be(workerOrigin.Substring(36,16));
             var workerState=await db.QuerySingleAsync<string>(new CommandDefinition("""
                 SELECT o.State FROM dbo.LabRequestOutbox o JOIN dbo.LabRequestAudit a ON a.EventId=o.EventId
                 WHERE a.OrganizationId=@org AND a.RequestId=@anotherId
                 """,new{org,anotherId},cancellationToken:token));
             workerState.Should().Be("completed");
+
+            // Internal no-trace/legacy or malformed metadata is optional, never a business failure.
+            foreach(var badOrigin in new string?[]{null,workerOrigin+"extra",workerOrigin[..54]+" ",
+                "00-00000000000000000000000000000000-1234567890abcdef-01",
+                "00-1234567890abcdef1234567890abcdef-0000000000000000-01",
+                "00-1234567890ABCDEF1234567890abcdef-1234567890abcdef-01"})
+            {
+                var response=await db.QuerySingleAsync<SqlStatus>(new CommandDefinition("dbo.sp_LabRequest_Save",
+                    new{OrganizationId=org,ActorUserId=ownerId,Subject="Trace normalization fixture",
+                        Notes=(string?)null,LinesJson="""["Line"]""",TraceParent=badOrigin},
+                    commandType:CommandType.StoredProcedure,cancellationToken:token));
+                response.Status.Should().Be(0);
+            }
+            var invalidClaims=(await recoveredRepo.ClaimAsync(20,120,token)).ShouldSucceed();
+            invalidClaims.Should().HaveCount(6).And.OnlyContain(item=>item.TraceParent==null);
+            foreach(var invalid in invalidClaims)
+            {
+                (await recoveredReceipt.ConsumeAsync(invalid,token)).ShouldSucceed();
+                (await recoveredRepo.CompleteAsync(invalid.EventId,invalid.LeaseId,token)).ShouldSucceed().Should().BeTrue();
+            }
         }
         finally
         {
