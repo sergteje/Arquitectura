@@ -27,6 +27,7 @@ CREATE TABLE [dbo].[ExportRequests] (
     [ExecutionId]     UNIQUEIDENTIFIER NULL,
     [LeaseUntil]      DATETIME2      NULL,
     [DispatchAfter]   DATETIME2      NULL,
+    [TraceParent]     VARCHAR(55) COLLATE Latin1_General_100_BIN2 NULL,
     [Attempts]        INT            NOT NULL CONSTRAINT [DF_ExportRequests_Attempts] DEFAULT(0),
     CONSTRAINT [CK_ExportRequests_Scope] CHECK (([OrganizationId] IS NULL AND [AccessMask]=0) OR ([OrganizationId] IS NOT NULL AND [OrganizationId]>0 AND [AccessMask] IN (1,2,5,6))),
     CONSTRAINT [CK_ExportRequests_ScopeTable] CHECK (([OrganizationId] IS NULL AND [TableKey]<>N'LabRequests') OR ([OrganizationId] IS NOT NULL AND [TableKey]=N'LabRequests')),

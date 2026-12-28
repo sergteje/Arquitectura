@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Globalization;
 using BuildingBlocks.Abstractions.Documents;
 using BuildingBlocks.Abstractions.Errors;
@@ -43,6 +45,22 @@ public sealed class PdfReportJob(IPdfReportJobRepository repository, IAuthorized
             return Result.Success(); // duplicate or terminal: no rendering, no publication
 
         var execution = executions[0];
+        var previous = Activity.Current;
+        Activity.Current = null;
+        try
+        {
+            using var attempt = DurableJobTrace.StartConsumer("documents.pdf.consume", execution.TraceParent);
+            return await RunClaimedAsync(id, executionId, documentId, execution, cancellationToken);
+        }
+        finally
+        {
+            Activity.Current = previous;
+        }
+    }
+
+    private async Task<Result> RunClaimedAsync(Guid id, Guid executionId, Guid documentId,
+        PdfReportExecution execution, CancellationToken cancellationToken)
+    {
         if (execution.DocumentId != documentId || execution.OrganizationId <= 0 ||
             execution.OwnerUserId <= 0 || execution.RequestId <= 0)
         {

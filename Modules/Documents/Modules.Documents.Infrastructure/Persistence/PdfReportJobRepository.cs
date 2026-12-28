@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
@@ -22,7 +23,7 @@ public sealed class PdfReportJobRepository(IDbConnectionFactory connectionFactor
         WithScopeAsync(async scope =>
         {
             var result = await ExecuteAsync((connection, ct) => connection.QuerySingleAsync<CreateResponse>(Command(
-                "dbo.sp_PdfReport_Create", new { StorageScope = scope, OrganizationId = organizationId, OwnerUserId = ownerId, RequestId = requestId, Id = id, Locale = locale }, ct)), token);
+                "dbo.sp_PdfReport_Create", new { StorageScope = scope, OrganizationId = organizationId, OwnerUserId = ownerId, RequestId = requestId, Id = id, Locale = locale, TraceParent = DurableJobTrace.CaptureServerTraceParent() }, ct)), token);
             return result.Bind(response => response.Code switch
             {
                 0 when response.SourceVersion is { Length: 8 } && response.ExpiresAt is { } expires =>

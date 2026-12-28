@@ -1,4 +1,5 @@
-﻿using System.Data;
+﻿using BuildingBlocks.Infrastructure.Jobs;
+using System.Data;
 using System.Data.Common;
 using System.Text.Json;
 using BuildingBlocks.Abstractions.Persistence;
@@ -454,7 +455,8 @@ public sealed class DataTableRepository(
                         payload.Page,
                         payload.PageSize,
                         payload.AllFiltered,
-                        payload.Format
+                        payload.Format,
+                        TraceParent = DurableJobTrace.CaptureServerTraceParent()
                     },
                     commandType: CommandType.StoredProcedure,
                     cancellationToken: token));
@@ -562,7 +564,7 @@ public sealed class DataTableRepository(
 
     private sealed record ViewOutcome(string Outcome, int? Id);
 
-    internal static ExportRequestRecord MapExportRequest(dynamic row, bool scoped = false) =>
+    internal static ExportRequestRecord MapExportRequest(dynamic row, bool scoped = false, bool includeTraceParent = true) =>
         new(
             RequestId: (Guid)row.RequestId,
             TableKey: (string)row.TableKey,
@@ -584,7 +586,8 @@ public sealed class DataTableRepository(
             Format: (string)row.Format,
             OrganizationId: scoped ? (long?)row.OrganizationId : null,
             AccessMask: scoped ? (byte)row.AccessMask : (byte)0,
-            ActorUserId: scoped ? (int?)row.UserId : null);
+            ActorUserId: scoped ? (int?)row.UserId : null,
+            TraceParent: includeTraceParent ? (string?)row.TraceParent : null);
 
     internal static DataTableViewDto MapView(dynamic row)
     {

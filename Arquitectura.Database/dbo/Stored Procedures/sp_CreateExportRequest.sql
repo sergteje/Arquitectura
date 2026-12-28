@@ -15,7 +15,7 @@ CREATE PROCEDURE [dbo].[sp_CreateExportRequest]
     @PageSize INT = NULL,
     @AllFiltered BIT = 0,
     @Format NVARCHAR(4) = N'csv',
-    @OrganizationId BIGINT=NULL,@AccessMask TINYINT=0
+    @OrganizationId BIGINT=NULL,@AccessMask TINYINT=0,@TraceParent VARCHAR(MAX)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -57,10 +57,26 @@ BEGIN
         RETURN;
     END;
 
+    -- Trace metadata is optional and cannot reject a functional mutation.
+    -- Validate before narrowing, including the two nonzero W3C identifiers.
+    IF @TraceParent IS NOT NULL AND (
+        DATALENGTH(@TraceParent)<>55 OR DATALENGTH(RTRIM(@TraceParent))<>55
+        OR TRY_CONVERT(VARBINARY(16),SUBSTRING(@TraceParent,4,32),2) IS NULL
+        OR TRY_CONVERT(VARBINARY(8),SUBSTRING(@TraceParent,37,16),2) IS NULL
+        OR TRY_CONVERT(VARBINARY(1),RIGHT(@TraceParent,2),2) IS NULL
+        OR LEFT(@TraceParent,3) COLLATE Latin1_General_100_BIN2<>'00-'
+        OR SUBSTRING(@TraceParent,36,1)<>'-' OR SUBSTRING(@TraceParent,53,1)<>'-'
+        OR SUBSTRING(@TraceParent,4,32) COLLATE Latin1_General_100_BIN2 LIKE '%[^a-f0-9]%'
+        OR SUBSTRING(@TraceParent,37,16) COLLATE Latin1_General_100_BIN2 LIKE '%[^a-f0-9]%'
+        OR RIGHT(@TraceParent,2) COLLATE Latin1_General_100_BIN2 LIKE '%[^a-f0-9]%'
+        OR SUBSTRING(@TraceParent,4,32)=REPLICATE('0',32)
+        OR SUBSTRING(@TraceParent,37,16)=REPLICATE('0',16))
+        SET @TraceParent=NULL;
+
     INSERT INTO dbo.ExportRequests
-        (RequestId, UserId, OrganizationId, AccessMask, TableKey, FiltersJson, SortColumn, SortDirection, Search, SortingJson, Page, PageSize, AllFiltered, Format, Status, CreatedAt)
+        (RequestId, UserId, OrganizationId, AccessMask, TableKey, FiltersJson, SortColumn, SortDirection, Search, SortingJson, Page, PageSize, AllFiltered, Format, Status, CreatedAt, TraceParent)
     VALUES
-        (@RequestId, @UserId, @OrganizationId, @AccessMask, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Search, @SortingJson, @Page, @PageSize, @AllFiltered, @Format, 'Pending', GETUTCDATE());
+        (@RequestId, @UserId, @OrganizationId, @AccessMask, @TableKey, @FiltersJson, @SortColumn, @SortDirection, @Search, @SortingJson, @Page, @PageSize, @AllFiltered, @Format, 'Pending', GETUTCDATE(), @TraceParent);
 
     COMMIT TRANSACTION;
     SELECT 'CREATED' AS Outcome;

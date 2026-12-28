@@ -1,3 +1,4 @@
+using BuildingBlocks.Infrastructure.Jobs;
 using System.Data;
 using System.Data.Common;
 using System.Text.Json;
@@ -135,6 +136,7 @@ public sealed class LabRequestGridRepository(IDbConnectionFactory connectionFact
                 RequestId=id,UserId=access.ActorUserId,TableKey=LabRequestGridPolicy.TableKey,access.OrganizationId,
                 AccessMask=(byte)access.Required,payload.FiltersJson,payload.SortColumn,payload.SortDirection,
                 payload.Search,payload.SortingJson,payload.Page,payload.PageSize,payload.AllFiltered,payload.Format,
+                TraceParent=DurableJobTrace.CaptureServerTraceParent(),
             },ct));
             return outcome=="CREATED" ? Result<DataTableExportResponseDto>.Success(new(){RequestId=id,Message="Export started"})
                 : Failure<DataTableExportResponseDto>(outcome switch
@@ -154,7 +156,7 @@ public sealed class LabRequestGridRepository(IDbConnectionFactory connectionFact
             var status=await multi.ReadFirstAsync<int>();
             if(status!=0) return Failure<ExportRequestRecord>(status==3? DataTableErrors.ExportNotFound():MapStatus(status));
             var row=await multi.ReadFirstAsync<dynamic>();
-            return ValidateRecord((ExportRequestRecord)DataTableRepository.MapExportRequest(row,true),organizationId,actorUserId,requestId);
+            return ValidateRecord((ExportRequestRecord)DataTableRepository.MapExportRequest(row,true,includeTraceParent:false),organizationId,actorUserId,requestId);
         },token);
 
     public Task<Result<ExportRequestRecord>> ResolveWorkerExportAsync(int actorUserId,Guid requestId,CancellationToken token) =>

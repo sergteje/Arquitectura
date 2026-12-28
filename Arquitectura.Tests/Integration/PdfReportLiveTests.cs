@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Modules.DataTable.Contracts;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -32,6 +35,7 @@ public sealed class PdfReportLiveTests
     public async Task RealHangfirePdfIsMultipagePrivateAndFencedBySourceVersionAndCancellation()
     {
         var token = TestContext.Current.CancellationToken;
+        using var traceProbe=new OutboxTraceProbe();
         var storage = Path.Combine(Path.GetTempPath(), "arquitectura-reports-live-" + Guid.NewGuid().ToString("N"));
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
@@ -46,6 +50,8 @@ public sealed class PdfReportLiveTests
             builder.UseSetting("Documents:Reports:License", "Community");
             builder.UseSetting("LabRequests:Outbox:Enabled", "false"); // isolate global request-event delivery in this fixture
             builder.UseSetting("Documents:Storage:RootDirectory", storage);
+            builder.UseSetting("DataTable:Export:OutputDirectory",storage+"-exports");
+            builder.UseSetting("RateLimiting:export:PermitLimit","1000");
             builder.UseSetting("ApiKey:Key", Guid.NewGuid().ToString("N"));
             builder.UseSetting("RateLimiting:read:PermitLimit", "1000");
             builder.UseSetting("RateLimiting:write:PermitLimit", "1000");
@@ -78,6 +84,42 @@ public sealed class PdfReportLiveTests
             Assert.NotNull(source);
             var requestId=long.Parse(source.RequestId,CultureInfo.InvariantCulture);
             Assert.Equal("NOTES_MUST_NOT_BE_PRINTED",source.Notes);
+            // Real HTTP request + persisted intent + actual Hangfire worker, both global and scoped.
+            foreach(var (route,statusRoute) in new[]{
+                ("/api/datatable/WeatherForecasts/export","/api/datatable/exports/"),
+                ($"/api/organizations/{org}/datatable/LabRequests/export",$"/api/organizations/{org}/datatable/exports/")})
+            {
+                var exportParent=OutboxTraceProbe.ResetClientOrigin(a);
+                using var exportResponse=await a.PostAsJsonAsync(route,new DataTableExportRequestDto
+                {
+                    Page=1,PageSize=20,AllFiltered=false,Format="csv",Sorting=[],
+                    Filters=JsonSerializer.SerializeToElement(Array.Empty<object>())
+                },token);
+                Assert.Equal(HttpStatusCode.Accepted,exportResponse.StatusCode);
+                var queuedExport=await exportResponse.Content.ReadFromJsonAsync<DataTableExportResponseDto>(token);
+                Assert.NotNull(queuedExport);
+                var origin=await db.QuerySingleAsync<string>(new CommandDefinition("SELECT TraceParent FROM dbo.ExportRequests WHERE RequestId=@id",
+                    new{id=queuedExport.RequestId},cancellationToken:token));
+                Assert.StartsWith(exportParent[..36],origin);Assert.NotEqual(exportParent,origin);Assert.True(traceProbe.IsObservedServer(origin));
+                DataTableExportStatusDto? export=null;
+                for(var i=0;i<60;i++)
+                {
+                    using var status=await a.GetAsync(statusRoute+queuedExport.RequestId,token);
+                    Assert.Equal(HttpStatusCode.OK,status.StatusCode);
+                    var json=await status.Content.ReadAsStringAsync(token);
+                    Assert.DoesNotContain("traceParent",json,StringComparison.OrdinalIgnoreCase);
+                    export=JsonSerializer.Deserialize<DataTableExportStatusDto>(json,new JsonSerializerOptions(JsonSerializerDefaults.Web));
+                    Assert.NotNull(export);
+                    if(export.Status is "Completed" or "Failed") break;
+                    await Task.Delay(TimeSpan.FromSeconds(1),token);
+                }
+                Assert.NotNull(export);Assert.Equal("Completed",export.Status);
+                using var download=await a.GetAsync(statusRoute+queuedExport.RequestId+"/download",token);
+                Assert.Equal(HttpStatusCode.OK,download.StatusCode);
+                Assert.NotEmpty(await download.Content.ReadAsByteArrayAsync(token));
+                Assert.Equal(origin,await db.QuerySingleAsync<string>(new CommandDefinition("SELECT TraceParent FROM dbo.ExportRequests WHERE RequestId=@id AND Status='Completed'",
+                    new{id=queuedExport.RequestId},cancellationToken:token)));
+            }
             // Notes permission is required only by the fixture Save; PDF is a broad row-read
             // projection that must still work when independent Notes permission is revoked.
             await db.ExecuteAsync(new CommandDefinition("DELETE dbo.OrganizationRolePermissions WHERE OrganizationId=@org AND RoleId=@role AND PermissionCode='requests.notes.read'",new{org,role},cancellationToken:token));
@@ -88,11 +130,15 @@ public sealed class PdfReportLiveTests
                 Assert.Null(maskedSource.Notes);Assert.Equal(source.Version,maskedSource.Version);
             }
             var reportRoute=$"/api/documents/{org}/reports";
+            var pdfCaller=OutboxTraceProbe.ResetClientOrigin(a);
             using var accepted=await a.PostAsJsonAsync($"{reportRoute}/{requestId}",new CreatePdfReportBody("en-US"),token);
             Assert.Equal(HttpStatusCode.Accepted,accepted.StatusCode);
             var queued=await accepted.Content.ReadFromJsonAsync<PdfReportJobDto>(token);
             Assert.NotNull(queued);
             Assert.Equal(source.Version,queued.SourceVersion);
+            var pdfOrigin=await db.QuerySingleAsync<string>(new CommandDefinition("SELECT TraceParent FROM dbo.PdfReportJobs WHERE Id=@id",
+                new{id=queued.Id},cancellationToken:token));
+            Assert.StartsWith(pdfCaller[..36],pdfOrigin);Assert.NotEqual(pdfCaller,pdfOrigin);Assert.True(traceProbe.IsObservedServer(pdfOrigin));
             var jobRoute=$"{reportRoute}/{queued.Id}";
             Assert.Equal(jobRoute,accepted.Headers.Location?.OriginalString);
             PdfReportJobDto? completed=null;
@@ -108,6 +154,8 @@ public sealed class PdfReportLiveTests
             Assert.NotNull(completed);
             Assert.True(completed.State=="Completed",$"Report state {completed.State}, code {completed.ErrorCode}");
             Assert.NotNull(completed.DocumentId);
+            Assert.Equal(pdfOrigin,await db.QuerySingleAsync<string>(new CommandDefinition("SELECT TraceParent FROM dbo.PdfReportJobs WHERE Id=@id AND State='Completed'",
+                new{id=queued.Id},cancellationToken:token)));
             var documentId=completed.DocumentId.Value;
             var downloadRoute=$"/api/documents/{org}/{documentId}/content";
             using var downloaded=await a.GetAsync(downloadRoute,token);
@@ -135,10 +183,35 @@ public sealed class PdfReportLiveTests
             await using var scope=factory.Services.CreateAsyncScope();
             var repository=scope.ServiceProvider.GetRequiredService<IPdfReportJobRepository>();
             var store=scope.ServiceProvider.GetRequiredService<IPrivateDocumentFileStore>();
+            var recoverCaller=OutboxTraceProbe.ResetClientOrigin(a);
+            using(var recoveryRequest=await a.PostAsJsonAsync($"{reportRoute}/{requestId}",new CreatePdfReportBody("es-ES"),token))
+            {
+                Assert.Equal(HttpStatusCode.Accepted,recoveryRequest.StatusCode);
+                var recovery=await recoveryRequest.Content.ReadFromJsonAsync<PdfReportJobDto>(token);Assert.NotNull(recovery);
+                var recoveryFirst=await repository.ClaimAsync(recovery.Id,Guid.NewGuid(),Guid.NewGuid(),token);
+                Assert.True(recoveryFirst.TryGetValue(out var firstClaims));Assert.NotNull(firstClaims);
+                var firstOrigin=Assert.Single(firstClaims).TraceParent;Assert.NotNull(firstOrigin);
+                Assert.StartsWith(recoverCaller[..36],firstOrigin);Assert.NotEqual(recoverCaller,firstOrigin);Assert.True(traceProbe.IsObservedServer(firstOrigin));
+                await db.ExecuteAsync(new CommandDefinition("UPDATE dbo.PdfReportJobs SET LeaseUntil=DATEADD(SECOND,-1,SYSUTCDATETIME()) WHERE Id=@id",new{id=recovery.Id},cancellationToken:token));
+                var recoverySecond=await repository.ClaimAsync(recovery.Id,Guid.NewGuid(),Guid.NewGuid(),token);
+                Assert.True(recoverySecond.TryGetValue(out var secondClaims));Assert.NotNull(secondClaims);
+                Assert.Equal(firstOrigin,Assert.Single(secondClaims).TraceParent);
+                using var cancelRecovery=await a.DeleteAsync($"{reportRoute}/{recovery.Id}",token);
+                Assert.Equal(HttpStatusCode.NoContent,cancelRecovery.StatusCode);
+            }
+            var invalidJob=Guid.NewGuid();
+            Assert.True(store.ScopeId.TryGetValue(out var storageScope));
+            var invalidCode=await db.QuerySingleAsync<int>(new CommandDefinition("dbo.sp_PdfReport_Create",
+                new{StorageScope=storageScope,OrganizationId=org,OwnerUserId=userA,RequestId=requestId,Id=invalidJob,Locale="es-ES",TraceParent=pdfOrigin+"extra"},
+                commandType:System.Data.CommandType.StoredProcedure,cancellationToken:token));
+            Assert.Equal(0,invalidCode);
+            var invalidClaim=await repository.ClaimAsync(invalidJob,Guid.NewGuid(),Guid.NewGuid(),token);
+            Assert.True(invalidClaim.TryGetValue(out var invalidClaims));Assert.NotNull(invalidClaims);Assert.Null(Assert.Single(invalidClaims).TraceParent);
+            using(var cancelInvalid=await a.DeleteAsync($"{reportRoute}/{invalidJob}",token)) Assert.Equal(HttpStatusCode.NoContent,cancelInvalid.StatusCode);
             var staleJob=Guid.NewGuid();var staleExecution=Guid.NewGuid();var staleDoc=Guid.NewGuid();
             Assert.True((await repository.CreateAsync(org,userA,requestId,staleJob,"es-ES",token)).IsSuccess);
             var claim=await repository.ClaimAsync(staleJob,staleExecution,staleDoc,token);
-            Assert.True(claim.TryGetValue(out var claims)); Assert.NotNull(claims); Assert.Single(claims);
+            Assert.True(claim.TryGetValue(out var claims)); Assert.NotNull(claims); Assert.Null(Assert.Single(claims).TraceParent);
             var duplicate=await repository.ClaimAsync(staleJob,Guid.NewGuid(),Guid.NewGuid(),token);
             Assert.True(duplicate.TryGetValue(out var dup)); Assert.NotNull(dup); Assert.Empty(dup);
             using(var updated=await a.PutAsJsonAsync($"{sourceRoute}/{requestId}",new SaveLabRequestBody("Changed subject",null,lines,source.Version),token))
@@ -222,6 +295,7 @@ public sealed class PdfReportLiveTests
         finally
         {
             if(org>0) await db.ExecuteAsync(new CommandDefinition("""
+                DELETE dbo.ExportRequests WHERE UserId=@userA;
                 DELETE dbo.PdfReportJobs WHERE OrganizationId=@org;
                 DELETE dbo.PrivateDocuments WHERE OrganizationId=@org;
                 DELETE dbo.OrganizationNotifications WHERE OrganizationId=@org;
@@ -238,8 +312,9 @@ public sealed class PdfReportLiveTests
                 DELETE dbo.OrganizationRoles WHERE OrganizationId=@org;
                 DELETE dbo.OrganizationMemberships WHERE OrganizationId=@org;
                 DELETE dbo.Organizations WHERE Id=@org;
-                """,new{org},cancellationToken:CancellationToken.None));
+                """,new{org,userA},cancellationToken:CancellationToken.None));
             if(Directory.Exists(storage))Directory.Delete(storage,true);
+            if(Directory.Exists(storage+"-exports"))Directory.Delete(storage+"-exports",true);
         }
     }
 

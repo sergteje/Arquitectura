@@ -27,7 +27,8 @@ BEGIN
         ErrorMessage,
         CreatedAt,
         CompletedAt,
-        ExpiresAt
+        ExpiresAt,
+        TraceParent
     FROM dbo.ExportRequests
     WHERE OrganizationId IS NULL AND AccessMask=0 AND RequestId = @RequestId AND UserId = @UserId;
 END

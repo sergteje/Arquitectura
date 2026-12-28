@@ -5,7 +5,7 @@ using ResulTus;
 namespace Modules.Documents.Persistence;
 
 public sealed record PdfReportExecution(long OrganizationId, int OwnerUserId, long RequestId, byte[] SourceVersion,
-    string Locale, Guid DocumentId);
+    string Locale, Guid DocumentId, string? TraceParent = null);
 
 public interface IPdfReportJobRepository
 {

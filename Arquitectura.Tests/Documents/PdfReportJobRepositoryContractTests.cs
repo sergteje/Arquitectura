@@ -40,8 +40,10 @@ public sealed class PdfReportJobRepositoryContractTests
         else {Assert.True(result.TryGetError(out var actual));Assert.Equal(error,actual.Code);}
     }
 
-    [Fact]
-    public async Task FindAndClaimUseDapperTypedRowsAndOpaqueExecutionParameters()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("00-1234567890abcdef1234567890abcdef-1234567890abcdef-01")]
+    public async Task FindAndClaimUseDapperTypedRowsAndOpaqueExecutionParameters(string? traceParent)
     {
         var id=Guid.NewGuid();var document=Guid.NewGuid();var now=DateTimeOffset.UtcNow;
         using(var fixture=new Fixture([("Id",typeof(Guid)),("RequestId",typeof(long)),("SourceVersion",typeof(byte[])),("Locale",typeof(string)),("State",typeof(string)),("DocumentId",typeof(Guid)),("ErrorCode",typeof(string)),("CreatedAt",typeof(DateTimeOffset)),("ExpiresAt",typeof(DateTimeOffset))],
@@ -55,12 +57,12 @@ public sealed class PdfReportJobRepositoryContractTests
         using(var fixture=new Fixture([("Id",typeof(Guid)),("RequestId",typeof(long)),("SourceVersion",typeof(byte[])),("Locale",typeof(string)),("State",typeof(string)),("DocumentId",typeof(Guid)),("ErrorCode",typeof(string)),("CreatedAt",typeof(DateTimeOffset)),("ExpiresAt",typeof(DateTimeOffset))]))
             Assert.True((await fixture.Repository.FindAsync(Org,7,id,Token)).IsFailure);
         var execution=Guid.NewGuid();
-        using(var fixture=new Fixture([("OrganizationId",typeof(long)),("OwnerUserId",typeof(int)),("RequestId",typeof(long)),("SourceVersion",typeof(byte[])),("Locale",typeof(string)),("DocumentId",typeof(Guid))],
-            [Org,7,Request,Version,"es-ES",document]))
+        using(var fixture=new Fixture([("OrganizationId",typeof(long)),("OwnerUserId",typeof(int)),("RequestId",typeof(long)),("SourceVersion",typeof(byte[])),("Locale",typeof(string)),("DocumentId",typeof(Guid)),("TraceParent",typeof(string))],
+            [Org,7,Request,Version,"es-ES",document,(object?)traceParent ?? DBNull.Value]))
         {
             var result=await fixture.Repository.ClaimAsync(id,execution,document,Token);
             Assert.True(result.TryGetValue(out var claims));Assert.NotNull(claims);
-            var claim=Assert.Single(claims);Assert.Equal(Org,claim.OrganizationId);Assert.Equal(document,claim.DocumentId);Assert.Equal(Version,claim.SourceVersion);
+            var claim=Assert.Single(claims);Assert.Equal(Org,claim.OrganizationId);Assert.Equal(document,claim.DocumentId);Assert.Equal(Version,claim.SourceVersion);Assert.Equal(traceParent,claim.TraceParent);
             fixture.Check("Claim",("Id",id),("ExecutionId",execution),("DocumentId",document));
         }
         using(var fixture=new Fixture([("Id",typeof(Guid))],[id]))
