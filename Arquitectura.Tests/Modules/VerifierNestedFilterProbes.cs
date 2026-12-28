@@ -23,9 +23,9 @@ namespace Arquitectura.Tests.Modules;
 
 public class VerifierNestedFilterProbes
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-    private static JsonElement Value(string json) => JsonDocument.Parse(json).RootElement.Clone();
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+    internal static CancellationToken Token => TestContext.Current.CancellationToken;
+    internal static JsonElement Value(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    internal static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     private static DataTableColumnDefinitionDto Col(string key, string type, bool sortable, bool filterable, string[] ops) =>
         new(key, key, null, type, null, null, true, 1, null, null, null, null, sortable, filterable, false,
@@ -58,63 +58,14 @@ public class VerifierNestedFilterProbes
     private static DataTableQueryRequestDto ParseQuery(string json) =>
         JsonSerializer.Deserialize<DataTableQueryRequestDto>(json, Web)!;
 
-    private static DataTableFilterDto Rule(string id = "Summary", string op = "isEmpty", JsonElement? value = null) =>
+    internal static DataTableFilterDto Rule(string id = "Summary", string op = "isEmpty", JsonElement? value = null) =>
         new() { Id = id, Operator = op, Value = value };
 
-    private static DataTableFilterGroupDto Group(
+    internal static DataTableFilterGroupDto Group(
         string op,
         List<DataTableFilterDto>? filters = null,
         List<DataTableFilterGroupDto>? groups = null) =>
         new() { Operator = op, Filters = filters ?? [], Groups = groups ?? [] };
-
-    [Fact]
-    public void ExportPayload_RoundTripsLegacyArrayByteIdenticalAndGroupedTree()
-    {
-        var flat = new List<DataTableFilterDto>
-        {
-            Rule("Summary", "contains", Value("\"rain\"")),
-            Rule("TemperatureC", "greaterThan", Value("20"))
-        };
-        var legacyJson = ExportFilterPayload.Write(new DataTableQueryRequestDto { Filters = flat });
-        legacyJson.Should().Be(JsonSerializer.Serialize(flat, Web), "flat exports keep the persisted array shape");
-        using (var doc = JsonDocument.Parse(legacyJson))
-        {
-            doc.RootElement.ValueKind.Should().Be(JsonValueKind.Array);
-        }
-        var (legacyRead, legacyGroup) = ExportFilterPayload.Read(legacyJson);
-        JsonSerializer.Serialize(legacyRead, Web).Should().Be(JsonSerializer.Serialize(flat, Web));
-        legacyGroup.Should().BeNull();
-
-        var group = Group("or",
-            [Rule("Summary", "contains", Value("\"sun\""))],
-            [Group("and",
-                [Rule("TemperatureC", "lessThan", Value("10")), Rule("Summary", "equals", Value("\"Cold\""))])]);
-        var groupedRequest = new DataTableQueryRequestDto { Filters = flat, FilterGroup = group };
-        var groupedJson = ExportFilterPayload.Write(groupedRequest);
-        using (var doc = JsonDocument.Parse(groupedJson))
-        {
-            doc.RootElement.ValueKind.Should().Be(JsonValueKind.Object);
-            doc.RootElement.TryGetProperty("filters", out _).Should().BeTrue();
-            doc.RootElement.TryGetProperty("filterGroup", out var nested).Should().BeTrue();
-            nested.GetProperty("operator").GetString().Should().Be("or");
-            nested.GetProperty("groups")[0].GetProperty("operator").GetString().Should().Be("and");
-        }
-        var (groupedFilters, groupedGroup) = ExportFilterPayload.Read(groupedJson);
-        JsonSerializer.Serialize(groupedFilters, Web).Should().Be(JsonSerializer.Serialize(flat, Web));
-        JsonSerializer.Serialize(groupedGroup, Web).Should().Be(JsonSerializer.Serialize(group, Web));
-        var replayed = ExportFilterPayload.Write(new DataTableQueryRequestDto { Filters = groupedFilters, FilterGroup = groupedGroup });
-        replayed.Should().Be(groupedJson, "persisted grouped export payload must replay to the same shape");
-    }
-
-    [Theory]
-    [InlineData("""{"filters":[]}""")]
-    [InlineData("""{"filters":[],"filterGroup":null}""")]
-    [InlineData("""{"filters":null,"filterGroup":{"operator":"and","filters":[],"groups":[]}}""")]
-    public void ExportPayload_MalformedGroupedEnvelope_IsRejected(string json)
-    {
-        FluentActions.Invoking(() => ExportFilterPayload.Read(json))
-            .Should().Throw<JsonException>();
-    }
 
     [Fact]
     public void GridProvider_SqlJson_UsesProgramEnvelopeForGroupedAndLegacyArrayForFlat()
@@ -183,7 +134,7 @@ public class VerifierNestedFilterProbes
         }
     }
 
-    private static (Mock<IDataTableRepository> Repository, Mock<IGridDataProviderRegistry> Registry) ViewMocks()
+    internal static (Mock<IDataTableRepository> Repository, Mock<IGridDataProviderRegistry> Registry) ViewMocks()
     {
         var registry = new Mock<IGridDataProviderRegistry>();
         registry.Setup(x => x.IsRegistered("WeatherForecasts")).Returns(true);
@@ -243,30 +194,6 @@ public class VerifierNestedFilterProbes
             var invalid = await handler.Handle(new CreateDataTableViewCommand("WeatherForecasts", 7, SaveView(json)), Token);
             invalid.ShouldFail().Error.Code.Should().Be("INVALID_VIEW_CONFIGURATION");
         }
-    }
-
-    [Fact]
-    public async Task ExportHandler_MalformedGroupIsRejectedBeforePersisting()
-    {
-        var (repository, registry) = ViewMocks();
-        var queue = new Mock<IExportJobQueue>();
-        var handler = new CreateDataTableExportCommandHandler(repository.Object, registry.Object, queue.Object);
-        var request = new DataTableExportRequestDto
-        {
-            TableKey = "WeatherForecasts",
-            Page = 1,
-            PageSize = 20,
-            Sorting = [],
-            Filters = Value("[]"),
-            FilterGroup = Group("and")
-        };
-        var result = await handler.Handle(new CreateDataTableExportCommand(7, request), Token);
-        result.ShouldFail().Error.Code.Should().Be("INVALID_TABLE_REQUEST");
-        repository.Verify(
-            x => x.CreateExportRequestAsync(
-                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<ExportRequestPayload>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        queue.VerifyNoOtherCalls();
     }
 
     [Theory]
