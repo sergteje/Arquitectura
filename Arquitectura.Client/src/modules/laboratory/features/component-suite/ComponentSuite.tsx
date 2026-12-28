@@ -5,6 +5,7 @@ import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import { ActionExamples, OverlayExamples } from './ActionExamples'
 import { FormExamples } from './FormExamples'
 import { FieldControlExamples } from './FieldControlExamples'
+import { DocumentLineExamples } from './DocumentLineExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
@@ -21,6 +22,7 @@ const Charts = lazy(() => import('./ChartExamples'))
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
   { id: 'forms', title: 'suite.forms', description: 'suite.formsDescription', Example: FormExamples },
+  { id: 'document-lines', title: 'suite.lines.section', description: 'suite.lines.sectionDescription', Example: DocumentLineExamples },
   { id: 'field-controls', title: 'suite.fields.section', description: 'suite.fields.description', Example: FieldControlExamples },
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
