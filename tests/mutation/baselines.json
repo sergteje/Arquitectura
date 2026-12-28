@@ -2352,6 +2352,190 @@
         "Six survivors: status #164/#183/#208/#216 UTC exact-tick comparisons without deterministic product clock; Create #310 fallback after JSON Array cannot yield null with default deserializer; Shape #514 malformed-array catch bool leaves result null which public validator rejects. Three NC: Create #257 defensive null response outside non-null repository success contract, Shape #497/#510 non-array fallbacks guarded by IsFilterArray.",
         "All nine retained in denominator; 43 CompileError and 22 Ignored excluded only as reported. No score for unmeasured files/module/backend. Actual proof on approved post-fix checkout, no retrospective replacement of pre-fix evidence."
       ]
+    },
+    {
+      "scope": "datatable-validators",
+      "proofCommit": "3fd8639eeb3804e7fa104e1e1c046a27ba00a41b",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableDefinitionTests": 9,
+        "Arquitectura.Tests.Modules.DataTableDataProbeTests": 48,
+        "Arquitectura.Tests.Modules.DataTablePreferencesTests": 33,
+        "Arquitectura.Tests.Modules.DataTableViewsTests": 50,
+        "Arquitectura.Tests.Modules.DataTableExportContractTests": 57,
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1,
+        "Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests": 10
+      },
+      "baselineTests": 208,
+      "selected": [
+        {
+          "testCases": 208,
+          "discovered": 1654
+        }
+      ],
+      "durationSeconds": 85.1767152,
+      "counts": {
+        "Killed": 309,
+        "Survived": 2,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 17,
+        "Ignored": 43
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableValidators.cs",
+          "counts": {
+            "Killed": 309,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 17,
+            "Ignored": 43
+          },
+          "blobSha": "5f8924d13a93350215a7e0b724851db8594d18a4"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableDefinitionTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "bf92f744ec0698f7fca0f5eda67530803590cfd1"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableDataProbeTests.cs",
+          "reportedTestCases": 48,
+          "blobSha": "65f3d36596656ccbd025c076f6938da1bd24007e"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTablePreferencesTests.cs",
+          "reportedTestCases": 33,
+          "blobSha": "9556b409085250c0e95b5f95ccf18bc8c8843285"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableViewsTests.cs",
+          "reportedTestCases": 50,
+          "blobSha": "0bbb2745fb52feaa48e19d85fa9361144612970a"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportContractTests.cs",
+          "reportedTestCases": 57,
+          "blobSha": "a23945e09d794d4a1e9e4bac0a6f6230e1068d9f"
+        },
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "a5e46237dbe19a3096f880ed1214b596cdd1565b"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableValidatorBoundaryTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "c21a131b940444dfdb9807bec923b61c45090017"
+        }
+      ],
+      "score": {
+        "detected": 309,
+        "valid": 311,
+        "percent": 99.35691318327974
+      },
+      "issue": 337,
+      "status": "accepted",
+      "run": {
+        "id": 52288081623,
+        "attempt": 1,
+        "jobId": 161704515840,
+        "artifactId": 18046314444,
+        "artifactSha256": "0ed1ddb0eb27e8f5c76b5ab744f2a1a0cdfe763efe0e8ff23093fe0e37e3b631",
+        "artifactBytes": 920089,
+        "artifactExpiresAt": "2027-01-04T11:47:55Z"
+      },
+      "limitations": [
+        "Fixed validator-shape scope A: direct validators and synthetic JSON/strict doubles, no live database, filesystem, host or external service. Ten added public contract tests; original 198 retained; exact XML/selection 208/1654. V1 274/311 versus V2 309/311.",
+        "Two surviving mutants #1050/#1057 lines 142/147 change && to ||; TryReadFilterArray returns false/null on failure or true/non-null on success, so equivalent for reachable paths. Retained both in denominator; CE/I excluded only as reported.",
+        "Tests merged first #429 on master afd7b232; this proof differs only by tooling/temporary workflow and the unselected independent B test changes. All targets, selected tests/helpers, project/props/SDK/audit metadata match exact proof. No retrospective rerun or aggregate score."
+      ]
+    },
+    {
+      "scope": "datatable-scoped-query-service",
+      "proofCommit": "deba652de4ce941d681680f15c6cdbad3f5bba09",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabRequestScopedGridTests": 39,
+        "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests": 16
+      },
+      "baselineTests": 55,
+      "selected": [
+        {
+          "testCases": 55,
+          "discovered": 1657
+        }
+      ],
+      "durationSeconds": 55.4369037,
+      "counts": {
+        "Killed": 109,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 2,
+        "CompileError": 3,
+        "Ignored": 8
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Scoped/LabRequestGridQueryRules.cs",
+          "counts": {
+            "Killed": 51,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 2,
+            "CompileError": 2,
+            "Ignored": 6
+          },
+          "blobSha": "46cada19550598fdeb783f10786865f4ea01d7a8"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Scoped/LabRequestGridService.cs",
+          "counts": {
+            "Killed": 58,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 2
+          },
+          "blobSha": "e3cc88d1013743fcc5b709ef4607642739ffe172"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedGridTests.cs",
+          "reportedTestCases": 39,
+          "blobSha": "aa21c68e9b8c4d535ba66e60cbd7436822d09210"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedExportContractTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "4d244fa8fa51422e243caf4973dba09eaebbce35"
+        }
+      ],
+      "score": {
+        "detected": 109,
+        "valid": 111,
+        "percent": 98.1981981981982
+      },
+      "issue": 337,
+      "status": "accepted",
+      "run": {
+        "id": 52287808651,
+        "attempt": 1,
+        "jobId": 161703595908,
+        "artifactId": 18046668007,
+        "artifactSha256": "0c83ad24d054f9451287c8fab9aab2869b5b67459107d06e7a61955999e8976f",
+        "artifactBytes": 783173,
+        "artifactExpiresAt": "2027-01-04T11:45:16Z"
+      },
+      "limitations": [
+        "Fixed scoped query/service scope B: strict mocks and MemoryStream, no live SQL/filesystem/host/services. Thirteen added public cases, 42 originals retained; 55/1657 selected, 109/111 vs V1 84/111.",
+        "Two NoCoverage mutants #1533 line 32 and #1548 line 43 change Id error attribution in defensive branches reached only after ordinary validation. Actual LabRequests Id definition permits equals/in only; DataTableQueryRules.ValidateFilters rejects missing/null values and all other operators before ValidateIdentity, including via DataTableViewRules. Not claimed killed/equivalent; retained in denominator. CompileError/ignored excluded only as reported.",
+        "Tests merged first #429 on master afd7b232; this proof differs only by tooling/temporary workflow and the unselected independent A test file. Exact targets/tests/helpers/project/props/SDK/audit metadata match proof. No retrospective rerun or global score."
+      ]
     }
   ]
 }
