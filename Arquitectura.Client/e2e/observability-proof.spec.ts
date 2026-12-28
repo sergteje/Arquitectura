@@ -98,7 +98,7 @@ test('disposable observability real UI scenario', async ({ browser, page, contex
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.approve')) c(Code) WHERE r.OrganizationId=${org} AND r.Name=N'OBS reviewer';
       INSERT dbo.OrganizationRolePermissions(OrganizationId,RoleId,PermissionCode) SELECT r.OrganizationId,r.RoleId,c.Code FROM dbo.OrganizationRoles r CROSS JOIN (VALUES ('requests.read'),('requests.execute')) c(Code) WHERE r.OrganizationId=${org} AND r.Name=N'OBS executor';
       INSERT dbo.OrganizationMembershipRoles(OrganizationId,UserId,RoleId) SELECT OrganizationId,CASE Name WHEN N'OBS creator' THEN ${creator.id} WHEN N'OBS reviewer' THEN ${reviewer.id} ELSE ${executor.id} END,RoleId FROM dbo.OrganizationRoles WHERE OrganizationId=${org};
-      INSERT dbo.WeatherForecasts([Date],TemperatureC,Summary) SELECT CONVERT(datetime,'${date}',23),v.n,N'OBS Warm seed '+CONVERT(nvarchar(3),v.n) FROM (VALUES(1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12))v(n);
+      INSERT dbo.WeatherForecasts([Date],TemperatureC,Summary) SELECT DATEADD(day,1,CONVERT(date,SYSUTCDATETIME())),v.n,N'OBS Warm seed '+CONVERT(nvarchar(3),v.n) FROM (VALUES(1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12))v(n);
       COMMIT TRANSACTION;`)
     await step('01-login', async () => { await login(page,creator); await shot(page,'01-home') })
     await step('02-weather-read-filter-page', async () => {
