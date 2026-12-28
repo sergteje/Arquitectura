@@ -32,7 +32,12 @@ test('master detail supports keyboard, touch resizing, local preview, permission
   const y = box.y + Math.min(box.height / 2, 60)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + 80, y }] })
+  // A single instantaneous CDP move suppresses the following tap even on plain
+  // native controls. Pace the actual gesture in four increments, not a UI wait.
+  for (const delta of [20, 40, 60, 80]) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + delta, y }] })
+    await page.waitForTimeout(40)
+  }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await cdp.detach()
   await expect.poll(async () => Number(await separator.getAttribute('aria-valuenow'))).toBeGreaterThan(35)
