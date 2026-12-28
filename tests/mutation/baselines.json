@@ -1529,6 +1529,100 @@
         "Token secrecy checks cover diagnostic strings without raw token and retain useful nonsecret identifiers/redaction markers. No SQL membership authorization/transaction or whole Organizations coverage claim.",
         "CompileError retained outside denominator; historical proof not rerun on newer master."
       ]
+    },
+    {
+      "scope": "organizations-settings-series",
+      "proofCommit": "58a2bac15903bf25b3111c0887322f1f35e78db2",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.OrganizationSettingsTests": 4,
+        "Arquitectura.Tests.Modules.DocumentSeriesTests": 24
+      },
+      "baselineTests": 28,
+      "selected": [
+        {
+          "testCases": 28,
+          "discovered": 1493
+        }
+      ],
+      "durationSeconds": 80.6179297,
+      "counts": {
+        "Killed": 44,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 23,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/DocumentSeriesService.cs",
+          "counts": {
+            "Killed": 25,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 10,
+            "Ignored": 0
+          },
+          "blobSha": "bf405f22195b82ddaf23caa1eb97cdc472ca5bf1"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationSettingsHandlers.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "f9d49e0bd339dc919216bad53f03b28d25879718"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationSettingsService.cs",
+          "counts": {
+            "Killed": 19,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 13,
+            "Ignored": 0
+          },
+          "blobSha": "3f473fb25e9f9bea645cd4dc693c4a8ac0bb0731"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DocumentSeriesTests.cs",
+          "reportedTestCases": 24,
+          "blobSha": "b77fa4e3379c895c424f908aa07480553f04d98f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationSettingsTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "737eb673a75b388f3620d5589e672c1b91f20b26"
+        }
+      ],
+      "score": {
+        "detected": 44,
+        "valid": 44,
+        "percent": 100
+      },
+      "issue": 331,
+      "status": "accepted",
+      "run": {
+        "id": 52151489490,
+        "attempt": 1,
+        "jobId": 161263223751,
+        "artifactId": 17992333850,
+        "artifactSha256": "7a7776cb832cf32d873c7f520bdf838e95c1d93b75a9acaff2ba8d8ba6b04dd4",
+        "artifactBytes": 700272,
+        "artifactExpiresAt": "2027-01-03T18:22:52Z"
+      },
+      "limitations": [
+        "Only three Organizations core files, fixed direct service validators and strict-mock settings/series tests.",
+        "OrganizationSettingsHandlers reviewed zero generated mutants, no score attributed. SQL authorization/CAS/locking/sequence and actual database behavior not mutated. CompileError excluded from valid denominator."
+      ]
     }
   ]
 }
