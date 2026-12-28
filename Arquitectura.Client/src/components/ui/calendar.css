@@ -1,0 +1,32 @@
+.erp-calendar.rdp-root {
+  --rdp-accent-color: var(--color-primary);
+  --rdp-accent-background-color: var(--color-accent);
+  --rdp-range_middle-color: var(--color-accent-foreground);
+  --rdp-range_start-color: var(--color-primary-foreground);
+  --rdp-range_end-color: var(--color-primary-foreground);
+  --rdp-day-height: clamp(32px, 10vw, 44px);
+  --rdp-day-width: clamp(32px, 10vw, 44px);
+  --rdp-day_button-width: var(--rdp-day-width);
+  --rdp-day_button-height: var(--rdp-day-height);
+  --rdp-day_button-border-radius: var(--radius-md);
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  font-size: .875rem;
+}
+.erp-calendar .rdp-dropdown_root {
+  color: var(--color-foreground);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: .25rem .4rem;
+}
+.erp-calendar .rdp-dropdown { color: var(--color-foreground); background: var(--color-card); }
+.erp-calendar .rdp-day_button:hover:not(:disabled) { background: var(--color-accent); color: var(--color-accent-foreground); }
+.erp-calendar .rdp-selected:not(.rdp-range_middle) .rdp-day_button {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+.erp-calendar :is(button, select):focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
+.erp-calendar .rdp-disabled .rdp-day_button { text-decoration: line-through; cursor: not-allowed; }
+.erp-calendar .rdp-month_caption { font-size: .875rem; }

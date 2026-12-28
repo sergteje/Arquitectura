@@ -7,6 +7,7 @@ import { FormExamples } from './FormExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
+import { DateExamples } from './DateExamples'
 
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
@@ -14,6 +15,7 @@ const sections = [
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
+  { id: 'dates', title: 'suite.dates', description: 'suite.datesDescription', Example: DateExamples },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: () => ReactNode }[]
 
