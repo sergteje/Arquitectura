@@ -5,7 +5,7 @@ on:
       scope:
         description: Fixed isolated mutation shard
         type: choice
-        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts, lab-request-workflow, auth-declarations, lab-request-service-validation, lab-request-trace, weather-core, organizations-invitations, organizations-settings-series, organizations-job-panel, datatable-query-rules, datatable-definitions-execution, datatable-preferences-views, datatable-export-contract, datatable-validators, datatable-scoped-query-service, query-caching, documents-service, pdf-report-jobs]
+        options: [numerics, http-results, organizations-access, auth-credentials, auth-sessions, auth-recovery-validation, lab-pricing-custom-fields, auth-domain-contracts, lab-request-workflow, auth-declarations, lab-request-service-validation, lab-request-trace, weather-core, organizations-invitations, organizations-settings-series, organizations-job-panel, datatable-query-rules, datatable-definitions-execution, datatable-preferences-views, datatable-export-contract, datatable-validators, datatable-scoped-query-service, query-caching, documents-service, pdf-report-jobs, sql-error-classification, abstractions-domain]
         default: numerics
 permissions:
   contents: read
