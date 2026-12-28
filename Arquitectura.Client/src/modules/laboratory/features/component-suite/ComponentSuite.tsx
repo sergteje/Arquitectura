@@ -1,23 +1,29 @@
-import { useId, type ReactNode } from 'react'
+import { lazy, Suspense, useId, type ReactNode, type ComponentType } from 'react'
 import { Blocks } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import { ActionExamples, OverlayExamples } from './ActionExamples'
 import { FormExamples } from './FormExamples'
+import { FieldControlExamples } from './FieldControlExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
 import { HierarchyExamples } from './HierarchyExamples'
+const DateExamples = lazy(() => import('./DateExamples').then(module => ({ default: module.DateExamples })))
+const SelectionExamples = lazy(() => import('./SelectionExamples').then(module => ({ default: module.SelectionExamples })))
 
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
   { id: 'forms', title: 'suite.forms', description: 'suite.formsDescription', Example: FormExamples },
+  { id: 'field-controls', title: 'suite.fields.section', description: 'suite.fields.description', Example: FieldControlExamples },
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
+  { id: 'dates', title: 'suite.dates', description: 'suite.datesDescription', Example: DateExamples },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
+  { id: 'selectors', title: 'suite.selects', description: 'suite.selectsDescription', Example: SelectionExamples },
   { id: 'hierarchy', title: 'suite.hierarchy', description: 'suite.hierarchyDescription', Example: HierarchyExamples },
-] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: () => ReactNode }[]
+] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
 
 function ExampleSection({ id, title, description, children }: {
   id: string; title: UiTextKey; description: UiTextKey; children: ReactNode
@@ -49,7 +55,7 @@ export function ComponentSuite() {
         className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{t(item.title)}</a>)}
     </nav>
     <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      {sections.map(({ Example, ...item }) => <ExampleSection key={item.id} {...item}><Example/></ExampleSection>)}
+      {sections.map(({ Example, ...item }) => <ExampleSection key={item.id} {...item}><Suspense fallback={<p role="status" className="text-sm text-muted-foreground">{t('suite.loading')}</p>}><Example/></Suspense></ExampleSection>)}
     </div>
   </div>
 }
