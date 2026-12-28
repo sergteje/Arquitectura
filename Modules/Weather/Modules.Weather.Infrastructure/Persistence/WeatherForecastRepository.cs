@@ -179,36 +179,16 @@ public sealed class WeatherForecastRepository(
 
     private async Task<Result<T>> ExecuteAsync<T>(
         Func<DbConnection, CancellationToken, Task<T>> operation,
-        CancellationToken cancellationToken)
-    {
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        return await Result.TryAsync(
+        CancellationToken cancellationToken) =>
+        await Result.TryAsync(
             async token =>
             {
                 await using var connection = connectionFactory.CreateConnection();
                 await connection.OpenAsync(token);
                 return await operation(connection, token);
             },
-            exception =>
-            {
-                var error = ClassifyFailure(exception);
-                var sql = exception as Microsoft.Data.SqlClient.SqlException;
-                // TEMPORARY CI DIAGNOSTIC: structured safe scalar fields only.
-                Console.WriteLine("CANCEL_DIAGNOSTIC " + System.Text.Json.JsonSerializer.Serialize(new
-                {
-                    type = exception.GetType().FullName,
-                    number = sql?.Number,
-                    errors = sql?.Errors.Cast<Microsoft.Data.SqlClient.SqlError>()
-                        .Select(e => new { number = e.Number, severity = e.Class, state = e.State }).ToArray(),
-                    callerCancelled = cancellationToken.IsCancellationRequested,
-                    elapsedMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds,
-                    traceId = System.Diagnostics.Activity.Current?.TraceId.ToString(),
-                    code = error.Code
-                }));
-                return error;
-            },
+            ClassifyFailure,
             cancellationToken);
-    }
 
     /// <summary>
     /// Logs the exception with its stack trace, then classifies it into a client-safe error.
