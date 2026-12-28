@@ -1440,6 +1440,95 @@
         "Only four Weather core files; strict mocks and direct validators/mapper; fresh-read policy #377 reflected in rerun. SQL, live Redis and rowversion CAS real infrastructure not mutated.",
         "WeatherForecastMapper.cs reviewed with zero generated mutants (5 mapping tests), no score attributed. WeatherVersion survivor #53 is equivalent on the observable typed invalid-version path (null fallback); retained in denominator."
       ]
+    },
+    {
+      "scope": "organizations-invitations",
+      "proofCommit": "4dc82f9defe0f8ad90b65db7318193600397370f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.OrganizationInvitationTests": 6
+      },
+      "baselineTests": 6,
+      "selected": [
+        {
+          "testCases": 6,
+          "discovered": 1475
+        }
+      ],
+      "durationSeconds": 40.483667,
+      "counts": {
+        "Killed": 32,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 17,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationInvitations.cs",
+          "counts": {
+            "Killed": 30,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 17,
+            "Ignored": 0
+          },
+          "blobSha": "d727f0f440f875dc0382737c05338e65d71e5ce6"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationInvitationHandlers.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "02005cdcf4da0a9e8af89b903eeac1abad733539"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Contracts/OrganizationInvitationContracts.cs",
+          "counts": {
+            "Killed": 2,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "89ec340c4b03a5fab48b2ed3eaee167dadfb0ab7"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationInvitationTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "213ab943e6efe16acf0cf7bccd3c597bac2f3efc"
+        }
+      ],
+      "score": {
+        "detected": 32,
+        "valid": 32,
+        "percent": 100
+      },
+      "issue": 330,
+      "status": "accepted",
+      "run": {
+        "id": 52149934854,
+        "attempt": 1,
+        "jobId": 161258254154,
+        "artifactId": 17990849915,
+        "artifactSha256": "ff13bdfb42cbf419bbc54a9a71fb88aadd22ad5a8f98e2a353b180fa9b5b181d",
+        "artifactBytes": 685371,
+        "artifactExpiresAt": "2027-01-03T18:09:31Z"
+      },
+      "limitations": [
+        "Only three core files and exact strict-mock in-process test class. InvitationHandlers has zero generated mutants and is reviewed via true forwarding contract tests; no score attributed.",
+        "Token secrecy checks cover diagnostic strings without raw token and retain useful nonsecret identifiers/redaction markers. No SQL membership authorization/transaction or whole Organizations coverage claim.",
+        "CompileError retained outside denominator; historical proof not rerun on newer master."
+      ]
     }
   ]
 }
