@@ -2536,6 +2536,77 @@
         "Two NoCoverage mutants #1533 line 32 and #1548 line 43 change Id error attribution in defensive branches reached only after ordinary validation. Actual LabRequests Id definition permits equals/in only; DataTableQueryRules.ValidateFilters rejects missing/null values and all other operators before ValidateIdentity, including via DataTableViewRules. Not claimed killed/equivalent; retained in denominator. CompileError/ignored excluded only as reported.",
         "Tests merged first #429 on master afd7b232; this proof differs only by tooling/temporary workflow and the unselected independent A test file. Exact targets/tests/helpers/project/props/SDK/audit metadata match proof. No retrospective rerun or global score."
       ]
+    },
+    {
+      "scope": "query-caching",
+      "proofCommit": "c27050c9403d03e1537b20defb4701de3f727d31",
+      "baselineByClass": {
+        "Arquitectura.Tests.Caching.QueryCachingExtensionsTests": 9,
+        "Arquitectura.Tests.Modules.WeatherForecastHandlerTests": 15
+      },
+      "baselineTests": 24,
+      "selected": [
+        {
+          "testCases": 24,
+          "discovered": 1670
+        }
+      ],
+      "durationSeconds": 52.4892587,
+      "counts": {
+        "Killed": 10,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 2
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Caching/QueryCachingExtensions.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 2
+          },
+          "blobSha": "0e3046796fd31c8c23c4287f046f2f2c5d1a9902"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Caching/QueryCachingExtensionsTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "59905e8ec184f8a5bd6398af8c97275ed4c56fc5"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherForecastHandlerTests.cs",
+          "reportedTestCases": 15,
+          "blobSha": "6b104fb008fd930c2289f4d3b96f4191b3fd4d38"
+        }
+      ],
+      "score": {
+        "detected": 10,
+        "valid": 10,
+        "percent": 100
+      },
+      "issue": 431,
+      "status": "accepted",
+      "run": {
+        "id": 52298845900,
+        "attempt": 1,
+        "jobId": 161740354684,
+        "artifactId": 18051192337,
+        "artifactSha256": "917890d8cd3563890f2d6a46cd5269a3560d80099486473f28410f5632f229ba",
+        "artifactBytes": 719449,
+        "artifactExpiresAt": "2027-01-04T12:54:09Z"
+      },
+      "limitations": [
+        "Fixed cache extension only, in-process dictionary and strict mocks, no network/Redis/SQL/filesystem/host/services. Three public argument-contract guard regressions added; 21 originals preserved. 24/1670 selected, 10/10 valid vs V1 7/10, same denominator.",
+        "Mutant #8 inverted the cached-null condition. Both V1 and V2 logs record an MTP RPC timeout/restart on that mutant, consistent with the late-reader test waiting for a factory that the inversion bypasses. Stryker classified Killed with seven explicit independent non-race killedBy cases exercising hit, miss and failures; no mutants classified Timeout. Do not equate reported Timeout=0 with no per-test infrastructure timeout.",
+        "Tests merged first #434 on master 10fcfc06493bc5974962c9605d3b1c044ea5f027. Exact target, tests, helper contracts, Weather consumer, core/test projects, SDK/props/audit metadata match proof; only proof tooling and retired workflow differ. Historical snapshot only, no retrospective rerun or global score."
+      ]
     }
   ]
 }
