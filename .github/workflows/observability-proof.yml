@@ -85,14 +85,17 @@ jobs:
           # Start and wait for an actual Prometheus scrape before the measured browser flow.
           sleep 18
           curl -fsS http://localhost:8080/metrics > "$RUNNER_TEMP/metrics-before.txt"
-      - name: Install existing frontend lock and Chromium
-        working-directory: Arquitectura.Client
+      - name: Install existing frontend lock and Chromium in separate browser workspace
         run: |
+          mkdir -p "$RUNNER_TEMP/observability-browser"
+          git archive HEAD Arquitectura.Client | tar -xf - -C "$RUNNER_TEMP/observability-browser"
+          cd "$RUNNER_TEMP/observability-browser/Arquitectura.Client"
           npm ci
           npx playwright install --with-deps chromium
       - name: Navigate real authenticated UI and record safe correlation evidence
-        working-directory: Arquitectura.Client
-        run: npx playwright test --config observability-proof.config.ts
+        run: |
+          cd "$RUNNER_TEMP/observability-browser/Arquitectura.Client"
+          npx playwright test --config observability-proof.config.ts
       - name: Collect allowlisted actual Seq, Jaeger and Prometheus evidence
         if: always()
         shell: bash
