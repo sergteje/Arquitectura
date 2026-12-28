@@ -1,0 +1,531 @@
+rule_files:
+- ../../prometheus/rules/result-observability.yml
+evaluation_interval: 1m
+fuzzy_compare: true
+tests:
+- name: missing required target
+  interval: 1m
+  input_series: []
+  alert_rule_test:
+  - eval_time: 3m
+    alertname: ArquitecturaApiScrapeUnavailable
+    exp_alerts:
+    - exp_labels:
+        job: arquitectura-api
+        instance: api:8080
+        severity: critical
+      exp_annotations:
+        summary: Required compose API scrape unavailable
+        description: The required api:8080 target is down or absent. The optional host.docker.internal target is not alerted.
+  - eval_time: 3m
+    alertname: ArquitecturaResultCounterMissing
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 3m
+    exp_samples: []
+  - expr: (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (up{job="arquitectura-api",instance="api:8080"}
+      == 1) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}))
+      >= 12)
+    eval_time: 3m
+    exp_samples: []
+- name: required target down, optional host reachable
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 0+0x20
+  - series: up{job="arquitectura-api",instance="host.docker.internal:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+10x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+10x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 3m
+    alertname: ArquitecturaApiScrapeUnavailable
+    exp_alerts:
+    - exp_labels:
+        job: arquitectura-api
+        instance: api:8080
+        severity: critical
+      exp_annotations:
+        summary: Required compose API scrape unavailable
+        description: The required api:8080 target is down or absent. The optional host.docker.internal target is not alerted.
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: ArquitecturaResultCounterMissing
+    exp_alerts: []
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 15m
+    exp_samples: []
+- name: reachable but counters absent
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  alert_rule_test:
+  - eval_time: 3m
+    alertname: ArquitecturaApiScrapeUnavailable
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: ArquitecturaResultCounterMissing
+    exp_alerts:
+    - exp_labels:
+        job: arquitectura-api
+        instance: api:8080
+        severity: warning
+      exp_annotations:
+        summary: Result outcome instrumentation incomplete
+        description: Required API is reachable but fewer than 12 bounded Result counter series are actually present; verify
+          the collector and startup initialization.
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  promql_expr_test:
+  - expr: (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (up{job="arquitectura-api",instance="api:8080"}
+      == 1) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}))
+      >= 12)
+    eval_time: 5m
+    exp_samples: []
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 5m
+    exp_samples: []
+- name: reachable but incomplete startup counter series
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 3m
+    alertname: ArquitecturaResultCounterMissing
+    exp_alerts:
+    - exp_labels:
+        job: arquitectura-api
+        instance: api:8080
+        severity: warning
+      exp_annotations:
+        summary: Result outcome instrumentation incomplete
+        description: Required API is reachable but fewer than 12 bounded Result counter series are actually present; verify
+          the collector and startup initialization.
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 5m
+    exp_samples: []
+- name: healthy idle, optional host down
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: up{job="arquitectura-api",instance="host.docker.internal:8080"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 3m
+    alertname: ArquitecturaApiScrapeUnavailable
+    exp_alerts: []
+  - eval_time: 3m
+    alertname: ArquitecturaResultCounterMissing
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ArquitecturaHttpRouteP95Slow
+    exp_alerts: []
+  promql_expr_test:
+  - expr: (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (up{job="arquitectura-api",instance="api:8080"}
+      == 1) and on() (count(count by (outcome, error_type) (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}))
+      >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples: []
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type=~"Validation|NotFound|Conflict|Unauthorized|Forbidden"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples: []
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples: []
+- name: expected and cancellation separated; no technical failure
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+2x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+1x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+1x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type=~"Validation|NotFound|Conflict|Unauthorized|Forbidden"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0.25
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0.25
+- name: actual counter reset does not invent failures
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0 10 20 30 40 50 0 10 20 30 40 50 60 70 80 90 100 110 120 130 140
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0
+- name: technical >5 percent sustained and enough traffic
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+4x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+1x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 9m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts:
+    - exp_labels:
+        job: arquitectura-api
+        instance: api:8080
+        severity: warning
+      exp_annotations:
+        summary: Sustained technical Result failure ratio over 5%
+        description: A provisional threshold exceeded for 10 minutes with at least 20 estimated Result outcomes per 5-minute
+          window; expected business failures and Cancelled are excluded.
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0.2
+- name: technical failure with low volume below floor
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+1x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+1x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: ArquitecturaTechnicalResultFailures
+    exp_alerts: []
+  promql_expr_test:
+  - expr: ((sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type!~"Validation|NotFound|Conflict|Unauthorized|Forbidden|Cancelled"}[5m]))
+      / sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))) and on() (sum(rate(resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"}[5m]))
+      > 0)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1) and on() (count(count by (outcome, error_type)
+      (resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080"})) >= 12)
+    eval_time: 10m
+    exp_samples:
+    - labels: '{}'
+      value: 0.5
+- name: HTTP p95 requires traffic; SignalR and non-API never alert
+  interval: 1m
+  input_series:
+  - series: up{job="arquitectura-api",instance="api:8080"}
+    values: 1+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="success"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="None"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Failure"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Validation"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="NotFound"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Conflict"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unauthorized"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Forbidden"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Timeout"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Cancelled"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unexpected"}
+    values: 0+0x20
+  - series: resul_tus_result_outcomes_total{job="arquitectura-api",instance="api:8080",outcome="failure",error_type="Unknown"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/work",le="0.25"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/work",le="1"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/work",le="2"}
+    values: 0+5x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/work",le="+Inf"}
+    values: 0+5x20
+  - series: http_server_request_duration_seconds_count{job="arquitectura-api",instance="api:8080",http_route="/api/work"}
+    values: 0+5x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/low",le="0.25"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/low",le="1"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/low",le="2"}
+    values: 0+1x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/low",le="+Inf"}
+    values: 0+1x20
+  - series: http_server_request_duration_seconds_count{job="arquitectura-api",instance="api:8080",http_route="/api/low"}
+    values: 0+1x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/organizations/notifications-hub",le="0.25"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/organizations/notifications-hub",le="1"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/organizations/notifications-hub",le="2"}
+    values: 0+100x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/api/organizations/notifications-hub",le="+Inf"}
+    values: 0+100x20
+  - series: http_server_request_duration_seconds_count{job="arquitectura-api",instance="api:8080",http_route="/api/organizations/notifications-hub"}
+    values: 0+100x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/metrics",le="0.25"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/metrics",le="1"}
+    values: 0+0x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/metrics",le="2"}
+    values: 0+100x20
+  - series: http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route="/metrics",le="+Inf"}
+    values: 0+100x20
+  - series: http_server_request_duration_seconds_count{job="arquitectura-api",instance="api:8080",http_route="/metrics"}
+    values: 0+100x20
+  alert_rule_test:
+  - eval_time: 9m
+    alertname: ArquitecturaHttpRouteP95Slow
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: ArquitecturaHttpRouteP95Slow
+    exp_alerts:
+    - exp_labels:
+        job: arquitectura-api
+        instance: api:8080
+        severity: warning
+        http_route: /api/work
+      exp_annotations:
+        summary: Sustained API route p95 above one second
+        description: Provisional threshold on histogram interpolation for 10 minutes and at least 20 estimated completed requests
+          per route in 5 minutes; excludes SignalR long-poll and non-API endpoints.
+  promql_expr_test:
+  - expr: (histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{job="arquitectura-api",instance="api:8080",http_route=~"/api/.*",http_route!~"/api/organizations/notifications-hub(/.*)?"}[5m])))
+      and on(http_route) (sum by (http_route) (increase(http_server_request_duration_seconds_count{job="arquitectura-api",instance="api:8080",http_route=~"/api/.*",http_route!~"/api/organizations/notifications-hub(/.*)?"}[5m]))
+      >= 20)) and on() (up{job="arquitectura-api",instance="api:8080"} == 1)
+    eval_time: 15m
+    exp_samples:
+    - labels: '{http_route="/api/work"}'
+      value: 1.95
