@@ -15,6 +15,7 @@ import { SheetExamples } from './SheetExamples'
 import { MasterDetailExamples, type SuiteContextRoute } from './MasterDetailExamples'
 const DateExamples = lazy(() => import('./DateExamples').then(module => ({ default: module.DateExamples })))
 const SelectionExamples = lazy(() => import('./SelectionExamples').then(module => ({ default: module.SelectionExamples })))
+const Charts = lazy(() => import('./ChartExamples'))
 
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
@@ -23,6 +24,7 @@ const sections = [
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
+  { id: 'charts', title: 'suite.charts', description: 'suite.chartsDescription', Example: Charts },
   { id: 'dates', title: 'suite.dates', description: 'suite.datesDescription', Example: DateExamples },
   { id: 'productivity', title: 'suite.productivity.title', description: 'suite.productivity.description', Example: ProductivityExamples },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
@@ -36,7 +38,7 @@ function ExampleSection({ id, title, description, children }: {
   id: string; title: UiTextKey; description: UiTextKey; children: ReactNode
 }) {
   const heading = useId()
-  return <section id={id} aria-labelledby={heading} className="min-w-0 scroll-mt-4">
+  return <section id={id} aria-labelledby={heading} className={'min-w-0 scroll-mt-4' + (id === 'charts' ? ' xl:col-span-2' : '')}>
     <Card className="min-w-0 shadow-sm">
       <CardHeader className="p-4 sm:p-5">
         <h2 id={heading} className="text-lg font-semibold tracking-tight">{t(title)}</h2>
