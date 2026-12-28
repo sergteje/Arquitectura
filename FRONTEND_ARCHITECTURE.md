@@ -195,6 +195,64 @@ Una comprobación negativa deliberada debe fallar ante una infracción, y una po
 - **Accesibilidad y UX:** etiquetas y aria-describedby, navegación por teclado, foco tras diálogos, no comunicar un estado solo por color, diseño responsive, loading/error/empty/disabled consistentes y sin acciones que prometan permisos no disponibles.
 - **Localización:** ampliar `lib/uiText.ts` y `uiText.en.ts` (catálogo tipado). Texto visible localizado en ES/EN; códigos técnicos y IDs estables sin traducir. Intl para fecha/número de presentación; no confundir formato visible con dato persistido.
 
+### 6.1. Normas de diseño visual empresarial — FE-RULES (#454)
+
+Estas 25 normas son obligatorias en nuevas superficies y cambios visuales, manteniendo el estilo del
+laboratorio ya aprobado. Usar primero las primitivas, Tailwind y el tema de
+[`Arquitectura.Client/src/index.css`](Arquitectura.Client/src/index.css): colores semánticos
+(background, foreground, card, primary, muted, accent, border, ring y estados) y radios
+`--radius-sm/md/lg` (0,25/0,375/0,5 rem). Conservar los temas claro y oscuro; una excepción
+visual debe responder a una necesidad real, no a una preferencia arbitraria de una pantalla.
+No crear una segunda librería ni rediseñar globalmente el laboratorio por aplicar estas reglas.
+
+#### I. Bordes redondeados y formas
+
+1. Usar radios de borde diferenciados según el tamaño y la función del componente: aplicar los tokens de radio del tema antes de añadir otro valor.
+2. Ajustar los radios de elementos interiores respecto a su contenedor exterior y al padding, para que las curvas anidadas resulten coherentes.
+3. No hacer que todos los botones y etiquetas tengan forma de cápsula. Reservarla para casos semánticos en que aporte valor.
+4. Mantener el mismo radio para componentes del mismo tipo y variante, evitando excepciones por pantalla.
+
+#### II. Espaciado y márgenes
+
+5. Priorizar la escala **4, 8, 12, 16, 24, 32, 48 px** (equivalentes en rem y utilidades Tailwind del tema: `1, 2, 3, 4, 6, 8, 12` según la escala ordinaria). Evitar valores arbitrarios; justificar excepciones por un caso real.
+6. La separación dentro de un grupo debe ser menor que la separación entre grupos, para hacer visible su relación.
+7. El texto y los controles no deben quedar pegados a los bordes de las tarjetas: usar padding coherente, suficiente para leer e interactuar.
+8. Evitar grandes espacios en blanco sin sentido; ajustar a la densidad de una herramienta de trabajo, sin sacrificar legibilidad.
+
+#### III. Alineación y diseño
+
+9. Alinear estrictamente títulos, texto, iconos y botones mediante filas, columnas y líneas base coherentes.
+10. Unificar tamaño y grosor de iconos del mismo nivel, así como el espaciado entre letras; variar solo cuando exista una jerarquía intencionada.
+11. Distinguir niveles del menú mediante sangrías coherentes, preservando estados de navegación, foco y legibilidad.
+12. No convertir todo el contenido en tarjetas iguales: usar tablas, listas, secciones, paneles o composición abierta según la función y la jerarquía.
+
+#### IV. Tipografía y jerarquía de la información
+
+13. Cada zona debe tener un punto de atención visual claro (título, cifra, estado o acción principal según el caso).
+14. Evitar poner todo el texto en negrita; utilizar peso tipográfico intencionadamente.
+15. Atenuar la información secundaria sin perder legibilidad ni contraste, también en tema oscuro y estados deshabilitados.
+16. Destacar las cifras clave y unificar su alineación. Usar cifras tabulares y alineación a la derecha para comparaciones numéricas cuando proceda, sin alterar la precisión del dato.
+
+#### V. Color y decoración
+
+17. No usar por defecto degradados azul-violeta ni efectos de resplandor.
+18. No añadir fondos de color a todos los iconos; emplear color de forma semántica y contenida.
+19. Reducir las tarjetas dentro de tarjetas y los bordes repetidos. Usar separación y jerarquía antes de sumar contenedores.
+20. Usar sombras suaves y naturales para expresar elevación, evitando sombras pesadas y decoración innecesaria.
+21. Nunca distinguir estados únicamente por el color. Complementar con texto, icono o patrón y semántica accesible; verificar contraste de texto, controles, estados y foco.
+
+#### VI. Identidad del producto
+
+22. Evitar plantillas genéricas de landing o páginas de inicio todas iguales. Priorizar navegación, información y acciones propias de una aplicación de gestión.
+23. Decidir el estilo según el uso del producto: operaciones ERP, formularios, tablas y flujos intensivos requieren densidad útil, legibilidad, consistencia y orientación al trabajo.
+24. Usar contenido y funcionalidades reales. No inventar KPI, acciones, menús ni módulos inexistentes; los datos sintéticos legítimos de fixtures y demos se identifican como tales y deben ejercitar capacidades reales, no simular funcionalidad inexistente.
+25. Mantener coherencia de marca, tipografía e interacción entre módulos, navegaciones, estados y dispositivos. Reusar componentes y patrones aceptados; no introducir estilos inconexos por cada feature.
+
+La estética no sustituye la funcionalidad, los permisos, la exactitud de los datos ni la accesibilidad:
+los controles deben conservar etiquetas, estados, foco visible, teclado y comportamiento real.
+La aceptación de estas reglas se comprueba en un navegador mediante el
+[gate visual obligatorio de la sección 11.1](#111-gate-visual-obligatorio--fe-rules-454).
+
 ## 7. Estado, consultas, hooks y formularios
 
 | Necesidad | Solución por defecto |
@@ -282,6 +340,47 @@ Reutilizar `useFormLeaveGuard` (bloqueo de React Router, beforeunload y acciones
 - Mantener todos los gates existentes: `npm ci`, `npm run lint`, `npm run test:run`, `npm run build`, pruebas E2E/integración, seguridad, benchmark y cobertura. Aceptación por CI exacta del SHA, no por versión de PR anterior. No rebajar mínimos ni esconder warnings.
 - Comparar duplicación, complejidad y legibilidad contra base FE-00A, no imponer límites de líneas ni perseguir un porcentaje de reutilización artificial. Verificar al menos dos consumidores cuando se proclame un componente reutilizable.
 - No cambiar API/contrato JSON, seguridad, reglas de negocio o comportamiento de primera/segunda ola durante la reorganización; documentar una excepción solo con justificación y pruebas.
+
+### 11.1. Gate visual obligatorio — FE-RULES (#454)
+
+Antes de declarar terminado un cambio de UI, abrir la aplicación en un navegador real
+(Playwright/Chromium o sesión local) sobre el candidato exacto, ejecutar sus interacciones reales
+con fixtures ficticios seguros y revisar capturas representativas de escritorio, tableta y móvil.
+Los tamaños orientativos son **1440×900, 768×1024 y 390×844**, adaptados a los breakpoints del caso
+de uso; no basta con reducir una captura de escritorio. Los grids densos pueden conservar scroll
+interno intencional, pero no provocar overflow horizontal global de la página.
+
+Revisar individualmente los siguientes aspectos en cada dispositivo:
+
+| Aspecto | Comprobación visual y funcional |
+|---|---|
+| Bordes y formas | Radios coherentes por componente y en elementos anidados; cápsulas justificadas. |
+| Espaciado | Escala, padding, agrupación y ausencia de huecos arbitrarios. |
+| Alineación | Títulos, texto, iconos, botones, cifras y niveles de menú. |
+| Punto de atención | Jerarquía, peso tipográfico, legibilidad y acción principal clara. |
+| Decoración | Número de contenedores, bordes, fondos, sombras y ausencia de efectos gratuitos. |
+| Densidad de información | Datos útiles, agrupación, espacio de interacción y contenido sin saturación. |
+| Color y contraste | Tokens semánticos, estados no dependientes solo del color, contraste en ambos temas cuando corresponda. |
+| Adaptación | Reflow, ausencia de recortes u overflow global, scroll interno intencional; controles táctiles y overlays utilizables. |
+| Identidad | Coherencia con el producto empresarial y con los componentes ya aceptados; contenido real. |
+| Accesibilidad | Etiquetas y nombres accesibles, foco visible y restaurado, orden de tabulación, teclado y estados comprensibles. |
+
+Capturar los estados afectados según el caso: normal, loading, empty, error/validación,
+disabled/sin permiso, foco/selección y overlays abiertos, con tema claro/oscuro e idioma ES/EN
+cuando sean relevantes. No es necesario producir todas las combinaciones cartesianas si no
+aportan evidencia; justificar las no aplicables y comprobar las relevantes con interacciones y
+capturas legibles, sin saltarse un dispositivo.
+
+Si hay un problema, **corregirlo y volver a capturar y revisar** las superficies/estados afectados.
+No vale revisar exclusivamente código, tests o una CI verde y declarar que el resultado visual
+está terminado. Conservar evidencia de capturas reales y enlazarla en la PR cuando proceda,
+identificando SHA exacto, ruta/escenario, viewport, estado y resultado de la revisión. Proteger
+privacidad: no capturar ni publicar credenciales, tokens, PII o datos reales sensibles; usar
+fixtures ficticios etiquetados. Cumplir estas comprobaciones no equivale por sí solo a una
+certificación de accesibilidad.
+
+Un cambio documental sin modificación de UI no exige revisar ni rediseñar toda la aplicación.
+Las siguientes entregas visuales sí quedan sujetas a este gate además de los tests y CI existentes.
 
 ## 12. Convenciones y documentación
 
