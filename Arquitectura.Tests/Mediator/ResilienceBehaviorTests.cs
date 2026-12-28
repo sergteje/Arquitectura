@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using ResulTus;
 using ResulTus.Resilience;
 using ResulTus.Resilience.DependencyInjection;
@@ -220,6 +221,160 @@ public class ResilienceBehaviorTests
         defaultResult.ShouldFail();
         keyedCalls.Should().Be(1);
         defaultCalls.Should().Be(3);
+    }
+
+
+    [Fact]
+    public void PublicPolicyAndRegistrationGuardsIdentifyInvalidArguments()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var services = new ServiceCollection();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Equal("services", Assert.Throws<ArgumentNullException>(() =>
+            MediatorResiliencePolicy.Create(null!, configuration, "request")).ParamName);
+        Assert.Equal("configuration", Assert.Throws<ArgumentNullException>(() =>
+            MediatorResiliencePolicy.Create(provider, null!, "request")).ParamName);
+        Assert.Equal("requestName", Assert.Throws<ArgumentNullException>(() =>
+            MediatorResiliencePolicy.Create(provider, configuration, null!)).ParamName);
+        Assert.Equal("services", Assert.Throws<ArgumentNullException>(() =>
+            MediatorResilienceServiceCollectionExtensions.AddMediatorResilience(null!, configuration)).ParamName);
+        Assert.Equal("configuration", Assert.Throws<ArgumentNullException>(() =>
+            services.AddMediatorResilience(null!)).ParamName);
+        Assert.Equal("services", Assert.Throws<ArgumentNullException>(() =>
+            MediatorResilienceServiceCollectionExtensions.AddMediatorResilience<ProbeRequest>(null!, configuration)).ParamName);
+        Assert.Equal("configuration", Assert.Throws<ArgumentNullException>(() =>
+            services.AddMediatorResilience<ProbeRequest>(null!)).ParamName);
+    }
+
+    [Fact]
+    public async Task ConfiguredKeyedAndDefaultPoliciesReportActualRetryScheduleAndExhaustion()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Resilience:Mediator:RetryMaxAttempts"] = "3",
+            ["Resilience:Mediator:RetryBaseDelay"] = "00:00:00.001",
+            ["Resilience:Mediator:RetryBackoffFactor"] = "3"
+        }).Build();
+        var keyedConfiguration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Resilience:Mediator:RetryMaxAttempts"] = "2",
+            ["Resilience:Mediator:RetryBaseDelay"] = "00:00:00.002"
+        }).Build();
+        var (logger, loggerFactory) = CreateDiagnosticLogger();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(loggerFactory);
+        Assert.Same(services, services.AddMediatorResilience(configuration));
+        Assert.Same(services, services.AddMediatorResilience<ProbeRequest>(keyedConfiguration));
+        using var provider = services.BuildServiceProvider();
+        var token = TestContext.Current.CancellationToken;
+        var failure = RequestError.From(CommonErrors.DatabaseUnavailable());
+
+        var defaultCalls = 0;
+        var defaultBehavior = new ResilienceBehavior<OtherProbeRequest, string>(
+            loggerFactory.CreateLogger<ResilienceBehavior<OtherProbeRequest, string>>(), provider);
+        var defaultResult = await defaultBehavior.Handle(new(), (_, _) =>
+        {
+            defaultCalls++;
+            return ValueTask.FromResult(Result<string, RequestError>.Failure(failure));
+        }, token);
+        Assert.Equal(3, defaultCalls);
+        Assert.Equal(failure, defaultResult.ShouldFail());
+
+        Assert.Collection(DiagnosticEvents(logger),
+            entry => AssertRetry(entry, "default", failure.Error.Code, 1, 3, 1),
+            entry => AssertRetry(entry, "default", failure.Error.Code, 2, 3, 3),
+            entry => AssertExhausted(entry, nameof(OtherProbeRequest), failure.Error.Code));
+
+        logger.Invocations.Clear();
+        var keyedCalls = 0;
+        var keyedBehavior = new ResilienceBehavior<ProbeRequest, string>(
+            loggerFactory.CreateLogger<ResilienceBehavior<ProbeRequest, string>>(), provider);
+        var keyedResult = await keyedBehavior.Handle(new(), (_, _) =>
+        {
+            keyedCalls++;
+            return ValueTask.FromResult(Result<string, RequestError>.Failure(failure));
+        }, token);
+        Assert.Equal(2, keyedCalls);
+        Assert.Equal(failure, keyedResult.ShouldFail());
+        Assert.Collection(DiagnosticEvents(logger),
+            entry => AssertRetry(entry, nameof(ProbeRequest), failure.Error.Code, 1, 2, 2),
+            entry => AssertExhausted(entry, nameof(ProbeRequest), failure.Error.Code));
+    }
+
+    [Fact]
+    public async Task PermanentNonIdempotentAndSuccessfulRequestsDoNotReportExhaustedRetries()
+    {
+        var (logger, loggerFactory) = CreateDiagnosticLogger();
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Resilience:Mediator:RetryBaseDelay"] = "00:00:00.001"
+        }).Build();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(loggerFactory);
+        services.AddMediatorResilience(configuration);
+        using var provider = services.BuildServiceProvider();
+        var token = TestContext.Current.CancellationToken;
+
+        async Task Run<TRequest>(TRequest request, Result<string, RequestError> expected) where TRequest : IRequest<string>
+        {
+            var calls = 0;
+            var behavior = new ResilienceBehavior<TRequest, string>(
+                loggerFactory.CreateLogger<ResilienceBehavior<TRequest, string>>(), provider);
+            var outcome = await behavior.Handle(request, (_, _) =>
+            {
+                calls++;
+                return ValueTask.FromResult(expected);
+            }, token);
+            Assert.Equal(1, calls);
+            Assert.Equal(expected, outcome);
+            Assert.Empty(DiagnosticEvents(logger));
+        }
+
+        await Run(new ProbeRequest(), Result<string, RequestError>.Failure(
+            RequestError.From(CommonErrors.DatabaseProcedureMissing())));
+        await Run(new NonIdempotentRequest(), Result<string, RequestError>.Failure(
+            RequestError.From(CommonErrors.DatabaseUnavailable())));
+        await Run(new ProbeRequest(), Result<string, RequestError>.Success("ok"));
+    }
+
+    private static (Mock<ILogger> Logger, ILoggerFactory Factory) CreateDiagnosticLogger()
+    {
+        var logger = new Mock<ILogger>();
+        logger.Setup(x => x.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+        var factory = new Mock<ILoggerFactory>();
+        factory.Setup(x => x.CreateLogger(It.IsAny<string>())).Returns(logger.Object);
+        return (logger, factory.Object);
+    }
+
+    private static Moq.IInvocation[] DiagnosticEvents(Mock<ILogger> logger) =>
+        logger.Invocations.Where(invocation => invocation.Method.Name == nameof(ILogger.Log)).ToArray();
+
+    private static IReadOnlyDictionary<string, object?> AssertDiagnostic(
+        Moq.IInvocation entry, LogLevel expectedLevel, string requestName, string errorCode)
+    {
+        Assert.Equal(expectedLevel, Assert.IsType<LogLevel>(entry.Arguments[0]));
+        var state = Assert.IsAssignableFrom<IReadOnlyList<KeyValuePair<string, object?>>>(entry.Arguments[2]);
+        var fields = state.ToDictionary(field => field.Key, field => field.Value);
+        Assert.Equal(requestName, Assert.IsType<string>(fields["RequestName"]));
+        Assert.Equal(errorCode, Assert.IsType<string>(fields["ErrorCode"]));
+        return fields;
+    }
+
+    private static void AssertRetry(Moq.IInvocation entry, string requestName, string errorCode,
+        int retryCount, int maxAttempts, double delayMilliseconds)
+    {
+        var fields = AssertDiagnostic(entry, LogLevel.Warning, requestName, errorCode);
+        Assert.Equal(retryCount, Assert.IsType<int>(fields["RetryCount"]));
+        Assert.Equal(maxAttempts, Assert.IsType<int>(fields["MaxAttempts"]));
+        Assert.Equal(delayMilliseconds, Assert.IsType<double>(fields["DelayMilliseconds"]));
+        Assert.Contains("transient", entry.Arguments[2].ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertExhausted(Moq.IInvocation entry, string requestName, string errorCode)
+    {
+        _ = AssertDiagnostic(entry, LogLevel.Error, requestName, errorCode);
+        Assert.Contains("exhausted", entry.Arguments[2].ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
     }
 
     private static Error ErrorFor(string code) => code switch

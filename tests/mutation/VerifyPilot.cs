@@ -182,9 +182,9 @@ if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineC
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
 
-// Mediator resilience: exact thirteen direct contract cases.
-if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 13)
-    throw new InvalidDataException("Mediator resilience baseline differs from the 13 expected test cases");
+// Mediator resilience: exact sixteen direct contract cases.
+if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
+    throw new InvalidDataException("Mediator resilience baseline differs from the 16 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
