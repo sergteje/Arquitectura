@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using ResulTus.Diagnostics;
 using Serilog;
@@ -55,13 +57,31 @@ public static class Extensions
             logging.IncludeScopes = true;
         });
 
+        // A container's executable is dotnet, not the service identity. Use the actual host
+        // assembly version and preserve a collector/deployment's explicit service-name override.
+        var configuredServiceName = builder.Configuration["OTEL_SERVICE_NAME"];
+        var serviceName = string.IsNullOrWhiteSpace(configuredServiceName)
+            ? builder.Environment.ApplicationName
+            : configuredServiceName.Trim();
+        var serviceVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
+
         builder.Services.AddOpenTelemetry()
+            .ConfigureResource(resource => resource
+                .AddService(serviceName: serviceName, serviceVersion: serviceVersion, autoGenerateServiceInstanceId: false)
+                .AddAttributes([new KeyValuePair<string, object>("deployment.environment.name", builder.Environment.EnvironmentName)]))
             .WithMetrics(metrics =>
             {
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
                     .AddMeter(ResultMetrics.MeterName)
+                    // ResultMetrics records seconds, not milliseconds. The generic default
+                    // histogram's first positive bucket (5 seconds) flattens ordinary API latency.
+                    .AddView(ResultMetrics.DurationHistogramName, new ExplicitBucketHistogramConfiguration
+                    {
+                        Boundaries = [0.001, 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.15, 0.25,
+                            0.5, 0.75, 1, 2.5, 5, 10, 15, 30, 60]
+                    })
                     .AddPrometheusExporter();
             })
             .WithTracing(tracing =>
