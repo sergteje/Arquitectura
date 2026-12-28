@@ -29,7 +29,6 @@ jobs:
       OBS_DISPOSABLE: "1"
       RUN_ORG_BROWSER_INTEGRATION: "1"
       VITE_API_URL: http://localhost:8080
-      OBS_EVIDENCE: ${{ runner.temp }}/observability-evidence
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,6 +44,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export OBS_EVIDENCE="$RUNNER_TEMP/observability-evidence"
+          printf 'OBS_EVIDENCE=%s\n' "$OBS_EVIDENCE" >> "$GITHUB_ENV"
           mkdir -p "$OBS_EVIDENCE"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           printf '%s\n' "$GITHUB_SHA" > "$OBS_EVIDENCE/checkout.sha"
