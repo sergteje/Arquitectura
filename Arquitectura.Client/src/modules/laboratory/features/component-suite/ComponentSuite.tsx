@@ -8,6 +8,7 @@ import { FieldControlExamples } from './FieldControlExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
+const DateExamples = lazy(() => import('./DateExamples').then(module => ({ default: module.DateExamples })))
 const SelectionExamples = lazy(() => import('./SelectionExamples').then(module => ({ default: module.SelectionExamples })))
 
 const sections = [
@@ -17,6 +18,7 @@ const sections = [
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
   { id: 'states', title: 'suite.states', description: 'suite.statesDescription', Example: DataExamples },
+  { id: 'dates', title: 'suite.dates', description: 'suite.datesDescription', Example: DateExamples },
   { id: 'composites', title: 'suite.composites', description: 'suite.compositesDescription', Example: CompositeExamples },
   { id: 'selectors', title: 'suite.selects', description: 'suite.selectsDescription', Example: SelectionExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
