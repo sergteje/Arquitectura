@@ -5,6 +5,7 @@ import { t, useUiLocale, type UiTextKey } from '@/lib/uiText'
 import { ActionExamples, OverlayExamples } from './ActionExamples'
 import { FormExamples } from './FormExamples'
 import { FieldControlExamples } from './FieldControlExamples'
+import { DocumentLineExamples } from './DocumentLineExamples'
 import { DataExamples } from './DataExamples'
 import { FeedbackExamples } from './FeedbackExamples'
 import { CompositeExamples } from './CompositeExamples'
@@ -13,6 +14,7 @@ import { PlannerExamples } from './PlannerExamples'
 import { ProductivityExamples } from './ProductivityExamples'
 import { HierarchyExamples } from './HierarchyExamples'
 import { SheetExamples } from './SheetExamples'
+import { WizardExamples } from './WizardExamples'
 import { MasterDetailExamples, type SuiteContextRoute } from './MasterDetailExamples'
 const DateExamples = lazy(() => import('./DateExamples').then(module => ({ default: module.DateExamples })))
 const SelectionExamples = lazy(() => import('./SelectionExamples').then(module => ({ default: module.SelectionExamples })))
@@ -21,6 +23,7 @@ const Charts = lazy(() => import('./ChartExamples'))
 const sections = [
   { id: 'actions', title: 'suite.actions', description: 'suite.actionsDescription', Example: ActionExamples },
   { id: 'forms', title: 'suite.forms', description: 'suite.formsDescription', Example: FormExamples },
+  { id: 'document-lines', title: 'suite.lines.section', description: 'suite.lines.sectionDescription', Example: DocumentLineExamples },
   { id: 'field-controls', title: 'suite.fields.section', description: 'suite.fields.description', Example: FieldControlExamples },
   { id: 'overlays', title: 'suite.overlays', description: 'suite.overlaysDescription', Example: OverlayExamples },
   { id: 'feedback', title: 'suite.feedback', description: 'suite.feedbackDescription', Example: FeedbackExamples },
@@ -33,6 +36,7 @@ const sections = [
   { id: 'hierarchy', title: 'suite.hierarchy', description: 'suite.hierarchyDescription', Example: HierarchyExamples },
   { id: 'sheets', title: 'suite.sheets', description: 'suite.sheetsDescription', Example: SheetExamples },
   { id: 'attachments', title: 'suite.attachments', description: 'suite.attachmentsDescription', Example: AttachmentExamples },
+  { id: 'wizard', title: 'suite.wizard.section', description: 'suite.wizard.description', Example: WizardExamples },
   { id: 'planner', title: 'suite.planner', description: 'suite.plannerDescription', Example: PlannerExamples },
 ] as const satisfies readonly { id: string; title: UiTextKey; description: UiTextKey; Example: ComponentType }[]
 
