@@ -186,4 +186,42 @@ public sealed class LabRequestScopedGridTests
             .Should().Be("TABLE_NOT_FOUND");
         DataTableQueryRules.Validate(new(), Definition(true), Full.Required).Should().BeNull();
     }
+    [Fact]
+    public async Task ScopedHandlers_PreserveDefinitionAndDataForExactActorAndToken()
+    {
+        var legacy = new Mock<IDataTableRepository>(MockBehavior.Strict);
+        var registry = new Mock<IGridDataProviderRegistry>(MockBehavior.Strict);
+        var repository = new Mock<ILabRequestGridRepository>(MockBehavior.Strict);
+        var provider = new Mock<ILabRequestGridProvider>(MockBehavior.Strict);
+        var definition = Definition() with { Description = "Scoped only", DefinitionVersion = 3 };
+        var request = new DataTableQueryRequestDto { Page = 2, PageSize = 10 };
+        var page = PaginatedResponse<Dictionary<string, object>>.Create([new() { ["Id"] = "9007199254740993" }], 2, 10, 11);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var token = cts.Token;
+        repository.Setup(x => x.GetDefinitionAsync(101,12,null,token))
+            .ReturnsAsync(Result<LabRequestGridDefinition>.Success(new(Own,definition)));
+        provider.Setup(x => x.ExecuteAsync(Own,request,definition,token))
+            .ReturnsAsync(Result<PaginatedResponse<Dictionary<string, object>>>.Success(page));
+        var scoped = new LabRequestGridService(repository.Object,provider.Object);
+        var list = new GetDataTableDefinitionsQueryHandler(legacy.Object,registry.Object,scoped);
+        var single = new GetDataTableDefinitionQueryHandler(legacy.Object,registry.Object,scoped);
+        var data = new GetDataTableGridDataQueryHandler(legacy.Object,registry.Object,scoped);
+        var demand = new OrganizationGridDemand(101,12);
+
+        (await list.Handle(new(){OrganizationScope=demand},token)).ShouldSucceed().Should().Equal(
+            new DataTableDefinitionSummaryDto("LabRequests","Requests","Scoped only",3));
+        (await single.Handle(new("LabRequests"){OrganizationScope=demand},token)).ShouldSucceed().Should().BeSameAs(definition);
+        (await data.Handle(new("LabRequests",request){OrganizationScope=demand},token)).ShouldSucceed().Should().BeEquivalentTo(page);
+
+        foreach (var bad in new OrganizationGridDemand[] { new(0,12), new(101,0), new(101,-1) })
+        {
+            (await list.Handle(new(){OrganizationScope=bad},token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+            (await single.Handle(new("LabRequests"){OrganizationScope=bad},token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+            (await data.Handle(new("LabRequests",request){OrganizationScope=bad},token)).ShouldFail().Error.Code.Should().Be("ORGANIZATION_FORBIDDEN");
+        }
+        repository.Verify(x => x.GetDefinitionAsync(101,12,null,token),Times.Exactly(3));
+        provider.Verify(x => x.ExecuteAsync(Own,request,definition,token),Times.Once);
+        repository.VerifyNoOtherCalls(); provider.VerifyNoOtherCalls();
+        legacy.VerifyNoOtherCalls(); registry.VerifyNoOtherCalls();
+    }
 }
