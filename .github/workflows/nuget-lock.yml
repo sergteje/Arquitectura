@@ -41,7 +41,7 @@ jobs:
       - name: Locked full solution restore and drift rejection
         run: |
           # Work on disposable CI checkout; preserve original central versions even on failure.
-          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json > "$RUNNER_TEMP/locks.sha256"
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json > "$RUNNER_TEMP/locks.sha256"
           dotnet restore Arquitectura.Cli.slnf --force -p:CI=true
           sha256sum -c "$RUNNER_TEMP/locks.sha256"
           cp Directory.Packages.props "$RUNNER_TEMP/versions.props"
@@ -53,4 +53,12 @@ jobs:
           fi
           cat "$RUNNER_TEMP/lock-drift.log"
           grep -q 'NU1004' "$RUNNER_TEMP/lock-drift.log"
+          cp "$RUNNER_TEMP/versions.props" Directory.Packages.props
+          # A test-only dependency must also reject central version drift.
+          sed -i -E 's/(Include="Microsoft.Extensions.TimeProvider.Testing" Version=")[^"]+/\1999.0.0/' Directory.Packages.props
+          if dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --force -p:CI=true > "$RUNNER_TEMP/test-lock-drift.log" 2>&1; then
+            echo "Test locked restore accepted version drift"; exit 1
+          fi
+          cat "$RUNNER_TEMP/test-lock-drift.log"
+          grep -q 'NU1004' "$RUNNER_TEMP/test-lock-drift.log"
           sha256sum -c "$RUNNER_TEMP/locks.sha256"
