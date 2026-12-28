@@ -91,6 +91,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "query-caching" => ("BuildingBlocks/BuildingBlocks.Abstractions",
         new[] { "Caching/QueryCachingExtensions.cs" },
         new[] { "Arquitectura.Tests.Caching.QueryCachingExtensionsTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests" }),
+    "organization-inbox" => ("Modules/Notifications/Modules.Notifications",
+        new[] { "Features/OrganizationInbox.cs", "Features/OrganizationNotificationSubscriptionAccess.cs", "Features/OrganizationInboxHandlers.cs", "Contracts/NotificationScopeId.cs" },
+        new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -138,6 +141,10 @@ if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass =
 // Exact selected class counts for the query caching proof.
 if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 15 }))
     throw new InvalidDataException("Query caching baseline differs from the 24 expected test cases");
+
+// Verify the exact selected inbox contract pass count.
+if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9 }))
+    throw new InvalidDataException("Organization inbox baseline differs from the 9 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
