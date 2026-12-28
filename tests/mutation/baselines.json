@@ -1699,6 +1699,108 @@
         "Only two Organization core files, current actor, validation and strict-mock job permission/repository contracts. Real SQL/locking/atomic PDF cancellation and Hangfire execution not mutated.",
         "OrganizationJobErrors reviewed zero generated mutants; fixed public codes asserted, no score on declarations. CompileError and Ignored retained outside valid denominator; historical proof not rerun on newer master."
       ]
+    },
+    {
+      "scope": "datatable-query-rules",
+      "proofCommit": "fc76d1b669ff42445cce85fb8234ecdacc04cf97",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableDataProbeTests": 48,
+        "Arquitectura.Tests.Modules.DataTableGridDataTests": 19,
+        "Arquitectura.Tests.Modules.LabRequestScopedGridTests": 17
+      },
+      "baselineTests": 84,
+      "selected": [
+        {
+          "testCases": 84,
+          "discovered": 1517
+        }
+      ],
+      "durationSeconds": 62.7162595,
+      "counts": {
+        "Killed": 271,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 8,
+        "CompileError": 61,
+        "Ignored": 35
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/GroupByJsonConverter.cs",
+          "counts": {
+            "Killed": 26,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 7,
+            "CompileError": 0,
+            "Ignored": 10
+          },
+          "blobSha": "d1d71352910a269ab30b4950cc00a890143f57bf"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableGroupByRules.cs",
+          "counts": {
+            "Killed": 18,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 0,
+            "Ignored": 5
+          },
+          "blobSha": "0fe26f36ca42df0a048c2adb6d295f3f86761b64"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableQueryRules.cs",
+          "counts": {
+            "Killed": 227,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 61,
+            "Ignored": 20
+          },
+          "blobSha": "e12584b2e8da19b36c18d842b0fd639a8a209279"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableDataProbeTests.cs",
+          "reportedTestCases": 48,
+          "blobSha": "65f3d36596656ccbd025c076f6938da1bd24007e"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableGridDataTests.cs",
+          "reportedTestCases": 19,
+          "blobSha": "79e847923370484d3c49e3569d3a540acc1f4a9c"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedGridTests.cs",
+          "reportedTestCases": 17,
+          "blobSha": "49e9b8e38dc95866f93aeff66ade61ecf8ddfdbf"
+        }
+      ],
+      "score": {
+        "detected": 271,
+        "valid": 280,
+        "percent": 96.78571428571429
+      },
+      "issue": 333,
+      "status": "accepted",
+      "run": {
+        "id": 52192129016,
+        "attempt": 1,
+        "jobId": 161394086602,
+        "artifactId": 18009195916,
+        "artifactSha256": "e83ac9c1afdba9d9f25e952cc365e23e5a3421dbb82c25806e5492b428debd3a",
+        "artifactBytes": 817805,
+        "artifactExpiresAt": "2027-01-04T00:05:47Z"
+      },
+      "limitations": [
+        "Only three DataTable core query/grouping/JSON compatibility files. Pure direct validator, provider/repository mock and ThrowingConnectionFactory; no SQL execution, aggregate/ordering/page data, real organization authorization or infrastructure mutation.",
+        "Survivor #809: group.Groups.Count >= remainingGroups to > equivalent observable for equality, recursive traversal still fails at remainingGroups==0 before executing provider. Retained in valid denominator.",
+        "DataTableGroupByRules NC #517: null guarded by both query and view validator call sites. GroupByJsonConverter NC #81/#116/#117: default System.Text.Json skips converter null read/write; #85/#105: non-null String token cannot produce GetString null fallback; #111/#112: final malformed JSON reader throws before returns false, non-final streaming path isn't used by the serializer. No direct artificial call added to satisfy mutation score. All 8 NC retained in denominator.",
+        "V1 209/280; V2 270/280; V3 additional real unary isNotEmpty case detects #829. CompileError 61 and Ignored 35 retained outside valid denominator. No product/dependency changes; direct test-only ref already transitive. Historical proof not rerun on newer master."
+      ]
     }
   ]
 }
