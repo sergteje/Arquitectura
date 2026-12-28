@@ -1,0 +1,50 @@
+{
+  "sourceFrontend": "cb1757bc2105d77f66b9124b6887c5c9a4393227",
+  "expectedScenarioCount": 4,
+  "chapters": [
+    {
+      "id": "01",
+      "title": "Asistente empresarial",
+      "expectedScenes": 17,
+      "cases": [
+        {
+          "file": "lab7.demo.ts",
+          "title": "Asistente empresarial"
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "title": "Editor de líneas de documentos",
+      "expectedScenes": 19,
+      "cases": [
+        {
+          "file": "lab7.demo.ts",
+          "title": "Editor de líneas de documentos"
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "title": "Planificador de recursos",
+      "expectedScenes": 16,
+      "cases": [
+        {
+          "file": "lab7.demo.ts",
+          "title": "Planificador de recursos"
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "title": "Variantes de los tres patrones",
+      "expectedScenes": 8,
+      "cases": [
+        {
+          "file": "lab7.demo.ts",
+          "title": "Variantes de los tres patrones"
+        }
+      ]
+    }
+  ]
+}
