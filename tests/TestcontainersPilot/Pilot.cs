@@ -138,7 +138,10 @@ internal sealed class Pilot
         {
             var db = connection.GetDatabase();
             _ = await db.PingAsync().WaitAsync(ct);
-            string info = (string?)await db.ExecuteAsync("INFO", "server").WaitAsync(ct) ?? throw new InvalidOperationException("Redis INFO was empty.");
+            // Keep the client in ordinary non-admin mode. Its typed PING is
+            // the host preflight; verify the image's actual server version in
+            // its own authenticated redis-cli connection.
+            string info = await ExecAsync(redis, ct, "redis-cli", "INFO", "server");
             Require(Regex.IsMatch(info, @"(?m)^redis_version:8\.[0-9.]+\r?$"), "Unexpected Redis version.");
         }
         Record($"TC445 PRE-DATA PASS SQL17 master 15s lock, Redis8 PING, startupMs={clock.ElapsedMilliseconds}");
