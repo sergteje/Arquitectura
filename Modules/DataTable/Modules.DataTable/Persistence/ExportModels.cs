@@ -63,7 +63,8 @@ public sealed record ExportRequestRecord(
     string Format = DataTableExportFormats.Csv,
     long? OrganizationId = null,
     byte AccessMask = 0,
-    int? ActorUserId = null);
+    int? ActorUserId = null,
+    string? TraceParent = null);
 
 /// <summary>One persisted export intent reserved for dispatch.</summary>
 public sealed record ExportDispatch(Guid RequestId, int UserId);

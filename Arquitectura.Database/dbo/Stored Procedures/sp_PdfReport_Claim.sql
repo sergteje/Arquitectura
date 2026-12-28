@@ -11,12 +11,12 @@ BEGIN
         BEGIN TRANSACTION;
         DECLARE @Active BIT,@OwnerUserId INT,@RequestId BIGINT,@SourceVersion BINARY(8),@Locale VARCHAR(5),
             @State VARCHAR(16),@Attempts INT,@LeaseUntil DATETIMEOFFSET(7),@ExpiresAt DATETIMEOFFSET(7),
-            @PreviousDocument UNIQUEIDENTIFIER,@ErrorCode VARCHAR(64),@Now DATETIMEOFFSET(7);
+            @PreviousDocument UNIQUEIDENTIFIER,@ErrorCode VARCHAR(64),@Now DATETIMEOFFSET(7),@TraceParent VARCHAR(55);
         DECLARE @Claim TABLE (OrganizationId BIGINT,OwnerUserId INT,RequestId BIGINT,SourceVersion BINARY(8),
-            Locale VARCHAR(5),DocumentId UNIQUEIDENTIFIER);
+            Locale VARCHAR(5),DocumentId UNIQUEIDENTIFIER,TraceParent VARCHAR(55));
         SELECT @Active=IsActive FROM dbo.Organizations WITH (UPDLOCK,HOLDLOCK) WHERE Id=@OrganizationId;
         SELECT @OwnerUserId=OwnerUserId,@RequestId=RequestId,@SourceVersion=SourceVersion,@Locale=Locale,
-            @State=State,@Attempts=AttemptCount,@LeaseUntil=LeaseUntil,@ExpiresAt=ExpiresAt,@PreviousDocument=DocumentId
+            @State=State,@Attempts=AttemptCount,@LeaseUntil=LeaseUntil,@ExpiresAt=ExpiresAt,@PreviousDocument=DocumentId,@TraceParent=TraceParent
             FROM dbo.PdfReportJobs WITH (UPDLOCK,HOLDLOCK)
             WHERE Id=@Id AND StorageScope=@StorageScope AND OrganizationId=@OrganizationId;
         -- Time must be taken after the organization and actual job locks, never before waiting.
@@ -56,12 +56,12 @@ BEGIN
                     UPDATE dbo.PdfReportJobs SET State='Running',AttemptCount=AttemptCount+1,ExecutionId=@ExecutionId,
                         LeaseUntil=DATEADD(MINUTE,5,@Now),DispatchAfter=DATEADD(MINUTE,5,@Now),DocumentId=@DocumentId,ErrorCode=NULL
                         WHERE Id=@Id;
-                    INSERT @Claim VALUES(@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,@Locale,@DocumentId);
+                    INSERT @Claim VALUES(@OrganizationId,@OwnerUserId,@RequestId,@SourceVersion,@Locale,@DocumentId,@TraceParent);
                 END;
             END;
         END;
         COMMIT TRANSACTION;
-        SELECT OrganizationId,OwnerUserId,RequestId,SourceVersion,Locale,DocumentId FROM @Claim;
+        SELECT OrganizationId,OwnerUserId,RequestId,SourceVersion,Locale,DocumentId,TraceParent FROM @Claim;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;

@@ -22,7 +22,8 @@ BEGIN
         ErrorMessage,
         CreatedAt,
         CompletedAt,
-        ExpiresAt
+        ExpiresAt,
+        TraceParent
     FROM dbo.ExportRequests
     WHERE RequestId=@RequestId AND UserId=@UserId AND OrganizationId IS NOT NULL AND AccessMask IN (1,2,5,6) AND TableKey=N'LabRequests';
 END;
