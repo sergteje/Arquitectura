@@ -187,6 +187,15 @@ case "$scope" in
       Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
       Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
     ;;
+  datatable-validators)
+    config=tests/mutation/stryker-datatable-validators.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableDefinitionTests Arquitectura.Tests.Modules.DataTableDataProbeTests Arquitectura.Tests.Modules.DataTablePreferencesTests Arquitectura.Tests.Modules.DataTableViewsTests Arquitectura.Tests.Modules.DataTableExportContractTests Arquitectura.Tests.Mediator.ContractValidationGoldenTests Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableValidators.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Arquitectura.Tests/Modules/{DataTableDefinitionTests,DataTableDataProbeTests,DataTablePreferencesTests,DataTableViewsTests,DataTableExportContractTests,DataTableValidatorBoundaryTests,DataTableExportTests,GridDataTestDoubles}.cs
+      Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
