@@ -182,3 +182,72 @@ and value together. No pixel-perfect claim. Evidence was sanitized and OCR
 checked for credential patterns; raw auth payloads and private logs were
 not retained. V5 did not repeat the sustained-alert/reset and promtool
 checks because their configuration and product blobs are identical to V4.
+
+## Repeat of the original observability journey (#451)
+
+The same 13 real browser scenarios were repeated on a disposable stack
+after #447–#450 were integrated (before future Workflow observation adoption).
+The fixtures, roles, first eleven business actions, validation and CAS
+conflict, CSV download, request approval/execution, inbox and Grafana journey
+were preserved. This is a functional comparison, not a simultaneous A/B
+benchmark or a causal performance/overhead measurement.
+
+| Observation | Original proof | Final repeat |
+| --- | --- | --- |
+| Real scenarios completed | 13/13 | 13/13 |
+| Browser API responses (excluding hub) | 102 | 101 |
+| Representative Seq audits / Jaeger traces | 65/65 | 65/65 |
+| Direct Result outcomes | 106: 104 success, 1 Validation, 1 Conflict | 106: 103 success, 1 Validation, 1 Conflict, 1 Unexpected |
+| Histogram | All 106 in first positive 5s bucket; interpolated p95 4.75s misleading | 9 populated buckets; real rank p50 5–10ms, p95 100–150ms, p99 150–250ms |
+| Service identity | `unknown_service:dotnet` | `Arquitectura.Host`, actual DLL informational version, Development |
+
+The final cold startup exposed 12 zero-valued outcome series, no histogram
+observations and two distinct complete Prometheus scrapes. The warm direct
+histogram count matched all 106 outcomes; the exact direct mean was 27.97ms
+(original 31.61ms). The accepted dashboard's 17 of 18 query targets returned
+samples; HTTP route p95 was unavailable because the minimum route sample
+guard was not met, not zero. For 65 representative actual HTTP server spans
+in each run, the descriptive median was 28.347ms / 21.272ms and inclusive
+p95 155.5322ms / 139.3682ms. These are different observed workloads, may
+vary with scheduling/polling and do not establish a performance improvement.
+
+The final run verified four committed request audit events with completed
+outbox entries, one receipt and one notification each, plus one completed
+CSV job (one row, 178 bytes). Each of the five persisted W3C origin pairs
+matched an actual HTTP server span and a distinct exported consumer root
+with a `FOLLOWS_FROM` link. The four independent domain audit correlations
+were also present on their origin mediator spans; they are opaque
+server-generated identifiers, not W3C trace IDs.
+
+HTTP 499 remains separate from a Cancelled Result. This repeat observed one
+hub 499 and one application history-read 499, plus one Unexpected Result;
+the precise correlation of that additional Result to the aborted request
+was not established by the representative trace set. An independent
+controlled SQL blocking/abort diagnostic proved zero persisted rows and
+a SqlException primary number 0 with two numeric errors (0, severity 11,
+state 0), caller cancellation requested, mapped to Unexpected
+`DATABASE_ERROR`. Actual command/lock timeouts -2/1222 remained
+`DATABASE_TIMEOUT`; deadlock 1205 remained `DATABASE_DEADLOCK` and syntax
+102 remained `DATABASE_QUERY_INVALID`. The cancellation fingerprint is
+not a documented unique discriminator; no classifier change was made.
+
+- [Original run 52332166080](https://github.com/sergteje/Arquitectura/actions/runs/52332166080), checkout
+  `b72728dc2144462834f4d2df7d97ebf50977ad8b`, safe ZIP 18066655906
+  (1,554,842 bytes, 17/17 CRC, SHA-256 `5168e966b59f56d17c453e39f259a6697b43d3c2b6b60475b34b17324a52127a`).
+- [Final V2 run 52403206959](https://github.com/sergteje/Arquitectura/actions/runs/52403206959),
+  checkout `8180d44dd2dc91072925c1f02e76fa8c251cb4b5` on accepted master
+  `a4e36914cbeafd153d41e814312c34f104bfce47`, safe ZIP 18095816055
+  (1,672,790 bytes, 24/24 CRC, SHA-256 `fadd4fbe347937bf5b0653516a872881378d7ac1ceea8b868343bf35e2a8c6d9`).
+  V1 run 52402159760 failed an incorrect harness assertion equating the
+  domain audit correlation and W3C trace ID; it is not counted as an
+  accepted proof. V2 verified them independently. All five temporary
+  harness paths were retired by forward commit
+  `d424962e6138aba997fac7bf0814e6e7d360b2f4`, exact accepted master tree.
+- [Independent diagnostic run 52355357966](https://github.com/sergteje/Arquitectura/actions/runs/52355357966),
+  checkout `6bbfdf52057a41f9616c44ab9c038a3b1a77287e`, safe ZIP 18073589859
+  (1,840 bytes, 5/5 CRC, SHA-256 `07ec4238c80599061347274b966394f1c7175023a350dfcca785346698a3303e`).
+
+Evidence retained privately includes actual post-authentication desktop,
+tablet and mobile dashboard captures and allowlisted metric/trace fields.
+No raw credentials, request bodies, SQL text or production data were
+retained. No automatic proof trigger is restored.
