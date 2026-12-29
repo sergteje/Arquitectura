@@ -44,9 +44,8 @@ public sealed class GlobalExceptionHandler(
         }
 
         httpContext.Response.StatusCode = problemDetails.Status ?? StatusCodes.Status500InternalServerError;
-        httpContext.Response.ContentType = "application/problem+json";
-
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+        await httpContext.Response.WriteAsJsonAsync(
+            problemDetails, options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);
 
         return true;
     }
@@ -107,7 +106,7 @@ public sealed class GlobalExceptionHandler(
 
         return new ProblemDetails
         {
-            Type = $"https://tools.ietf.org/html/rfc7231#section-6.{statusCode / 100 - 4}.{(statusCode % 100) / 10}",
+            Type = "about:blank",
             Title = title,
             Status = statusCode,
             Detail = detail,
