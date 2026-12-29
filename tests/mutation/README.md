@@ -927,3 +927,77 @@ Con #521, total 135/313 contabilizados (109 medidos, 26 cero, 178 restantes). Lo
 - Pruebas puras en memoria sobre CSV/XLSX real, ZIP/XML y streams sintéticos. V3 hoja oculta/fila vacía explícita, shared string referenciada extensa, CRC de partes binarias incluso vacías, relación padre/escape. Mutantes #885 y #1196 siguen vivos. Timeouts #1194/#1195 bucle EOF línea114; no aserciones demostradas. Conservar 53S/14NC/2T, no afirmar equivalencia universal ni agregado. V1/V2/V3 retired01486d59/a68b7dfa/e02fff1e, sin borrar ramas. Base2616b54e.
 
 Con #519, total 139/313 contabilizados (113 medidos, 26 cero, 174 restantes). Los 48 snapshots anteriores permanecen exactos; las dos clases no aparecen en selectores históricos. No se modifica ninguna guarda histórica.
+
+
+### #523 — documents-durability
+
+- V2 [run 52536148115](https://github.com/sergteje/Arquitectura/actions/runs/52536148115), commit `a6b83faeb02934e6d5faa010cf0cb9d1bfd023e2`, job162541861668, ZIP18150028631 835084B SHA256 `4b88da31b30c227cc7b1e84c9433f09196410360b8ac6f52f9a1644fbac6e315`, CRC25/25, expiry2027-01-05T14:02:42Z. XML29/29 únicos Pass (8+4+6+10+1), MTP29/1872, 87.1737168s, 58/61 (95,08%).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| DocumentRecoveryService.cs | 19 | 0 | 0 | 0 | 3 | 9 |
+| PdfReportDispatchService.cs | 10 | 1 | 0 | 0 | 4 | 8 |
+| DocumentRepository.cs | 12 | 1 | 0 | 0 | 0 | 3 |
+| PdfReportJobRepository.cs | 17 | 1 | 0 | 0 | 3 | 6 |
+
+- V1 run52535073907 SHAd8afa2ac85b2ffd71758d95f93912a3bd4f06699 job162538148449 ZIP18151730186 820624B SHA256 c92727d0bccf7a1d0b272ce3734c71938c7ad6ed8f7e31673195f9655e5d211c CRC25/25,19/1862,66.2542857s,28K/16S/17NC/0T/10CE/26I=28/61. V2 conserva los19 casos previos y añade10; todos los 17 antiguos NC detectados. Los 30 kills nuevos se atribuyen a tests de cancelación tras claim y durante huérfanos, primera causa, reintento mediante reloj falso, comandos y cardinalidad ADO, token de apertura, estado Pending y excepción original de repositorios/cola.
+- Residual #77 asignación de la misma constante DispatchFailed (equivalencia observable); #217/#244 texto de log, excepción original y nivel ya comprobados. Tres S conservados en el denominador, sin perseguir literal cosmético. Cuatro targets medidos; no crédito a otros archivos.
+- Fixture Dapper sintético extraído de clase privada de PDF sin alterar sus aserciones; nuevo helper DocumentSqlFixture y logger de durabilidad compartidos sólo por las clases de este scope. Sin filesystem, PDF nativo, red, SQL/Redis live ni host de aplicación (ciclo de BackgroundService con reloj falso exclusivamente). Sin producto/dependencias ni score agregado.
+- Base2616b54ef9bf06a05b8571c5dc41afb6c94e5889; V1 retired1f6445721eb396e3fae297fb5fe6a38778b6fbfe, V2 retired6f23f2e2af1dd2d6edc2655269383a6411479209; trigger temporal retirado, cero ejecuciones posteriores.
+
+Con #523, total 143/313 contabilizados (117 medidos, 26 cero, 170 restantes). Los 49 snapshots previos se conservan exactos; las cinco clases no figuran en selectores históricos. Ninguna guarda previa cambia.
+
+### #524 — lab-request-workflow-persistence
+
+- V2 [run 52536313637](https://github.com/sergteje/Arquitectura/actions/runs/52536313637), commit `4418af68a463b90431ae30f5dcbb95e458406a4f`, job162542410829, ZIP18149539433 851911B SHA256 `65694560f8121cf4ede2d34d8aa699c6cde87079144354ad91d6d73475f2b169`, CRC24/24, expiry2027-01-05T14:03:35Z. XML40/40 únicos Pass (1+18+17+4), MTP40/1867,81.9931622s,102/112 (91,07%).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabRequestSubmissionRepository.cs | 28 | 4 | 0 | 0 | 0 | 6 |
+| LabRequestTransitionRepository.cs | 48 | 5 | 0 | 0 | 0 | 8 |
+| LabRequestCorrelation.cs | 7 | 0 | 0 | 0 | 0 | 1 |
+| LabRequestOutboxRepository.cs | 19 | 1 | 0 | 0 | 2 | 2 |
+
+- V1 run52535493925 SHA92a667e6641d09c28e8b94a834e10454633b14f7 job162539594797 ZIP18148839535 846807B SHA256 8fa896832b2c6c1fd9ca09e4022c49d5954c7b9c8a2171f5c27d8a686db84813 CRC24/24,35/1862,56.8280329s,88K/24S/0NC/T/2CE/17I=88/112. V2 conserva35 casos y añade5; 14 kills atribuidos a límites de claim, SP y token de apertura, metadatos, rechazo/rollback, correlación válida/malformada, proyección privada fail-closed y replay.
+- Residual #559/#560/#683/#684 opciones de serialización JSON; #691 condición null en el payload; #402/#593/#596/#740/#743 texto de log. Diez S conservados, sin equivalencia universal ni persecución cosmética. Cuatro targets medidos, sin crédito de otros archivos.
+- Test classes puras sobre ADO, Dapper y transacción sintéticos, sin SQL/Host/servicios reales. El helper compartido LabRequestSqlFixture registra token de apertura (mismo Task completado) y extrae AssertProcedure sin retirar aserciones originales. También se usa en los scopes históricos #511/#512/#518; sus clases y contadores previos permanecen exactos, y sus snapshots son evidencia histórica, no se reejecutan retroactivamente ni se alteran. Full CI ordinaria valida la compatibilidad del helper. Sin producto/dependencias ni score agregado.
+- Base2616b54ef9bf06a05b8571c5dc41afb6c94e5889; V1 retired8db385717a65b55bb27b310042100f59db4e0ff1, V2 retiredf07460f520244e603c8d0d91474375a031ac676d; trigger temporal retirado, cero ejecuciones posteriores.
+
+Con #524, total 147/313 contabilizados (121 medidos, 26 cero, 166 restantes). Los 50 snapshots anteriores se conservan exactos; las cuatro clases nuevas no aparecen en selectores históricos y ninguna guarda anterior se modifica.
+
+
+### #525 — host-jobs-state-boundaries
+
+- V2 [run 52537616539](https://github.com/sergteje/Arquitectura/actions/runs/52537616539), commit `4d03bec14e37329ccd273bf7184b0fe5ff9abffc`, job162546828672, ZIP18151448077 850495B SHA256 `b174492d308c6d2b4629662b7f37a368f84fc6cc0addfd03e38bee164d6edec5`, CRC23/23, expiry2027-01-05T14:09:59Z. XML19/19 únicos Pass (5+10+4), MTP19/1866,73.6378534s,75/75 válidos.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| HangfireJobsService.cs | 37 | 0 | 0 | 0 | 0 | 5 |
+| HangfireJobsStore.cs | 20 | 0 | 0 | 0 | 0 | 4 |
+| JobQueryRules.cs | 18 | 0 | 0 | 0 | 1 | 3 |
+
+- V1 run52536517646 SHA9d1b03f7141348a44c5f4b803f9ac2e67d3c9cc2 job162543060964 ZIP18150927201 845659B SHA256 bc0dc87604b05da45b5672cf1eeb462f7fd85ab97960c8f95d8ba805a3ec8af8 CRC22/22,15/1862,68.7986474s,68K/7S/0NC/T/1CE/12I=68/75. Cuatro nuevos Facts puros en V2. Los siete S→K atribuidos a tests relacionados: #291 lista recurrente mixta/vacía, #306 cola whitespace fallback, #349 historia nula con estado autoritativo, #357/#361/#363/#367 diagnóstico paginación y límites inclusivos. Tres targets medidos; sin crédito a otros archivos.
+- IHangfireJobsStore/JobStorage/IMonitoringApi/IStorageConnection simulados, sin SQL/Hangfire reales ni host. JobsApiTests permanece idéntico; una clase diferente de ese archivo se utilizó históricamente para seguridad. Nuevo JobsStateBoundaryTests aislado. No producto, dependencias ni score agregado.
+- Base2616b54ef9bf06a05b8571c5dc41afb6c94e5889; V1 retiredf2c800dd31ca7435dba10dd581cd36cd4709b6ec, V2 retired754f12c2494b57646c9060c83d032fda9474f93d; trigger temporal retirado, ramas conservadas.
+
+Con #525, total 150/313 contabilizados (124 medidos, 26 cero, 163 restantes). Los 51 snapshots previos se conservan exactos; las tres clases no figuran en selectores históricos y ninguna guarda anterior se modifica.
+
+
+### #526 — labrequest-projection-contracts
+
+- V3 [run 52539239964](https://github.com/sergteje/Arquitectura/actions/runs/52539239964), commit `3cf6c9bff99fa565fba52bca12defe55f9f59414`, job162552417105, ZIP18150914471 894744B SHA256 `8259078952fdeafb6bba26c99a5443b919cf1ff99ebc9f4cdaa8ca31abdf4555`, CRC27/27, expiry2027-01-05T14:18:37Z. XML56/56 únicos Pass (24+1+3+4+10+12+2), MTP56/1931,67.7027827s,195/206 (94,66%).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabRequestRepository.cs | 131 | 5 | 0 | 0 | 15 | 4 |
+| LabRequestTraceRepository.cs | 63 | 6 | 0 | 0 | 14 | 3 |
+| LabRequestReportReader.cs | 1 | 0 | 0 | 0 | 0 | 0 |
+
+- V1 exact run52537041334 head d297a18bc323bef01fbb7e088a9bcf1ff06432f3 job162544859429 ZIP18149759361 882828B SHA256 05abdd07e37976c12546711c51726bb9183218d4fec0b8a9b853266f9f1c5a54 CRC27/27, XML46 Pass MTP46/1921,64.7104035s,146K/60S/0NC/T/29CE/7I=146/206. V2 run52537984589 head af1491a8199b8d80501e469beb0440ead1904148 job162548104095 failed compile before tests (namespace Modules resolves sibling Arquitectura.Tests.Modules), ZIP18151123950 17920B SHA256 d757e898866f05e21502df447a8e0a94653256d55d6cf4fbb720502cefae2a82; no score. V2b exact run52538394061 head9508404e085f07a2bfe3b0eeb4da6c25da3abcdc job162549508281 ZIP18150399445 894497B SHA256 ff02edd32eba467dea7d361331972508d63512e75c2ce4424761052383d97c38 CRC27/27, XML56 Pass MTP56/1931,68.1164068s;192K/14S/0NC/T/29CE/7I=192/206. Three global:: namespace qualifications fixed V2 compilation. V3 same56 and denominator, three further related kills.
+- V2b 46 related S→K for explicit actor/query parameters, page bounds and trace projections; V3 #419 audit page, #498 explicit Dapper actor, #618 classified SqlException related assertions. Residual #404/#405/#597/#598 static JSON options; #545/#607 removed explicit OpenAsync potentially downstream Dapper opens a closed connection; #611 null payload raises exception but Result failure remains; #555/#558/#619 logger text; #652 compare after distinct id. All 11 survivors retained; no blanket equivalence claim.
+- Pure mocked IDbConnectionFactory and DbConnection/DbCommand, actual Dapper parameter binding with in-memory DataTableReader, mocked report-source repository. No actual SQL/network/filesystem/host/PDF. Three measured targets; no credit to other report entries. No product/dependency changes, no global score.
+- LabRequestSqlFixture proof f0a8e8897cfa8478982885256125d1b89f578521 differs from integrated additive #524 helper 76c6948cab6a5dd7528834362cd95ff6acef43e3 (records OpenAsync token, preserves completed Task and all original AssertCommand assertions). Exact historic proof remains immutable; actual ordinary CI required for merged helper compatibility.
+- Historical lab-pricing-custom-fields (22 LabRequestRepositoryContractTests, 10 LabCustomFieldRepositoryTests) used both classes. ContractTests grows 22→24; future dynamic fixed-scope rerun selects 45 rather than historic43 cases (6+7+10+24), no historical per-class hard guard exists. Preserve all original assertions, old scope selection and immutable proof snapshot, no retrospective rerun or score update claimed.
+- Base0fc18338fb827a9ffadff820e4f67ad3b249f70a. V1 retired c2a5311e765ad324718eb6db3ebb898bbd74f211, V2 retired353d555eaffc269bfe1329ea28d8dce84d4595e2, V2b retired3cb2cf753a20add197810eae5f5b98c1b47f61ec, V3 retiredf3aae43e088d66a3d5dfe33fb2c2b72f969d9ec8 (base tree restored); triggers retired forward, branches retained.
+
+Con #526, total 153/313 contabilizados (127 medidos, 26 cero, 160 restantes). Se conservan exactos los 52 snapshots precedentes; la guarda histórica de lab-pricing-custom-fields permanece dinámica y su cambio de recuento se documenta arriba. La nueva guarda exige 56 casos en las siete clases.

@@ -25,6 +25,7 @@ internal sealed class LabRequestSqlFixture : IDisposable
     public DbConnection Connection { get; }
     public IDbConnectionFactory ConnectionFactory { get; }
     public DbTransaction? AssignedTransaction { get; private set; }
+    public List<CancellationToken> OpenTokens { get; } = [];
 
     public LabRequestSqlFixture(int status, string? payload)
         : this([("Status", typeof(int), status), ("Payload", typeof(string), (object?)payload ?? DBNull.Value)])
@@ -52,7 +53,7 @@ internal sealed class LabRequestSqlFixture : IDisposable
         });
         var connection = new Mock<DbConnection>();
         connection.SetupGet(x => x.State).Returns(ConnectionState.Open);
-        connection.Setup(x => x.OpenAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        connection.Setup(x => x.OpenAsync(It.IsAny<CancellationToken>())).Callback<CancellationToken>(OpenTokens.Add).Returns(Task.CompletedTask);
         connection.Protected().Setup<DbCommand>("CreateDbCommand").Returns(_command.Object);
         Connection = connection.Object;
         var factory = new Mock<IDbConnectionFactory>(MockBehavior.Strict);
@@ -62,10 +63,15 @@ internal sealed class LabRequestSqlFixture : IDisposable
 
     public object Value(string name) => _parameters.Parameters[name].Value!;
 
-    public void AssertCommand(string procedure, long organizationId, int actorUserId)
+    public void AssertProcedure(string procedure)
     {
         _command.Object.CommandText.Should().Be(procedure);
         _command.Object.CommandType.Should().Be(CommandType.StoredProcedure);
+    }
+
+    public void AssertCommand(string procedure, long organizationId, int actorUserId)
+    {
+        AssertProcedure(procedure);
         Value("OrganizationId").Should().Be(organizationId);
         Value("ActorUserId").Should().Be(actorUserId);
     }
