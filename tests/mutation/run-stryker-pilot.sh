@@ -500,6 +500,18 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  weather-repository-boundaries)
+    config=tests/mutation/stryker-weather-repository-boundaries.json
+    test_classes=(Arquitectura.Tests.Persistence.WeatherRepositoryContractTests)
+    scope_files=(Modules/Weather/Modules.Weather.Infrastructure/Persistence/WeatherForecastRepository.cs
+      Modules/Weather/Modules.Weather.Infrastructure/Modules.Weather.Infrastructure.csproj
+      Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      Modules/Weather/Modules.Weather/{Contracts/WeatherDtos,Persistence/IWeatherForecastRepository,Errors/WeatherErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/Persistence/{WeatherRepositoryContractTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
