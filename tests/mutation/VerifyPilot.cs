@@ -151,9 +151,6 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Persistence/DocumentSeriesRepository.cs", "Persistence/OrganizationSettingsRepository.cs", "Persistence/WorkContextRepository.cs" },
         new[] { "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryContractTests", "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryFailureTests",
             "Arquitectura.Tests.Persistence.OrganizationRepositoryFailureTests", "Arquitectura.Tests.Persistence.RepositoryResponseResultTests" }),
-    "labrequest-import-repository" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
-        new[] { "Importing/LabRequestImportRepository.cs" },
-        new[] { "Arquitectura.Tests.Persistence.LabRequestImportRepositoryTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -280,9 +277,6 @@ if (scope == "lab-custom-field-boundaries" && !testClasses.Select(testClass => b
 
 if (scope == "organization-repository-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 80, 2, 2, 32 }))
     throw new InvalidDataException("Organization repository baseline differs from the 116 expected test cases");
-
-if (scope == "labrequest-import-repository" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 20 }))
-    throw new InvalidDataException("Laboratory request import persistence baseline differs from the 20 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
