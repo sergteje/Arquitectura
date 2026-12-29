@@ -290,6 +290,27 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "global-exception-handler-rfc9457" => ("Arquitectura.Host",
         new[] { "Web/Middleware/GlobalExceptionHandler.cs" },
         new[] { "Arquitectura.Tests.Host.GlobalExceptionHandlerTests" }),
+    "organization-work-context-records" => ("Modules/Organizations/Modules.Organizations",
+        new[] { "Contracts/WorkContextContracts.cs", "Persistence/IWorkContextRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.WorkContextRecordContractTests" }),
+    "weather-composition-registration" => ("Modules/Weather/Modules.Weather.Infrastructure",
+        new[] { "DependencyInjection/WeatherModuleExtensions.cs" },
+        new[] { "Arquitectura.Tests.Modules.WeatherModuleRegistrationTests" }),
+    "notification-noop-contracts" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Notifications/NullFailureAlertQueue.cs", "Notifications/NullJobLifecycleEventQueue.cs", "Notifications/IEmailSender.cs" }, new[] { "Arquitectura.Tests.Notifications.NotificationNoopContractTests" }),
+    "document-infrastructure-data-contracts" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Documents/PdfReport.cs", "Documents/PrivateDocumentStorageOptions.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentInfrastructureDataContractTests" }),
+    "labrequest-record-contracts" => ("Modules/LabRequests/Modules.LabRequests",
+        new[] { "Contracts/LabRequestContracts.cs", "Contracts/LabRequestTraceContracts.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabRequestRecordContractTests" }),
+    "labrequest-error-factory-contracts" => ("Modules/LabRequests/Modules.LabRequests",
+        new[] { "Errors/LabCustomFieldErrors.cs", "Errors/LabRequestOutboxErrors.cs" }, new[] { "Arquitectura.Tests.Modules.LabRequestErrorFactoryContractTests" }),
+    "notification-wire-record-contracts" => ("Modules/Notifications/Modules.Notifications",
+        new[] { "Contracts/NotificationContracts.cs" }, new[] { "Arquitectura.Tests.Notifications.NotificationWireContractTests" }),
+    "organization-job-records" => ("Modules/Organizations/Modules.Organizations",
+        new[] { "Contracts/OrganizationJobContracts.cs" },
+        new[] { "Arquitectura.Tests.OrganizationJobs.OrganizationJobRecordContractTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -561,6 +582,30 @@ if (scope == "documents-composition-scope" && !testClasses.Select(testClass => b
 
 if (scope == "global-exception-handler-rfc9457" && baselineCounts[testClasses[0]] != 11)
     throw new InvalidDataException("Corrected RFC 9457 handler baseline differs from the eleven expected direct test cases");
+
+if (scope == "organization-work-context-records" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 3 }))
+    throw new InvalidDataException("Organization work context record baseline differs from the three expected direct test cases");
+
+if (scope == "weather-composition-registration" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 7 }))
+    throw new InvalidDataException("Weather composition baseline differs from the 7 direct test cases");
+
+if (scope == "notification-noop-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 3 }))
+    throw new InvalidDataException("Notification no-op baseline differs from the 3 expected test cases");
+
+if (scope == "document-infrastructure-data-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4 }))
+    throw new InvalidDataException("Document infrastructure data baseline differs from the four expected cases");
+
+if (scope == "labrequest-record-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5 }))
+    throw new InvalidDataException("Laboratory request record baseline differs from the five expected direct test cases");
+
+if (scope == "labrequest-error-factory-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 2 }))
+    throw new InvalidDataException("Laboratory request error contracts baseline differs from the 2 expected test cases");
+
+if (scope == "notification-wire-record-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 2 }))
+    throw new InvalidDataException("Notification record contract baseline differs from the 2 expected test cases");
+
+if (scope == "organization-job-records" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 2 }))
+    throw new InvalidDataException("Organization job record baseline differs from the two expected direct test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

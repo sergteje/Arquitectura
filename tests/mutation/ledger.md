@@ -260,6 +260,20 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | Documents / #567 | Modules.Documents.Infrastructure/DependencyInjection/DocumentsModuleExtensions.cs | documents-composition-scope | DocumentsCompositionTests | Mutado: 25K/0S/0NC/0T; 0CE/2I |
 | Documents / #567 | Modules.Documents.Infrastructure/Jobs/PdfReportJobScope.cs | documents-composition-scope | DocumentsCompositionTests | Revisado: 0 mutantes generados; sin score |
 | Documents / #567 | Modules.Documents.Infrastructure/Persistence/DocumentTraceScope.cs | documents-composition-scope | DocumentsCompositionTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #569 | Modules.Organizations/Contracts/WorkContextContracts.cs | organization-work-context-records | WorkContextRecordContractTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #569 | Modules.Organizations/Persistence/IWorkContextRepository.cs | organization-work-context-records | WorkContextRecordContractTests | Revisado: 0 mutantes generados; sin score |
+| Weather / #571 | Modules.Weather.Infrastructure/DependencyInjection/WeatherModuleExtensions.cs | weather-composition-registration | WeatherModuleRegistrationTests | Mutado: 9K/1S/0NC/0T; 0CE/2I |
+| BuildingBlocks / #572 | BuildingBlocks.Infrastructure/Notifications/NullFailureAlertQueue.cs | notification-noop-contracts | NotificationNoopContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #572 | BuildingBlocks.Infrastructure/Notifications/NullJobLifecycleEventQueue.cs | notification-noop-contracts | NotificationNoopContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #572 | BuildingBlocks.Infrastructure/Notifications/IEmailSender.cs | notification-noop-contracts | NotificationNoopContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #573 | BuildingBlocks.Infrastructure/Documents/PdfReport.cs | document-infrastructure-data-contracts | DocumentInfrastructureDataContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #573 | BuildingBlocks.Infrastructure/Documents/PrivateDocumentStorageOptions.cs | document-infrastructure-data-contracts | DocumentInfrastructureDataContractTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #574 | Modules.LabRequests/Contracts/LabRequestContracts.cs | labrequest-record-contracts | LabRequestRecordContractTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #574 | Modules.LabRequests/Contracts/LabRequestTraceContracts.cs | labrequest-record-contracts | LabRequestRecordContractTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #575 | Modules.LabRequests/Errors/LabCustomFieldErrors.cs | labrequest-error-factory-contracts | LabRequestErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #575 | Modules.LabRequests/Errors/LabRequestOutboxErrors.cs | labrequest-error-factory-contracts | LabRequestErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| Notifications / #576 | Modules.Notifications/Contracts/NotificationContracts.cs | notification-wire-record-contracts | NotificationWireContractTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #577 | Modules.Organizations/Contracts/OrganizationJobContracts.cs | organization-job-records | OrganizationJobRecordContractTests | Revisado: 0 mutantes generados; sin score |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -329,7 +343,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 256 archivos productivos: 171 con mutantes válidos, 84 revisados sin mutantes generados y 1 sólo con mutantes inválidos. Inventario inicial: 255/313 (58 pendientes, 81,5%); inventario actual: 256/315 (59 pendientes, 81,3%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
+Contabilizados 270 archivos productivos: 172 con mutantes válidos, 97 revisados sin mutantes generados y 1 sólo con mutantes inválidos. Inventario inicial: 269/313 (44 pendientes, 85,9%); inventario actual: 270/315 (45 pendientes, 85,7%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
 
 Reconciliación exacta de rutas: `b4498113cddc80fe2f2c8f3c9c66fabd16d6724b` tenía 313 C# productivos, `9f0541ad4279441a239f60e9c055879b0babf900` tenía 315, sin eliminaciones: se añadieron `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs` (pendiente) y `BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs` (medido en #532). No se altera el inventario histórico ni los snapshots anteriores.
 
@@ -512,3 +526,27 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 
 
 - #534 global-exception-handler-rfc9457: [run 52561702538](https://github.com/sergteje/Arquitectura/actions/runs/52561702538), SHA `a5bcfc94ec74868a2f8851d717ee83d934f9d9aa`, job162630330579, ZIP18162421146 895585B SHA256 `a3d58d89cc966918a9d3b5818a5369ffcc2b517ab09ff180cbb9d9f341464a59`, CRC21/21, expires 2027-01-05T16:19:15Z; XML11/11 unique Pass, MTP11/2027, 64.1722279s, 35/39 (89.74%), raw 35K/2S/2NC/0T/4CE/4I. No global score; ver README para limitaciones.
+
+
+- #569 organization-work-context-records: [run 52621172512](https://github.com/sergteje/Arquitectura/actions/runs/52621172512), SHA `3b4819bf1b690b4721416691431c5df6ca0c58e2`, job162835801681, ZIP18187656682 856105B SHA256 `af259c29d75dbd4246947f1fd8320c175a9e1e5896a67f321b8ba8a5b7e9c5b4`, CRC21/21, expires 2027-01-05T21:51:55Z; XML3/3 unique Pass, MTP3/2030, 58.9754533s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #571 weather-composition-registration: [run 52620071147](https://github.com/sergteje/Arquitectura/actions/runs/52620071147), SHA `882eb74369c304f2d05816ef8e58304faabca1b5`, job162832045081, ZIP18186462202 851574B SHA256 `ee7de15b971a9afe7c5347a1fed99a419aa1de4682cfcde341934f96a89d1db1`, CRC21/21, expires 2027-01-05T21:45:24Z; XML7/7 unique Pass, MTP7/2034, 58.7568274s, 9/10 (90.0%), raw 9K/1S/0NC/0T/0CE/2I. No global score; ver README para limitaciones.
+
+
+- #572 notification-noop-contracts: [run 52620363394](https://github.com/sergteje/Arquitectura/actions/runs/52620363394), SHA `d375a466043715528aabc32642896c4e7c0d4f05`, job162833040985, ZIP18187620816 888081B SHA256 `1ff46f588c077cc25826e3fdb6692603fe1014cddd1a9d6d5135c0f982834744`, CRC21/21, expires 2027-01-05T21:47:19Z; XML3/3 unique Pass, MTP3/2030, 68.8456805s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #573 document-infrastructure-data-contracts: [run 52620105556](https://github.com/sergteje/Arquitectura/actions/runs/52620105556), SHA `6954f4579bd9a5ed55ca412c93036b0ab0aefe92`, job162832160527, ZIP18187655457 888478B SHA256 `0fccf6f05e6dd181755d5ff6b3b54c56aeaac4fdea8ee79784e51f0d23a20c27`, CRC21/21, expires 2027-01-05T21:45:13Z; XML4/4 unique Pass, MTP4/2031, 51.4474968s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #574 labrequest-record-contracts: [run 52620397468](https://github.com/sergteje/Arquitectura/actions/runs/52620397468), SHA `5600fcdc03b46f59c0c19f18b0a3ec0b9193b41f`, job162833158845, ZIP18186349379 861523B SHA256 `ef0c52c93622ea476718d205e0bb32ffab69ce8e2b874aa4cc6366e1ae098e89`, CRC21/21, expires 2027-01-05T21:47:04Z; XML5/5 unique Pass, MTP5/2032, 47.1725967s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #575 labrequest-error-factory-contracts: [run 52621202355](https://github.com/sergteje/Arquitectura/actions/runs/52621202355), SHA `84cba67857ab46d746235f0d1bb0d00c93580a78`, job162835916620, ZIP18186793949 857347B SHA256 `b318169458369948c9ca2e675593bda90f5be536d59024b7616c5260b2847005`, CRC21/21, expires 2027-01-05T21:51:47Z; XML2/2 unique Pass, MTP2/2029, 41.6350921s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #576 notification-wire-record-contracts: [run 52622020872](https://github.com/sergteje/Arquitectura/actions/runs/52622020872), SHA `5d960a375f19ce31f33c1d166c46b68a0b39864a`, job162838673796, ZIP18186878035 846457B SHA256 `809f15ce4e38b367a192d23cb0ca21c1e7b6c4519aab0e8a4c14121949d3cc1d`, CRC21/21, expires 2027-01-05T21:57:03Z; XML2/2 unique Pass, MTP2/2029, 42.4758135s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #577 organization-job-records: [run 52622144399](https://github.com/sergteje/Arquitectura/actions/runs/52622144399), SHA `0429f3bf18c13f8e822a88403ec5d9a01e300c34`, job162839089007, ZIP18186842646 854920B SHA256 `439d1f5d775c94cb4d8e7730c43f630791fdfa94074c6927a291b0bee4447ddc`, CRC21/21, expires 2027-01-05T21:57:27Z; XML2/2 unique Pass, MTP2/2029, 47.9642s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.

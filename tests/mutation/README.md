@@ -1692,3 +1692,129 @@ Con este scope, total 256/315 actuales contabilizados (171 medidos, 84 cero, 1 s
 - Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
 
 Con este scope, total 256/315 actuales contabilizados (171 medidos, 84 cero, 1 solo inválidos, 59 restantes), 255/313 del inventario original.
+
+
+### 569 — organization-work-context-records
+
+- #569 organization-work-context-records: [run 52621172512](https://github.com/sergteje/Arquitectura/actions/runs/52621172512), SHA `3b4819bf1b690b4721416691431c5df6ca0c58e2`, job162835801681, ZIP18187656682 856105B SHA256 `af259c29d75dbd4246947f1fd8320c175a9e1e5896a67f321b8ba8a5b7e9c5b4`, CRC21/21, expires 2027-01-05T21:51:55Z; XML3/3 unique Pass, MTP3/2030, 58.9754533s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| WorkContextContracts.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| IWorkContextRepository.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Narrowed declaration-only record scope; three new direct record contract tests selected, not the previously proposed mixed WorkContextTests11 selector. Two exact files generated zero mutants; no service, policy or runtime authorization behavior invoked.
+- Exact 10 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 258/315 actuales contabilizados (171 medidos, 86 cero, 1 solo inválidos, 57 restantes), 257/313 del inventario original.
+
+
+### 571 — weather-composition-registration
+
+- #571 weather-composition-registration: [run 52620071147](https://github.com/sergteje/Arquitectura/actions/runs/52620071147), SHA `882eb74369c304f2d05816ef8e58304faabca1b5`, job162832045081, ZIP18186462202 851574B SHA256 `ee7de15b971a9afe7c5347a1fed99a419aa1de4682cfcde341934f96a89d1db1`, CRC21/21, expires 2027-01-05T21:45:24Z; XML7/7 unique Pass, MTP7/2034, 58.7568274s, 9/10 (90.0%), raw 9K/1S/0NC/0T/0CE/2I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| WeatherModuleExtensions.cs | 9 | 1 | 0 | 0 | 0 | 2 |
+
+- One composition file, 9K/1S/0NC/0T/0CE/2I =9/10. Seven new local descriptor contract tests; the remaining guard mutation is a candidate for equivalent observable behavior, but retained in denominator. No product/dependency changes, host, network or real persistence.
+- Exact 19 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 259/315 actuales contabilizados (172 medidos, 86 cero, 1 solo inválidos, 56 restantes), 258/313 del inventario original.
+
+
+### 572 — notification-noop-contracts
+
+- #572 notification-noop-contracts: [run 52620363394](https://github.com/sergteje/Arquitectura/actions/runs/52620363394), SHA `d375a466043715528aabc32642896c4e7c0d4f05`, job162833040985, ZIP18187620816 888081B SHA256 `1ff46f588c077cc25826e3fdb6692603fe1014cddd1a9d6d5135c0f982834744`, CRC21/21, expires 2027-01-05T21:47:19Z; XML3/3 unique Pass, MTP3/2030, 68.8456805s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| NullFailureAlertQueue.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| NullJobLifecycleEventQueue.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| IEmailSender.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Three exact notification no-op/contract files generated zero mutants; three direct new no-op contract tests. No real mail/network.
+- Exact 12 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 262/315 actuales contabilizados (172 medidos, 89 cero, 1 solo inválidos, 53 restantes), 261/313 del inventario original.
+
+
+### 573 — document-infrastructure-data-contracts
+
+- #573 document-infrastructure-data-contracts: [run 52620105556](https://github.com/sergteje/Arquitectura/actions/runs/52620105556), SHA `6954f4579bd9a5ed55ca412c93036b0ab0aefe92`, job162832160527, ZIP18187655457 888478B SHA256 `0fccf6f05e6dd181755d5ff6b3b54c56aeaac4fdea8ee79784e51f0d23a20c27`, CRC21/21, expires 2027-01-05T21:45:13Z; XML4/4 unique Pass, MTP4/2031, 51.4474968s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| PdfReport.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| PrivateDocumentStorageOptions.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Two exact document infrastructure data declarations generated zero mutants; four direct new data contract cases. No actual storage or renderer.
+- Exact 8 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 264/315 actuales contabilizados (172 medidos, 91 cero, 1 solo inválidos, 51 restantes), 263/313 del inventario original.
+
+
+### 574 — labrequest-record-contracts
+
+- #574 labrequest-record-contracts: [run 52620397468](https://github.com/sergteje/Arquitectura/actions/runs/52620397468), SHA `5600fcdc03b46f59c0c19f18b0a3ec0b9193b41f`, job162833158845, ZIP18186349379 861523B SHA256 `ef0c52c93622ea476718d205e0bb32ffab69ce8e2b874aa4cc6366e1ae098e89`, CRC21/21, expires 2027-01-05T21:47:04Z; XML5/5 unique Pass, MTP5/2032, 47.1725967s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabRequestContracts.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| LabRequestTraceContracts.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Two exact request record declarations generated zero mutants; five standalone new record contract cases. Final proof tip changes temporary workflow only.
+- Exact 11 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 266/315 actuales contabilizados (172 medidos, 93 cero, 1 solo inválidos, 49 restantes), 265/313 del inventario original.
+
+
+### 575 — labrequest-error-factory-contracts
+
+- #575 labrequest-error-factory-contracts: [run 52621202355](https://github.com/sergteje/Arquitectura/actions/runs/52621202355), SHA `84cba67857ab46d746235f0d1bb0d00c93580a78`, job162835916620, ZIP18186793949 857347B SHA256 `b318169458369948c9ca2e675593bda90f5be536d59024b7616c5260b2847005`, CRC21/21, expires 2027-01-05T21:51:47Z; XML2/2 unique Pass, MTP2/2029, 41.6350921s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabCustomFieldErrors.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| LabRequestOutboxErrors.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- Two exact error factory declarations generated zero mutants; two new direct contract cases verify eight generated factory contracts. No runtime service invocation.
+- Exact 8 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 268/315 actuales contabilizados (172 medidos, 95 cero, 1 solo inválidos, 47 restantes), 267/313 del inventario original.
+
+
+### 576 — notification-wire-record-contracts
+
+- #576 notification-wire-record-contracts: [run 52622020872](https://github.com/sergteje/Arquitectura/actions/runs/52622020872), SHA `5d960a375f19ce31f33c1d166c46b68a0b39864a`, job162838673796, ZIP18186878035 846457B SHA256 `809f15ce4e38b367a192d23cb0ca21c1e7b6c4519aab0e8a4c14121949d3cc1d`, CRC21/21, expires 2027-01-05T21:57:03Z; XML2/2 unique Pass, MTP2/2029, 42.4758135s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| NotificationContracts.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- One notification wire declaration file generated zero mutants; two direct new record contract tests.
+- Exact 7 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 269/315 actuales contabilizados (172 medidos, 96 cero, 1 solo inválidos, 46 restantes), 268/313 del inventario original.
+
+
+### 577 — organization-job-records
+
+- #577 organization-job-records: [run 52622144399](https://github.com/sergteje/Arquitectura/actions/runs/52622144399), SHA `0429f3bf18c13f8e822a88403ec5d9a01e300c34`, job162839089007, ZIP18186842646 854920B SHA256 `439d1f5d775c94cb4d8e7730c43f630791fdfa94074c6927a291b0bee4447ddc`, CRC21/21, expires 2027-01-05T21:57:27Z; XML2/2 unique Pass, MTP2/2029, 47.9642s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| OrganizationJobContracts.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- One organizational job record declaration file generated zero mutants; two direct standalone contract tests. Final proof tip changes temporary workflow only.
+- Exact 7 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.
+- Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
+
+Con este scope, total 270/315 actuales contabilizados (172 medidos, 97 cero, 1 solo inválidos, 45 restantes), 269/313 del inventario original.
