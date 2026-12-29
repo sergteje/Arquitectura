@@ -697,6 +697,15 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  labrequest-error-factory-contracts)
+    config=tests/mutation/stryker-labrequest-error-factory-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestErrorFactoryContractTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Errors/LabCustomFieldErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/LabRequestOutboxErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Arquitectura.Tests/Modules/LabRequestErrorFactoryContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
