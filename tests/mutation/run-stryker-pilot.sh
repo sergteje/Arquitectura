@@ -566,6 +566,22 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  auth-account-recovery-worker)
+    config=tests/mutation/stryker-auth-account-recovery-worker.json
+    test_classes=(Arquitectura.Tests.Modules.AccountRecoveryWorkerTests)
+    scope_files=(Modules/Auth/Modules.Auth.Infrastructure/Auth/AccountRecoveryWorker.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Auth/AccountRecoveryOptions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Services/{AccountRecovery,RefreshTokenHash}.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/{IEmailSender,SmtpEmailSender,EmailNotificationOptions}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/AccountRecoveryWorkerTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

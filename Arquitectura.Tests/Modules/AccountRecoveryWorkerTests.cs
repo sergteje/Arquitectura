@@ -12,6 +12,7 @@ using Modules.Auth.Services;
 using Moq;
 using ResulTus;
 using Xunit;
+using WarningLogger = Arquitectura.Tests.Modules.AccountRecoveryWorkerTests.WarningLogger;
 
 namespace Arquitectura.Tests.Modules;
 
@@ -78,46 +79,6 @@ public sealed class AccountRecoveryWorkerTests
         worker.RequestEmailVerification(1, Guid.NewGuid());
         await worker.StopAsync(ct);
         scopes.VerifyNoOtherCalls();
-    }
-
-    [Theory]
-    [InlineData("smtp.example.invalid", "recipient@example.invalid", false)]
-    [InlineData("localhost", "recipient@example.com", true)]
-    [InlineData("127.0.0.1", "recipient@example.com", true)]
-    public async Task ConcreteSmtpTransport_NeverRelaysRemoteOrToNonsyntheticRecipient(
-        string host, string email, bool lookupExpected)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var repository = new Mock<IUserRepository>(MockBehavior.Strict);
-        if (lookupExpected)
-            repository.Setup(x => x.IssueAccountTokenAsync(AccountTokenPurpose.PasswordReset, It.IsAny<string>(), email,
-                    null, null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result<string?>.Success(email));
-        var environment = new Mock<IHostEnvironment>();
-        environment.SetupGet(x => x.EnvironmentName).Returns("Development");
-        var smtpOptions = Options.Create(new EmailNotificationOptions { Host = host });
-        var sender = new SmtpEmailSender(smtpOptions, NullLogger<SmtpEmailSender>.Instance);
-        using var provider = new ServiceCollection()
-            .AddSingleton(repository.Object)
-            .AddSingleton<IEmailSender>(sender)
-            .BuildServiceProvider();
-        var logger = new WarningLogger();
-        using var worker = new AccountRecoveryWorker(provider.GetRequiredService<IServiceScopeFactory>(),
-            Options.Create(new AccountRecoveryOptions { Enabled = true }), smtpOptions, environment.Object, logger);
-        await worker.StartAsync(ct);
-        try
-        {
-            worker.RequestPasswordReset(email);
-            var warning = await logger.Warnings.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct);
-            warning.Should().Be(lookupExpected
-                ? "Account-link delivery requires a synthetic lab recipient."
-                : "Account-link delivery requires a loopback SMTP transport.");
-            repository.VerifyAll();
-        }
-        finally
-        {
-            await worker.StopAsync(ct);
-        }
     }
 
     [Fact]
@@ -222,7 +183,7 @@ public sealed class AccountRecoveryWorkerTests
         }
     }
 
-    private sealed class WarningLogger : ILogger<AccountRecoveryWorker>
+    internal sealed class WarningLogger : ILogger<AccountRecoveryWorker>
     {
         public Channel<string> Warnings { get; } = Channel.CreateUnbounded<string>();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -241,5 +202,48 @@ public sealed class AccountRecoveryWorkerTests
         public Channel<EmailMessage> Messages { get; } = Channel.CreateUnbounded<EmailMessage>();
         public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default) =>
             Messages.Writer.WriteAsync(message, cancellationToken).AsTask();
+    }
+}
+
+public sealed class AccountRecoverySmtpBoundaryTests
+{
+    [Theory]
+    [InlineData("smtp.example.invalid", "recipient@example.invalid", false)]
+    [InlineData("localhost", "recipient@example.com", true)]
+    [InlineData("127.0.0.1", "recipient@example.com", true)]
+    public async Task ConcreteSmtpTransport_NeverRelaysRemoteOrToNonsyntheticRecipient(
+        string host, string email, bool lookupExpected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var repository = new Mock<IUserRepository>(MockBehavior.Strict);
+        if (lookupExpected)
+            repository.Setup(x => x.IssueAccountTokenAsync(AccountTokenPurpose.PasswordReset, It.IsAny<string>(), email,
+                    null, null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Result<string?>.Success(email));
+        var environment = new Mock<IHostEnvironment>();
+        environment.SetupGet(x => x.EnvironmentName).Returns("Development");
+        var smtpOptions = Options.Create(new EmailNotificationOptions { Host = host });
+        var sender = new SmtpEmailSender(smtpOptions, NullLogger<SmtpEmailSender>.Instance);
+        using var provider = new ServiceCollection()
+            .AddSingleton(repository.Object)
+            .AddSingleton<IEmailSender>(sender)
+            .BuildServiceProvider();
+        var logger = new WarningLogger();
+        using var worker = new AccountRecoveryWorker(provider.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new AccountRecoveryOptions { Enabled = true }), smtpOptions, environment.Object, logger);
+        await worker.StartAsync(ct);
+        try
+        {
+            worker.RequestPasswordReset(email);
+            var warning = await logger.Warnings.Reader.ReadAsync(ct).AsTask().WaitAsync(TimeSpan.FromSeconds(5), ct);
+            warning.Should().Be(lookupExpected
+                ? "Account-link delivery requires a synthetic lab recipient."
+                : "Account-link delivery requires a loopback SMTP transport.");
+            repository.VerifyAll();
+        }
+        finally
+        {
+            await worker.StopAsync(ct);
+        }
     }
 }
