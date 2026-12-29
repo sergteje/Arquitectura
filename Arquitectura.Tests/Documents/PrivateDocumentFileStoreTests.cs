@@ -17,6 +17,28 @@ public sealed class PrivateDocumentFileStoreTests : IDisposable
     private PrivateDocumentFileStore Store => new(Options.Create(new PrivateDocumentStorageOptions { RootDirectory = _root }));
     private CancellationToken Token => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData("informe.pdf", "application/pdf", "application/pdf")]
+    [InlineData("medición.csv", "text/csv; charset=utf-8", "text/csv")]
+    [InlineData("medición.csv", "text/csv;charset=UTF-8", "text/csv")]
+    [InlineData("medición.csv", "text/csv;charset=iso-8859-1", null)]
+    [InlineData("medición.csv", "text/csv; random=value", null)]
+    [InlineData("test.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    [InlineData("../informe.pdf", "application/pdf", null)]
+    [InlineData(@"..\informe.pdf", "application/pdf", null)]
+    [InlineData("C:informe.pdf", "application/pdf", null)]
+    [InlineData("informe.pdf", "text/csv", null)]
+    [InlineData("informe.html", "text/html", null)]
+    [InlineData("informe\r.pdf", "application/pdf", null)]
+    public void FileNameAndDeclaredMimeMustAgree(string name, string mime, string? expected)
+    {
+        var result = DocumentFilePolicy.ValidateMetadata(name, mime);
+        if (expected is null)
+            AssertFailure(result, "DOCUMENT_INVALID");
+        else
+            Assert.Equal(expected, Value(result));
+    }
+
     [Fact]
     public void ScopeIsStableAcrossEquivalentRootPathsAndDifferentForOtherRoots()
     {
