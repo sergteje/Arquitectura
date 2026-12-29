@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "Modules.LabRequests.csproj",
     "test-runner": "mtp",
-    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.LabRequestSubmissionTests|ClassName=Arquitectura.Tests.Modules.LabRequestTransitionTests",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.LabRequestSubmissionTests|ClassName=Arquitectura.Tests.Modules.LabRequestTransitionTests|ClassName=Arquitectura.Tests.Modules.LabRequestWorkflowActivityTests",
     "target-framework": "net11.0",
     "configuration": "Release",
     "mutate": [

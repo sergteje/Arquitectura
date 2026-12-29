@@ -86,12 +86,77 @@ public sealed class ProjectReferenceBoundaryTests
             element.Name.LocalName is "PackageReference" or "FrameworkReference"))
         {
             if ((string?)item.Attribute("Include") is not { } include)
+            {
+                // A later Update could otherwise override the approved analyzer-only assets.
+                if (item.Name.LocalName == "PackageReference"
+                    && string.Equals((string?)item.Attribute("Update"), "Meziantou.Analyzer", StringComparison.OrdinalIgnoreCase))
+                    yield return "PackageReference Update 'Meziantou.Analyzer'";
                 continue;
+            }
 
             if (item.Name.LocalName == "FrameworkReference"
-                || !AbstractionsPackages.Contains(include, StringComparer.OrdinalIgnoreCase))
+                || (!AbstractionsPackages.Contains(include, StringComparer.OrdinalIgnoreCase)
+                    && !IsPrivateAnalyzerOnlyReference(item, include)))
                 yield return $"{item.Name.LocalName} '{include}'";
         }
+    }
+
+    private static bool IsPrivateAnalyzerOnlyReference(XElement item, string include)
+    {
+        if (item.Name.LocalName != "PackageReference"
+            || !string.Equals(include, "Meziantou.Analyzer", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals((string?)item.Attribute("PrivateAssets"), "all", StringComparison.OrdinalIgnoreCase)
+            || item.Elements().Any(element => element.Name.LocalName is "PrivateAssets" or "IncludeAssets"))
+            return false;
+
+        // Only the explicit, non-transitive analyzer/build assets are permitted.
+        // An omitted, broader or duplicated asset list is rejected.
+        var assets = ((string?)item.Attribute("IncludeAssets"))?.Split(';', StringSplitOptions.TrimEntries);
+        return assets is { Length: 2 }
+            && assets.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(["analyzers", "build"]);
+    }
+
+    [Theory]
+    [InlineData("Meziantou.Analyzer", "all", "analyzers;build", true)]
+    [InlineData("meziantou.analyzer", "ALL", "build;analyzers", true)]
+    [InlineData("Meziantou.Analyzer", null, "analyzers;build", false)]
+    [InlineData("Meziantou.Analyzer", "none", "analyzers;build", false)]
+    [InlineData("Meziantou.Analyzer", "all", null, false)]
+    [InlineData("Meziantou.Analyzer", "all", "analyzers", false)]
+    [InlineData("Meziantou.Analyzer", "all", "analyzers;build;runtime", false)]
+    [InlineData("Meziantou.Analyzer", "all", "analyzers;build;compile", false)]
+    [InlineData("Meziantou.Analyzer", "all", "analyzers;build;native", false)]
+    [InlineData("Meziantou.Analyzer", "all", "analyzers;build;buildTransitive", false)]
+    [InlineData("Unknown.Analyzer", "all", "analyzers;build", false)]
+    public void AbstractionsOnlyAllowsTheExplicitPrivateAnalyzerAssets(
+        string name, string? privateAssets, string? includeAssets, bool allowed)
+    {
+        var item = new XElement("PackageReference", new XAttribute("Include", name));
+        if (privateAssets is not null)
+            item.SetAttributeValue("PrivateAssets", privateAssets);
+        if (includeAssets is not null)
+            item.SetAttributeValue("IncludeAssets", includeAssets);
+        var fixture = new XDocument(new XElement("Project", new XElement("ItemGroup", item)));
+
+        Assert.Equal(allowed, !ForbiddenAbstractionsDependencies(fixture).Any());
+    }
+
+    [Fact]
+    public void AbstractionsRejectsAnalyzerMetadataOverrides()
+    {
+        var approved = new XElement("PackageReference",
+            new XAttribute("Include", "Meziantou.Analyzer"),
+            new XAttribute("PrivateAssets", "all"),
+            new XAttribute("IncludeAssets", "analyzers;build"));
+        var update = new XElement("PackageReference",
+            new XAttribute("Update", "Meziantou.Analyzer"),
+            new XAttribute("IncludeAssets", "runtime;analyzers;build"));
+        var fixture = new XDocument(new XElement("Project", new XElement("ItemGroup", approved, update)));
+        Assert.Single(ForbiddenAbstractionsDependencies(fixture));
+
+        update.Remove();
+        approved.Add(new XElement("IncludeAssets", "runtime;analyzers;build"));
+        Assert.Single(ForbiddenAbstractionsDependencies(fixture));
     }
 
     [Theory]
