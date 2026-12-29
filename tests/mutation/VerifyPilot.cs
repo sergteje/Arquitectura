@@ -110,6 +110,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "cache-invalidation" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Behaviors/CacheInvalidationBehavior.cs" },
         new[] { "Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests" }),
+    "mediator-resilience" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Behaviors/MediatorResiliencePolicy.cs", "Behaviors/ResilienceBehavior.cs", "DependencyInjection/MediatorResilienceServiceCollectionExtensions.cs" },
+        new[] { "Arquitectura.Tests.Mediator.ResilienceBehaviorTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -185,6 +188,10 @@ if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCo
 // Cache invalidation: exact three direct unit test cases.
 if (scope == "cache-invalidation" && baselineCounts[testClasses[0]] != 3)
     throw new InvalidDataException("Cache invalidation baseline differs from the 3 expected test cases");
+
+// Mediator resilience: exact sixteen direct contract cases.
+if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
+    throw new InvalidDataException("Mediator resilience baseline differs from the 16 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

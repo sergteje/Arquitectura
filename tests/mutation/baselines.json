@@ -3091,6 +3091,96 @@
         "Two CompileError (body removal and invalid pattern negation), two Ignored (already covered block filter) excluded only as reported. No survivor, NC or timeout. No live invalidation or cancellation semantics mutated by the generated valid mutants.",
         "Historical snapshot on exact proof and original 173-node test lock. Tests-only PR #472 merged at e554cc5d0f9eb8efc885ef785f3241660dd12afc (tree 2c9c9e96d1094c2ad421e0c7563eae1f4787defe) with exact selected test and target preserved. Current CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e and test lock d655beea2fca4d505b9e31f02ff06c7cc550860c differ from original proof graph; no retrospective claim about current master or unselected tests. Later dependency upgrades are separately validated and do not rewrite historical provenance."
       ]
+    },
+    {
+      "scope": "mediator-resilience",
+      "proofCommit": "7aa15f277365dfbecb83140edb15e6b2b323b48f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Mediator.ResilienceBehaviorTests": 16
+      },
+      "baselineTests": 16,
+      "selected": [
+        {
+          "testCases": 16,
+          "discovered": 1691
+        }
+      ],
+      "durationSeconds": 81.3988194,
+      "counts": {
+        "Killed": 24,
+        "Survived": 4,
+        "Timeout": 0,
+        "NoCoverage": 1,
+        "CompileError": 3,
+        "Ignored": 6
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/MediatorResiliencePolicy.cs",
+          "counts": {
+            "Killed": 12,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 1
+          },
+          "blobSha": "a2bd328fc105fa4b9fa1d8d70aad23598c381df4"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/ResilienceBehavior.cs",
+          "counts": {
+            "Killed": 9,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 2,
+            "Ignored": 3
+          },
+          "blobSha": "833f27f4cc70f1251a13363b0b6894623d385800"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/MediatorResilienceServiceCollectionExtensions.cs",
+          "counts": {
+            "Killed": 3,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 2
+          },
+          "blobSha": "2ae7c6451d1b36ecfd941bc2e4e4dfb4cabb143d"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Mediator/ResilienceBehaviorTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "797895b51c107a1aa11c4d94cfcb3de2d1f82b17"
+        }
+      ],
+      "score": {
+        "detected": 24,
+        "valid": 29,
+        "percent": 82.75862068965517
+      },
+      "issue": 462,
+      "status": "accepted",
+      "run": {
+        "id": 52393118239,
+        "attempt": 1,
+        "jobId": 162062433917,
+        "artifactId": 18091925391,
+        "artifactSha256": "c845d320e5f342adcb98443271cc25b2787130f9f2455b48a8b1dc4a4ae7fbd1",
+        "artifactBytes": 768284,
+        "artifactExpiresAt": "2027-01-04T21:53:52Z"
+      },
+      "limitations": [
+        "Pure mediator policy, behavior and DI configuration. In-memory request delegates and log sink, 13 original cases plus three real Facts for public guards, actual configured/keyed retry scheduling and diagnostics, and unchanged successful/permanent/non-idempotent outcomes. Bounded actual retry delays, no external services/SQL/Redis/host/filesystem or new packages. V1 10/29 valid, V2 compiled failure CS8602 before baseline/mutation, excluded; V3 exact nullable-safe message extraction, 24/29 same denominator. Raw all 14 added kills attributed to relevant new Facts (not static).",
+        "Four survivors retained: #68/#72 logical or vs and equivalent for well-formed Result where TryGetError true iff nonnull error; #182/#186 duplicate services null guard, exact downstream ResulTus.Resilience.DependencyInjection 1.1.0 factory overloads throw ArgumentNullException with same ParamName. #74 fallback Describe empty remains NoCoverage; guarded by IsTransient, no artificial invalid Result or private reach. CE/I excluded only as reported.",
+        "Historical snapshot on exact proof and original 173-node test lock. No retrospective claim about current master or unselected tests, no repository score. Later dependency upgrades are separately validated and do not rewrite historical provenance.",
+        "Tests-only PR #477 merged at 8a528d6fd98fc06e4f6eed73aa0e9896763fa9f5 (tree 70f46a3a85b5505eefceb60204e4f8c26d053749) with all three target blobs and selected test unchanged from proof. Current CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e and test lock d655beea2fca4d505b9e31f02ff06c7cc550860c differ from original proof graph; no retrospective claim about current master or unselected tests."
+      ]
     }
   ]
 }
