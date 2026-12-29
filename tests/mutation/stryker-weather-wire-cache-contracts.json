@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "Modules.Weather.csproj",
     "test-runner": "mtp",
-    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.WeatherForecastHandlerTests|ClassName=Arquitectura.Tests.Modules.WeatherForecastMapperTests",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.WeatherForecastHandlerTests|ClassName=Arquitectura.Tests.Modules.WeatherForecastMapperTests|ClassName=Arquitectura.Tests.Modules.WeatherWireContractTests",
     "target-framework": "net11.0",
     "configuration": "Release",
     "mutate": [
