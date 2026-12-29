@@ -164,6 +164,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "import-stream-guard" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Importing/ImportFileReader.cs", "Importing/ImportInputStream.cs", "Importing/ImportReadLimits.cs", "Importing/XlsxPackageGuard.cs" },
         new[] { "Arquitectura.Tests.Importing.ImportFileReaderTests", "Arquitectura.Tests.Importing.ImportPackageBoundaryTests" }),
+    "datatable-export-composition-repository" => ("Modules/DataTable/Modules.DataTable.Infrastructure",
+        new[] { "Persistence/DataTableRepository.cs", "Jobs/BackgroundJobExportJobQueue.cs", "Jobs/DataTableExportOptions.cs", "DependencyInjection/DataTableModuleExtensions.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableBaselineProbesTests", "Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests", "Arquitectura.Tests.Modules.DataTableExportInfrastructureContractTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -306,6 +309,10 @@ if (scope == "datatable-sql-provider-contracts" && !testClasses.Select(testClass
 // Exact pure import stream and package boundaries (#519).
 if (scope == "import-stream-guard" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 35, 24 }))
     throw new InvalidDataException("Import stream guard baseline differs from the 59 expected test cases");
+
+// Exact selected baseline for pure global repository and export composition contracts.
+if (scope == "datatable-export-composition-repository" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 21, 37, 4 }))
+    throw new InvalidDataException("DataTable export composition baseline differs from the 62 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

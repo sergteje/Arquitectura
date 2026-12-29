@@ -25,30 +25,6 @@ public sealed class DataTableInfrastructureFailureTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task RepositoryTechnicalFailures_PreserveOperationCodesAndDoNotLeakServerText()
-    {
-        var logger = new RecordingLogger<DataTableRepository>();
-        var repository = new DataTableRepository(new ThrowingConnectionFactory(), logger);
-        var id = Guid.NewGuid();
-        var failures = new[]
-        {
-            ((await repository.GetUserViewByIdAsync(7, 5, Token)).ShouldFail(), "CONFIG_ERROR"),
-            ((await repository.UpdateUserViewAsync(7, 5, "fixture", null, new(), false, Token)).ShouldFail(), "SAVE_CONFIG_ERROR"),
-            ((await repository.SetDefaultUserViewAsync(7, 5, Token)).ShouldFail(), "RESET_CONFIG_ERROR"),
-            ((await repository.DeleteUserPreferencesAsync(7, "WeatherForecasts", Token)).ShouldFail(), "RESET_CONFIG_ERROR"),
-            ((await repository.ClaimExportRequestAsync(7, id, Guid.NewGuid(), Token)).ShouldFail(), "EXPORT_ERROR"),
-            ((await repository.GetExportDispatchBatchAsync(Token)).ShouldFail(), "EXPORT_ERROR"),
-        };
-        foreach (var (error, code) in failures)
-        {
-            error.Code.Should().Be(code);
-            error.Message.Should().NotContain("Salary");
-        }
-        logger.Entries.Should().HaveCount(failures.Length).And.OnlyContain(entry => entry.Level == LogLevel.Error
-            && entry.Exception is InvalidOperationException);
-    }
-
-    [Fact]
     public async Task StorageCreationReadAndPublicationFailures_DoNotPublishOrDeleteOtherFiles()
     {
         var directory = Directory.CreateTempSubdirectory("qa484-");

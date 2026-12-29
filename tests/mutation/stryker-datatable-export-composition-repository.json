@@ -1,0 +1,30 @@
+{
+  "stryker-config": {
+    "project": "Modules.DataTable.Infrastructure.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.DataTableBaselineProbesTests|ClassName=Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests|ClassName=Arquitectura.Tests.Modules.DataTableExportInfrastructureContractTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Persistence/DataTableRepository.cs",
+      "**/Jobs/BackgroundJobExportJobQueue.cs",
+      "**/Jobs/DataTableExportOptions.cs",
+      "**/DependencyInjection/DataTableModuleExtensions.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
