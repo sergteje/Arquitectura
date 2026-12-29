@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.MsSql" PrivateAssets="all" />
+    <PackageReference Include="Testcontainers.Redis" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Data.SqlClient" PrivateAssets="all" />
+    <PackageReference Include="StackExchange.Redis" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
