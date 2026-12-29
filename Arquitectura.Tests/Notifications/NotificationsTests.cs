@@ -79,6 +79,43 @@ public class FailureAlertDeduplicatorTests
         deduplicator.Register(Alert(code: "CODE_A", stackFrame: "at Bar()"), window).ShouldSend.Should().BeTrue();
         deduplicator.Register(Alert(code: "CODE_A", stackFrame: null, source: "OtherSource"), window).ShouldSend.Should().BeTrue();
     }
+
+    [Fact]
+    public void KeyUsesExactCodeAndNonblankStackFrameOrSource()
+    {
+        FailureAlertDeduplicator.KeyFor(Alert("CODE", "frame", "ignored")).Should().Be("CODE|frame");
+        FailureAlertDeduplicator.KeyFor(Alert("CODE", null, "source")).Should().Be("CODE|source");
+        FailureAlertDeduplicator.KeyFor(Alert("CODE", " ", "source")).Should().Be("CODE|source");
+        Action nullAlert = () => FailureAlertDeduplicator.KeyFor(null!);
+        nullAlert.Should().Throw<ArgumentNullException>();
+        var deduplicator = new FailureAlertDeduplicator(new FakeTimeProvider());
+        Action blank = () => deduplicator.Register(" ", TimeSpan.FromMinutes(1));
+        blank.Should().Throw<ArgumentException>();
+        deduplicator.Register("Case", TimeSpan.FromMinutes(1)).ShouldSend.Should().BeTrue();
+        deduplicator.Register("case", TimeSpan.FromMinutes(1)).ShouldSend.Should().BeTrue();
+    }
+
+    [Fact]
+    public void PruningAtCapacityDropsExpiredEntriesButRetainsUnexpiredCounts()
+    {
+        var clock = new FakeTimeProvider();
+        var deduplicator = new FailureAlertDeduplicator(clock);
+        var window = TimeSpan.FromMinutes(1);
+        deduplicator.Register("old", window).ShouldSend.Should().BeTrue();
+        deduplicator.Register("old", window).ShouldSend.Should().BeFalse();
+        clock.Advance(TimeSpan.FromSeconds(30));
+        for (var index = 0; index < 499; index++)
+            deduplicator.Register($"key-{index}", window).ShouldSend.Should().BeTrue();
+        deduplicator.Register("key-0", window).OccurrenceCount.Should().Be(2);
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        var expired = deduplicator.Register("old", window);
+        expired.ShouldSend.Should().BeTrue();
+        expired.OccurrenceCount.Should().Be(1);
+        var retained = deduplicator.Register("key-0", window);
+        retained.ShouldSend.Should().BeFalse();
+        retained.OccurrenceCount.Should().Be(3);
+    }
 }
 
 public class EmailTemplateRendererTests
@@ -122,6 +159,53 @@ public class EmailTemplateRendererTests
 
         rendered.HtmlBody.Should().Contain("{{Code}} &lt;b&gt;");
         rendered.TextBody.Should().Contain("{{Code}} <b>");
+    }
+
+    [Fact]
+    public void FailureAlertRendersEverySafeFieldInBothRepresentations()
+    {
+        var alert = CreateAlert();
+        var rendered = new EmailTemplateRenderer().RenderFailureAlert(alert);
+        var fields = new (string Label, string Value)[]
+        {
+            ("Error code", "INTERNAL_ERROR"), ("Error type", "Unexpected"), ("Source", "GET /boom"),
+            ("First stack frame", "at Foo() <b>"), ("HTTP method", "GET"), ("HTTP path", "/boom"),
+            ("User id", "42"), ("Correlation id", "corr-1"), ("Trace id", "trace-1"),
+            ("Occurred at (UTC)", "2026-12-22T10:00:00.0000000+00:00"), ("Occurrences since previous alert", "3")
+        };
+        AssertFields(rendered, fields);
+    }
+
+    [Fact]
+    public void FailureAlertRendersExplicitAbsentMetadataAndAnonymousUser()
+    {
+        var rendered = new EmailTemplateRenderer().RenderFailureAlert(CreateAlert() with
+        {
+            StackFrame = null, Method = null, Path = null, UserId = null, CorrelationId = null, TraceId = null
+        });
+        AssertFields(rendered, [
+            ("First stack frame", "n/a"), ("HTTP method", "n/a"), ("HTTP path", "n/a"),
+            ("User id", "anonymous"), ("Correlation id", "n/a"), ("Trace id", "n/a")
+        ]);
+    }
+
+    [Fact]
+    public void RenderingRejectsMissingPayloads()
+    {
+        var renderer = new EmailTemplateRenderer();
+        Action missingFailure = () => renderer.RenderFailureAlert(null!);
+        Action missingJob = () => renderer.RenderJobLifecycle(null!);
+        missingFailure.Should().Throw<ArgumentNullException>();
+        missingJob.Should().Throw<ArgumentNullException>();
+    }
+
+    private static void AssertFields(RenderedEmail rendered, IEnumerable<(string Label, string Value)> fields)
+    {
+        foreach (var (label, value) in fields)
+        {
+            rendered.TextBody.Should().Contain($"{label}: {value}");
+            rendered.HtmlBody.Should().Contain($"<strong>{label}</strong></td><td>{System.Net.WebUtility.HtmlEncode(value)}</td>");
+        }
     }
 }
 
@@ -495,6 +579,35 @@ public class EmailNotificationOptionsTests
         defaults.JobEventWindowMinutes.Should().Be(60);
         defaults.UseSharedDeduplication.Should().BeFalse();
     }
+
+    [Fact]
+    public void UnconfiguredDeliveryHasNoRecipientsOrCredentialsAndIsDisabled()
+    {
+        var options = new EmailNotificationOptions();
+        options.Enabled.Should().BeFalse();
+        options.Host.Should().BeEmpty();
+        options.UserName.Should().BeEmpty();
+        options.Password.Should().BeEmpty();
+        options.From.Should().BeEmpty();
+        options.Recipients.Should().BeEmpty();
+        options.Port.Should().Be(587);
+        options.DeduplicationWindowMinutes.Should().Be(15);
+        foreach (var kind in Enum.GetValues<NotificationEventKind>())
+        {
+            options.ResolveRecipients(kind).Should().BeEmpty();
+            options.IsEventEnabled(kind).Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public void UnknownEventKindDoesNotFallBackToAnyRecipient()
+    {
+        var options = new EmailNotificationOptions { Recipients = ["fixture@example.invalid"] };
+        Action resolve = () => options.ResolveRecipients((NotificationEventKind)99);
+        Action isEnabled = () => options.IsEventEnabled((NotificationEventKind)99);
+        resolve.Should().Throw<ArgumentOutOfRangeException>().Which.Message.Should().Contain("Unknown notification event kind.");
+        isEnabled.Should().Throw<ArgumentOutOfRangeException>().Which.ParamName.Should().Be("kind");
+    }
 }
 
 public class JobLifecycleEmailTests
@@ -540,6 +653,27 @@ public class JobLifecycleEmailTests
         rendered.HtmlBody.Should().Contain("Sample.{{Outcome}}&lt;b&gt;");
         rendered.HtmlBody.Should().Contain("#15803d");
         rendered.TextBody.Should().Contain("Job type: Sample.{{Outcome}}<b>");
+    }
+
+    [Fact]
+    public void FailedJobRendersEverySafeFieldAndAbsentTimingAndException()
+    {
+        var email = new JobLifecycleEmail("42", "Sample.Job<b>", "RunAsync", "exports", "Failed",
+            new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero), null, null, 2);
+        var rendered = new EmailTemplateRenderer().RenderJobLifecycle(email);
+        rendered.Subject.Should().Be("Background job failed: Sample.Job<b>.RunAsync (42)");
+        rendered.HtmlBody.Should().Contain("color: #b91c1c;");
+        var fields = new (string Label, string Value)[]
+        {
+            ("Outcome", "Failed"), ("Job id", "42"), ("Job type", "Sample.Job<b>"),
+            ("Method", "RunAsync"), ("Queue", "exports"), ("Occurred at (UTC)", "2026-12-22T10:00:00.0000000+00:00"),
+            ("Duration (ms)", "n/a"), ("Exception type", "n/a"), ("Occurrences since previous alert", "2")
+        };
+        foreach (var (label, value) in fields)
+        {
+            rendered.TextBody.Should().Contain($"{label}: {value}");
+            rendered.HtmlBody.Should().Contain($"<strong>{label}</strong></td><td>{System.Net.WebUtility.HtmlEncode(value)}</td>");
+        }
     }
 }
 
@@ -882,13 +1016,14 @@ public class RedisFailureAlertDeduplicatorTests
     [Fact]
     public void RedisFailure_FallsBackToInMemoryDeduplication()
     {
-        var multiplexer = new Mock<IConnectionMultiplexer>();
-        multiplexer.Setup(x => x.GetDatabase(It.IsAny<int>(), It.IsAny<object?>()))
-            .Throws(new InvalidOperationException("redis down"));
+        var multiplexer = new Mock<IConnectionMultiplexer>(MockBehavior.Strict);
+        var failure = new InvalidOperationException("redis down");
+        multiplexer.Setup(x => x.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Throws(failure);
+        var logger = new RecordingLogger<RedisFailureAlertDeduplicator>();
         var deduplicator = new RedisFailureAlertDeduplicator(
             multiplexer.Object,
             new FakeTimeProvider(DateTimeOffset.Parse("2026-12-22T10:00:00Z")),
-            NullLogger<RedisFailureAlertDeduplicator>.Instance);
+            logger);
         var window = TimeSpan.FromMinutes(15);
 
         var first = deduplicator.Register("INTERNAL_ERROR|at Foo()", window);
@@ -898,5 +1033,50 @@ public class RedisFailureAlertDeduplicatorTests
         first.OccurrenceCount.Should().Be(1);
         second.ShouldSend.Should().BeFalse();
         second.OccurrenceCount.Should().Be(2);
+        logger.Entries.Should().HaveCount(2).And.OnlyContain(entry => entry.Level == LogLevel.Warning && entry.Exception == failure);
+        multiplexer.Verify(x => x.GetDatabase(It.IsAny<int>(), It.IsAny<object?>()), Times.Exactly(2));
+        multiplexer.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(3L, 15, 15L, true, 3)]
+    [InlineData(-2L, 15, 15L, false, 2)]
+    [InlineData(4L, 0, 1L, true, 4)]
+    public void RedisAdapterPassesBoundedKeyClockAndWindowAndMapsSignedCounts(
+        long result, int windowMilliseconds, long expectedWindow, bool shouldSend, int expectedCount)
+    {
+        const string key = "fixture|source";
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-22T10:00:00Z"));
+        var expectedNow = clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var database = new Mock<IDatabase>(MockBehavior.Strict);
+        database.Setup(x => x.ScriptEvaluate(It.IsAny<string>(),
+                It.Is<RedisKey[]>(keys => keys.Length == 1 && keys[0] == (RedisKey)("arquitectura:notifications:dedup:" + key)),
+                It.Is<RedisValue[]>(args => args.Length == 2 && (long)args[0] == expectedNow && (long)args[1] == expectedWindow),
+                CommandFlags.None))
+            .Returns(RedisResult.Create((RedisValue)result));
+        var multiplexer = new Mock<IConnectionMultiplexer>(MockBehavior.Strict);
+        multiplexer.Setup(x => x.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Returns(database.Object);
+        var logger = new RecordingLogger<RedisFailureAlertDeduplicator>();
+        var adapter = new RedisFailureAlertDeduplicator(multiplexer.Object, clock, logger);
+
+        var decision = adapter.Register(key, TimeSpan.FromMilliseconds(windowMilliseconds));
+        decision.ShouldSend.Should().Be(shouldSend);
+        decision.OccurrenceCount.Should().Be(expectedCount);
+        database.VerifyAll();
+        database.VerifyNoOtherCalls();
+        multiplexer.VerifyAll();
+        multiplexer.VerifyNoOtherCalls();
+        logger.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RedisAdapterRejectsBlankKeyBeforeConnectionAccess()
+    {
+        var multiplexer = new Mock<IConnectionMultiplexer>(MockBehavior.Strict);
+        var adapter = new RedisFailureAlertDeduplicator(multiplexer.Object, new FakeTimeProvider(),
+            NullLogger<RedisFailureAlertDeduplicator>.Instance);
+        Action blank = () => adapter.Register(" ", TimeSpan.FromMinutes(1));
+        blank.Should().Throw<ArgumentException>();
+        multiplexer.VerifyNoOtherCalls();
     }
 }

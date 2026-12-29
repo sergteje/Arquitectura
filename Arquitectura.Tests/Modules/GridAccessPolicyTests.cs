@@ -17,6 +17,32 @@ public sealed class GridAccessPolicyTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public void SharedProjection_ExposesOnlyReviewedColumnsRegardlessOfCase()
+    {
+        string[] columns = ["Id", "Date", "TemperatureC", "Summary", "CreatedAt", "UpdatedAt", "CreatedBy", "UpdatedBy"];
+        foreach (var column in columns)
+        {
+            GridAccessPolicy.IsSharedColumn("weatherforecasts", column).Should().BeTrue();
+            GridAccessPolicy.IsSharedColumn("WeatherForecasts", column.ToUpperInvariant()).Should().BeTrue();
+            GridAccessPolicy.IsSharedColumn("ProtectedDataset", column).Should().BeFalse();
+        }
+
+        GridAccessPolicy.IsSharedColumn("WeatherForecasts", "").Should().BeFalse();
+        GridAccessPolicy.IsSharedTable(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void GroupMetadata_RecognizesOnlyExactNonDataKeys()
+    {
+        GridAccessPolicy.IsGroupMetadata("__count").Should().BeTrue();
+        GridAccessPolicy.IsGroupMetadata("__level").Should().BeTrue();
+        GridAccessPolicy.IsGroupMetadata("").Should().BeFalse();
+        GridAccessPolicy.IsGroupMetadata("__COUNT").Should().BeFalse();
+        GridAccessPolicy.IsGroupMetadata("Count").Should().BeFalse();
+        GridAccessPolicy.IsGroupMetadata("Id").Should().BeFalse();
+    }
+
+    [Fact]
     public void RegistrationAlone_DoesNotGrantAccess()
     {
         var registry = new GridDataProviderRegistry([

@@ -737,3 +737,126 @@ Base aceptada `7a3336940875990f846332b2c394b39f7c8e01be` (tree `2901c31c443300a2
 **Limitación importante:** #601–623 son 23 supervivientes estáticos de nombres de alias de redacción con `coveredBy=[]`, incluso para alias ejercitados por pruebas reales existentes. No confundir la clasificación estática MTP con demostración de fuga o equivalencia ni añadir pruebas cosméticas para el score. Permanecen en denominador. Otros seis S: dos strings fallback JWT/API #8/#13 que aún quedan bajo umbral, dos mutaciones del diagnóstico de máquina #425/#426, dos del cronómetro/disposición de reader #686/#687; el fallback Redis #24 permanece NC. No se afirma equivalencia universal ni exclusión artificial. No score agregado, cobertura global, autenticación de producción ni mutación de criptografía/servicios.
 
 Config `fb89a57e1922c76169d1debed09a1085285914bd`, runner `94697e663ad52675dc76235a4f8a34a31a782930`, verifier V1 `9c5e0bd4a74e28876e947f1c2be7d679aa0cc710` y V2 `1153aa3ba12d2dfdd6483e8a84e78bc3bbd0f37a`, workflows temporales V1 `97b6b411f419146e4ea9ba28d598af6ba248afce` y V2 `67886c6b2a423979fa66270ce4ffa4dc3100618a`. Retiros forward V1 `75143259303422511bab784d519a585b64293088`, V2 `aa55245c45585aac5eba40314734d0c4816bd033`; cero triggers de retiro, ramas preservadas. Seis test files exactos primero (sin producto), tooling manual-only después. Los seis targets son nuevos y medidos; no duplicar filas ni recalcular snapshots históricos.
+
+## MUT — seguridad y adaptadores aislados (#506, #507, #508, #509)
+
+Cuatro pruebas reales independientes, integradas como una sola revisión de tests + tooling manual para no dejar desalineadas las guardas exactas de clases reutilizadas. #506/#507 partieron de `62b2c4208674948195fcb73974ff916c32e34256`; #508/#509 de `a30c8b5bbc358b8bba7653cddb6578e06eb51841`. No se repite ni modifica un snapshot histórico; tampoco se afirma rerun de los cuatro shards sobre esta combinación posterior. Sin cambios productivos, de dependencias, gates de cobertura o ejecución automática por push.
+
+### #506 — auth-infrastructure-issuance
+
+- V final: [run 52506013217](https://github.com/sergteje/Arquitectura/actions/runs/52506013217), commit `0490902dd41a87b0dd5e089f867ab57b6bc158c5`, job162439718168, ZIP18138402758 794652B SHA256 `0b4008a5d8d74ecba34f3c6d4f56c3ba8a10fc84e1606c75c0abf27d94530e60`, CRC22/22, expiry2027-01-05T11:01:14Z. XML 26/26 únicos Pass; MTP 26/1811, 61.2833761s, raw 57/60 (95.00% de mutantes válidos de la muestra).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| JwtTokenService.cs | 17 | 3 | 0 | 0 | 2 | 6 |
+| JwtOptions.cs | 3 | 0 | 0 | 0 | 0 | 0 |
+| AccountRecoveryOptions.cs | 15 | 0 | 0 | 0 | 0 | 0 |
+| AuthModuleExtensions.cs | 22 | 0 | 0 | 0 | 0 | 1 |
+
+- V1 run52503717252, SHA6b218958b87fe1b748553e5acc0fdd800df51381, job162431840833 ZIP18138170479 784621B SHA256 27aa7934e1096b04808a21e5a1a62edfc7cece9f81416d38e7eec96b5fd0a8b3 CRC21/21: raw 36K/23S/1NC/0T/2CE/7I, 13 selected/1798; no accepted result because post-mutation verifier MA0009 under the new analyzer policy. V2 same 13/1798, 36/60 after adding explicit one-second timeouts to two pre-existing regex calls, no gate suppression. V2 run52504552093 SHAbae5fda603532ef9467c7c924a0cf85d361ba75a job162434720732 ZIP18136884966 785518B SHA256 2d0562d17e1964736c991b459b16e94af836517be061b4f2882922e6b4ec36e8 CRC22/22,75.3114821s. V3 26/1811 and 57/60, same valid denominator.
+- Three residual JwtTokenService mutants remain: #95 explicit Guid D vs default formatting observably equivalent; #104 ValidateIssuerSigningKey=false does not disable cryptographic signature checking; #108 First vs FirstOrDefault caught and mapped to same failure on missing email. Preserve denominator, no cosmetic tests. Relevant KilledBy verified, pure JWT signing/validation and composition in memory, no live host, SQL, mail or network.
+- Exact test paths unchanged project graph; prior AuthClock class 5→15 expands future other scopes, not retrospective proof. Retired proof refs V1 423a4092ef0b81913850e90cd85dd653affa9e35, V2 816e85d0ff3013d5a920bd2276023e0c1ede8f46, V3 9973cc638f09dda0808b49d41cf48368ccf5ddde.
+
+### #507 — datatable-access-policy
+
+- V final: [run 52505000372](https://github.com/sergteje/Arquitectura/actions/runs/52505000372), commit `a7f54ab06cbb132a0d67d1325706e5dbd915aba6`, job162436237851, ZIP18137242928 834446B SHA256 `7b21b710c7971695b3941fa084eedb987dd2c33bda1665f8b1a7f24d3541e89a`, CRC22/22, expiry2027-01-05T10:54:22Z. XML 48/48 únicos Pass; MTP 48/1802, 48.4870339s, raw 51/51 (100.00% de mutantes válidos de la muestra).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| GridAccessPolicy.cs | 13 | 0 | 0 | 0 | 1 | 0 |
+| LabRequestGridAccess.cs | 38 | 0 | 0 | 0 | 1 | 1 |
+| LabRequestGridErrors.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| ILabRequestGridRepository.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| DataTableRequests.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- V1 run52503672317 SHA9e52427fd174746e519137a544c88434efd1f05d job162431682867 artifact18136947148 830959B SHA256 57391ab567feb57ad90128316895fd954a01d5d7d9064c627d0cc01f8f64ac86 CRC21/21 raw33K/16S/2NC/0T/2CE/1I, 44/1798; not accepted verifier MA0009. V2 run52504326074 SHA49b982a4e8c59e45f1efd7a2b9a6a0b6afeb24cb job162433947040 ZIP18137867168 831822B SHA256 ba0e354388fa871f8c34951dd9454d11c1b12ab5bb01aca44dc01760f43f9980 CRC22/22,83.1746779s, exact44/1798 and33/51. V3 four new direct facts, 48/1802 and raw51/51. Three exact declarative targets zero generated, no score.
+- Static MTP attribution caveat: #1472–1477 common column string mutations in LabRequestGridAccess are marked Killed with empty coveredBy and KilledBy GridAccessPolicyTests.SharedProjection_ExposesOnlyReviewedColumnsRegardlessOfCase, which is not the scoped-column test. Actual separate new LabRequestScopedGridTests.ScopedProjection_ExposesOnlyReviewedCommonColumnsAndAuthorizedNotes exercises all six scoped columns; do not infer correct per-test static attribution or a clean semantic 100%. #1468/#1469 notes-mask mutations have matching AccessDemand_NotesAndAllRowsAreIndependent plus unrelated shared projection attribution. Preserve raw classification and denominator.
+- Pure scope/access masks, projections and metadata with mocked repositories and providers; no SQL/FS/host. Prior GridAccessPolicy 5→7, LabRequestScopedGrid 39→41 affect future manual selectors only; no retrospective claim. Retired proof refs462feea9b0ffd26a569b85e7c6771335bd884774,d5f14805133067defd243b7ea9483094e009496c,8db885a0752d074914e8d2bfa76916ade4b961ce.
+
+### #508 — jobs-adapters-registration
+
+- V final: [run 52505000171](https://github.com/sergteje/Arquitectura/actions/runs/52505000171), commit `25af3b257bbc0c4b8b085e6c54690ea7a4fe9c79`, job162436236640, ZIP18138566520 821471B SHA256 `e293fc268122105e4392b1ccd86ffed188bea257ff21116e56451f92eba1a516`, CRC21/21, expiry2027-01-05T10:55:09Z. XML 13/13 únicos Pass; MTP 13/1804, 74.8555118s, raw 20/23 (86.96% de mutantes válidos de la muestra).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| BackgroundJobFilterProvider.cs | 6 | 2 | 0 | 0 | 0 | 3 |
+| HangfireBackgroundJobQueue.cs | 2 | 0 | 0 | 0 | 0 | 1 |
+| HangfireRecurringJobScheduler.cs | 3 | 1 | 0 | 0 | 0 | 1 |
+| JobServiceCollectionExtensions.cs | 7 | 0 | 0 | 0 | 0 | 2 |
+| UnavailableBackgroundJobQueue.cs | 1 | 0 | 0 | 0 | 0 | 0 |
+| UnavailableRecurringJobScheduler.cs | 1 | 0 | 0 | 0 | 0 | 0 |
+
+- V1 run52504322805 SHA64988642b4c2c477ae611918d130953c85fea934 job162433933968 ZIP18137742620 817076B SHA256 5dd521fe0daacc1a29ee515b781b32b8c1bdfd7cdd8e256ec899132ca25028d2 CRC21/21, exact7/1798 and9K/13S/1NC/0T/0CE/7I (9/23),49.7153050s. V2 six direct facts and strengthened no-config diagnostics, preserves originals, exact13/1804 and20/23 on unchanged valid denominator.
+- Remaining #1343/#1348 toggling GetCustomAttribute inheritance are observably equivalent because the neutral attributes declare Inherited=false. #1404 local null method guard repeats downstream Hangfire null check with same ParamName methodCall before mocked manager. Retain all three in denominator. All 11 new kills specifically map to intended tests; MTP coveredBy contains all selected cases, not reliable fine-grained coverage. No semantic overclaim.
+- Pure mocked Hangfire manager/client + in-memory DI, no actual storage, SQL, filesystem, host or network; unavailable exceptions are explicit exceptional configuration failures. Retired proof refs8b6d77189c542e2c18e08204da7336ea125b579b and e3d23a780e75bb6c8348dc30c914d195d739b05a.
+
+### #509 — notification-transport-security
+
+- V final: [run 52506480751](https://github.com/sergteje/Arquitectura/actions/runs/52506480751), commit `0c04f8a3abbb18bafdb313869e7bd21d62d547ac`, job162441241797, ZIP18139246017 779413B SHA256 `86314875104b8fe4d55dc81254b557f2e3533df35d2ab080c473b5d4a6cb5f16`, CRC21/21, expiry2027-01-05T11:04:06Z. XML 10/10 únicos Pass; MTP 10/1802, 64.3556135s, raw 37/37 (100.00% de mutantes válidos de la muestra).
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| OrganizationNotificationsHub.cs | 29 | 0 | 0 | 0 | 14 | 2 |
+| HubNotificationWakePublisher.cs | 8 | 0 | 0 | 0 | 1 | 2 |
+
+- V1 run52505775711 SHA5717bb3af54ce1cc3f4e3873e22c247dae119526 job162438896904 ZIP18137278724 776409B SHA256 4e9d51441366de6be345499471b2c1faa23a5397a645827c82ec066cc5466c4b CRC21/21, exact6/1798 and30K/6S/1NC/0T/15CE/4I (30/37),57.0225093s. V2 four direct security facts, strengthened denied Ok=false preserving old error codes; exact10/1802 and37/37, unchanged denominator.
+- Actual KilledBy of all seven new kills matches intended security tests: #29 signed-sub precedence/zero actor, #31 signed fallback, #34 zero actor, #35 denied auth, #38 malformed organization, #40/#47 false grant. MTP coveredBy all10 caveat; direct relevant assertions verified. No coverage/score claim for other transport files.
+- Only actual Hub and publisher methods, strict mocks, claims and in-memory groups/items. No HTTP, SignalR live transport, host, SQL, filesystem or network; excluded endpoints/transport middleware and already measured NotificationScopeId. Retired proof refs5f10ff7733293c2bae2560be3c73bb3708ff18e5 and d0e68e23e42f63ddd6791f28b3a7ae0f0e22ca4c.
+
+### Compatibilidad de las guardas futuras con clases compartidas
+
+El verificador histórico de scripts recibió dos timeouts explícitos de 1 s para los mismos patrones regex (MA0009); los errores siguen fallando cerrado. No cambia ninguna severidad. Las nuevas pruebas amplían AuthClockTests (5→15), GridAccessPolicyTests (5→7), LabRequestScopedGridTests (39→41). Por tanto sólo se ajustan las cuatro guardas estrictas ya existentes de conteo: auth-sessions 33→43, auth-declarations 27→37, datatable-export-contract 116→118, datatable-scoped-query-service 55→57. Las demás guardas y filtros permanecen iguales; otras selecciones que ya usaban esos FQN verán nuevos casos normalmente. Los 38 objetos `proofs` anteriores quedan literalmente intactos, con sus conteos, SHA y score reales. Las cuatro nuevas pruebas prueban sus propios objetivos de forma independiente, no revalidan retrospectivamente los anteriores. 114/313 contabilizados (92 medidos, 22 cero); no es porcentaje de cobertura ni score global.
+
+### #510 — email-notification-rendering
+
+- V2 [run 52508233473](https://github.com/sergteje/Arquitectura/actions/runs/52508233473), commit `8b7c55cfe503c1c9941348e88284d6d01d16510b`, job162447074271, ZIP18139600960 849441B SHA256 `521f93af95b45b13565928d145f27d8556420e10b34379710a1e271e001887b3`, CRC25/25, expiry2027-01-05T11:14:26Z. XML21/21 únicos Pass, MTP21/1810,58.2483663s, raw 105/117 =89,74%.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| EmailTemplateRenderer.cs | 57 | 6 | 2 | 0 | 0 | 4 |
+| EmailNotificationOptions.cs | 10 | 0 | 0 | 0 | 0 | 2 |
+| FailureAlertDeduplicator.cs | 38 | 4 | 0 | 0 | 3 | 10 |
+| FailureAlertEmail.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| JobLifecycleEmail.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- V1 run52507103160 SHAffd4741acc23f5b4a1521b3ec034a82498173e46 job162443300761 artifact18137433945 836468B SHA256 a455af131da43ec8a47ac2ab06c4808e7d781fe25c8854c9a522bf87a7fb6efd CRC24/24 duration83.2986736s, exact8/1798; 53K/36S/28NC/0T/3CE/16I =53/117. V2 one existing file with 12 new tests, strengthened fallback logger, selected one additional pre-existing pure mock class; exact21/1810 and105/117, same denominator. Five FQNs share this file; no earlier mutation scope selects any, no further historical count changes.
+- Residual renderer #1433–37 five static regex/resource literals have empty coveredBy, no semantic equivalence proven; #1500 First vs FirstOrDefault same existing resources. NC #1496 unknown placeholder and #1501 missing resource not exercised by real templates. Redis #1548 zero impossible valid script result, #1550/1552 checked overflow only extreme/corrupted signed result, #1556 warning literal not asserted while actual warning/exception/fallback verified. All ten survivors and two NC remain valid denominator; no cosmetic score chasing.
+- Actual KilledBy relevant to intended selected test behaviors; includes prune #1529/1533/1534/1537; strict mock #1541/1542/1544/1545/1546/1547/1549/1551/1553; fallback #1555. No actual Redis/Lua/SMTP/host, only strict pure mocks and renderer resources in-process. Two exact declaration targets zero generated, no score.
+- V1 retired94e703d623ab323141d71be1f186525edd34395a, V2 retired435297dd4fe0113ffcf3d7c511e02d7cf17a6b72 back to exact base tree03208d02; no automatic trigger remains.
+
+Con #510, total 119/313 contabilizados (95 medidos, 24 cero, 194 restantes). Los cuatro scopes anteriores y sus snapshots permanecen intactos; el fichero NotificationsTests.cs no está en ningún selector histórico, por lo que no se modifica ninguna otra guarda previa. Este quinto scope sólo añade sus cinco FQN y exacta distribución [5,5,3,3,5]. No se agrega score ni se ejecutan pruebas en producción.
+
+### #511 — lab-custom-field-boundaries
+
+- V2 [run 52509979527](https://github.com/sergteje/Arquitectura/actions/runs/52509979527), commit `fe78e89c2cd2c802b9b7c26dcc74c14f2ab6b0e6`, job162453033401, ZIP18139507678 783046B SHA256 `299dd8695c879a0ab3400744b56d27cf718a3c140781650e376dd711a21495e0`, CRC22/22, expiry2027-01-05T11:25:00Z. XML10/10 únicos Pass, MTP10/1801,52.9998260s, raw 5/5 de mutantes válidos de validadores.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LabCustomFieldHandlers.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+| LabCustomFieldValidators.cs | 5 | 0 | 0 | 0 | 0 | 2 |
+| LabCustomFieldContracts.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- V1 run52509160786 SHA986de357843e6fdc1226ec213000add35a4c8b13 job162450216212 ZIP18139137322 779856B SHA256 571a21d5784a8ccafcd9e500a99acfb72d42ece3c0c2dd4e0b9fd7f188dd229b CRC22/22, exact7/1798, 0K/0S/5NC/0T/0CE/2I,61.3080648s. V2 three new direct transport contract tests in LabCustomFieldServiceTests, preserving originals and LabCustomFieldRulesTests, exact10/1801, 5K/0S/NC/T/CE/2I on same valid denominator. Two declarative/forwarding targets zero generated, not a score.
+- Actual KilledBy relevant: #161/#162 CreateFieldContractRequiresOrganizationAndBodyIndependently; #164/#165/#166 UpdateFieldContractRequiresPositiveIdsAndBodyIndependently. The third direct test covers query shape; no fake score for ignored or zero-generated targets. Pure validators and existing service/handler mocked repo tests, no live host, SQL, filesystem or network; already-measured LabCustomFieldRules excluded from mutation set.
+- LabCustomFieldServiceTests historical scope lab-request-service-validation baseline1→4 changes future selection but that scope has no exact hard count guard; preserve older accepted proof, do not claim rerun. Both triggers retired forward V1 f24e7f6beed550fc4115898d78f889cb9b8f1c54, V2 4317b20882433e4f05f4de4c0db648fddfabee55. Proof base df9775c0a718ceda1172df081448a47b6fc6b4de.
+
+Con #511, total 122/313 contabilizados (96 medidos, 26 cero, 191 restantes). Se conservan las 43 pruebas históricas/preparadas previas, sus conteos, SHA y score; se incorpora una nueva prueba verificada. Ninguna guarda histórica exacta adicional cambia. No score agregado ni ejecución de producción.
+
+### #512 — organization-repository-contracts
+
+- V3 [run 52511597988](https://github.com/sergteje/Arquitectura/actions/runs/52511597988), commit `1dce1e9c31778263cfcc87f1afd010b8e2ba408e`, job162458468417, ZIP18139334348 856056B SHA256 `d4dab7567daa6cb5b1b897b1b0f286546740bc60dd21d6a64260d701f2464fb7`, CRC24/24, expiry2027-01-05T11:35:34Z. XML116/116 únicos Pass, MTP116/1815,84.7988433s, raw 139/148 =93,92%.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| OrganizationRbacRepository.cs | 54 | 2 | 0 | 0 | 0 | 6 |
+| OrganizationRepository.cs | 5 | 0 | 0 | 0 | 0 | 3 |
+| DocumentSeriesRepository.cs | 32 | 2 | 0 | 0 | 0 | 4 |
+| OrganizationSettingsRepository.cs | 38 | 3 | 0 | 0 | 0 | 4 |
+| WorkContextRepository.cs | 10 | 2 | 0 | 0 | 0 | 4 |
+
+- V1 run52509706619 SHAf3f0726c2536a478ca683e517b1059b879d015bf job162452087145 ZIP18138913768 844823B SHA256 0b55bfd68ed92d3c3fc80c9f14f28e9defaf122c15190aa252589491dc5c93b0 CRC23/23, 99 Pass but 96 unique xUnit display names (three invitation/two settings rows truncated into duplicate names), MTP99/1798,85.5701240s; verifier failed uniqueness, raw109K/39S/0NC/T/CE/21I not accepted. V2 short explicit labels for 19 existing argument rows, preserves original inputs and error assertions; independently stripped labels/diagnostic argument verified full original file byte-equivalent. V2 run52510561711 SHA897824d25b4a30fd4bf27d29b4812c0bc3fa6b10 job162454982491 ZIP18139778734 845975B SHA256 ebb9c4982e8482d62e206538e3849ae6afcd916c6baa1f60878079f033e7cd36 CRC24/24 duration56.8288128s, 99 unique Pass MTP99/1798, identical raw109/148 accepted. Uniqueness verifier unchanged.
+- V3 17 new meaningful cases; 116/1815 and139/148, no original removed, same valid denominator. Actual KilledBy relevant to the selected FQNs (30 new kills explicit open/token, flags, bounds, mixed rows, safe diagnostic category/log). Strict mocked IDbConnectionFactory returns mocked DbConnection and DbCommand; real Dapper against in-memory DataTableReader, no actual SQL network, live host or stored procedure execution. Helper fixtures are provenance inputs only, not targets.
+- Eight static JsonOptions boolean survivors #20/#21, #84/#85, #154/#155, #199/#200 have empty coveredBy, not demonstrated equivalent; retain in denominator. #175 optional configured page-size range logically redundant under consistency invariant (effective always10–100 and configured non-null equals effective), retained. No score inflation, no production or test database claim.
+- No older selected class in historical scopes/guards; no additional old strict count changes. Retired V1 23d24a43e42266ab116914ecb2a802cdf0eb895e, V2 d42e73686df6f57330bb8d0c2e0cdcc0b81dbf5f, V3 dd5fab23af3931a4432b350e3129225756a07e6b all return to base tree5ef9abf4be1dc0b5c7ed3d2e0e590f5515a8c977. Proof base df9775c0a718ceda1172df081448a47b6fc6b4de.
+
+Con #512, total 127/313 contabilizados (101 medidos, 26 cero, 186 restantes). Los 44 snapshots anteriores se conservan exactos; se incorpora una nueva prueba verificada. Ninguna guarda histórica exacta adicional cambia. No score agregado ni ejecución de producción.

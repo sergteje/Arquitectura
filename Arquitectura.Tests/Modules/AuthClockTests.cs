@@ -1,5 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Cryptography;
+using System.Security.Claims;
+using BuildingBlocks.Abstractions.Persistence;
+using Microsoft.IdentityModel.Tokens;
+using ResulTus.Contracts;
+using Modules.Auth.Infrastructure.Persistence;
 using System.Text;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -193,5 +198,98 @@ public sealed class AuthClockTests
         issued.ToString().Should().NotContain(issued.Token);
         issuer.ValidateToken(issued.Token).ShouldSucceed().UserId.Should().Be(42);
         issuer.ValidateToken(expiredIssuer.IssueAccessToken(42, "clock@example.invalid").Token).ShouldFail();
+    }
+
+    [Fact]
+    public void AccessTokenContainsStableIdentityAndOptionalRole()
+    {
+        const string email = "issuer@example.invalid";
+        var options = CreateOptions();
+        var service = new JwtTokenService(Options.Create(options), new FakeTimeProvider(TimeProvider.System.GetUtcNow()));
+        var session = Guid.NewGuid();
+        var first = new JwtSecurityTokenHandler().ReadJwtToken(service.GenerateAccessToken(42, email, "Reviewer", session));
+        var second = new JwtSecurityTokenHandler().ReadJwtToken(service.GenerateAccessToken(42, email));
+        first.Subject.Should().Be("42");
+        first.Claims.Single(c => c.Type == JwtRegisteredClaimNames.Email).Value.Should().Be(email);
+        first.Claims.Single(c => c.Type == ClaimTypes.Role).Value.Should().Be("Reviewer");
+        first.Claims.Single(c => c.Type == AuthTokenClaims.SessionId).Value.Should().Be(session.ToString("D"));
+        Guid.TryParse(first.Id, out var firstId).Should().BeTrue();
+        Guid.TryParse(second.Id, out var secondId).Should().BeTrue();
+        firstId.Should().NotBeEmpty().And.NotBe(secondId);
+        secondId.Should().NotBeEmpty();
+        second.Claims.Should().NotContain(c => c.Type == ClaimTypes.Role || c.Type == AuthTokenClaims.SessionId);
+        var validated = service.ValidateToken(service.GenerateAccessToken(42, email)).ShouldSucceed();
+        validated.UserId.Should().Be(42);
+        validated.Email.Should().Be(email);
+    }
+
+    [Fact]
+    public void RefreshTokensAreIndependentOpaque64ByteCredentials()
+    {
+        var service = Tokens(new FakeTimeProvider(Start));
+        var first = Convert.FromBase64String(service.GenerateRefreshToken());
+        var second = Convert.FromBase64String(service.GenerateRefreshToken());
+        first.Length.Should().Be(64);
+        second.Length.Should().Be(64);
+        first.Any(value => value != 0).Should().BeTrue();
+        second.Any(value => value != 0).Should().BeTrue();
+        first.SequenceEqual(second).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("issuer")]
+    [InlineData("audience")]
+    [InlineData("key")]
+    [InlineData("subject")]
+    [InlineData("missing-email")]
+    [InlineData("blank-email")]
+    [InlineData("malformed")]
+    public void InvalidAccessTokenReturnsExactUnauthorizedResult(string failure)
+    {
+        var options = CreateOptions();
+        var now = TimeProvider.System.GetUtcNow();
+        var service = new JwtTokenService(Options.Create(options), new FakeTimeProvider(now));
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, failure == "subject" ? "not-an-integer" : "42"),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("D"))
+        };
+        if (failure != "missing-email")
+            claims.Add(new Claim(JwtRegisteredClaimNames.Email, failure == "blank-email" ? " " : "issuer@example.invalid"));
+
+        var signingKey = failure == "key" ? CreateOptions().Key : options.Key;
+        var signed = new JwtSecurityToken(
+            issuer: failure == "issuer" ? "untrusted-issuer" : options.Issuer,
+            audience: failure == "audience" ? "untrusted-audience" : options.Audience,
+            claims: claims,
+            expires: now.AddMinutes(LifetimeMinutes).UtcDateTime,
+            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+                SecurityAlgorithms.HmacSha256));
+        var token = failure == "malformed" ? "not-a-token" : new JwtSecurityTokenHandler().WriteToken(signed);
+        var error = service.ValidateToken(token).ShouldFail();
+        error.Code.Should().Be("AUTH_INVALID_REFRESH_TOKEN");
+        error.Type.Should().Be(ErrorType.Unauthorized);
+    }
+
+    [Fact]
+    public void ModuleRegistersValidationAndScopedRepositoriesWithoutOpeningConnections()
+    {
+        var connectionFactory = new Mock<IDbConnectionFactory>(MockBehavior.Strict);
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:Key"] = CreateOptions().Key
+        }).Build();
+
+        using var provider = new ServiceCollection().AddLogging().AddSingleton(connectionFactory.Object)
+            .AddAuthModule(configuration).BuildServiceProvider();
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+        var validator = first.ServiceProvider.GetRequiredService<IContractValidator<LoginCommand>>();
+        validator.Should().BeSameAs(second.ServiceProvider.GetRequiredService<IContractValidator<LoginCommand>>());
+        var repository = first.ServiceProvider.GetRequiredService<IUserRepository>();
+        repository.Should().BeOfType<UserRepository>();
+        repository.Should().BeSameAs(first.ServiceProvider.GetRequiredService<IUserRepository>());
+        repository.Should().NotBeSameAs(second.ServiceProvider.GetRequiredService<IUserRepository>());
+        connectionFactory.VerifyNoOtherCalls();
     }
 }
