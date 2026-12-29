@@ -343,6 +343,20 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
+  lab-custom-field-boundaries)
+    config=tests/mutation/stryker-lab-custom-field-boundaries.json
+    test_classes=(Arquitectura.Tests.Modules.LabCustomFieldRulesTests Arquitectura.Tests.Modules.LabCustomFieldServiceTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Features/{LabCustomFieldHandlers,LabCustomFieldValidators,LabCustomFieldRules,LabRequestService}.cs
+      Modules/LabRequests/Modules.LabRequests/Contracts/{LabCustomFieldContracts,LabRequestContracts}.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/{LabCustomFieldErrors,LabRequestErrors}.cs
+      Modules/LabRequests/Modules.LabRequests/Persistence/ILabRequestRepository.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/ResultRequestExtensions.cs
+      Arquitectura.Tests/Modules/{LabCustomFieldRulesTests,LabCustomFieldServiceTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

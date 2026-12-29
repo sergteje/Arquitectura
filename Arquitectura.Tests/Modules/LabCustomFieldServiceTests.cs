@@ -7,6 +7,7 @@ using Modules.LabRequests.Features;
 using Modules.LabRequests.Persistence;
 using Moq;
 using ResulTus;
+using ResulTus.Contracts;
 using ResulTus.Testing;
 using Xunit;
 
@@ -57,5 +58,59 @@ public sealed class LabCustomFieldServiceTests
             .ReturnsAsync(Result<MutationLabCustomFieldDto>.Success(saved));
         (await new UpdateLabCustomFieldHandler(service).Handle(new(org,field,inactive),ct)).ShouldSucceed().Should().BeSameAs(saved);
         repository.VerifyAll();
+    }
+
+    private static SaveLabCustomFieldBody ValidBody() =>
+        new("AABBCCDDEEFF0011", "Fixture", "text", false, true, []);
+
+    private static string[] ContractIssues<T>(IContractValidator<T> validator, T request)
+    {
+        var result = validator.Validate(request);
+        Assert.True(result.TryGetError(out var errors));
+        Assert.NotNull(errors);
+        return errors.Issues.Select(issue => $"{issue.Field}|{issue.Code}").ToArray();
+    }
+
+    [Fact]
+    public void ReadSchemaContractRequiresPositiveOrganization()
+    {
+        var validator = new GetLabCustomFieldSchemaValidator();
+        foreach (var invalid in new long[] { long.MinValue, -1, 0 })
+            ContractIssues(validator, new GetLabCustomFieldSchemaQuery(invalid, false))
+                .Should().Equal("OrganizationId|Contract.GreaterThan");
+        foreach (var valid in new long[] { 1, long.MaxValue })
+            validator.TestValidate(new GetLabCustomFieldSchemaQuery(valid, true)).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CreateFieldContractRequiresOrganizationAndBodyIndependently()
+    {
+        var validator = new CreateLabCustomFieldValidator();
+        var body = ValidBody();
+        foreach (var invalid in new long[] { -1, 0 })
+            ContractIssues(validator, new CreateLabCustomFieldCommand(invalid, body))
+                .Should().Equal("OrganizationId|Contract.GreaterThan");
+        ContractIssues(validator, new CreateLabCustomFieldCommand(1, null!))
+            .Should().Equal("Body|Contract.NotNull");
+        validator.TestValidate(new CreateLabCustomFieldCommand(1, body)).IsValid.Should().BeTrue();
+        validator.TestValidate(new CreateLabCustomFieldCommand(long.MaxValue, body)).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateFieldContractRequiresPositiveIdsAndBodyIndependently()
+    {
+        var validator = new UpdateLabCustomFieldValidator();
+        var body = ValidBody();
+        foreach (var invalid in new long[] { -1, 0 })
+        {
+            ContractIssues(validator, new UpdateLabCustomFieldCommand(invalid, 1, body))
+                .Should().Equal("OrganizationId|Contract.GreaterThan");
+            ContractIssues(validator, new UpdateLabCustomFieldCommand(1, invalid, body))
+                .Should().Equal("FieldId|Contract.GreaterThan");
+        }
+        ContractIssues(validator, new UpdateLabCustomFieldCommand(1, 1, null!))
+            .Should().Equal("Body|Contract.NotNull");
+        validator.TestValidate(new UpdateLabCustomFieldCommand(1, 1, body)).IsValid.Should().BeTrue();
+        validator.TestValidate(new UpdateLabCustomFieldCommand(long.MaxValue, long.MaxValue, body)).IsValid.Should().BeTrue();
     }
 }
