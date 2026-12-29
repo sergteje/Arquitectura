@@ -1,7 +1,7 @@
-name: Stryker #565 isolated V1
+name: Stryker #565 isolated V2
 on:
   push:
-    branches: [proof/mut565-weather-wire-v1]
+    branches: [proof/mut565-weather-wire-v2]
     paths: ['.github/workflows/mutation565-proof.yml']
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   mutation:
-    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/mut565-weather-wire-v1'
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/mut565-weather-wire-v2'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
