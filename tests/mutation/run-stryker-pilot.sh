@@ -566,6 +566,14 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  shared-error-factory-contracts)
+    config=tests/mutation/stryker-shared-error-factory-contracts.json
+    test_classes=(Arquitectura.Tests.Errors.SharedErrorFactoryContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Errors/{CommonErrors,DocumentFileErrors,ImportErrors,PdfReportErrors,ScaledNumberErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Errors/SharedErrorFactoryContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
