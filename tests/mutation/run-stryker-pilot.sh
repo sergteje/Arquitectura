@@ -500,6 +500,29 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  datatable-export-composition-repository)
+    config=tests/mutation/stryker-datatable-export-composition-repository.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableBaselineProbesTests Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests Arquitectura.Tests.Modules.DataTableExportInfrastructureContractTests)
+    scope_files=(Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/DataTableRepository.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Jobs/{BackgroundJobExportJobQueue,DataTableExportOptions,DataTableExportJob,ExportRecoveryService}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/DependencyInjection/DataTableModuleExtensions.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Modules.DataTable.Infrastructure.csproj
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Contracts/{DataTableDefinitionDtos,DataTableDtos,DataTableLimits,DataTableOperators,DataTablePreferencesDtos,DataTableQueryDtos,DataTableRequests,DataTableViewDtos,GroupByJsonConverter}.cs
+      Modules/DataTable/Modules.DataTable/Persistence/{IDataTableRepository,ExportModels,ExportFilterPayload,IExportFileStorage}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableValidators.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Modules/DataTable/Modules.DataTable/Providers/{GridDataProviderRegistry,GridAccessPolicy,IGridDataProvider,IGridDataProviderRegistry}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Scoped/{LabRequestGridRepository,LabRequestGridDataProvider}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Providers/WeatherForecastGridDataProvider.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/ExportFileStorage.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IBackgroundJobQueue.cs
+      Arquitectura.Tests/Persistence/{LabRequestGridRepositoryTests,RepositoryFailureClassificationTests}.cs
+      Arquitectura.Tests/Modules/{DataTableBaselineProbesTests,DataTableExportInfrastructureContractTests,DataTableExportTests,DataTableInfrastructureFailureTests,GridDataTestDoubles}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

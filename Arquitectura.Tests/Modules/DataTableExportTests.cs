@@ -1,10 +1,8 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
-using System.Linq.Expressions;
 using System.Text.Json;
 using Arquitectura.Tests.Persistence;
-using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Mediator;
 using BuildingBlocks.Abstractions.Pagination;
 using BuildingBlocks.AspNetCore;
@@ -1185,67 +1183,6 @@ public class DataTableExportTests
             Times.Never);
     }
 
-    [Fact]
-    public async Task RepositoryExportFailures_ReturnModuleCodes()
-    {
-        var createRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());
-        var create = await createRepository.CreateExportRequestAsync(
-            7,
-            "WeatherForecasts",
-            new ExportRequestPayload("[]", null, "[]", 1, 20, true, null, null),
-            Token);
-        create.ShouldFail().Code.Should().Be("EXPORT_ERROR");
 
-        var getRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());
-        var get = await getRepository.GetExportRequestAsync(7, Guid.NewGuid(), Token);
-        get.ShouldFail().Code.Should().Be("EXPORT_ERROR");
-
-        var completeRepository = new DataTableRepository(new ThrowingConnectionFactory(), new RecordingLogger<DataTableRepository>());
-        var complete = await completeRepository.CompleteExportRequestAsync(
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            "Completed",
-            "file.csv",
-            "file.csv",
-            null,
-            Token);
-        complete.ShouldFail().Code.Should().Be("EXPORT_ERROR");
-    }
-
-    [Fact]
-    public void BackgroundJobExportJobQueue_EnqueuesThroughSharedQueue()
-    {
-        var jobs = new Mock<IBackgroundJobQueue>();
-        var captured = new List<Expression<Func<DataTableExportJob, Task>>>();
-        jobs.Setup(x => x.Enqueue<DataTableExportJob>(It.IsAny<Expression<Func<DataTableExportJob, Task>>>()))
-            .Callback<Expression<Func<DataTableExportJob, Task>>>(expression => captured.Add(expression))
-            .Returns("job-1");
-        var queue = new BackgroundJobExportJobQueue(
-            jobs.Object,
-            new RecordingLogger<BackgroundJobExportJobQueue>());
-        var requestId = Guid.NewGuid();
-
-        queue.Enqueue(requestId, 7);
-
-        captured.Should().ContainSingle();
-        var call = (MethodCallExpression)((LambdaExpression)captured[0]).Body;
-        var args = call.Arguments.Select(argument => Expression.Lambda(argument).Compile().DynamicInvoke()).ToArray();
-        args.Should().Equal(requestId, 7, CancellationToken.None);
-    }
-
-    [Fact]
-    public void BackgroundJobExportJobQueue_WithoutScheduler_LogsWarningAndThrows()
-    {
-        var jobs = new Mock<IBackgroundJobQueue>();
-        jobs.Setup(x => x.Enqueue<DataTableExportJob>(It.IsAny<Expression<Func<DataTableExportJob, Task>>>()))
-            .Throws(new InvalidOperationException("Background job processing is not configured."));
-        var logger = new RecordingLogger<BackgroundJobExportJobQueue>();
-        var queue = new BackgroundJobExportJobQueue(jobs.Object, logger);
-
-        var act = () => queue.Enqueue(Guid.NewGuid(), 7);
-
-        act.Should().Throw<InvalidOperationException>();
-        logger.Entries.Should().ContainSingle();
-    }
 }
 
