@@ -44,10 +44,10 @@ public sealed class DocumentsCompositionTests
         AssertDescriptor<IDocumentRepository, DocumentRepository>(services, ServiceLifetime.Scoped);
         AssertDescriptor<IDocumentTraceScope, DocumentTraceScope>(services, ServiceLifetime.Scoped);
         AssertDescriptor<IDocumentService, DocumentService>(services, ServiceLifetime.Scoped);
-        var reader = Assert.Single(services.Where(service => service.ServiceType == typeof(IAuthorizedDocumentReader)));
+        var reader = Assert.Single(services, service => service.ServiceType == typeof(IAuthorizedDocumentReader));
         Assert.Equal(ServiceLifetime.Scoped, reader.Lifetime);
         Assert.NotNull(reader.ImplementationFactory);
-        var clock = Assert.Single(services.Where(service => service.ServiceType == typeof(TimeProvider)));
+        var clock = Assert.Single(services, service => service.ServiceType == typeof(TimeProvider));
         Assert.Equal(ServiceLifetime.Singleton, clock.Lifetime);
         Assert.Same(TimeProvider.System, clock.ImplementationInstance);
 
@@ -59,7 +59,7 @@ public sealed class DocumentsCompositionTests
         Assert.All(hosted, descriptor => Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime));
         if (reportsEnabled)
         {
-            var scope = Assert.Single(services.Where(service => service.ServiceType == typeof(IPdfReportJobScope)));
+            var scope = Assert.Single(services, service => service.ServiceType == typeof(IPdfReportJobScope));
             Assert.Equal(ServiceLifetime.Scoped, scope.Lifetime);
             Assert.Equal("PdfReportJobScope", scope.ImplementationType?.Name);
             AssertDescriptor<IPdfReportJobRepository, PdfReportJobRepository>(services, ServiceLifetime.Scoped);
@@ -136,7 +136,7 @@ public sealed class DocumentsCompositionTests
     private static void AssertDescriptor<TService, TImplementation>(IServiceCollection services, ServiceLifetime lifetime)
         where TImplementation : TService
     {
-        var descriptor = Assert.Single(services.Where(service => service.ServiceType == typeof(TService)));
+        var descriptor = Assert.Single(services, service => service.ServiceType == typeof(TService));
         Assert.Equal(lifetime, descriptor.Lifetime);
         Assert.Equal(typeof(TImplementation), descriptor.ImplementationType);
     }
