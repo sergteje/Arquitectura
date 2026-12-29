@@ -289,6 +289,19 @@ case "$scope" in
       Arquitectura.Tests/Caching/CacheInvalidationBehaviorTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
     ;;
+  mediator-resilience)
+    config=tests/mutation/stryker-mediator-resilience.json
+    test_classes=(Arquitectura.Tests.Mediator.ResilienceBehaviorTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/{MediatorResiliencePolicy,ResilienceBehavior}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/MediatorResilienceServiceCollectionExtensions.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{PipelineMarkers,IPipelineBehavior,IRequest,RequestError}.cs
+      Arquitectura.Tests/Mediator/ResilienceBehaviorTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
