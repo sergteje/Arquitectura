@@ -30,9 +30,9 @@ internal sealed class Pilot
         "Arquitectura.Tests.Integration.WeatherPersistenceLiveTests.WeatherCrudAndExtremeOffset_UseActualPersistence",
         "Arquitectura.Tests.Integration.LabRequestLiveTests.RealSqlAndHttpEnforceOrganizationPermissionsCompareAndSwapAndRollback"
     ];
-    private readonly string _sqlPassword = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-    private readonly string _redisPassword = "tc445-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-    private readonly string _jwt = "tc445-jwt-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+    private readonly string _sqlPassword = NewFixtureSecret("Aa1!", 24);
+    private readonly string _redisPassword = NewFixtureSecret("tc445-", 24);
+    private readonly string _jwt = NewFixtureSecret("tc445-jwt-", 32);
     private readonly string _suffix = Guid.NewGuid().ToString("N");
     private readonly string _source = AbsoluteDirectory("TC445_SOURCE_ROOT");
     private readonly string _evidence = AbsoluteDirectory("TC445_EVIDENCE_ROOT");
@@ -41,6 +41,10 @@ internal sealed class Pilot
     private readonly string _expectedSha = Environment.GetEnvironmentVariable("TC445_DACPAC_SHA256") ?? "";
     private readonly string _runToken = Environment.GetEnvironmentVariable("TC445_RUN_TOKEN") ?? "";
     private string Database => "Arquitectura_TC445_" + _suffix;
+
+    // Generated per fixture, never a stored credential. Keep SQL complexity and entropy.
+    private static string NewFixtureSecret(string prefix, int byteCount) =>
+        prefix + Convert.ToHexString(RandomNumberGenerator.GetBytes(byteCount)).ToLowerInvariant();
 
     public static async Task<int> Main(string[] args)
     {
