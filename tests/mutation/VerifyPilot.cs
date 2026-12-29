@@ -81,7 +81,7 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
     "datatable-export-contract" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Contracts/DataTableDtos.cs", "Features/DataTable/Validators/DataTableExportShapeRules.cs", "Persistence/ExportFilterPayload.cs", "Features/DataTable/Handlers/DataTableHandlers.cs", "Features/DataTable/Handlers/DataTableExportStatusHandlers.cs" },
-        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests", "Arquitectura.Tests.Modules.DataTableExportPayloadTests", "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.DataTableExposureTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests", "Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests" }),
+        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests", "Arquitectura.Tests.Modules.DataTableExportPayloadTests", "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.DataTableExposureTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests", "Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests", "Arquitectura.Tests.Modules.ExportExpiryClockTests" }),
     "datatable-validators" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Features/DataTable/Validators/DataTableValidators.cs" },
         new[] { "Arquitectura.Tests.Modules.DataTableDefinitionTests", "Arquitectura.Tests.Modules.DataTableDataProbeTests", "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests", "Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests" }),
@@ -144,8 +144,8 @@ if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
 
 // Verify the exact selected export contract pass count per class.
-if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2 }))
-    throw new InvalidDataException("Export contract baseline differs from the 104 expected test cases");
+if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2, 12 }))
+    throw new InvalidDataException("Export contract baseline differs from the 116 expected test cases");
 
 // #337A exact observed source inventory; do not silently collapse test cases.
 if (scope == "datatable-validators" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 48, 33, 50, 57, 1, 10 }))
