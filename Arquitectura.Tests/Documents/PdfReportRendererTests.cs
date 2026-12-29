@@ -227,6 +227,72 @@ public sealed class PdfReportRendererTests
         Assert.True(output.CanWrite);
     }
 
+    [Fact]
+    public void Render_ExactInclusiveTextAndValueBounds_AreAccepted()
+    {
+        using var output = new MemoryStream();
+        var report = Report(new PdfReportRow(new string('x', PdfReportRenderer.MaxDescriptionLength), -PdfReportRenderer.MaxAbsoluteValue),
+            new PdfReportRow("Upper boundary", PdfReportRenderer.MaxAbsoluteValue)) with
+        {
+            Title = new string('T', 100),
+            Reference = new string('R', 80),
+            Subject = new string('S', 200)
+        };
+
+        Assert.True(PdfReportRenderer.Render(report, output, Token).IsSuccess);
+        Assert.True(PageCount(VerifyPdf(output)) >= 1);
+        Assert.True(output.CanWrite);
+    }
+
+    [Fact]
+    public void Render_PreCancelledRequestPrecedesDestinationValidation()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        Assert.Throws<OperationCanceledException>(() => PdfReportRenderer.Render(null, null, source.Token));
+    }
+
+    [Fact]
+    public void Render_CancellationDuringSnapshot_StopsBeforeNextCollectionRead()
+    {
+        using var source = new CancellationTokenSource();
+        using var output = new MemoryStream();
+        var reads = 0;
+        var report = Report() with { Rows = new ReportRows(2, Rows()) };
+
+        Assert.Throws<OperationCanceledException>(() => PdfReportRenderer.Render(report, output, source.Token));
+        Assert.Equal(1, reads);
+        Assert.Equal(0, output.Length);
+        Assert.True(output.CanWrite);
+
+        IEnumerable<PdfReportRow> Rows()
+        {
+            reads++;
+            source.Cancel();
+            yield return new PdfReportRow("First", 1m);
+            reads++;
+            yield return new PdfReportRow("Second", 2m);
+        }
+    }
+
+    [Fact]
+    public void Render_CancellationAtSnapshotCompletion_DoesNotStartWriting()
+    {
+        using var source = new CancellationTokenSource();
+        using var output = new MemoryStream();
+        var report = Report() with { Rows = new ReportRows(0, Rows()) };
+
+        Assert.Throws<OperationCanceledException>(() => PdfReportRenderer.Render(report, output, source.Token));
+        Assert.Equal(0, output.Length);
+        Assert.True(output.CanWrite);
+
+        IEnumerable<PdfReportRow> Rows()
+        {
+            source.Cancel();
+            yield break;
+        }
+    }
+
     private sealed class ReportRows(int count, IEnumerable<PdfReportRow> rows, bool failBeforeEnumeration = false) : IReadOnlyList<PdfReportRow>
     {
         public int Count => count;

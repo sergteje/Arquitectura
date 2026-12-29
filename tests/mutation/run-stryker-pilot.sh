@@ -697,6 +697,130 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  auth-user-repository)
+    config=tests/mutation/stryker-auth-user-repository.json
+    test_classes=(Arquitectura.Tests.Persistence.AccountTokenRepositoryTests Arquitectura.Tests.Persistence.OwnSessionRepositoryTests Arquitectura.Tests.Persistence.PasswordChangeRepositoryTests Arquitectura.Tests.Persistence.RepositoryFailureClassificationTests Arquitectura.Tests.Persistence.AuthUserRepositoryContractTests)
+    scope_files=(Modules/Auth/Modules.Auth.Infrastructure/Persistence/UserRepository.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Modules/Auth/Modules.Auth/Domain/User.cs
+      Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Contracts/{AccountRecoveryContracts,AuthDtos,SessionManagementContracts}.cs
+      Modules/Auth/Modules.Auth/Services/{AccountRecovery,RefreshTokenHash}.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      Modules/Weather/Modules.Weather.Infrastructure/Persistence/WeatherForecastRepository.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/DataTableRepository.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Persistence/{AccountTokenRepositoryTests,OwnSessionRepositoryTests,PasswordChangeRepositoryTests,RepositoryFailureClassificationTests,AuthUserRepositoryContractTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  weather-repository-boundaries)
+    config=tests/mutation/stryker-weather-repository-boundaries.json
+    test_classes=(Arquitectura.Tests.Persistence.WeatherRepositoryContractTests)
+    scope_files=(Modules/Weather/Modules.Weather.Infrastructure/Persistence/WeatherForecastRepository.cs
+      Modules/Weather/Modules.Weather.Infrastructure/Modules.Weather.Infrastructure.csproj
+      Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      Modules/Weather/Modules.Weather/{Contracts/WeatherDtos,Persistence/IWeatherForecastRepository,Errors/WeatherErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/Persistence/{WeatherRepositoryContractTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  pdf-renderer-boundaries)
+    config=tests/mutation/stryker-pdf-renderer-boundaries.json
+    test_classes=(Arquitectura.Tests.Documents.PdfReportRendererTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Documents/{PdfReportRenderer,PdfReport}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/PdfReportErrors.cs
+      Arquitectura.Tests/Documents/PdfReportRendererTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  organization-job-panel-repository)
+    config=tests/mutation/stryker-organization-job-panel-repository.json
+    test_classes=(Arquitectura.Tests.OrganizationJobs.OrganizationJobPanelRepositoryTests)
+    scope_files=(Modules/Organizations/Modules.Organizations.Infrastructure/Persistence/OrganizationJobPanelRepository.cs
+      Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelOptions.cs
+      Modules/Organizations/Modules.Organizations.Infrastructure/Modules.Organizations.Infrastructure.csproj
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      Modules/Organizations/Modules.Organizations/Persistence/IOrganizationJobPanelRepository.cs
+      Modules/Organizations/Modules.Organizations/Contracts/OrganizationJobContracts.cs
+      Modules/Organizations/Modules.Organizations/Errors/{OrganizationErrors,OrganizationJobErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IPdfReportJobScope.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/OrganizationJobs/OrganizationJobPanelRepositoryTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  auth-account-recovery-worker)
+    config=tests/mutation/stryker-auth-account-recovery-worker.json
+    test_classes=(Arquitectura.Tests.Modules.AccountRecoveryWorkerTests)
+    scope_files=(Modules/Auth/Modules.Auth.Infrastructure/Auth/AccountRecoveryWorker.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Auth/AccountRecoveryOptions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Services/{AccountRecovery,RefreshTokenHash}.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/{IEmailSender,SmtpEmailSender,EmailNotificationOptions}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/AccountRecoveryWorkerTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  lab-request-outbox-delivery)
+    config=tests/mutation/stryker-lab-request-outbox-delivery.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestOutboxWorkerTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests.Infrastructure/Jobs/{LabRequestOutboxWorker,LabRequestLocalReceiptConsumer}.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/DependencyInjection/LabRequestsModuleExtensions.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Modules/LabRequests/Modules.LabRequests/Persistence/ILabRequestOutboxRepository.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/LabRequestOutboxErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/LabRequestOutboxEvent.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
+      Arquitectura.Tests/Modules/LabRequestOutboxWorkerTests.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  mediator-diagnostics-boundaries)
+    config=tests/mutation/stryker-mediator-diagnostics-boundaries.json
+    test_classes=(Arquitectura.Tests.Mediator.DiagnosticsBehaviorTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/{DiagnosticsBehavior,LoggingBehavior}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,IPipelineBehavior,RequestError}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/NullFailureAlertQueue.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Arquitectura.Tests/Mediator/DiagnosticsBehaviorTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  host-audit-boundaries)
+    config=tests/mutation/stryker-host-audit-boundaries.json
+    test_classes=(Arquitectura.Tests.Host.HostAuditBoundaryTests)
+    scope_files=(Arquitectura.Host/Web/Middleware/{AuditTrailMiddleware,ApiKeyMiddleware}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj
+      Arquitectura.Tests/Host/ProductionAuthenticationBoundaryTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  host-notification-jobs)
+    config=tests/mutation/stryker-host-notification-jobs.json
+    test_classes=(Arquitectura.Tests.Notifications.BackgroundJobFailureAlertQueueTests Arquitectura.Tests.Notifications.SendFailureAlertJobTests Arquitectura.Tests.Notifications.BackgroundJobJobLifecycleEventQueueTests Arquitectura.Tests.Notifications.SendJobLifecycleEventJobTests Arquitectura.Tests.Notifications.JobLifecycleNotificationFilterTests)
+    scope_files=(Arquitectura.Host/Web/Notifications/{BackgroundJobFailureAlertQueue,BackgroundJobJobLifecycleEventQueue,SendFailureAlertJob,SendJobLifecycleEventJob,JobLifecycleNotificationFilter}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{IBackgroundJobQueue,BackgroundJobEventExcludedAttribute,BackgroundJobRetryAttribute}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/{FailureAlert,JobLifecycleEvent}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/{EmailNotificationOptions,FailureAlertDeduplicator,EmailTemplateRenderer,FailureAlertEmail,JobLifecycleEmail,IEmailSender}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Notifications/NotificationsTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

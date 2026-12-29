@@ -1130,3 +1130,153 @@ Con este scope, total 166/313 contabilizados (140 medidos, 26 cero, 147 restante
 
 
 **Reconciliación del inventario (#310).** Comparación de rutas productivas entre b4498113cddc80fe2f2c8f3c9c66fabd16d6724b (313) y 9f0541ad4279441a239f60e9c055879b0babf900 (315), sin eliminaciones. Dos archivos nuevos: `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs` pendiente y `BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs` medido en #532. Con este grupo son 165/313 históricos (148 pendientes) y 166/315 actuales (149 pendientes), ambos 52,7%. Las cifras intermedias de seguimiento sobre 313 no se reinterpretan como cobertura global. Se preservan las 53 pruebas históricas previas a este grupo.
+
+
+### 535 — auth-user-repository
+
+- #535 auth-user-repository: [run 52546245495](https://github.com/sergteje/Arquitectura/actions/runs/52546245495), SHA `404366a006d8ed82bf3169fff2f87adbb3fba650`, job162576604391, ZIP18155003247 844885B SHA256 `35e5d90c76c28c2d9595b44778ab40204d3b2ec347ea0d0b51db8b8fcd60d0d5`, CRC25/25, expires 2027-01-05T14:56:34Z; XML20/20 unique Pass, MTP20/1962, 46.2782407s, 36/37 (97.3%), raw 36K/1S/0NC/0T/0CE/8I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| UserRepository.cs | 36 | 1 | 0 | 0 | 0 | 8 |
+
+- V1 run52545308164 SHA1eb586f9b77a755c2e6e7567c3721e449ba8193f job162573363751 ZIP18154013104 834485B SHA256 efc4c1180502528b58b5d637d82ee4dd59700600c243f779d13306b1b8369620 CRC24/24 12/1954 unique,63.4233710s,2K/11S/24NC/0T/CE/8I=2/37. V2 eight direct Facts, +34 related kills: lookup8, rotation4, revoke/exists6, password verifier/change6, session2, issuance1, consume4, create/start3.
+- Residual #185 diagnostic format string retained. Strict mocked connection and command factory, Dapper actual binding/local DataTableReader and synthetic scalar, no SQL execution/network/FS/host. Prior failure/cancellation tests unchanged. No product/dependencies.
+- Retired V1 2b2d2dc020954d45e7cdd077b88ad9646120c207 and V2 b4c9ac904dfd040e0186e36c25b3acacf6edac64.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 26 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 167/315 actuales contabilizados (141 medidos, 26 cero, 148 restantes), 166/313 del inventario original.
+
+
+### 536 — weather-repository-boundaries
+
+- #536 weather-repository-boundaries: [run 52546756086](https://github.com/sergteje/Arquitectura/actions/runs/52546756086), SHA `8c1051ee3a038dd59b27650c6f6a35b4dc7142ca`, job162578370385, ZIP18155276828 832129B SHA256 `8d499c6d1cec734b2cf05138c7f3aa31967cf27a6fa2924552bc53f2283651ce`, CRC21/21, expires 2027-01-05T14:59:56Z; XML20/20 unique Pass, MTP20/1968, 58.7221843s, 16/18 (88.89%), raw 16K/2S/0NC/0T/2CE/7I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| WeatherForecastRepository.cs | 16 | 2 | 0 | 0 | 2 | 7 |
+
+- V1 run52545538720 SHA8795350eb1e1cb92cca1861cdd721a048973e7b1 job162574153390 ZIP18155656231 822225B SHA256 1f53e85cea4396da76654ef9f82c0af0685ddb36ad939f8be0504937d10439be CRC21/21,6/1954,57.3826460s,3K/4S/11NC/0T/2CE/7I=3/18. V2 prior6 retained +14 direct cases, 13 related kills (3S+10NC→K), one NC→S logger.
+- Residual #67 explicit Open removal (Dapper can open closed connection itself; not universal equivalence), #70 logger text. Procedure/rowversion, multi-result, scalar/status/missing/cancellation; in-memory DataTableReader and SqlParameterCollection, no real SQL/socket/network/host.
+- No source/deps changes. V1 retired8edc3b6f703543d976d04108d4768039e1951350; V2 retiredfc13145f29bd4b78e1f5aebf076fceca82a45cbf.
+- Shared LabRequestSqlFixture proof f0a8e8897cfa8478982885256125d1b89f578521 differs from integrated additive #524 helper 76c6948cab6a5dd7528834362cd95ff6acef43e3: records OpenAsync token, preserves completed Task and all original AssertCommand assertions. Historical proof immutable; ordinary integrated CI required. Exact proof/current blob: f0a8e8897cfa8478982885256125d1b89f578521/76c6948cab6a5dd7528834362cd95ff6acef43e3.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 15 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 168/315 actuales contabilizados (142 medidos, 26 cero, 147 restantes), 167/313 del inventario original.
+
+
+### 537 — pdf-renderer-boundaries
+
+- #537 pdf-renderer-boundaries: [run 52546508010](https://github.com/sergteje/Arquitectura/actions/runs/52546508010), SHA `dde32563cad7bb2acc6927e89025692df2ed5140`, job162577504058, ZIP18156645210 895986B SHA256 `9d68c7935d035cf1d8d550d933e3f884e7d4dc3025ad21bf1d40df66561b2a55`, CRC21/21, expires 2027-01-05T14:58:30Z; XML27/27 unique Pass, MTP27/1958, 69.4628665s, 70/143 (48.95%), raw 70K/73S/0NC/0T/9CE/16I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| PdfReportRenderer.cs | 70 | 73 | 0 | 0 | 9 | 16 |
+
+- V1 run52545591742 SHAb7ef482db8b8ced3e95f6adc9ebdc4f30ccade7b job162574336872 ZIP18155920656 893206B SHA256 ebdd755b3fd926ae5f23d460525b2077b83dcdd55cbb578ef92ad08ff7a48408 CRC21/21,23/1954,93.9420569s,64K/79S/0NC/T/9CE/16I=64/143. V2 four new direct Facts, six related kills #222/247/258/261/271/344 inclusive numeric/text limits and cancellation before enumeration/render.
+- 73 survivors substantive PDF content/layout/labels/format not yet directly validated. Retain all, no semantic equivalence or score globally. Existing QuestPDF native bundled font reads only, output MemoryStream; no filesystem/SQL/host/network or new deps. Separate #541 independent PDF content parser scope not integrated here.
+- V1 retired eeec84c0c63b7f8fa1456f5f99eaa7a77968c8bb; V2 retired55014d4d78ad59432466389635be517a98df86df.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 10 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 169/315 actuales contabilizados (143 medidos, 26 cero, 146 restantes), 168/313 del inventario original.
+
+
+### 538 — organization-job-panel-repository
+
+- #538 organization-job-panel-repository: [run 52546688948](https://github.com/sergteje/Arquitectura/actions/runs/52546688948), SHA `a999cd35da4075ce0ac4a97bf1ffcda242ad20c4`, job162578138655, ZIP18154124460 829847B SHA256 `073d74f6a0258115fca6af04af1bee52fdc8cf52ffe239694ab67c5fb4e201a7`, CRC21/21, expires 2027-01-05T14:59:00Z; XML12/12 unique Pass, MTP12/1955, 44.5017573s, 15/17 (88.24%), raw 15K/2S/0NC/0T/3CE/6I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| OrganizationJobPanelRepository.cs | 15 | 2 | 0 | 0 | 3 | 6 |
+
+- V1 run52545961787 SHA0945e03a03dd15a5ed0d3aea2b9c972bd3e80aba job162575618767 ZIP18155855466 828280B SHA256 462a4eba1308ed141f2b2b66848bde3a0eedfa10d7d0dcc338835fb9ab26237b CRC21/21,11/1954,42.6869592s,12K/5S/0NC/T/3CE/6I=12/17. Original11 preserved +1 fact; #64 exact equal totals; #82/#83 typed DATABASE_ERROR+structured warning key/redaction.
+- Residual #60/#72 explicit OpenAsync deletion, retain denominator (Dapper can auto-open and observable behavior equal in current fixture; no unjustified implementation assertion). Synthetic Dapper DataSet reader, no SQL/host/network/FS.
+- No source/deps change. V1 retired107383ed59501109ad85059c51c788376b8f4d51, V2 retired80f2e3ff48e9f1aa7cd55d378b965af48f828e18.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 16 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 170/315 actuales contabilizados (144 medidos, 26 cero, 145 restantes), 169/313 del inventario original.
+
+
+### 539 — auth-account-recovery-worker
+
+- #539 auth-account-recovery-worker: [run 52548261443](https://github.com/sergteje/Arquitectura/actions/runs/52548261443), SHA `1e22a0d92d234e85260aeac5f8bae7eabc60024c`, job162583522010, ZIP18157280548 850437B SHA256 `0cbc0c4abbaec1e51f4af9b84205c52858652bd08f9f7282ddfd955b8d344b85`, CRC21/21, expires 2027-01-05T15:09:02Z; XML8/8 unique Pass, MTP8/1985, 140.8076902s, 47/61 (77.05%), raw 47K/2S/12NC/0T/2CE/9I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| AccountRecoveryWorker.cs | 47 | 2 | 12 | 0 | 2 | 9 |
+
+- V1 run52547146564 SHA9cde957ad5100a6cf7515a4cd90e06eefea86953 job162579751664 ZIP18155531933 848195B SHA256 68c61331fdc56ac35e73f8e4afb6a766ed3e02484f5090ae7ea6b1f39267361b CRC21/21,6/1983,135.9530551s,37K/10S/14NC/0T/2CE/9I=37/61. V2 two new Facts, 10 kills exact related assertions enable/disable, mock reserved test domain, verification/reset subjects and HTML. Original concrete SMTP theory3 moved byte-identical to sibling AccountRecoverySmtpBoundaryTests; six original mocked cases retained, ordinary9→11, selected8.
+- 12 NC deliberately concrete SMTP gate/loopback/recipient variants never run with concrete network; retained in denominator. Two S internal channel options default vs SingleReader. Four mocked DI IEmailSender registrations only, no SMTP real/network/SQL/host/FS. No product/deps.
+- V1 retired32bc198b4fa2c94f0f6c88d9e370a40a40981608; V2 retireda78eefa9c93530ab6257a90367b29a69b0bf76db.
+- Base 9f0541ad4279441a239f60e9c055879b0babf900; exact 18 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 171/315 actuales contabilizados (145 medidos, 26 cero, 144 restantes), 170/313 del inventario original.
+
+
+### 540 — lab-request-outbox-delivery
+
+- #540 lab-request-outbox-delivery: [run 52549866772](https://github.com/sergteje/Arquitectura/actions/runs/52549866772), SHA `5191f4e97a09624d9f64ce8b044c5f2910cccd5d`, job162589087585, ZIP18156927092 879742B SHA256 `571e05ac87eef1e630b83ba80b4056b97fceb51b1e214747553b790d375984e3`, CRC21/21, expires 2027-01-05T15:17:00Z; XML23/23 unique Pass, MTP23/1992, 98.4055872s, 73/75 (97.33%), raw 73K/2S/0NC/0T/4CE/13I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabRequestOutboxWorker.cs | 44 | 2 | 0 | 0 | 4 | 12 |
+| LabRequestLocalReceiptConsumer.cs | 1 | 0 | 0 | 0 | 0 | 0 |
+| LabRequestsModuleExtensions.cs | 28 | 0 | 0 | 0 | 0 | 1 |
+
+- V1 run52547756427 SHA0257a96d716e1c38fdcc17e3c045650059c4d9a7 job162581799603 ZIP18154913225 871302B SHA256 f854f4f0ac235c082e4fdc411a2054a6f26caabad8bd985fba948d46184bc20b CRC21/21,14/1983,94.5907019s,43K/32S/0NC/T/4CE/13I=43/75. V2 compile-only failure run52549083732 SHA473bfeddb34f3f0f82bd4fb572be867d807cf44b job162586387801 ZIP18155912829 17916B SHA256 3411a3f440b3bd0ddad834aec1389a38daa09db83f23eaa94a659b31c4715edf CS8506/CS8131 explicit tuple typing resolved V2b; no mutation score.
+- V2b 30 related kills: DI descriptors, config, periodic structured warning, batch first failure/trace/privacy. 14 original +9 cases. Residual #335 token cancellation downstream TryResultAsync also guards current fixture, #363 ambient restore no additional observable public contract tested; retain two, no universal equivalence. Mock repositories/receivers/fake clock and composition no IHostedService Start, no SQL/network/FS/host.
+- No source/deps. Retired V1 3b7808821cae1caae1595ad4f56a0e3aa24c596e, V2 b4069b6c6fa529e78c25946990923743231c2807, V2b c43efd111df6477f74f545a87899f5f80db702fe.
+- Base 9f0541ad4279441a239f60e9c055879b0babf900; exact 16 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 174/315 actuales contabilizados (148 medidos, 26 cero, 141 restantes), 173/313 del inventario original.
+
+
+### 542 — mediator-diagnostics-boundaries
+
+- #542 mediator-diagnostics-boundaries: [run 52548239313](https://github.com/sergteje/Arquitectura/actions/runs/52548239313), SHA `1d7434164322f566efe6e1052ff44902b0ba74c2`, job162583446503, ZIP18156971207 879449B SHA256 `1be3846dea4dd465f273bd8c17734dd47be9cfe592b88fb1bcc6439403bb5143`, CRC21/21, expires 2027-01-05T15:07:35Z; XML3/3 unique Pass, MTP3/1983, 53.2868988s, 3/3 (100.0%), raw 3K/0S/0NC/0T/0CE/0I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| DiagnosticsBehavior.cs | 3 | 0 | 0 | 0 | 0 | 0 |
+
+- Raw3/3 scope; #9 OperationName and #10 SuppressErrorMessages static initializers empty coveredBy but actual related killedBy (9 all3 span assertions,10 redaction Fact); report raw with caveat, not semantic global100%; #11 block removal coveredBy/killedBy all3. Original4 total Facts unchanged, direct3 selected, host one moved exact body to GeneratedDiagnosticsHostTests sibling in same file.
+- Pure ActivityListener/MemoryStream/in-memory DI, no host/exporter/network under isolation, no product/dependency changes. Retired db0bcd4f50de5629bea1a2410621f39f29a9d533.
+- Base 9f0541ad4279441a239f60e9c055879b0babf900; exact 15 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 175/315 actuales contabilizados (149 medidos, 26 cero, 140 restantes), 174/313 del inventario original.
+
+
+### 544 — host-audit-boundaries
+
+- #544 host-audit-boundaries: [run 52550292163](https://github.com/sergteje/Arquitectura/actions/runs/52550292163), SHA `4492a0cd4c7b68a03cc338bf33e11ae8332758bd`, job162590543573, ZIP18157885685 885497B SHA256 `f5358b3f09a5df8d39749f9fabadbec19465b4798eb9dc39b6855a40de71aa58`, CRC21/21, expires 2027-01-05T15:18:53Z; XML18/18 unique Pass, MTP18/2000, 68.802097s, 37/41 (90.24%), raw 37K/4S/0NC/0T/3CE/7I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| AuditTrailMiddleware.cs | 37 | 4 | 0 | 0 | 3 | 7 |
+
+- V1 run52549488968 SHAe914eb87c1eefe4e8a0f82ab212b32cd4e6434aa job162587782164 ZIP18157446479 874827B SHA256 793f3f1e795d5da0c9fd3221d0768fab992320e52e7494cb8bea95e502e0e6af CRC21/21,1/1983,49.8054876s,15K/19S/7NC/0T/3CE/7I=15/41. V2 +17 cases selected, +22 related kills (15S+7NC→K), original pure method exact body and original host two Facts unchanged.
+- Residual #490 Stopwatch.Stop not observable stable contract, #501 authType not emitted in logger, #525/526 DTO defaults overwritten; retain four. Structured logger/DefaultHttpContext/route synthetic, no host/SQL/exporter/network. No product/deps. V1 retired24e9acd89ceb013e0304f1b01e26feeb7bbfbb31, V2 retirede2f4d1d94d712aa10bdea7e63a597636f53287ef.
+- Base 9f0541ad4279441a239f60e9c055879b0babf900; exact 8 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 176/315 actuales contabilizados (150 medidos, 26 cero, 139 restantes), 175/313 del inventario original.
+
+
+### 545 — host-notification-jobs
+
+- #545 host-notification-jobs: [run 52550475560](https://github.com/sergteje/Arquitectura/actions/runs/52550475560), SHA `ee8cfe3d135a92edcb9657b6c708f927820ffc9b`, job162591174126, ZIP18156937071 900549B SHA256 `a7f254000ac7e2df13ab67c2ae347d160d78c4d02b5644a93b110ecff23fc296`, CRC25/25, expires 2027-01-05T15:19:18Z; XML23/23 unique Pass, MTP23/1988, 54.7407277s, 64/78 (82.05%), raw 64K/13S/1NC/0T/9CE/20I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| BackgroundJobFailureAlertQueue.cs | 11 | 2 | 0 | 0 | 0 | 6 |
+| BackgroundJobJobLifecycleEventQueue.cs | 15 | 2 | 0 | 0 | 0 | 6 |
+| SendFailureAlertJob.cs | 8 | 3 | 0 | 0 | 0 | 2 |
+| SendJobLifecycleEventJob.cs | 11 | 2 | 0 | 0 | 0 | 2 |
+| JobLifecycleNotificationFilter.cs | 19 | 4 | 1 | 0 | 9 | 4 |
+
+- V1 run52549477002 SHA01badf590a08c723a5bd5d4a63d4bf1c3ec0862d job162587742954 ZIP18157385681 895267B SHA256 e63dfd6cfa0110c2ab98e64b5fb443caf6710faf584af38a345e12f0d21c05a7 CRC25/25,18/1983,76.6925265s,46K/29S/3NC/0T/9CE/20I=46/78. V2 +5 cases,18 new kills intended own class (failure queue null/override/time/log, lifecycle time/log/null, send failure info/debug, lifecycle null/info/debug, filter default/null/log).
+- Residual 9 log string literals #748/753/771/776/823/839/843/854/858, #799 defensive null pair, #802/#827 attribute inheritance bool, #832 downstream renderer repeats null guard when enabled (not equivalence assertion); NC #817 Job.Type.FullName fallback no natural target. All retained. Pure expression capture/fake clock/dedup/Mock<IEmailSender>, fake JobStorage throws connection access; no actual job server/SQL/host/network/FS.
+- No product/deps. V1 retired20fcb1da7ad2faf9642b87db849d1687925f4a30, V2 retired2f8b46dce662da9625e8b0d42d585d2a0cb19542.
+- Shared NotificationsTests.cs exact proof c9cbad25cbd369ff1e48d285c751d424c6fe00dd. Integrated blob 943c99c5bc6e903684f03ddafe87e1fdf8635658 preserves every class outside the five selected segments, including #532 LoggingBehaviorAlertTests (13); those five selected class segments are byte-identical to proof. Historical whole-file blobs immutable; ordinary integrated CI required.
+- Base 9f0541ad4279441a239f60e9c055879b0babf900; exact 24 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 181/315 actuales contabilizados (155 medidos, 26 cero, 134 restantes), 180/313 del inventario original.
