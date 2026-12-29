@@ -697,6 +697,60 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  datatable-export-port-contracts)
+    config=tests/mutation/stryker-datatable-export-port-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableExportContractTests Arquitectura.Tests.Modules.LabRequestScopedExportContractTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Modules/DataTable/Modules.DataTable/Persistence/ExportModels.cs
+      Modules/DataTable/Modules.DataTable/Persistence/IDataTableRepository.cs
+      Modules/DataTable/Modules.DataTable/Persistence/IExportFileStorage.cs
+      Modules/DataTable/Modules.DataTable/Jobs/IExportJobQueue.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableDefinitionDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableLimits.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableOperators.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTablePreferencesDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableQueryDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableRequests.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableViewDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/GroupByJsonConverter.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridAccessPolicy.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridAggregatePlan.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridDataProviderRegistry.cs
+      Modules/DataTable/Modules.DataTable/Providers/IGridDataProvider.cs
+      Modules/DataTable/Modules.DataTable/Providers/IGridDataProviderRegistry.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableDefinitionHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTablePreferencesHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableViewsHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableGroupByRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTablePreferencesRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableQueryRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableValidators.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableViewRules.cs
+      Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs
+      Modules/DataTable/Modules.DataTable/Scoped/ILabRequestGridRepository.cs
+      Modules/DataTable/Modules.DataTable/Scoped/LabRequestGridAccess.cs
+      Modules/DataTable/Modules.DataTable/Scoped/LabRequestGridErrors.cs
+      Modules/DataTable/Modules.DataTable/Scoped/LabRequestGridQueryRules.cs
+      Modules/DataTable/Modules.DataTable/Scoped/LabRequestGridService.cs
+      Arquitectura.Tests/Modules/DataTableExportContractTests.cs
+      Arquitectura.Tests/Modules/LabRequestScopedExportContractTests.cs
+      Arquitectura.Tests/Modules/DataTableExportTests.cs
+      Arquitectura.Tests/Modules/LabRequestScopedExportTests.cs
+      Arquitectura.Tests/Modules/VerifierNestedFilterProbes.cs
+      Arquitectura.Tests/Modules/GridDataTestDoubles.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs
+      Arquitectura.Tests/packages.lock.json
+      Arquitectura.Host/packages.lock.json
+      Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json
+      .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
