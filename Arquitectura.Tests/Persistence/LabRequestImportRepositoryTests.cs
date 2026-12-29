@@ -200,4 +200,76 @@ public sealed class LabRequestImportRepositoryTests
         (await bad.CommitAsync(Actor,Org,Id,Token)).ShouldFail().Message.Should().NotContain("malformed-secret");
         logger.Entries.Should().OnlyContain(entry=>entry.Exception==null);
     }
+
+    [Fact]
+    public async Task MaximumSnapshotAndCommitPreserveEveryRowAndRequireEntireHexHash()
+    {
+        var rows = Enumerable.Range(2, 500).Select(i => Row with { RowNumber = i }).ToArray();
+        await AssertAcceptedSnapshot(rows);
+        var receipt = new LabRequestImportReceipt(Id, 500, DateTimeOffset.UnixEpoch.AddDays(1));
+        using (var fixture = new LabRequestSqlFixture(0, JsonSerializer.Serialize(receipt, JsonOptions)))
+        {
+            var repository = new LabRequestImportRepository(fixture.ConnectionFactory, NullLogger<LabRequestImportRepository>.Instance);
+            (await repository.CommitAsync(Actor, Org, Id, Token)).ShouldSucceed().Should().Be(receipt);
+        }
+
+        await AssertRejectedSnapshot(new LabRequestImportSnapshot(new string('A', 63) + "G", [Row]));
+        await AssertRejectedSnapshot(new LabRequestImportSnapshot(Sha, [..rows, Row with { RowNumber = 502 }]));
+        await AssertRejectedSnapshot(new LabRequestImportSnapshot(Sha, [Row, Row with { RowNumber = 502 }]));
+        await AssertRejectedSnapshot(new LabRequestImportSnapshot(Sha, [Row, Row with { RowNumber = 3, Subject = null }]));
+    }
+
+    [Fact]
+    public async Task WorksheetAndTextFieldsEnforceInclusiveTemplateBoundaries()
+    {
+        foreach (var sheet in new[] { "A", new string('S', 31) })
+            await AssertAcceptedSnapshot([Row with { Worksheet = sheet, Subject = new string('S', 200),
+                Notes = new string('N', 1000), Line = new string('L', 200) }]);
+
+        foreach (var invalid in new[] { Row with { Worksheet = "" }, Row with { Worksheet = new string('S', 32) },
+            Row with { Subject = new string('S', 201) }, Row with { Notes = new string('N', 1001) }, Row with { Line = new string('L', 201) } })
+            await AssertRejectedSnapshot(new LabRequestImportSnapshot(Sha, [invalid]));
+    }
+
+    [Fact]
+    public async Task FeedbackIdentifiersEnforceInclusiveLengthsAndRejectMalformedMixedIssues()
+    {
+        foreach (var issue in new[] { new LabRequestImportIssue("X", "x", "warning"),
+            new LabRequestImportIssue(new string('X', 64), new string('x', 16), "warning") })
+            await AssertAcceptedSnapshot([Row with { Issues = [issue] }]);
+
+        var valid = new LabRequestImportIssue("IMPORT_TEXT_REQUIRED", "subject", "error");
+        foreach (var issue in new[] { valid with { Code = "" }, valid with { Code = new string('X', 65) },
+            valid with { Field = "" }, valid with { Field = new string('x', 17) } })
+            await AssertRejectedSnapshot(new LabRequestImportSnapshot(Sha, [Row with { Issues = [valid, issue] }]));
+    }
+
+    [Fact]
+    public async Task CommittedPreviewCannotContainErrorsEvenWhenReceiptCountMatches()
+    {
+        var row = Row with { Subject = null, Issues = [new("IMPORT_TEXT_REQUIRED", "subject", "error")] };
+        var malformed = Preview() with { Rows = [row], CanCommit = false, CommittedAt = DateTimeOffset.UnixEpoch.AddDays(1), CommittedCount = 1 };
+        using var fixture = new LabRequestSqlFixture(0, JsonSerializer.Serialize(malformed, JsonOptions));
+        var repository = new LabRequestImportRepository(fixture.ConnectionFactory, NullLogger<LabRequestImportRepository>.Instance);
+        (await repository.StorePreviewAsync(Actor, Org, Id, new(Sha, [row]), Token))
+            .ShouldFail().Code.Should().Be("LAB_IMPORT_SNAPSHOT_INVALID");
+    }
+
+    private static async Task AssertAcceptedSnapshot(IReadOnlyList<LabRequestImportRow> rows)
+    {
+        var preview = Preview() with { Rows = rows };
+        using var fixture = new LabRequestSqlFixture(0, JsonSerializer.Serialize(preview, JsonOptions));
+        var repository = new LabRequestImportRepository(fixture.ConnectionFactory, NullLogger<LabRequestImportRepository>.Instance);
+        var result = (await repository.StorePreviewAsync(Actor, Org, Id, new(Sha, rows), Token)).ShouldSucceed();
+        result.Rows.Should().BeEquivalentTo(rows);
+        fixture.Value("RowCount").Should().Be(rows.Count);
+    }
+
+    private static async Task AssertRejectedSnapshot(LabRequestImportSnapshot snapshot)
+    {
+        var factory = new Mock<IDbConnectionFactory>(MockBehavior.Strict);
+        var repository = new LabRequestImportRepository(factory.Object, NullLogger<LabRequestImportRepository>.Instance);
+        (await repository.StorePreviewAsync(Actor, Org, Id, snapshot, Token)).ShouldFail().Code.Should().Be("LAB_IMPORT_SNAPSHOT_INVALID");
+        factory.VerifyNoOtherCalls();
+    }
 }
