@@ -50,7 +50,7 @@
 
   <ItemGroup Label="Notifications">
     <PackageVersion Include="MailKit" Version="5.2.0" />
-    <PackageVersion Include="MimeKit" Version="5.2.0" />
+    <PackageVersion Include="MimeKit" Version="5.2.1" />
   </ItemGroup>
 
   <ItemGroup Label="ASP.NET Core and OpenAPI">
