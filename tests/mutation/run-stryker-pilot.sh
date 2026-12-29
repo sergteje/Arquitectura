@@ -697,6 +697,24 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  documents-composition-scope)
+    config=tests/mutation/stryker-documents-composition-scope.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentsCompositionTests)
+    scope_files=(Modules/Documents/Modules.Documents.Infrastructure/DependencyInjection/DocumentsModuleExtensions.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Jobs/{PdfReportJobScope,PdfReportJob,PdfReportDispatchService,DocumentRecoveryService}.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Persistence/{DocumentTraceScope,DocumentRepository,PdfReportJobRepository}.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Modules.Documents.Infrastructure.csproj
+      Modules/Documents/Modules.Documents/Modules.Documents.csproj
+      Modules/Documents/Modules.Documents/Contracts/{DocumentContracts,PdfReportJobContracts}.cs
+      Modules/Documents/Modules.Documents/Features/{DocumentService,PdfReportJobService}.cs
+      Modules/Documents/Modules.Documents/Persistence/{IDocumentRepository,IPdfReportJobRepository}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Documents/{IPrivateDocumentFileStore,IAuthorizedDocumentReader,IDocumentTraceScope}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IPdfReportJobScope.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/DocumentFileErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Documents/{PrivateDocumentStorageOptions,PrivateDocumentFileStore}.cs
+      Arquitectura.Tests/Documents/DocumentsCompositionTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
