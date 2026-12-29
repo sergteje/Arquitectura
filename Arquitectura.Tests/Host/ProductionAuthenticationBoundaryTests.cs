@@ -16,13 +16,14 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
+using static Arquitectura.Tests.Host.ProductionAuthenticationBoundaryTests;
 
 namespace Arquitectura.Tests.Host;
 
 public sealed class ProductionAuthenticationBoundaryTests
 {
     private const string JwtKey = "production-boundary-test-key-only-0123456789";
-    private const string MachineKey = "machine-test-key-not-a-real-credential";
+    internal const string MachineKey = "machine-test-key-not-a-real-credential";
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -54,29 +55,6 @@ public sealed class ProductionAuthenticationBoundaryTests
         using var authenticated = await client.SendAsync(request, Token);
         authenticated.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await authenticated.Content.ReadAsStringAsync(Token)).Should().Contain("TABLE_NOT_FOUND");
-    }
-
-    [Fact]
-    public async Task VerifiedMachineIdentity_DoesNotCopyKeyToClaimsOrAudit()
-    {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ApiKey:Key"] = MachineKey }).Build();
-        var environment = new Mock<IHostEnvironment>();
-        environment.SetupGet(x => x.EnvironmentName).Returns("Production");
-        var logger = new AuditLogger();
-        var middleware = new ApiKeyMiddleware(_ => Task.CompletedTask, config, environment.Object,
-            NullLogger<ApiKeyMiddleware>.Instance);
-        var audit = new AuditTrailMiddleware(middleware.InvokeAsync, logger);
-        var context = new DefaultHttpContext();
-        context.Request.Path = "/api/machine-test";
-        context.Request.Headers["X-API-Key"] = MachineKey;
-
-        await audit.InvokeAsync(context);
-
-        context.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
-        context.User.Claims.Should().NotContain(claim => claim.Value == MachineKey);
-        logger.Messages.Should().ContainSingle();
-        logger.Messages[0].Should().Contain("User: machine").And.NotContain(MachineKey);
     }
 
     [Fact]
@@ -152,12 +130,38 @@ public sealed class ProductionAuthenticationBoundaryTests
         return $"{header}.{payload}.{B64(hmac.ComputeHash(Encoding.UTF8.GetBytes(header + "." + payload)))}";
     }
 
-    private sealed class AuditLogger : ILogger<AuditTrailMiddleware>
+    internal sealed class AuditLogger : ILogger<AuditTrailMiddleware>
     {
         public List<string> Messages { get; } = [];
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+}
+
+public sealed class HostAuditBoundaryTests
+{
+    [Fact]
+    public async Task VerifiedMachineIdentity_DoesNotCopyKeyToClaimsOrAudit()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["ApiKey:Key"] = MachineKey }).Build();
+        var environment = new Mock<IHostEnvironment>();
+        environment.SetupGet(x => x.EnvironmentName).Returns("Production");
+        var logger = new AuditLogger();
+        var middleware = new ApiKeyMiddleware(_ => Task.CompletedTask, config, environment.Object,
+            NullLogger<ApiKeyMiddleware>.Instance);
+        var audit = new AuditTrailMiddleware(middleware.InvokeAsync, logger);
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/api/machine-test";
+        context.Request.Headers["X-API-Key"] = MachineKey;
+
+        await audit.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+        context.User.Claims.Should().NotContain(claim => claim.Value == MachineKey);
+        logger.Messages.Should().ContainSingle();
+        logger.Messages[0].Should().Contain("User: machine").And.NotContain(MachineKey);
     }
 }
