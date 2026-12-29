@@ -164,6 +164,8 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "import-stream-guard" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Importing/ImportFileReader.cs", "Importing/ImportInputStream.cs", "Importing/ImportReadLimits.cs", "Importing/XlsxPackageGuard.cs" },
         new[] { "Arquitectura.Tests.Importing.ImportFileReaderTests", "Arquitectura.Tests.Importing.ImportPackageBoundaryTests" }),
+    "auth-user-repository" => ("Modules/Auth/Modules.Auth.Infrastructure",
+        new[] { "Persistence/UserRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.AccountTokenRepositoryTests", "Arquitectura.Tests.Persistence.OwnSessionRepositoryTests", "Arquitectura.Tests.Persistence.PasswordChangeRepositoryTests", "Arquitectura.Tests.Persistence.RepositoryFailureClassificationTests", "Arquitectura.Tests.Persistence.AuthUserRepositoryContractTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -306,6 +308,9 @@ if (scope == "datatable-sql-provider-contracts" && !testClasses.Select(testClass
 // Exact pure import stream and package boundaries (#519).
 if (scope == "import-stream-guard" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 35, 24 }))
     throw new InvalidDataException("Import stream guard baseline differs from the 59 expected test cases");
+
+if (scope == "auth-user-repository" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 2, 2, 2, 6, 8 }))
+    throw new InvalidDataException("Auth user repository baseline differs from the 20 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
