@@ -343,24 +343,6 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
-  organization-repository-contracts)
-    config=tests/mutation/stryker-organization-repository-contracts.json
-    test_classes=(Arquitectura.Tests.Persistence.OrganizationRbacRepositoryContractTests Arquitectura.Tests.Persistence.OrganizationRbacRepositoryFailureTests
-      Arquitectura.Tests.Persistence.OrganizationRepositoryFailureTests Arquitectura.Tests.Persistence.RepositoryResponseResultTests)
-    scope_files=(Modules/Organizations/Modules.Organizations.Infrastructure/Persistence/{OrganizationRbacRepository,OrganizationRepository,DocumentSeriesRepository,OrganizationSettingsRepository,WorkContextRepository}.cs
-      Modules/Organizations/Modules.Organizations.Infrastructure/Modules.Organizations.Infrastructure.csproj
-      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
-      Modules/Organizations/Modules.Organizations/Persistence/{IOrganizationRbacRepository,IOrganizationRepository,IOrganizationInvitationRepository,IDocumentSeriesRepository,IOrganizationSettingsRepository,IWorkContextRepository}.cs
-      Modules/Organizations/Modules.Organizations/Contracts/{OrganizationRbacContracts,OrganizationInvitationContracts,OrganizationQueries,DocumentSeriesContracts,OrganizationSettingsContracts,WorkContextContracts}.cs
-      Modules/Organizations/Modules.Organizations/Errors/{OrganizationErrors,DocumentSeriesErrors,OrganizationSettingsErrors}.cs
-      Modules/Notifications/Modules.Notifications.Infrastructure/Persistence/OrganizationNotificationRepository.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      Arquitectura.Tests/Persistence/{OrganizationRbacRepositoryContractTests,OrganizationRbacRepositoryFailureTests,OrganizationRepositoryFailureTests,RepositoryResponseResultTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

@@ -127,37 +127,37 @@ public sealed class OrganizationRbacRepositoryContractTests
     }
 
     [Theory]
-    [InlineData("roles-missing", "roles", """[{"roleId":"1","name":"Empty"}]""")]
-    [InlineData("roles-null", "roles", """[{"roleId":"1","name":"Empty","permissions":null}]""")]
-    [InlineData("roles-null-item", "roles", """[{"roleId":"1","name":"Empty","permissions":[null]}]""")]
-    [InlineData("roles-null-row", "roles", "[null]")]
-    [InlineData("members-missing", "members", """[{"userId":43,"isActive":false}]""")]
-    [InlineData("members-null", "members", """[{"userId":43,"isActive":false,"roles":null}]""")]
-    [InlineData("members-null-item", "members", """[{"userId":43,"isActive":false,"roles":[null]}]""")]
-    [InlineData("members-null-row", "members", "[null]")]
-    [InlineData("invitations-missing", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending"}]""")]
-    [InlineData("invitations-null", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":null}]""")]
-    [InlineData("invitations-null-item", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":[null]}]""")]
-    [InlineData("invitations-null-row", "invitations", "[null]")]
-    [InlineData("permission-null-row", "permissions", "[null]")]
-    [InlineData("permission-null-code", "permissions", """[{"code":null}]""")]
-    public async Task InvalidRequiredRowsNeverEscapeAsSuccessfulDtos(string caseName, string kind, string payload)
+    [InlineData("roles", """[{"roleId":"1","name":"Empty"}]""")]
+    [InlineData("roles", """[{"roleId":"1","name":"Empty","permissions":null}]""")]
+    [InlineData("roles", """[{"roleId":"1","name":"Empty","permissions":[null]}]""")]
+    [InlineData("roles", "[null]")]
+    [InlineData("members", """[{"userId":43,"isActive":false}]""")]
+    [InlineData("members", """[{"userId":43,"isActive":false,"roles":null}]""")]
+    [InlineData("members", """[{"userId":43,"isActive":false,"roles":[null]}]""")]
+    [InlineData("members", "[null]")]
+    [InlineData("invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending"}]""")]
+    [InlineData("invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":null}]""")]
+    [InlineData("invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":[null]}]""")]
+    [InlineData("invitations", "[null]")]
+    [InlineData("permissions", "[null]")]
+    [InlineData("permissions", """[{"code":null}]""")]
+    public async Task InvalidRequiredRowsNeverEscapeAsSuccessfulDtos(string kind, string payload)
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new RbacResponse(0, payload);
         switch (kind)
         {
             case "roles":
-                (await fixture.Repository.RolesAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.RolesAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
             case "members":
-                (await fixture.Repository.MembersAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.MembersAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
             case "invitations":
-                (await fixture.Repository.ListInvitationsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.ListInvitationsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
             default:
-                (await fixture.Repository.PermissionsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.PermissionsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
         }
     }
@@ -244,15 +244,15 @@ public sealed class OrganizationRbacRepositoryContractTests
         (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be(code);
     }
     [Theory]
-    [InlineData("null", "null")]
-    [InlineData("invalid-json", "bad json")]
-    [InlineData("branch-mismatch", """{"branchId":"12","importEnabled":null,"defaultPageSize":null,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"0000000000000000"}""")]
-    [InlineData("inconsistent-import", """{"branchId":null,"importEnabled":true,"defaultPageSize":20,"effectiveImportEnabled":false,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
-    [InlineData("inconsistent-page-size", """{"branchId":null,"importEnabled":true,"defaultPageSize":50,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
-    public async Task SettingsMalformedPayloadFails(string caseName, string payload)
+    [InlineData("null")]
+    [InlineData("bad json")]
+    [InlineData("""{"branchId":"12","importEnabled":null,"defaultPageSize":null,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"0000000000000000"}""")]
+    [InlineData("""{"branchId":null,"importEnabled":true,"defaultPageSize":20,"effectiveImportEnabled":false,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
+    [InlineData("""{"branchId":null,"importEnabled":true,"defaultPageSize":50,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
+    public async Task SettingsMalformedPayloadFails(string payload)
     {
         using var fixture = new RbacResponse(0,payload);
-        (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+        (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
     }
     [Fact]
     public async Task SettingsDapperContractPreservesBranchAndTypedValues()
