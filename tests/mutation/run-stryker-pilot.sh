@@ -697,6 +697,18 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  notification-noop-contracts)
+    config=tests/mutation/stryker-notification-noop-contracts.json
+    test_classes=(Arquitectura.Tests.Notifications.NotificationNoopContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/NullFailureAlertQueue.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/NullJobLifecycleEventQueue.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/IEmailSender.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/{FailureAlert,JobLifecycleEvent}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Notifications/NotificationNoopContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
