@@ -30,7 +30,7 @@ public sealed class SqlServerHealthCheck(IDbConnectionFactory connectionFactory)
 
             return HealthCheckResult.Healthy("SQL Server is responding");
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return HealthCheckResult.Unhealthy("SQL Server is not responding", exception);
         }
