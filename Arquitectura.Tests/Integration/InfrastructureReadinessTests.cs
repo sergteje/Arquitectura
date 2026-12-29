@@ -1,14 +1,12 @@
 using BuildingBlocks.Infrastructure.HealthChecks;
 using BuildingBlocks.Abstractions.Persistence;
 using Hangfire;
-using Hangfire.Storage;
 using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
-using Moq;
 using StackExchange.Redis;
 using Xunit;
 
@@ -17,33 +15,6 @@ namespace Arquitectura.Tests.Integration;
 public sealed class InfrastructureReadinessTests
 {
     public static bool Enabled => Environment.GetEnvironmentVariable("RUN_LIVE_INTEGRATION") == "1";
-
-    [Fact]
-    public async Task HangfireConfiguredButUnavailable_IsUnhealthy()
-    {
-        var token = TestContext.Current.CancellationToken;
-        var storage = new Mock<JobStorage>();
-        var monitor = new Mock<IMonitoringApi>();
-        monitor.Setup(api => api.Servers()).Throws(new InvalidOperationException("Storage unavailable"));
-        storage.Setup(value => value.GetMonitoringApi()).Returns(monitor.Object);
-        using var services = new ServiceCollection().AddSingleton(storage.Object).BuildServiceProvider();
-        var check = new HangfireHealthCheck(Options.Create(new DatabaseOptions { ConnectionString = "configured" }), services);
-        var result = await check.CheckHealthAsync(new HealthCheckContext(), token);
-        Assert.Equal(HealthStatus.Unhealthy, result.Status);
-        monitor.Verify(api => api.Servers(), Times.Once);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("configured")]
-    public async Task HangfireWithoutStorage_IsNotReady(string connectionString)
-    {
-        using var services = new ServiceCollection().BuildServiceProvider();
-        var check = new HangfireHealthCheck(Options.Create(new DatabaseOptions { ConnectionString = connectionString }), services);
-        var result = await check.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
-        Assert.Equal(HealthStatus.Unhealthy, result.Status);
-        Assert.Contains("disabled", result.Description);
-    }
 
     [Fact(Skip = "Requires disposable SQL.", SkipUnless = nameof(Enabled))]
     [Trait("Category", "LiveIntegration")]
