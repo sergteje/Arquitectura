@@ -35,14 +35,14 @@ public class JobsAbstractionTests
     {
         var queue = new UnavailableBackgroundJobQueue();
         queue.Invoking(q => q.Enqueue<JobsAbstractionTestJob>(job => job.PlainAsync(1)))
-            .Should().Throw<InvalidOperationException>();
+            .Should().Throw<InvalidOperationException>().WithMessage("Background job processing is not configured.");
 
         var scheduler = new UnavailableRecurringJobScheduler();
         scheduler.Invoking(s => s.AddOrUpdate<JobsAbstractionTestJob>(
                 "id",
                 job => job.PlainAsync(1),
                 "* * * * *"))
-            .Should().Throw<InvalidOperationException>();
+            .Should().Throw<InvalidOperationException>().WithMessage("Background job processing is not configured.");
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public class JobsAbstractionTests
         var queue = new HangfireBackgroundJobQueue(provider.GetRequiredService<IServiceScopeFactory>());
 
         queue.Invoking(q => q.Enqueue<JobsAbstractionTestJob>(job => job.PlainAsync(1)))
-            .Should().Throw<InvalidOperationException>();
+            .Should().Throw<InvalidOperationException>().WithMessage("Background job processing is not configured.");
     }
 
     [Fact]
@@ -166,5 +166,102 @@ public class JobsAbstractionTests
             "external-sync",
             It.IsAny<Expression<Func<WeatherForecastJobs, Task>>>(),
             "0 * * * *"), Times.Once);
+    }
+
+    [Fact]
+    public void FilterProviderRejectsNullJobWhenEnumerated()
+    {
+        var provider = new BackgroundJobFilterProvider();
+        var error = Assert.Throws<ArgumentNullException>(() => provider.GetFilters(null!).ToList());
+        Assert.Equal("job", error.ParamName);
+    }
+
+    [Fact]
+    public void QueueRejectsNullMethodBeforeOpeningScope()
+    {
+        var scopes = new Mock<IServiceScopeFactory>(MockBehavior.Strict);
+        var queue = new HangfireBackgroundJobQueue(scopes.Object);
+        var error = Assert.Throws<ArgumentNullException>(() => queue.Enqueue<JobsAbstractionTestJob>(null!));
+        Assert.Equal("methodCall", error.ParamName);
+        scopes.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void RecurringSchedulerRejectsInvalidArgumentsBeforeCallingManager()
+    {
+        var manager = new Mock<IRecurringJobManager>(MockBehavior.Strict);
+        var scheduler = new HangfireRecurringJobScheduler(manager.Object);
+        var id = Assert.Throws<ArgumentException>(() => scheduler.AddOrUpdate<JobsAbstractionTestJob>(
+            " ", job => job.PlainAsync(1), "* * * * *"));
+        Assert.Equal("jobId", id.ParamName);
+        var method = Assert.Throws<ArgumentNullException>(() => scheduler.AddOrUpdate<JobsAbstractionTestJob>(
+            "fixture", null!, "* * * * *"));
+        Assert.Equal("methodCall", method.ParamName);
+        var cron = Assert.Throws<ArgumentException>(() => scheduler.AddOrUpdate<JobsAbstractionTestJob>(
+            "fixture", job => job.PlainAsync(1), " "));
+        Assert.Equal("cronExpression", cron.ParamName);
+        manager.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void HangfireRegistrationRejectsNullServices()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() => JobServiceCollectionExtensions.AddHangfireJobs(null!));
+        Assert.Equal("services", error.ParamName);
+    }
+
+    [Fact]
+    public void HangfireRegistrationReplacesUnavailableDefaultsWithConcreteSingletons()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IBackgroundJobQueue, UnavailableBackgroundJobQueue>();
+        services.AddSingleton<IRecurringJobScheduler, UnavailableRecurringJobScheduler>();
+        var manager = new Mock<IRecurringJobManager>(MockBehavior.Strict);
+        services.AddSingleton(manager.Object);
+
+        Assert.Same(services, services.AddHangfireJobs());
+        using var provider = services.BuildServiceProvider();
+        var queue = Assert.Single(provider.GetServices<IBackgroundJobQueue>());
+        var scheduler = Assert.Single(provider.GetServices<IRecurringJobScheduler>());
+        Assert.IsType<HangfireBackgroundJobQueue>(queue);
+        Assert.IsType<HangfireRecurringJobScheduler>(scheduler);
+        Assert.Same(queue, provider.GetRequiredService<IBackgroundJobQueue>());
+        Assert.Same(scheduler, provider.GetRequiredService<IRecurringJobScheduler>());
+        Assert.Same(manager.Object, provider.GetRequiredService<IRecurringJobManager>());
+        manager.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void HangfireRegistrationUsesOnlyCurrentHostSpecificFilterAndDoesNotMutateGlobals()
+    {
+        var before = JobFilterProviders.Providers.ToArray();
+        var firstMarker = new DisableConcurrentExecutionAttribute(333);
+        var secondMarker = new DisableConcurrentExecutionAttribute(444);
+        var firstFilter = new Mock<IJobFilterProvider>(MockBehavior.Strict);
+        var secondFilter = new Mock<IJobFilterProvider>(MockBehavior.Strict);
+        firstFilter.Setup(x => x.GetFilters(It.IsAny<Job>()))
+            .Returns([new JobFilter(firstMarker, JobFilterScope.Global, null)]);
+        secondFilter.Setup(x => x.GetFilters(It.IsAny<Job>()))
+            .Returns([new JobFilter(secondMarker, JobFilterScope.Global, null)]);
+        var firstServices = new ServiceCollection();
+        var secondServices = new ServiceCollection();
+        firstServices.AddHangfireJobs(_ => firstFilter.Object);
+        secondServices.AddHangfireJobs(_ => secondFilter.Object);
+        using var first = firstServices.BuildServiceProvider();
+        using var second = secondServices.BuildServiceProvider();
+        var job = Job.FromExpression<JobsAbstractionTestJob>(instance => instance.PlainAsync(1));
+
+        var firstFilters = first.GetRequiredService<IJobFilterProvider>().GetFilters(job)
+            .Select(filter => filter.Instance).OfType<DisableConcurrentExecutionAttribute>().ToList();
+        var secondFilters = second.GetRequiredService<IJobFilterProvider>().GetFilters(job)
+            .Select(filter => filter.Instance).OfType<DisableConcurrentExecutionAttribute>().ToList();
+
+        Assert.Same(firstMarker, Assert.Single(firstFilters));
+        Assert.Same(secondMarker, Assert.Single(secondFilters));
+        firstFilter.Verify(x => x.GetFilters(job), Times.Once);
+        secondFilter.Verify(x => x.GetFilters(job), Times.Once);
+        firstFilter.VerifyNoOtherCalls();
+        secondFilter.VerifyNoOtherCalls();
+        JobFilterProviders.Providers.Should().Equal(before);
     }
 }

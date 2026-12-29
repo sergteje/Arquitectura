@@ -125,6 +125,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Arquitectura.Tests.Host.CurrentUserTests", "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests",
             "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests", "Arquitectura.Tests.Host.LogBodyRedactorTests",
             "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests" }),
+    "jobs-adapters-registration" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Jobs/BackgroundJobFilterProvider.cs", "Jobs/HangfireBackgroundJobQueue.cs", "Jobs/HangfireRecurringJobScheduler.cs", "Jobs/JobServiceCollectionExtensions.cs", "Jobs/UnavailableBackgroundJobQueue.cs", "Jobs/UnavailableRecurringJobScheduler.cs" },
+        new[] { "Arquitectura.Tests.Jobs.JobsAbstractionTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -230,10 +233,14 @@ if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
 if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 32, 4, 4, 16, 3, 17, 24 }))
     throw new InvalidDataException("Host security boundary baseline differs from the 100 expected test cases");
 
+// Strict thirteen-case baseline for the direct jobs adapter contracts (#508).
+if (scope == "jobs-adapters-registration" && baselineCounts[testClasses[0]] != 13)
+    throw new InvalidDataException("Jobs adapter baseline differs from the thirteen expected test cases");
+
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
-var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll");
+var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll", RegexOptions.None, TimeSpan.FromSeconds(1));
 if (selected.Count == 0 || selected.Any(match =>
     int.Parse(match.Groups["selected"].Value) != tests.Count ||
     int.Parse(match.Groups["total"].Value) <= tests.Count))
@@ -287,7 +294,7 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
             // and the precise mutant's equality run. A different crash is not accepted.
             var repeatedCrash = Regex.IsMatch(log,
                 @"MtpRunner-(?<runner>\d+): Test run for Arquitectura\.Tests\.dll failed on attempt 1/2; discarding crashed server.*?MtpRunner-\k<runner>: Test run for Arquitectura\.Tests\.dll failed on attempt 2/2; discarding crashed server.*?MtpRunner-\k<runner>: A test host crashed during this run; reporting a runtime error for the affected mutant\(s\)\.\r?\n[^\r\n]*Test run for 85: Equality mutation",
-                RegexOptions.Singleline);
+                RegexOptions.Singleline, TimeSpan.FromSeconds(1));
             if (scope != "abstractions-domain" || path != "Domain/Entity.cs" || validatedRuntimeErrors != 0
                 || mutant.GetProperty("id").GetString() != "85" || mutant.GetProperty("mutatorName").GetString() != "Equality mutation"
                 || mutant.GetProperty("replacement").GetString() != "left != right"
