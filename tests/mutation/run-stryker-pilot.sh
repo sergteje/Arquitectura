@@ -103,6 +103,19 @@ case "$scope" in
       Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
       Arquitectura.Tests/Modules/{LabRequestTests,LabRequestHistoryTests,LabCustomFieldServiceTests,DocumentSeriesTests}.cs)
     ;;
+  lab-request-import-core)
+    config=tests/mutation/stryker-lab-request-import-core.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestImportTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Importing/{LabRequestImportService,LabRequestImportHandlers,LabRequestImportContracts,LabRequestImportErrors}.cs
+      Modules/LabRequests/Modules.LabRequests/Contracts/LabRequestImportContracts.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/LabRequestErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Importing/LabRequestImportReader.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Identity/{IOrganizationPermissionAccess,ICurrentUser}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      Arquitectura.Tests/Modules/LabRequestImportTests.cs)
+    ;;
   lab-request-trace)
     config=tests/mutation/stryker-lab-request-trace.json
     test_classes=(Arquitectura.Tests.Modules.LabRequestTraceTests)
