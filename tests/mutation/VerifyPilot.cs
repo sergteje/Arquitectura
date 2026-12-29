@@ -151,6 +151,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Persistence/DocumentSeriesRepository.cs", "Persistence/OrganizationSettingsRepository.cs", "Persistence/WorkContextRepository.cs" },
         new[] { "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryContractTests", "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryFailureTests",
             "Arquitectura.Tests.Persistence.OrganizationRepositoryFailureTests", "Arquitectura.Tests.Persistence.RepositoryResponseResultTests" }),
+    "host-http-defense-boundaries" => ("Arquitectura.Host",
+        new[] { "Web/Middleware/GlobalExceptionHandler.cs", "Web/Middleware/SecurityHeadersMiddleware.cs", "Web/Middleware/HangfireDashboardAuthorizationFilter.cs" },
+        new[] { "Arquitectura.Tests.Host.GlobalExceptionHandlerTests", "Arquitectura.Tests.Host.HostHttpDefenseTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -277,6 +280,10 @@ if (scope == "lab-custom-field-boundaries" && !testClasses.Select(testClass => b
 
 if (scope == "organization-repository-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 80, 2, 2, 32 }))
     throw new InvalidDataException("Organization repository baseline differs from the 116 expected test cases");
+
+// Exact direct HTTP defense cases (#530); the three host tests remain ordinary-only.
+if (scope == "host-http-defense-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 6 }))
+    throw new InvalidDataException("Host HTTP defense baseline differs from the 15 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

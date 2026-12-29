@@ -58,6 +58,38 @@ public sealed class OrganizationTransportSecurityTests
     }
 
     [Fact]
+    public void SecureDeploymentFlagRejectsNonProductionHostBeforeOpeningServices()
+    {
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("Deployment:RequireSecureSettings", "true");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
+        });
+        FluentActions.Invoking(() => factory.CreateClient().Dispose())
+            .Should().Throw<InvalidOperationException>().WithMessage("*requires the Production environment*");
+    }
+
+    [Fact]
+    public void MissingSigningKeyRejectsHostRatherThanStartingAnUnprotectedApi()
+    {
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", " ");
+        });
+        FluentActions.Invoking(() => factory.CreateClient().Dispose())
+            .Should().Throw<InvalidOperationException>().WithMessage("*Jwt:Key*required*");
+    }
+}
+
+public sealed class HostHttpDefenseTests
+{
+    [Fact]
     public async Task AlreadyStartedResponseIsNotMutatedBySecurityMiddleware()
     {
         var response = new Mock<IHttpResponseFeature>();
@@ -100,34 +132,5 @@ public sealed class OrganizationTransportSecurityTests
             : new ClaimsIdentity());
         var dashboard = new AspNetCoreDashboardContext(new Mock<JobStorage>().Object, new DashboardOptions(), http);
         new HangfireDashboardAuthorizationFilter(environment.Object).Authorize(dashboard).Should().Be(expected);
-    }
-
-    [Fact]
-    public void SecureDeploymentFlagRejectsNonProductionHostBeforeOpeningServices()
-    {
-        using var root = new WebApplicationFactory<global::Program>();
-        using var factory = root.WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Development");
-            builder.UseSetting("Deployment:RequireSecureSettings", "true");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
-            builder.UseSetting("Jwt:Key", Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
-        });
-        FluentActions.Invoking(() => factory.CreateClient().Dispose())
-            .Should().Throw<InvalidOperationException>().WithMessage("*requires the Production environment*");
-    }
-
-    [Fact]
-    public void MissingSigningKeyRejectsHostRatherThanStartingAnUnprotectedApi()
-    {
-        using var root = new WebApplicationFactory<global::Program>();
-        using var factory = root.WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Development");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
-            builder.UseSetting("Jwt:Key", " ");
-        });
-        FluentActions.Invoking(() => factory.CreateClient().Dispose())
-            .Should().Throw<InvalidOperationException>().WithMessage("*Jwt:Key*required*");
     }
 }
