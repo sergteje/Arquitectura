@@ -83,6 +83,12 @@
           "Mono.Cecil": "0.11.3"
         }
       },
+      "PdfPig": {
+        "type": "Direct",
+        "requested": "[0.1.16, )",
+        "resolved": "0.1.16",
+        "contentHash": "qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA=="
+      },
       "ResulTus.Analyzers": {
         "type": "Direct",
         "requested": "[1.10.0, )",

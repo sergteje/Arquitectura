@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using BuildingBlocks.Infrastructure.Documents;
 using QuestPDF.Infrastructure;
 using ResulTus;
+using UglyToad.PdfPig;
+using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 using Xunit;
 
 namespace Arquitectura.Tests.Documents;
@@ -291,6 +293,100 @@ public sealed class PdfReportRendererTests
             source.Cancel();
             yield break;
         }
+    }
+
+    [Theory]
+    [InlineData(PdfReportLocale.EsEs, "Referencia", "Fecha", "Asunto", "N.º", "Descripción", "Valor",
+        "05/03/2026", "1.234,56", "-10,25", "1.224,31")]
+    [InlineData(PdfReportLocale.EnUs, "Reference", "Date", "Subject", "No.", "Description", "Value",
+        "03/05/2026", "1,234.56", "-10.25", "1,224.31")]
+    public void Render_ActualValueReport_UsesLocalizedContentRowsAndExactSignedTotal(PdfReportLocale locale,
+        string referenceLabel, string dateLabel, string subjectLabel, string indexLabel, string descriptionLabel,
+        string valueLabel, string formattedDate, string positive, string negative, string total)
+    {
+        var report = new PdfReport("LAB Fixture", "REF-42", new DateOnly(2026, 3, 5),
+            [new PdfReportRow("ALFA", 1234.56m), new PdfReportRow("BETA", -10.25m)], "Synthetic subject", locale);
+        var text = Assert.Single(ExtractText(report));
+
+        Assert.Contains("LAB Fixture", text);
+        Assert.Contains($"{referenceLabel}: REF-42", text);
+        Assert.Contains($"{dateLabel}: {formattedDate}", text);
+        Assert.Contains($"{subjectLabel}: Synthetic subject", text);
+        Assert.Contains(indexLabel, text);
+        Assert.Contains(descriptionLabel, text);
+        Assert.Contains(valueLabel, text);
+        Assert.Contains($"1 ALFA {positive}", text);
+        Assert.Contains($"2 BETA {negative}", text);
+        Assert.True(text.IndexOf("ALFA", StringComparison.Ordinal) < text.IndexOf("BETA", StringComparison.Ordinal));
+        Assert.Contains($"Total: {total}", text);
+        Assert.Contains(locale == PdfReportLocale.EsEs ? "Página 1 de 1" : "Page 1 of 1", text);
+    }
+
+    [Theory]
+    [InlineData(PdfReportLocale.EsEs, "Descripción", "Valor", "Total líneas: 2")]
+    [InlineData(PdfReportLocale.EnUs, "Description", "Value", "Total lines: 2")]
+    public void Render_ActualLineCountReport_OmitsValueColumnAndCountsRows(PdfReportLocale locale,
+        string descriptionLabel, string valueLabel, string totalLabel)
+    {
+        var report = new PdfReport("Count fixture", "COUNT-2", new DateOnly(2026, 3, 5),
+            [new PdfReportRow("ALFA", 1m), new PdfReportRow("BETA", 1m)], Locale: locale, Measure: PdfReportMeasure.LineCount);
+        var text = Assert.Single(ExtractText(report));
+
+        Assert.Contains(descriptionLabel, text);
+        Assert.DoesNotContain(valueLabel, text);
+        Assert.Contains("1 ALFA", text);
+        Assert.Contains("2 BETA", text);
+        Assert.Contains(totalLabel, text);
+        Assert.DoesNotContain("1.00", text);
+        Assert.DoesNotContain("1,00", text);
+        Assert.DoesNotContain(locale == PdfReportLocale.EsEs ? "Asunto:" : "Subject:", text);
+    }
+
+    [Fact]
+    public void Render_ActualEmptyReports_DisplayLocalizedNoRecordsAndZeroTotal()
+    {
+        var report = new PdfReport("Empty fixture", "EMPTY-0", new DateOnly(2026, 3, 5), []);
+        var es = Assert.Single(ExtractText(report));
+        var en = Assert.Single(ExtractText(report with { Locale = PdfReportLocale.EnUs }));
+
+        Assert.Contains("Sin registros.", es);
+        Assert.Contains("Total: 0,00", es);
+        Assert.Contains("No records.", en);
+        Assert.Contains("Total: 0.00", en);
+    }
+
+    [Fact]
+    public void Render_ActualMultipageReport_RepeatsUsefulHeadersAndNumberedFootersWithoutLosingRows()
+    {
+        var rows = Enumerable.Range(1, 80).Select(index => new PdfReportRow(System.FormattableString.Invariant($"ROW-{index:000}"), 1m)).ToArray();
+        var report = new PdfReport("Paged fixture", "PAGES-80", new DateOnly(2026, 3, 5), rows,
+            Locale: PdfReportLocale.EnUs, Measure: PdfReportMeasure.LineCount);
+        var pages = ExtractText(report);
+
+        Assert.True(pages.Count > 1);
+        for (var index = 0; index < pages.Count; index++)
+        {
+            Assert.Contains("Paged fixture", pages[index]);
+            Assert.Contains("Reference: PAGES-80", pages[index]);
+            Assert.Contains("Description", pages[index]);
+            Assert.Contains(System.FormattableString.Invariant($"Page {index + 1} of {pages.Count}"), pages[index]);
+            Assert.DoesNotContain("No records.", pages[index]);
+        }
+        var all = string.Join(" ", pages);
+        foreach (var row in rows)
+            Assert.Single(Regex.Matches(all, Regex.Escape(row.Description), RegexOptions.None, TimeSpan.FromSeconds(1)));
+        Assert.Contains("80 ROW-080", pages[^1]);
+        Assert.Contains("Total lines: 80", pages[^1]);
+    }
+
+    private static IReadOnlyList<string> ExtractText(PdfReport report)
+    {
+        using var output = new MemoryStream();
+        Assert.True(PdfReportRenderer.Render(report, output, Token).IsSuccess);
+        output.Position = 0;
+        using var document = PdfDocument.Open(output);
+        return document.GetPages().Select(page => string.Join(" ", ContentOrderTextExtractor.GetText(page)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).ToArray();
     }
 
     private sealed class ReportRows(int count, IEnumerable<PdfReportRow> rows, bool failBeforeEnumeration = false) : IReadOnlyList<PdfReportRow>

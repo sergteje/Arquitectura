@@ -6978,6 +6978,74 @@
         "Shared NotificationsTests.cs exact proof c9cbad25cbd369ff1e48d285c751d424c6fe00dd. Integrated blob 943c99c5bc6e903684f03ddafe87e1fdf8635658 preserves every class outside the five selected segments, including #532 LoggingBehaviorAlertTests (13); those five selected class segments are byte-identical to proof. Historical whole-file blobs immutable; ordinary integrated CI required.",
         "Base 9f0541ad4279441a239f60e9c055879b0babf900; exact 24 scoped witness paths reviewed. Temporary trigger retired forward, branches retained."
       ]
+    },
+    {
+      "scope": "pdf-renderer-boundaries",
+      "proofCommit": "5a895593f5a3f09a430476376267f14838a11007",
+      "baselineByClass": {
+        "Arquitectura.Tests.Documents.PdfReportRendererTests": 33
+      },
+      "baselineTests": 33,
+      "selected": [
+        {
+          "testCases": 33,
+          "discovered": 1993
+        }
+      ],
+      "durationSeconds": 70.6203748,
+      "counts": {
+        "Killed": 143,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 9,
+        "Ignored": 16
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Documents/PdfReportRenderer.cs",
+          "counts": {
+            "Killed": 143,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 9,
+            "Ignored": 16
+          },
+          "blobSha": "b5bb6023cc9fb4bad178b919f3a3467ec3d6d4a3"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Documents/PdfReportRendererTests.cs",
+          "reportedTestCases": 33,
+          "blobSha": "703d3fe155d3a80fc802b8ca69fc74348fd77463"
+        }
+      ],
+      "score": {
+        "detected": 143,
+        "valid": 143,
+        "percent": 100
+      },
+      "issue": 541,
+      "status": "accepted",
+      "run": {
+        "id": 52549557121,
+        "attempt": 1,
+        "jobId": 162588020030,
+        "artifactId": 18155358689,
+        "artifactSha256": "9f17ab7458ab6323cf95539f10d3c61d0cafe825518a2e87e4476490382864a9",
+        "artifactBytes": 917383,
+        "artifactExpiresAt": "2027-01-05T15:14:49Z"
+      },
+      "limitations": [
+        "Supersedes #537 scoped snapshot dde32563cad7bb2acc6927e89025692df2ed5140 (run52546508010, ZIP18156645210 SHA256 9d68c7935d035cf1d8d550d933e3f884e7d4dc3025ad21bf1d40df66561b2a55, 27 unique Pass,70K/73S/9CE/16I=70/143). Historical snapshot and source exact preserved; no second ledger row.",
+        "V2 actual independent parsed output (PdfPig) 33 selected cases, six new semantic cases across four methods (two theories and two Facts) verify real content/totals across supported languages, pages and formatting. Same 143 valid mutant identities and denominator (168 gross including 9 compile-invalid and 16 ignored), all73 prior S now K solely attributed to related Render_Actual semantic tests; all70 old K unchanged. 143/143 is scoped only, no global score.",
+        "V1 compile-only xUnit2013 SHA992b0f63beca3954879f4eac53c982fbbea9ed95 run52549048403 job162586261991 ZIP18156926258 17914B SHA256 b88780da0b2a362013ad09425d2d9ff1b99d6927ee7b11e9cbbeb7c329daf137 CRC15/15 expires2027-01-05T15:11:12Z, no score; retired d46248fb0216b2b3900291cb5210285a29c45439. V2 retired2beab1be25124a902aad27ba6e957ec0f67d666d, temporary trigger retired, branches retained.",
+        "New audited test-only PdfPig0.1.16 Apache-2.0 PrivateAssets=all, CPM; no product/runtime dependency. Exact native test lock SDK11.0.101: net11.0 graph175→176, only PdfPig direct node, no transitives, every other node deep-equal. Test lock SHA256 cf7bccb3678e6f5e157084ed218479a203dd158af6eace2bfe387f7d1b14d5bb Git9e79e9fc80b4687e749462ff2734ed24f552aa39; product Host/AppHost/Pilot locks exact unchanged. Proof native lock cf342e6a82249f4f18fcc0b43f765592d50dfff7 run52548679010 job artifact18157170046 18180B SHA256 7525fee810081f89f40a0fe350ff9e3b29ff496224b307a87c3584a9cb8b8405 CRC12/12 expires2027-01-05T15:08:14Z. SDK locked restore, strict NU1900–5, exact advisory snapshots Dec24/29 no PdfPig advisories. V1/V2 lock proof failed only distinction archive vs signed canonical content hash; no tests before V3 exact acceptance. Retired5bb8bcd344e76dd6a21684e144d99fbd936e7dc5.",
+        "Native .nupkg archive SHA256 d67171846ea8c28f50359137065fec4514266d7a32b23eae6c5f2ebed8ffcfc4, official catalog archive SHA512 clPAR660u7oGMGO0+I4JAq3olrsbIcKO2m3JtAuOow+IbS62Pyfh00GFnG10Ngl2nizTS5+DsCSlndW6sLvNBQ==; signed canonical content SHA512 qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA== exactly SDK lock (distinct). Official repo signing fingerprint 1f4b311d9acc115c8dc8018b5a49e00fce6da8e2855f9f014ca6f34570bc482d, net9 7 managed runtime/compile assets, no dependencies/native/tools. No private credentials or product changes.",
+        "Proof base9f0541ad4279441a239f60e9c055879b0babf900; exact all10 scope witness files, source/test and native package locks verified on candidate; only strict test count 27→33, fixed selector/config unchanged. Existing QuestPDF native bundled font reads, MemoryStream only; no external network/SQL/host. The previous historical scopes remain exact proof snapshots on their earlier graph; no retrospective rerun claimed."
+      ]
     }
   ]
 }
