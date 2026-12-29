@@ -107,23 +107,30 @@ public class GlobalExceptionHandlerTests
     /// WHEN it reaches the handler
     /// THEN the status, the code and the message MUST survive, because that detail is API feedback.
     /// </summary>
-    public static TheoryData<Exception, int, string> ClientMappedCases => new()
-    {
-        { new ArgumentException("Name is required."), StatusCodes.Status400BadRequest, "BAD_REQUEST" },
-        { new ArgumentNullException("email", "Email is required."), StatusCodes.Status400BadRequest, "BAD_REQUEST" },
-        { new BadHttpRequestException("Malformed payload."), StatusCodes.Status400BadRequest, "BAD_REQUEST" },
-        { new KeyNotFoundException("Table 'employees' not found"), StatusCodes.Status404NotFound, "NOT_FOUND" },
-        { new UnauthorizedAccessException("Token expired."), StatusCodes.Status401Unauthorized, "UNAUTHORIZED" },
-        { new InvalidOperationException("State conflict."), StatusCodes.Status409Conflict, "CONFLICT" }
-    };
-
     [Theory]
-    [MemberData(nameof(ClientMappedCases))]
+    [InlineData("argument", StatusCodes.Status400BadRequest, "BAD_REQUEST")]
+    [InlineData("argument-null", StatusCodes.Status400BadRequest, "BAD_REQUEST")]
+    [InlineData("bad-http", StatusCodes.Status400BadRequest, "BAD_REQUEST")]
+    [InlineData("not-found", StatusCodes.Status404NotFound, "NOT_FOUND")]
+    [InlineData("unauthorized", StatusCodes.Status401Unauthorized, "UNAUTHORIZED")]
+    [InlineData("conflict", StatusCodes.Status409Conflict, "CONFLICT")]
     public async Task ClientMappedException_ShouldKeepItsStatusAndMessage(
-        Exception exception,
+        string exceptionKind,
         int expectedStatus,
         string expectedCode)
     {
+        // Discover each case independently in MTP using a serializable key;
+        // construct the original exception type and message at execution.
+        Exception exception = exceptionKind switch
+        {
+            "argument" => new ArgumentException("Name is required."),
+            "argument-null" => new ArgumentNullException("email", "Email is required."),
+            "bad-http" => new BadHttpRequestException("Malformed payload."),
+            "not-found" => new KeyNotFoundException("Table 'employees' not found"),
+            "unauthorized" => new UnauthorizedAccessException("Token expired."),
+            "conflict" => new InvalidOperationException("State conflict."),
+            _ => throw new ArgumentOutOfRangeException(nameof(exceptionKind))
+        };
         var (status, problem) = await ExecuteAsync(exception);
 
         status.Should().Be(expectedStatus);
