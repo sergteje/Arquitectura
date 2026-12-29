@@ -6,7 +6,7 @@ name: Build
 
 on:
   push:
-    branches: [ master, proof/mut336-clock-v1 ]
+    branches: [ master ]
   pull_request:
     branches: [ master ]
   workflow_dispatch:
