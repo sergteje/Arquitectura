@@ -20,6 +20,7 @@ public sealed class SqlHealthCheckBoundaryTests
         var result = await new SqlServerHealthCheck(factory.Object).CheckHealthAsync(new HealthCheckContext(), Token);
         Assert.Equal(HealthStatus.Healthy, result.Status);
         Assert.Null(result.Exception);
+        Assert.Equal("SQL Server is responding", result.Description);
         Assert.Equal("SELECT 1", command.Object.CommandText);
         command.Verify(x => x.ExecuteScalarAsync(Token), Times.Once);
         command.Verify(x => x.DisposeAsync(), Times.Once);

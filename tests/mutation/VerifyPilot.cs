@@ -112,6 +112,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "organization-inbox" => ("Modules/Notifications/Modules.Notifications",
         new[] { "Features/OrganizationInbox.cs", "Features/OrganizationNotificationSubscriptionAccess.cs", "Features/OrganizationInboxHandlers.cs", "Contracts/NotificationScopeId.cs" },
         new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
+    "infra-health-checks" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "HealthChecks/InfrastructureHealthChecks.cs" },
+        new[] { "Arquitectura.Tests.Persistence.InfrastructureHealthCheckTests", "Arquitectura.Tests.Persistence.SqlHealthCheckBoundaryTests", "Arquitectura.Tests.Persistence.SqlHealthCheckCancellationProbe" }),
     "cache-invalidation" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Behaviors/CacheInvalidationBehavior.cs" },
         new[] { "Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests" }),
@@ -218,6 +221,10 @@ if (scope == "lab-request-import-core" && !testClasses.Select(testClass => basel
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
 
+// Infra health checks: exact thirteen pure cases, excluding gated live readiness.
+if (scope == "infra-health-checks" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 3, 1 }))
+    throw new InvalidDataException("Infra health-check baseline differs from the 13 expected pure test cases");
+
 // Cache invalidation: exact three direct unit test cases.
 if (scope == "cache-invalidation" && baselineCounts[testClasses[0]] != 3)
     throw new InvalidDataException("Cache invalidation baseline differs from the 3 expected test cases");
@@ -233,7 +240,7 @@ if (scope == "host-security-boundaries" && !testClasses.Select(testClass => base
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
-var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll");
+var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll", RegexOptions.None, TimeSpan.FromSeconds(1));
 if (selected.Count == 0 || selected.Any(match =>
     int.Parse(match.Groups["selected"].Value) != tests.Count ||
     int.Parse(match.Groups["total"].Value) <= tests.Count))
@@ -287,7 +294,7 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
             // and the precise mutant's equality run. A different crash is not accepted.
             var repeatedCrash = Regex.IsMatch(log,
                 @"MtpRunner-(?<runner>\d+): Test run for Arquitectura\.Tests\.dll failed on attempt 1/2; discarding crashed server.*?MtpRunner-\k<runner>: Test run for Arquitectura\.Tests\.dll failed on attempt 2/2; discarding crashed server.*?MtpRunner-\k<runner>: A test host crashed during this run; reporting a runtime error for the affected mutant\(s\)\.\r?\n[^\r\n]*Test run for 85: Equality mutation",
-                RegexOptions.Singleline);
+                RegexOptions.Singleline, TimeSpan.FromSeconds(1));
             if (scope != "abstractions-domain" || path != "Domain/Entity.cs" || validatedRuntimeErrors != 0
                 || mutant.GetProperty("id").GetString() != "85" || mutant.GetProperty("mutatorName").GetString() != "Equality mutation"
                 || mutant.GetProperty("replacement").GetString() != "left != right"
