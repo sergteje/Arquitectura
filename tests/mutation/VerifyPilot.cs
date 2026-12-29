@@ -195,6 +195,10 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
+    "weather-wire-cache-contracts" => ("Modules/Weather/Modules.Weather",
+        new[] { "Contracts/WeatherCommands.cs", "Contracts/WeatherDtos.cs", "Contracts/WeatherQueries.cs",
+            "Errors/WeatherErrors.cs", "Persistence/IWeatherForecastRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.WeatherForecastHandlerTests", "Arquitectura.Tests.Modules.WeatherForecastMapperTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -370,6 +374,10 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
+
+// #565 exact existing pure Weather contract baseline (no new V1 tests).
+if (scope == "weather-wire-cache-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15, 5 }))
+    throw new InvalidDataException("Weather wire/cache baseline differs from the 20 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
