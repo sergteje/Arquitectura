@@ -257,6 +257,28 @@ jobs:
           set -o pipefail
           dotnet run --file .github/scripts/CheckCoverage.cs -- --self-test
           dotnet run --file .github/scripts/CheckCoverage.cs -- "$RUNNER_TEMP/ordinary-test-results" "$RUNNER_TEMP/live-test-results" "$RUNNER_TEMP/auth-coverage-results" | tee "$RUNNER_TEMP/module-coverage.txt"
+      - name: Generate and validate coverage summaries
+        run: |
+          set -euo pipefail
+          dotnet tool restore --tool-manifest .config/dotnet-tools.json
+          tool_package="${NUGET_PACKAGES:-$HOME/.nuget/packages}/dotnet-reportgenerator-globaltool/5.6.5/dotnet-reportgenerator-globaltool.5.6.5.nupkg"
+          echo "9257b83a891e82b7157241d8daa2b2e523dba0827d905426b9ebc8ce3467b0dd  $tool_package" | sha256sum -c -
+          ordinary=$(find "$RUNNER_TEMP/ordinary-test-results" -type f -name '*cobertura*.xml')
+          live=$(find "$RUNNER_TEMP/live-test-results" -type f -name '*cobertura*.xml')
+          auth=$(find "$RUNNER_TEMP/auth-coverage-results" -type f -name '*cobertura*.xml')
+          # CheckCoverage already required exactly one XML in each directory; never use cross-run input.
+          test -f "$ordinary" && test -f "$live" && test -f "$auth"
+          raw="$RUNNER_TEMP/raw-coverage-summary"
+          output="$RUNNER_TEMP/public-coverage-summary"
+          dotnet tool run reportgenerator "-reports:$ordinary" "-targetdir:$raw/ordinary" '-reporttypes:HtmlSummary;TextSummary' '-title:Ordinary coverage'
+          dotnet tool run reportgenerator "-reports:$ordinary;$live;$auth" "-targetdir:$raw/combined" '-reporttypes:HtmlSummary;TextSummary' '-title:Combined coverage (ordinary + SQL/Redis + AuthLive)'
+          dotnet run --file .github/scripts/PublishCoverageSummary.cs -- "$GITHUB_SHA" "$RUNNER_TEMP/coverage-provenance" "$RUNNER_TEMP/module-coverage.txt" "$ordinary" "$live" "$auth" "$raw" "$output"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary
+          path: ${{ runner.temp }}/public-coverage-summary
+          if-no-files-found: error
+          retention-days: 7
       - name: Build and start API
         env:
           Auth__AccountRecovery__Enabled: 'true'
