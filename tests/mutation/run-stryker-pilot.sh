@@ -232,6 +232,21 @@ case "$scope" in
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
       Arquitectura.Tests/Modules/{LabRequestScopedGridTests,LabRequestScopedExportContractTests,LabRequestScopedExportTests}.cs)
     ;;
+  datatable-access-policy)
+    config=tests/mutation/stryker-datatable-access-policy.json
+    test_classes=(Arquitectura.Tests.Modules.GridAccessPolicyTests Arquitectura.Tests.Modules.LabRequestScopedGridTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Providers/GridAccessPolicy.cs
+      Modules/DataTable/Modules.DataTable/Scoped/{LabRequestGridAccess,LabRequestGridErrors,ILabRequestGridRepository}.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableRequests.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridDataProviderRegistry.cs
+      Modules/DataTable/Modules.DataTable/Scoped/{LabRequestGridQueryRules,LabRequestGridService}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/{DataTableDefinitionHandlers,DataTableGridDataHandlers,DataTableHandlers,DataTableExportStatusHandlers,DataTablePreferencesHandlers,DataTableViewsHandlers}.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Scoped/LabRequestGridDataProvider.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Modules.DataTable.Infrastructure.csproj
+      Arquitectura.Tests/Modules/{GridAccessPolicyTests,LabRequestScopedGridTests,GridDataTestDoubles}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   query-caching)
     config=tests/mutation/stryker-query-caching.json
     test_classes=(Arquitectura.Tests.Caching.QueryCachingExtensionsTests Arquitectura.Tests.Modules.WeatherForecastHandlerTests)
