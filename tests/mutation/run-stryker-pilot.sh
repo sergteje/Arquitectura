@@ -307,6 +307,17 @@ case "$scope" in
       Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
       Arquitectura.Tests/Modules/OrganizationInboxTests.cs)
     ;;
+  infra-health-checks)
+    config=tests/mutation/stryker-infra-health-checks.json
+    test_classes=(Arquitectura.Tests.Persistence.InfrastructureHealthCheckTests Arquitectura.Tests.Persistence.SqlHealthCheckBoundaryTests Arquitectura.Tests.Persistence.SqlHealthCheckCancellationProbe)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/HealthChecks/InfrastructureHealthChecks.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      Arquitectura.Tests/Persistence/{InfrastructureHealthCheckTests,SqlHealthCheckBoundaryTests,SqlHealthCheckCancellationProbe}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
   cache-invalidation)
     config=tests/mutation/stryker-cache-invalidation.json
     test_classes=(Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests)
