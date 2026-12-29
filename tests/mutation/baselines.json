@@ -3026,6 +3026,71 @@
         "OrganizationInboxHandlers.cs explicit target generates zero mutants, reviewed via public contract only; no score. Consumer tests selected and unchanged but no infrastructure mutation is claimed. Eight compile-invalid and two ignored excluded only as reported.",
         "Tests/ref #446 integrated first on master e4f64d8c7add92bcbd5f0f94094de1e8836bee88; 18 exact proof input blobs including selected targets/tests/projects/SDK/props/reporter. Direct test-only core reference already transitive. Other unselected tests/tooling changed; historical proof, no retrospective mutation rerun or aggregate score."
       ]
+    },
+    {
+      "scope": "cache-invalidation",
+      "proofCommit": "6a94388ac6796856c91299bb251134916a68cf05",
+      "baselineByClass": {
+        "Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests": 3
+      },
+      "baselineTests": 3,
+      "selected": [
+        {
+          "testCases": 3,
+          "discovered": 1689
+        }
+      ],
+      "durationSeconds": 44.7397627,
+      "counts": {
+        "Killed": 5,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 2,
+        "Ignored": 2
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/CacheInvalidationBehavior.cs",
+          "counts": {
+            "Killed": 5,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 2,
+            "Ignored": 2
+          },
+          "blobSha": "8afa362222d4121595f3bb12878a4aacfde36b6f"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Caching/CacheInvalidationBehaviorTests.cs",
+          "reportedTestCases": 3,
+          "blobSha": "693e718303fc25813d5eb40e3b2a79b723e4fb42"
+        }
+      ],
+      "score": {
+        "detected": 5,
+        "valid": 5,
+        "percent": 100
+      },
+      "issue": 456,
+      "status": "accepted",
+      "run": {
+        "id": 52353215898,
+        "attempt": 1,
+        "jobId": 161925969189,
+        "artifactId": 18074991761,
+        "artifactSha256": "abe1fc476b951e444baebb6e2f1784d863f502bbc43191379de00d27c90fcde3",
+        "artifactBytes": 754778,
+        "artifactExpiresAt": "2027-01-04T18:01:55Z"
+      },
+      "limitations": [
+        "Pure cache invalidation pipeline behavior, strict IDistributedCacheService double and synthetic requests, no SQL/Redis/host/filesystem/services. Original two cases retained, new Fact verifies severity, structured CachePrefix and meaningful failure/TTL/success semantics with real logger calls. V1 0/5 logging-only valid mutants; V2 baseline failed test-only Castle proxy accessibility prior to mutation, not scored. V3 5/5 all attributed to new Fact by raw JSON. No claim all cache behavior is mutated, no repository score.",
+        "Two CompileError (body removal and invalid pattern negation), two Ignored (already covered block filter) excluded only as reported. No survivor, NC or timeout. No live invalidation or cancellation semantics mutated by the generated valid mutants.",
+        "Historical snapshot on exact proof and original 173-node test lock. Tests-only PR #472 merged at e554cc5d0f9eb8efc885ef785f3241660dd12afc (tree 2c9c9e96d1094c2ad421e0c7563eae1f4787defe) with exact selected test and target preserved. Current CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e and test lock d655beea2fca4d505b9e31f02ff06c7cc550860c differ from original proof graph; no retrospective claim about current master or unselected tests. Later dependency upgrades are separately validated and do not rewrite historical provenance."
+      ]
     }
   ]
 }
