@@ -19,6 +19,7 @@
     <PackageReference Include="Mono.Cecil" />
     <PackageReference Include="Moq" />
     <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="PdfPig" PrivateAssets="all" />
     <PackageReference Include="ResulTus.AspNetCore" />
     <PackageReference Include="ResulTus.Testing" />
     <PackageReference Include="ResulTus.Validation" />

@@ -176,6 +176,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "labrequest-projection-contracts" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
         new[] { "Persistence/LabRequestRepository.cs", "Persistence/LabRequestTraceRepository.cs", "Persistence/LabRequestReportReader.cs" },
         new[] { "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests", "Arquitectura.Tests.Persistence.LabRequestRepositoryFailureTests", "Arquitectura.Tests.Persistence.LabRequestHistoryRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestAuditRepositoryTests", "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestTraceRepositoryTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
+    "pdf-renderer-boundaries" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Documents/PdfReportRenderer.cs" },
+        new[] { "Arquitectura.Tests.Documents.PdfReportRendererTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -330,6 +333,10 @@ if (scope == "host-jobs-state-boundaries" && !testClasses.Select(testClass => ba
 
 if (scope == "labrequest-projection-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 24, 1, 3, 4, 10, 12, 2 }))
     throw new InvalidDataException("Laboratory request projection baseline differs from the 56 expected test cases");
+
+// Exact bounded PDF semantic content and renderer baseline (#541).
+if (scope == "pdf-renderer-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 33 }))
+    throw new InvalidDataException("PDF renderer baseline differs from the 33 expected pure cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
