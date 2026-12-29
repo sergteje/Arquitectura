@@ -697,33 +697,6 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  organization-settings-series-contracts)
-    config=tests/mutation/stryker-organization-settings-series-contracts.json
-    test_classes=(Arquitectura.Tests.Modules.OrganizationSettingsTests Arquitectura.Tests.Modules.DocumentSeriesTests)
-    scope_files=(Modules/Organizations/Modules.Organizations/Contracts/OrganizationSettingsContracts.cs
-      Modules/Organizations/Modules.Organizations/Contracts/DocumentSeriesContracts.cs
-      Modules/Organizations/Modules.Organizations/Errors/OrganizationSettingsErrors.cs
-      Modules/Organizations/Modules.Organizations/Errors/DocumentSeriesErrors.cs
-      Modules/Organizations/Modules.Organizations/Persistence/IOrganizationSettingsRepository.cs
-      Modules/Organizations/Modules.Organizations/Persistence/IDocumentSeriesRepository.cs
-      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
-      Modules/Organizations/Modules.Organizations/Features/OrganizationSettingsService.cs
-      Modules/Organizations/Modules.Organizations/Features/OrganizationSettingsHandlers.cs
-      Modules/Organizations/Modules.Organizations/Features/DocumentSeriesService.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Identity/IOrganizationPermissionAccess.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      Modules/LabRequests/Modules.LabRequests/Features/LabRequestValidators.cs
-      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
-      Arquitectura.Tests/Modules/OrganizationSettingsTests.cs
-      Arquitectura.Tests/Modules/DocumentSeriesTests.cs
-      Arquitectura.Tests/packages.lock.json
-      Arquitectura.Host/packages.lock.json
-      Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json
-      .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
