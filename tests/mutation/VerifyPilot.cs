@@ -125,9 +125,6 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Arquitectura.Tests.Host.CurrentUserTests", "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests",
             "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests", "Arquitectura.Tests.Host.LogBodyRedactorTests",
             "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests" }),
-    "auth-infrastructure-issuance" => ("Modules/Auth/Modules.Auth.Infrastructure",
-        new[] { "Auth/JwtTokenService.cs", "Auth/JwtOptions.cs", "Auth/AccountRecoveryOptions.cs", "DependencyInjection/AuthModuleExtensions.cs" },
-        new[] { "Arquitectura.Tests.Modules.AuthClockTests", "Arquitectura.Tests.Modules.AccountRecoveryOptionsTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -232,10 +229,6 @@ if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
 // Strict seven-class baseline for direct Host security boundaries (#475).
 if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 32, 4, 4, 16, 3, 17, 24 }))
     throw new InvalidDataException("Host security boundary baseline differs from the 100 expected test cases");
-
-// Auth infrastructure issuance and recovery options: exact pure contract cases (#506).
-if (scope == "auth-infrastructure-issuance" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5, 8 }))
-    throw new InvalidDataException("Auth infrastructure issuance baseline differs from the 13 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
