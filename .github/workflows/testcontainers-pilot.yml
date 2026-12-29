@@ -1,0 +1,179 @@
+name: Testcontainers SQL and Redis pilot
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'tests/TestcontainersPilot/**'
+      - '.github/workflows/testcontainers-pilot.yml'
+      - 'Directory.Packages.props'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - '.github/nuget-audit.config'
+  push:
+    branches: [master]
+    paths:
+      - 'tests/TestcontainersPilot/**'
+      - '.github/workflows/testcontainers-pilot.yml'
+      - 'Directory.Packages.props'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - '.github/nuget-audit.config'
+permissions:
+  contents: read
+env:
+  DACFX_TELEMETRY_OPTOUT: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: '1'
+jobs:
+  database:
+    if: github.repository == 'sergteje/Arquitectura'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57
+      - name: Build exact existing classic database project
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Candidate checkout mismatch' }
+          msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+          if ($LASTEXITCODE -ne 0) { throw 'SSDT database build failed' }
+          $dacpac = 'Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac'
+          if (!(Test-Path $dacpac -PathType Leaf)) { throw 'DACPAC missing' }
+          $out = Join-Path $env:RUNNER_TEMP 'tc445-dacpac'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          Copy-Item $dacpac $out
+          (Get-FileHash $dacpac -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content -Encoding utf8 "$out/dacpac.sha256"
+          $env:GITHUB_SHA | Set-Content -Encoding utf8 "$out/checkout.sha"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tc445-dacpac
+          path: ${{ runner.temp }}/tc445-dacpac/
+          if-no-files-found: error
+          retention-days: 7
+
+  pilot:
+    needs: database
+    if: github.repository == 'sergteje/Arquitectura'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TC445_RUN: '1'
+      TESTCONTAINERS_RYUK_DISABLED: 'true'
+      TC445_RUN_TOKEN: ${{ github.run_id }}-${{ github.run_attempt }}
+      TC445_SOURCE_ROOT: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tc445-dacpac
+          path: ${{ runner.temp }}/tc445-dacpac
+      - name: Verify same DACPAC, locked dependencies and existing tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(dotnet --version)" = 11.0.101
+          test "$(tr -d '\r\n' < "$RUNNER_TEMP/tc445-dacpac/checkout.sha")" = "$GITHUB_SHA"
+          expected="$(tr -d '\r\n' < "$RUNNER_TEMP/tc445-dacpac/dacpac.sha256")"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$expected" "$RUNNER_TEMP/tc445-dacpac/Arquitectura.Database.dacpac" | sha256sum --check
+          printf '%s\n' "TC445_DACPAC=$RUNNER_TEMP/tc445-dacpac/Arquitectura.Database.dacpac" "TC445_DACPAC_SHA256=$expected" "TC445_TOOL_ROOT=$RUNNER_TEMP/tc445-verified-tool" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/tc445-evidence/success" "$RUNNER_TEMP/tc445-evidence/cancel"
+          project=tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json > "$RUNNER_TEMP/tc445-evidence/existing-locks.sha256"
+          dotnet restore "$project" --locked-mode --configfile .github/nuget-audit.config --force --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+          dotnet list "$project" package --vulnerable --include-transitive --format json --no-restore > "$RUNNER_TEMP/tc445-evidence/vulnerabilities.json"
+          python3 - "$RUNNER_TEMP/tc445-evidence/vulnerabilities.json" <<'PY'
+          import json,sys
+          p=json.load(open(sys.argv[1]))
+          assert len(p['projects']) == 1 and not p.get('problems') and not p['projects'][0].get('problems')
+          assert not any(v.get('vulnerabilities') for proj in p['projects'] for f in proj.get('frameworks',[]) for key in ('topLevelPackages','transitivePackages') for v in f.get(key,[]))
+          print('TC445 NuGet all-transitive audit PASS')
+          PY
+          dotnet build "$project" -c Release --no-restore
+          dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release -p:CI=true
+          sha256sum -c "$RUNNER_TEMP/tc445-evidence/existing-locks.sha256"
+          sha256sum tests/TestcontainersPilot/packages.lock.json > "$RUNNER_TEMP/tc445-evidence/pilot-lock.sha256"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/tc445-evidence/checkout.sha"
+      - name: Prepare existing private SqlPackage release and pinned images
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash tests/TestcontainersPilot/prepare-sqlpackage.sh
+          docker pull mcr.microsoft.com/mssql/server@sha256:8b39805405ae65bd6342cc9e848ee8fe33f7af819b85899654610c368ebfb901
+          docker pull docker.io/library/redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+      - name: Execute exact five existing MTP facts against the isolated containers
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export TC445_EVIDENCE_ROOT="$RUNNER_TEMP/tc445-evidence/success"
+          dotnet run --project tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj -c Release --no-build --no-restore -- --run
+          grep -q '^TC445 EXACT FIVE existing MTP facts PASS ' "$TC445_EVIDENCE_ROOT/fixture-checks.txt"
+          grep -q '^TC445 CLEANUP PASS containers=0 networks=0 ' "$TC445_EVIDENCE_ROOT/fixture-checks.txt"
+      - name: Verify actual cancellation path tears down both running containers and bridge
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export TC445_EVIDENCE_ROOT="$RUNNER_TEMP/tc445-evidence/cancel"
+          code=0
+          dotnet run --project tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj -c Release --no-build --no-restore -- --cancel-after-preflight || code=$?
+          test "$code" = 130
+          grep -q '^TC445 PRE-DATA PASS ' "$TC445_EVIDENCE_ROOT/fixture-checks.txt"
+          grep -qx 'TC445 CANCELLATION observed after fixture lifecycle began' "$TC445_EVIDENCE_ROOT/fixture-checks.txt"
+          grep -q '^TC445 CLEANUP PASS containers=0 networks=0 ' "$TC445_EVIDENCE_ROOT/fixture-checks.txt"
+          ! grep -q '^TC445 DACPAC AND EXACT EXISTING SEED PASS' "$TC445_EVIDENCE_ROOT/fixture-checks.txt"
+      - name: Verify cleanup even on error; recover only exact run-labelled resources
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t containers < <(docker ps -aq --filter "label=arquitectura.tc445=$TC445_RUN_TOKEN")
+          mapfile -t networks < <(docker network ls -q --filter "label=arquitectura.tc445=$TC445_RUN_TOKEN")
+          if (( ${#containers[@]} || ${#networks[@]} )); then
+            echo "TC445 fixture cleanup incomplete"
+            if (( ${#containers[@]} )); then docker rm -f "${containers[@]}"; fi
+            if (( ${#networks[@]} )); then docker network rm "${networks[@]}"; fi
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/tc445-evidence"
+          echo 'TC445 CI cleanup PASS no labelled resources' | tee "$RUNNER_TEMP/tc445-evidence/cleanup.txt"
+      - name: Fail closed before artifact upload on unredacted fixture credentials
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - "$RUNNER_TEMP/tc445-evidence" <<'PY'
+          import hashlib,pathlib,re,sys
+          root=pathlib.Path(sys.argv[1]);root.mkdir(exist_ok=True)
+          secret=re.compile(r'Aa1![0-9a-f]{48}|tc445-(?:jwt-[0-9a-f]{64}|[0-9a-f]{48})|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b')
+          removed=[]
+          for f in root.rglob('*'):
+              if not f.is_file(): continue
+              raw=f.read_bytes()
+              if any(secret.search(raw.decode(enc,errors='ignore')) for enc in ('utf-8','utf-16le')):
+                  removed.append(f.relative_to(root).as_posix());f.unlink()
+          if removed:
+              print('Removed possible unredacted credential artifacts:', ', '.join(removed))
+              raise SystemExit(1)
+          files=sorted(f for f in root.rglob('*') if f.is_file())
+          (root/'SHA256SUMS').write_text(''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(root).as_posix()}\n' for f in files))
+          print('TC445 sanitized evidence manifest PASS',len(files))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: tc445-pilot-evidence
+          path: ${{ runner.temp }}/tc445-evidence/
+          retention-days: 7
+          if-no-files-found: warn
