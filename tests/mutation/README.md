@@ -860,3 +860,70 @@ Con #511, total 122/313 contabilizados (96 medidos, 26 cero, 191 restantes). Se 
 - No older selected class in historical scopes/guards; no additional old strict count changes. Retired V1 23d24a43e42266ab116914ecb2a802cdf0eb895e, V2 d42e73686df6f57330bb8d0c2e0cdcc0b81dbf5f, V3 dd5fab23af3931a4432b350e3129225756a07e6b all return to base tree5ef9abf4be1dc0b5c7ed3d2e0e590f5515a8c977. Proof base df9775c0a718ceda1172df081448a47b6fc6b4de.
 
 Con #512, total 127/313 contabilizados (101 medidos, 26 cero, 186 restantes). Los 44 snapshots anteriores se conservan exactos; se incorpora una nueva prueba verificada. Ninguna guarda histórica exacta adicional cambia. No score agregado ni ejecución de producción.
+
+
+### #518 — infra-cache-persistence
+
+- V2 [run 52533137275](https://github.com/sergteje/Arquitectura/actions/runs/52533137275), commit `c24b13a0c6a2e252fcf7a4d5f4f16b5fbe31499d`, job162531487058, ZIP18148932891 863946B SHA256 `c96840a1f703b0529f8f25fda3b5b5eaf91ba3481205348d58854e6e5a7548f0`, CRC24/24, expiry2027-01-05T13:44:25Z. XML24/24 únicos Pass, MTP24/1870,60.5451022s, raw 77/78 =98,72%.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| RedisCacheService.cs | 47 | 1 | 0 | 0 | 0 | 23 |
+| UnitOfWork.cs | 23 | 0 | 0 | 0 | 0 | 12 |
+| DbConnectionFactory.cs | 7 | 0 | 0 | 0 | 0 | 2 |
+
+- V1 run52532350437 SHA2f984867f6b48000afcdb52229442d11a9f1e9cc job162528779941 ZIP18149691119 857503B SHA256 dbbb9a595dea60fdf89980e8ba36f156336ca34bc686cc2e94b6ce9d7df9bd8a CRC24/24, 16/1862, 50.7788880s, 61K/15S/2NC/0T/0CE/37I =61/78. V2 ocho casos nuevos manteniendo los 16 originales, 24/1870 y77/78 mismo denominador.
+- KilledBy relevante para los 77: #78/82/83 miss sin log y payload corrupto, #88 TTL explícito/default, #120/#123 generación existente y eviction/miss, #135/136 warning rotación, #1600 configuración, #1616 argumento nulo, #1633 query materializada y asociada a transacción Dapper sintética. Se verifican niveles, excepción original y metadatos de operación/key/prefix. Sin Redis/SQL/Host real; SqlConnection cerrada, mocks y DataTableReader en memoria.
+- Residual #132 formato de Guid en rotación N→D; token opaco y namespace aleatorio permanecen, se conserva en denominador sin perseguir formato cosmético. No producto, dependencias ni score agregado. V1 retired02e11c59a66209b554e4173416e0224c9b94f2b3, V2 retired2ae4cb835252e1de1ff65fe333407e89cecffa3b; ambos vuelven a árbol d7b99dd2, cero workflows. Base 2616b54ef9bf06a05b8571c5dc41afb6c94e5889.
+
+Con #518, total 130/313 contabilizados (104 medidos, 26 cero, 183 restantes). Se conservan los 45 snapshots anteriores; las cuatro clases no aparecen en selectores históricos, de modo que no se modifica ninguna guarda histórica.
+
+
+### #520 — infra-health-checks
+
+- V2 [run 52532898060](https://github.com/sergteje/Arquitectura/actions/runs/52532898060), commit `6103cb674a3b64d21553e5bbd55452089fc0451f`, job162530667342, ZIP18150020951 845261B SHA256 `3046d0cb043271c57fc30753d04907c0d427f8f9b5df74c024be9fdcf26caa5b`, CRC23/23, expiry2027-01-05T13:43:17Z. XML13/13 únicos Pass (9+3+1), MTP13/1862,68.6030964s, raw23/23.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| InfrastructureHealthChecks.cs | 23 | 0 | 0 | 0 | 0 | 11 |
+
+- V1 run52532211457 SHA60c9c4b12faf5d860f9fd051d0f9a8a609c588e2 job162528297073 ZIP18148303284 845184B SHA256 128e9be29ed2c152090716d59ca6bf26151bccc9de680dbda656d9c3373c531c CRC23/23,13/1862,87.8648642s,20K/3S/0NC/T/CE/11I=20/23. V2 refuerza tres aserciones de diagnóstico en tests existentes, sin añadir ni eliminar casos.
+- KilledBy directo #749 SQL éxito: ProbeRunsTrivialQueryAndDisposesCommandAndConnection, #760 Redis fallo: RedisPingFailure_IsUnhealthyWithOriginalException, #777 Hangfire fallo: HangfireConfiguredButUnavailable_IsUnhealthy (también verifica excepción original). Solo objetos SQL, Redis y Hangfire simulados, prueba de cancelación pura, sin Host ni servidor real. No se contabilizan archivos fuera del target. No producto, dependencias ni score agregado.
+- V1 retired3f5ff06f0812907e7570fda9460665ef91340b5d tree47529f698643b763d3b4462cda289ed0e7a3f52b, V2 retired431169cf9be10a883456adf646fe8ddfaa2f06f6 tree5090b06d9aa81105d59dd2c39c01ee05300d57fd; solo retirada del workflow temporal, cero workflows disparados. Base2616b54ef9bf06a05b8571c5dc41afb6c94e5889.
+
+Con #520, total 131/313 contabilizados (105 medidos, 26 cero, 182 restantes). Se conservan los 46 snapshots anteriores; las tres clases no aparecen en selectores históricos, de modo que no se modifica ninguna guarda histórica.
+
+
+### #521 — datatable-sql-provider-contracts
+
+- V3 [run 52534182713](https://github.com/sergteje/Arquitectura/actions/runs/52534182713), commit `b803576b2e127ea7950e515ba4b2914fb1c793c2`, job162535067360, ZIP18149648790 903980B SHA256 `2a89284d80a094e17d551b3ef07347d565f4b1f9c02bca1eed4c195b2b2496db`, CRC22/22, expiry2027-01-05T13:51:07Z. XML56/56 únicos Pass (19+37), MTP56/1872,101.6898958s, raw206/212 =97,17%.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| GridQueryPayload.cs | 19 | 0 | 0 | 0 | 2 | 8 |
+| WeatherForecastGridDataProvider.cs | 34 | 2 | 0 | 0 | 1 | 3 |
+| LabRequestGridDataProvider.cs | 58 | 1 | 0 | 0 | 24 | 1 |
+| LabRequestGridRepository.cs | 95 | 3 | 0 | 0 | 3 | 14 |
+
+- V1 run52532439877 SHAe6e65cb5d035006596d749e1e1ec0614245f8eaf job162529088980 ZIP18148693162 882191B SHA256 510213dbe9df6881aa5003ae045e93160672249fa61b7d35314bd5661498c3b1 CRC22/22,46/1862,89.2715702s,116K/44S/52NC/0T/30CE/26I=116/212. V2 run52533470627 SHAc7b1998d4976ac84a66330a6931cd1706ed2c400 job162532626447 ZIP18150222285 899750B SHA256 e4a64faf95de454e4e7252ef157ac00e13303805e20925caa1eae6e9c67bef48 CRC22/22,53/1869,63.6733981s,200K/12S/0NC/T/30CE/26I=200/212. V3 diez casos nuevos acumulados, 56/1872 y206/212 mismo denominador.
+- Seis kills nuevos V3 atribuidos directamente: #916/#931 agrupación child-only/vacía; #998/#999 Id explícito nulo/vacío; #1078 revisión conflictiva; #1139 propiedad de la traza. Dapper y proveedores sobre DbConnection/DbCommand sintéticos y filas de prueba, sin SQL/Host real ni ejecución de procedimientos. Cuatro targets medidos; no crédito a archivos fuera del scope.
+- Residual #961/#1048/#1163 texto de log; #963 SqlException50003 real no constructible honestamente en fixture sintético; #1073/#1086 solo esquema1 soportado por validación deja literal1. Seis supervivientes retenidos, sin valores artificiales. No producto, dependencias ni score agregado. V1 retired a761fcd456aab207227aac9c5118c44c05f5801d, V2 retired1cb1f59a7bca9e729f0f8331eca2b2bbcfe6243d, V3 retired d664c8aaccaa4af094c36e3c48bbab78be9ade6b; trigger temporal retirado. Base2616b54ef9bf06a05b8571c5dc41afb6c94e5889.
+
+Con #521, total 135/313 contabilizados (109 medidos, 26 cero, 178 restantes). Los 47 snapshots anteriores permanecen exactos; LabRequestGridRepositoryTests27→37 no aparece en selectores históricos y DataTableGridDataTests19 permanece idéntico. Ninguna guarda histórica se modifica.
+
+
+### #519 — import-stream-guard
+
+- V3 [run 52534551820](https://github.com/sergteje/Arquitectura/actions/runs/52534551820), commit `a2287c3e8162f754b1f13f61e55d5cc16114537e`, job162536335205, ZIP18151190351 967238B SHA256 `56ea6ccc38f435067efd5719a9960910b51e0f417a0de369b9825e723e5b7fe2`, CRC22/22, expiry2027-01-05T13:53:20Z. XML59/59 únicos Pass (35+24), MTP59/1877,109.6472736s. Raw412/479=86,01% incluye 2 timeout; K-only410/479=85,59%.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| ImportFileReader.cs | 95 | 22 | 11 | 0 | 22 | 21 |
+| ImportInputStream.cs | 21 | 13 | 3 | 0 | 1 | 4 |
+| ImportReadLimits.cs | 69 | 0 | 0 | 0 | 0 | 1 |
+| XlsxPackageGuard.cs | 225 | 18 | 0 | 2 | 30 | 6 |
+
+- V1 run52532329868 SHA d7b9f26c420f3ff078424d178a70daca939d0ae4 ZIP18149601388 SHA256 b8c58ed989064161c203dfed39e7b43afd0dfdc8a445d7353e5ad2fe221b6270, CRC22/22,44/1862,353K/108S/16NC/2T/53CE/32I. V2 run52533300788 SHAfded101b4c728cfbb582f9cccb42af7c17b32b8e ZIP18149902950 SHA256 213611a254edc50b67149dc09845a72f7019e3e780186c9049ab9182ea3f4245, CRC22/22,54/1872,402K/61S/14NC/2T/53CE/32I. V3 conserva44 originales, +15 casos; 8S→K con atribución directa.
+- Pruebas puras en memoria sobre CSV/XLSX real, ZIP/XML y streams sintéticos. V3 hoja oculta/fila vacía explícita, shared string referenciada extensa, CRC de partes binarias incluso vacías, relación padre/escape. Mutantes #885 y #1196 siguen vivos. Timeouts #1194/#1195 bucle EOF línea114; no aserciones demostradas. Conservar 53S/14NC/2T, no afirmar equivalencia universal ni agregado. V1/V2/V3 retired01486d59/a68b7dfa/e02fff1e, sin borrar ramas. Base2616b54e.
+
+Con #519, total 139/313 contabilizados (113 medidos, 26 cero, 174 restantes). Los 48 snapshots anteriores permanecen exactos; las dos clases no aparecen en selectores históricos. No se modifica ninguna guarda histórica.

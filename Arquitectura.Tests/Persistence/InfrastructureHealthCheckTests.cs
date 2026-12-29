@@ -20,12 +20,15 @@ public sealed class InfrastructureHealthCheckTests
         var token = TestContext.Current.CancellationToken;
         var storage = new Mock<JobStorage>();
         var monitor = new Mock<IMonitoringApi>();
-        monitor.Setup(api => api.Servers()).Throws(new InvalidOperationException("Storage unavailable"));
+        var failure = new InvalidOperationException("Storage unavailable");
+        monitor.Setup(api => api.Servers()).Throws(failure);
         storage.Setup(value => value.GetMonitoringApi()).Returns(monitor.Object);
         using var services = new ServiceCollection().AddSingleton(storage.Object).BuildServiceProvider();
         var check = new HangfireHealthCheck(Options.Create(new DatabaseOptions { ConnectionString = "configured" }), services);
         var result = await check.CheckHealthAsync(new HealthCheckContext(), token);
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.Same(failure, result.Exception);
+        Assert.Equal("Hangfire storage is not responding", result.Description);
         monitor.Verify(api => api.Servers(), Times.Once);
     }
 
@@ -100,6 +103,7 @@ public sealed class InfrastructureHealthCheckTests
 
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
         Assert.Same(failure, result.Exception);
+        Assert.Equal("Redis is not responding", result.Description);
         db.Verify(value => value.PingAsync(CommandFlags.None), Times.Once);
     }
 

@@ -349,6 +349,63 @@ public sealed class ImportFileReaderTests
         await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_LIMIT_EXCEEDED");
     }
 
+    [Fact]
+    public async Task ZeroResourceLimitsAreRejectedBeforeEitherReaderStarts()
+    {
+        ImportReadLimits[] invalidLimits =
+        [
+            new() { MaxInputBytes = 0 }, new() { MaxColumns = 0 }, new() { MaxCells = 0 },
+            new() { MaxCellChars = 0 }, new() { MaxExpandedBytes = 0 }, new() { MaxArchiveEntries = 0 },
+            new() { MaxArchiveEntryBytes = 0 }, new() { MaxMetadataEntryBytes = 0 }
+        ];
+        using var workbook = await Workbook();
+        foreach (var limits in invalidLimits)
+        {
+            await RejectCsv("a", limits, "IMPORT_LIMITS_INVALID");
+            workbook.Position = 0;
+            await Reject(ImportFileReader.ReadXlsxAsync(workbook, limits, Token), "IMPORT_LIMITS_INVALID");
+            Assert.True(workbook.CanRead);
+        }
+    }
+
+    [Fact]
+    public async Task CsvAcceptsExactCombinedByteRowColumnCellAndTextBudgets()
+    {
+        using var stream = Csv("a,b");
+        var limits = new ImportReadLimits { MaxInputBytes = 3, MaxRows = 1, MaxColumns = 2,
+            MaxCells = 2, MaxCellChars = 1, MaxRecordChars = 128 };
+        var row = Assert.Single(await Collect(ImportFileReader.ReadCsvAsync(stream, limits, cancellationToken: Token)));
+        Assert.Equal(1, row.RowNumber);
+        Assert.Equal(new object?[] { "a", "b" }, row.Cells);
+        Assert.True(stream.CanRead);
+    }
+
+    [Fact]
+    public async Task ClosedStreamsAreInvalidInputsForBothReaders()
+    {
+        using var csv = Csv("a");
+        csv.Dispose();
+        await Reject(ImportFileReader.ReadCsvAsync(csv, cancellationToken: Token), "IMPORT_INPUT_INVALID");
+        using var workbook = await Workbook();
+        workbook.Dispose();
+        await Reject(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token), "IMPORT_INPUT_INVALID");
+    }
+
+    [Fact]
+    public async Task PreCancelledImportsPropagateCancellationAndLeaveSourceOpen()
+    {
+        using var csv = Csv("a");
+        using var workbook = await Workbook();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Collect(ImportFileReader.ReadCsvAsync(csv, cancellationToken: cancellation.Token)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Collect(ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: cancellation.Token)));
+        Assert.True(csv.CanRead);
+        Assert.True(workbook.CanRead);
+    }
+
     private static async Task Reject(IAsyncEnumerable<Result<ImportedRow>> rows, string code)
     {
         var seenFailure = false;
