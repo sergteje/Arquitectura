@@ -408,6 +408,45 @@ public sealed class LabRequestImportTests
         repository.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public void MixedImportRowsRetainErrorsRegardlessOfOrder()
+    {
+        var valid = new LabRequestImportRow(2, null, "Subject", null, "Line", []);
+        var invalid = new LabRequestImportRow(3, null, null, null, "Line",
+            [new("IMPORT_TEXT_REQUIRED", "subject", "error")]);
+        var hash = new string('A', 64);
+
+        new LabRequestImportSnapshot(hash, [valid, invalid]).HasErrors.Should().BeTrue();
+        new LabRequestImportSnapshot(hash, [invalid, valid]).HasErrors.Should().BeTrue();
+        new LabRequestImportSnapshot(hash, [valid]).HasErrors.Should().BeFalse();
+    }
+
+    [Fact]
+    public void PreviewValidatorRequiresPositiveOrganizationAndNonEmptyDocument()
+    {
+        var validator = new PreviewLabRequestImportValidator();
+        validator.TestValidate(new PreviewLabRequestImportCommand(1, Document)).IsValid.Should().BeTrue();
+        validator.TestValidate(new PreviewLabRequestImportCommand(0, Document))
+            .ShouldHaveValidationErrorFor(x => x.OrganizationId);
+        validator.TestValidate(new PreviewLabRequestImportCommand(-1, Document))
+            .ShouldHaveValidationErrorFor(x => x.OrganizationId);
+        validator.TestValidate(new PreviewLabRequestImportCommand(Organization, Guid.Empty))
+            .ShouldHaveValidationErrorFor(x => x.DocumentId);
+    }
+
+    [Fact]
+    public void CommitValidatorRequiresPositiveOrganizationAndNonEmptyPreview()
+    {
+        var validator = new CommitLabRequestImportValidator();
+        validator.TestValidate(new CommitLabRequestImportCommand(1, Document)).IsValid.Should().BeTrue();
+        validator.TestValidate(new CommitLabRequestImportCommand(0, Document))
+            .ShouldHaveValidationErrorFor(x => x.OrganizationId);
+        validator.TestValidate(new CommitLabRequestImportCommand(-1, Document))
+            .ShouldHaveValidationErrorFor(x => x.OrganizationId);
+        validator.TestValidate(new CommitLabRequestImportCommand(Organization, Guid.Empty))
+            .ShouldHaveValidationErrorFor(x => x.PreviewId);
+    }
+
     private static Mock<IOrganizationPermissionAccess> Allowed()
     {
         var access = new Mock<IOrganizationPermissionAccess>(MockBehavior.Strict);

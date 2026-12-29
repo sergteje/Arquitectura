@@ -111,6 +111,80 @@ public sealed class RequestResponseLoggingMiddlewareTests
             || logger.Messages[0].Contains(responseMarker, StringComparison.Ordinal), "Synthetic credential marker was logged.");
     }
 
+
+    [Theory]
+    [InlineData("GET", "unread request fixture")]
+    [InlineData("POST", "")]
+    public async Task BodyDiagnostics_DoesNotReadGetOrEmptyRequestBodies(string method, string payload)
+    {
+        using var request = new UnreadableRequestStream(Encoding.UTF8.GetBytes(payload));
+        using var response = new MemoryStream();
+        var context = CreateContext("/api/weatherforecast", request, response, Guid.NewGuid().ToString("N"));
+        context.Request.Method = method;
+        var logger = new RecordingLogger(true);
+        var middleware = new RequestResponseLoggingMiddleware(async current =>
+        {
+            current.Request.Body.Should().BeSameAs(request);
+            current.Response.StatusCode = StatusCodes.Status201Created;
+            await current.Response.WriteAsync("""{"summary":"ordinary response"}""", Token);
+        }, Environment("Development"), logger);
+
+        await middleware.InvokeAsync(context);
+
+        context.Response.Body.Should().BeSameAs(response);
+        Encoding.UTF8.GetString(response.ToArray()).Should().Be("""{"summary":"ordinary response"}""");
+        logger.Messages.Should().ContainSingle().Which.Should().Contain("Request:  | Response:");
+    }
+
+    [Fact]
+    public async Task BodyDiagnostics_BuffersNonSeekableRequestWithoutConsumingClientPayload()
+    {
+        const string payload = """{"summary":"ordinary request"}""";
+        using var request = new NonSeekableRequestStream(Encoding.UTF8.GetBytes(payload));
+        using var response = new MemoryStream();
+        var context = CreateContext("/api/weatherforecast", request, response, Guid.NewGuid().ToString("N"));
+        var logger = new RecordingLogger(true);
+        var middleware = new RequestResponseLoggingMiddleware(async current =>
+        {
+            current.Request.Body.CanSeek.Should().BeTrue("the diagnostics must rewind the request for its consumer");
+            using var reader = new StreamReader(current.Request.Body, Encoding.UTF8, leaveOpen: true);
+            (await reader.ReadToEndAsync(Token)).Should().Be(payload);
+            current.Response.StatusCode = StatusCodes.Status201Created;
+            await current.Response.WriteAsync("""{"summary":"ordinary response"}""", Token);
+        }, Environment("Development"), logger);
+
+        await middleware.InvokeAsync(context);
+
+        using var buffered = context.Request.Body;
+        buffered.Should().NotBeSameAs(request);
+        context.Response.Body.Should().BeSameAs(response);
+        Encoding.UTF8.GetString(response.ToArray()).Should().Be("""{"summary":"ordinary response"}""");
+        logger.Messages.Should().ContainSingle().Which.Should().Contain("ordinary request").And.Contain("ordinary response");
+    }
+
+    private sealed class UnreadableRequestStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new InvalidOperationException("Request body must not be read.");
+        public override int Read(Span<byte> buffer) =>
+            throw new InvalidOperationException("Request body must not be read.");
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.FromException<int>(new InvalidOperationException("Request body must not be read."));
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromException<int>(new InvalidOperationException("Request body must not be read."));
+    }
+
+    private sealed class NonSeekableRequestStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+        public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
+    }
+
     private static DefaultHttpContext CreateContext(
         string path, MemoryStream request, MemoryStream response, string queryMarker)
     {
