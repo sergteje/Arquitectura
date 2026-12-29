@@ -278,6 +278,17 @@ case "$scope" in
       Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
       Arquitectura.Tests/Modules/OrganizationInboxTests.cs)
     ;;
+  cache-invalidation)
+    config=tests/mutation/stryker-cache-invalidation.json
+    test_classes=(Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/CacheInvalidationBehavior.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Caching/IDistributedCacheService.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{PipelineMarkers,IPipelineBehavior,IRequest,RequestError}.cs
+      Arquitectura.Tests/Caching/CacheInvalidationBehaviorTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
@@ -352,7 +363,7 @@ EOF
 NUGET_PACKAGES="$tmp/tool-packages" dotnet tool install dotnet-stryker --tool-path "$tmp/tool" --version 5.2.0 --configfile "$tmp/feed/NuGet.Config"
 export NUGET_PACKAGES="$tmp/app-packages" NUGET_HTTP_CACHE_PATH="$tmp/http-cache"
 # Preserve normal app security checks; audit before turning off external networking.
-dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --locked-mode --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
 dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-restore
 
 # Only localhost is enabled for MTP's local host. The untrusted-capability tool
