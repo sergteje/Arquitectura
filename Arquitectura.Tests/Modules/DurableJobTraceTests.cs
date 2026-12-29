@@ -27,16 +27,16 @@ public sealed class DurableJobTraceTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("00-00000000000000000000000000000000-1234567890abcdef-01")]
-    [InlineData("00-1234567890abcdef1234567890abcdef-0000000000000000-01")]
-    [InlineData("00-1234567890abcdef1234567890abcdef-1234567890abcdeF-01")]
-    [InlineData("00-1234567890abcdef1234567890abcdef-1234567890abcdef-0 ")]
-    [InlineData("00-1234567890abcdef1234567890abcdef-1234567890abcdef-01-extra")]
-    [InlineData("01-1234567890abcdef1234567890abcdef-1234567890abcdef-01")]
-    public void InvalidOrLegacyOriginsCannotBecomeLinks(string? origin)
+    [InlineData("null", null)]
+    [InlineData("empty", "")]
+    [InlineData("zero-trace", "00-00000000000000000000000000000000-1234567890abcdef-01")]
+    [InlineData("zero-span", "00-1234567890abcdef1234567890abcdef-0000000000000000-01")]
+    [InlineData("uppercase", "00-1234567890abcdef1234567890abcdef-1234567890abcdeF-01")]
+    [InlineData("whitespace", "00-1234567890abcdef1234567890abcdef-1234567890abcdef-0 ")]
+    [InlineData("extra", "00-1234567890abcdef1234567890abcdef-1234567890abcdef-01-extra")]
+    [InlineData("version", "01-1234567890abcdef1234567890abcdef-1234567890abcdef-01")]
+    public void InvalidOrLegacyOriginsCannotBecomeLinks(string label, string? origin)
     {
-        DurableJobTrace.TryRead(origin,out _).Should().BeFalse();
+        DurableJobTrace.TryRead(origin,out _).Should().BeFalse("invalid origin case {0}", label);
     }
 }
