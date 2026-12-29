@@ -7,6 +7,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Errors;
+using Modules.DataTable.Infrastructure.Persistence;
 using Modules.DataTable.Infrastructure.Persistence.Scoped;
 using Modules.DataTable.Infrastructure.Persistence.Providers;
 using Modules.DataTable.Persistence;
@@ -442,12 +443,12 @@ public sealed class LabRequestGridRepositoryTests
 
     private static DataTable Status(int status)=>Table([("Status",typeof(int))],[status]);
     private static DataTable DefinitionStatus(int status,byte mask)=>Table([("Status",typeof(int)),("AccessMask",typeof(byte))],[status,mask]);
-    private static DataTable Definition()=>Table([("TableKey",typeof(string)),("Title",typeof(string)),("Description",typeof(string)),("DefinitionVersion",typeof(int)),
+    internal static DataTable Definition()=>Table([("TableKey",typeof(string)),("Title",typeof(string)),("Description",typeof(string)),("DefinitionVersion",typeof(int)),
         ("DefaultPageSize",typeof(int)),("MaxPageSize",typeof(int)),("DefaultDensity",typeof(string)),("AllowGlobalSearch",typeof(bool)),
         ("AllowColumnReorder",typeof(bool)),("AllowColumnResize",typeof(bool)),("AllowColumnVisibility",typeof(bool)),("AllowColumnPinning",typeof(bool)),
         ("AllowSelection",typeof(bool)),("AllowExport",typeof(bool))],
         ["LabRequests","Requests",DBNull.Value,1,20,100,"comfortable",true,true,true,true,true,true,true]);
-    private static DataTable Columns(params string[] keys)
+    internal static DataTable Columns(params string[] keys)
     {
         var table=Table([("ColumnKey",typeof(string)),("Title",typeof(string)),("Description",typeof(string)),("DataType",typeof(string)),("Renderer",typeof(string)),
             ("Format",typeof(string)),("IsSortable",typeof(bool)),("IsFilterable",typeof(bool)),("IsVisibleByDefault",typeof(bool)),("IsAlwaysVisible",typeof(bool)),
@@ -458,31 +459,32 @@ public sealed class LabRequestGridRepositoryTests
             DBNull.Value,DBNull.Value,DBNull.Value,DBNull.Value,DBNull.Value,"[\"equals\",\"in\"]",DBNull.Value,DBNull.Value);
         return table;
     }
-    private static DataTable EmptyPreference()=>Table([("PreferencesJson",typeof(string)),("SchemaVersion",typeof(int)),("Revision",typeof(int)),("UpdatedAt",typeof(DateTime))]);
+    internal static DataTable EmptyPreference()=>Table([("PreferencesJson",typeof(string)),("SchemaVersion",typeof(int)),("Revision",typeof(int)),("UpdatedAt",typeof(DateTime))]);
     private static DataTable Preference(string json){var t=EmptyPreference();t.Rows.Add(json,1,1,DateTime.UtcNow);return t;}
     private static DataTable PreferenceOutcome(int status,int rev)=>Table([("Status",typeof(int)),("Revision",typeof(int)),("UpdatedAt",typeof(DateTime))],[status,rev,DateTime.UtcNow]);
     private static DataTable ViewOutcome(int status,int id)=>Table([("Status",typeof(int)),("Id",typeof(int))],[status,id]);
-    private static DataTable View(bool shared=false,bool owner=true,string table="LabRequests",string json="""{"schemaVersion":1}""") =>
+    internal static DataTable View(bool shared=false,bool owner=true,string table="LabRequests",string json="""{"schemaVersion":1}""") =>
         Table([("Id",typeof(int)),("TableKey",typeof(string)),("Name",typeof(string)),("Description",typeof(string)),("ConfigurationJson",typeof(string)),
             ("IsDefault",typeof(bool)),("IsShared",typeof(bool)),("IsOwner",typeof(bool)),("CreatedAt",typeof(DateTime)),("UpdatedAt",typeof(DateTime))],
             [1,table,"Private",DBNull.Value,json,false,shared,owner,DateTime.UtcNow,DateTime.UtcNow]);
-    private static DataTable EmptyExport()=>Table([("RequestId",typeof(Guid)),("OrganizationId",typeof(long)),("AccessMask",typeof(byte)),("UserId",typeof(int)),("TableKey",typeof(string)),
+    internal static DataTable EmptyExport()=>Table([("RequestId",typeof(Guid)),("OrganizationId",typeof(long)),("AccessMask",typeof(byte)),("UserId",typeof(int)),("TableKey",typeof(string)),
         ("Status",typeof(string)),("FiltersJson",typeof(string)),("Search",typeof(string)),("SortingJson",typeof(string)),("Page",typeof(int)),("PageSize",typeof(int)),
         ("AllFiltered",typeof(bool)),("Format",typeof(string)),("SortColumn",typeof(string)),("SortDirection",typeof(string)),("FileName",typeof(string)),
         ("FilePath",typeof(string)),("ErrorMessage",typeof(string)),("CreatedAt",typeof(DateTime)),("CompletedAt",typeof(DateTime)),("ExpiresAt",typeof(DateTime))]);
-    private static DataTable Export(long org=101){var t=EmptyExport();t.Rows.Add(Id,org,(byte)1,12,"LabRequests","Pending","[]",DBNull.Value,"[]",1,20,true,"csv",
+    internal static DataTable Export(long org=101){var t=EmptyExport();t.Rows.Add(Id,org,(byte)1,12,"LabRequests","Pending","[]",DBNull.Value,"[]",1,20,true,"csv",
         DBNull.Value,DBNull.Value,DBNull.Value,DBNull.Value,DBNull.Value,DateTime.UtcNow,DBNull.Value,DBNull.Value);return t;}
-    private static DataTable Table((string Name,Type Type)[] columns,params object[][] rows)
+    internal static DataTable Table((string Name,Type Type)[] columns,params object[][] rows)
     {
         var table=new DataTable();foreach(var col in columns)table.Columns.Add(col.Name,col.Type);
         foreach(var row in rows)table.Rows.Add(row);return table;
     }
-    private sealed class Fixture : IDisposable
+    internal sealed class Fixture : IDisposable
     {
         private readonly Queue<DataTable[]> _results;
         private readonly List<DataTable> _tables=[];
         public List<SqlCommand> Commands{get;}=[];
         public LabRequestGridRepository Repo{get;}
+        public DataTableRepository GlobalRepo { get; }
         public LabRequestGridDataProvider Provider{get;}
         public WeatherForecastGridDataProvider WeatherProvider{get;}
         public List<CancellationToken> OpenTokens { get; } = [];
@@ -497,6 +499,8 @@ public sealed class LabRequestGridRepositoryTests
                 var parameters=new SqlCommand();Commands.Add(parameters);
                 var command=new Mock<DbCommand>();command.SetupAllProperties();
                 command.SetupSet(x=>x.CommandText=It.IsAny<string>()).Callback((string value)=>parameters.CommandText=value);
+                command.SetupSet(x => x.CommandType = It.IsAny<CommandType>()).Callback<CommandType>(value => parameters.CommandType = value);
+                command.Setup(x => x.ExecuteNonQueryAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
                 command.Protected().Setup<DbParameterCollection>("DbParameterCollection").Returns(parameters.Parameters);
                 command.Protected().Setup<DbParameter>("CreateDbParameter").Returns(()=>new SqlParameter());
                 command.Protected().Setup<Task<DbDataReader>>("ExecuteDbDataReaderAsync",ItExpr.IsAny<CommandBehavior>(),ItExpr.IsAny<CancellationToken>())
@@ -505,6 +509,7 @@ public sealed class LabRequestGridRepositoryTests
             });
             var factory=new Mock<IDbConnectionFactory>();factory.Setup(x=>x.CreateConnection()).Returns(connection.Object);
             Repo=new(factory.Object,NullLogger<LabRequestGridRepository>.Instance);
+            GlobalRepo = new(factory.Object, NullLogger<DataTableRepository>.Instance);
             Provider=new(factory.Object,NullLogger<LabRequestGridDataProvider>.Instance);
             WeatherProvider=new(factory.Object,NullLogger<WeatherForecastGridDataProvider>.Instance);
         }

@@ -176,6 +176,25 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "labrequest-projection-contracts" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
         new[] { "Persistence/LabRequestRepository.cs", "Persistence/LabRequestTraceRepository.cs", "Persistence/LabRequestReportReader.cs" },
         new[] { "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests", "Arquitectura.Tests.Persistence.LabRequestRepositoryFailureTests", "Arquitectura.Tests.Persistence.LabRequestHistoryRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestAuditRepositoryTests", "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestTraceRepositoryTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
+    "datatable-export-composition-repository" => ("Modules/DataTable/Modules.DataTable.Infrastructure",
+        new[] { "Persistence/DataTableRepository.cs", "Jobs/BackgroundJobExportJobQueue.cs", "Jobs/DataTableExportOptions.cs", "DependencyInjection/DataTableModuleExtensions.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableBaselineProbesTests", "Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests", "Arquitectura.Tests.Modules.DataTableExportInfrastructureContractTests" }),
+    "labrequest-import-reader" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
+        new[] { "Importing/LabRequestImportReader.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabRequestImportTests" }),
+    "labrequest-import-repository" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
+        new[] { "Importing/LabRequestImportRepository.cs" },
+        new[] { "Arquitectura.Tests.Persistence.LabRequestImportRepositoryTests" }),
+    "host-http-defense-boundaries" => ("Arquitectura.Host",
+        new[] { "Web/Middleware/GlobalExceptionHandler.cs", "Web/Middleware/SecurityHeadersMiddleware.cs", "Web/Middleware/HangfireDashboardAuthorizationFilter.cs" },
+        new[] { "Arquitectura.Tests.Host.GlobalExceptionHandlerTests", "Arquitectura.Tests.Host.HostHttpDefenseTests" }),
+    "infra-observability-safety" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Jobs/DurableJobTrace.cs", "Behaviors/LoggingBehavior.cs" },
+        new[] { "Arquitectura.Tests.Modules.DurableJobTraceTests", "Arquitectura.Tests.Notifications.LoggingBehaviorAlertTests" }),
+    "notification-durable-consumer" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
+        new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
+    "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
+        new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -330,6 +349,27 @@ if (scope == "host-jobs-state-boundaries" && !testClasses.Select(testClass => ba
 
 if (scope == "labrequest-projection-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 24, 1, 3, 4, 10, 12, 2 }))
     throw new InvalidDataException("Laboratory request projection baseline differs from the 56 expected test cases");
+
+if (scope == "datatable-export-composition-repository" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 21, 37, 12 }))
+    throw new InvalidDataException("DataTable export composition baseline differs from the 70 expected test cases");
+
+if (scope == "labrequest-import-reader" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 33 }))
+    throw new InvalidDataException("Laboratory request import persistence baseline differs from the 33 expected test cases");
+
+if (scope == "labrequest-import-repository" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 20 }))
+    throw new InvalidDataException("Laboratory request import persistence baseline differs from the 20 expected test cases");
+
+if (scope == "host-http-defense-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 11, 17 }))
+    throw new InvalidDataException("Host HTTP defense baseline differs from the 28 expected test cases");
+
+if (scope == "infra-observability-safety" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13, 13 }))
+    throw new InvalidDataException("Infra observability safety baseline differs from the 26 expected test cases");
+
+if (scope == "notification-durable-consumer" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
+    throw new InvalidDataException("Notification infrastructure baseline differs from the 13 expected test cases");
+
+if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
+    throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

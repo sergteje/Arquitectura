@@ -75,6 +75,18 @@ public sealed class LabRequestImportTests
     [Fact]
     public async Task LimitsAreTerminalAndPdfIsNotAnImportSource()
     {
+        using var full = Csv("Subject,Notes,Line\n" + string.Concat(Enumerable.Repeat("Request,,Line\n", 500)));
+        var accepted = (await Reader(full, "text/csv").ReadAsync(Organization, Document, Token)).ShouldSucceed();
+        accepted.Rows.Should().HaveCount(500);
+        accepted.Rows[^1].RowNumber.Should().Be(501);
+        accepted.HasErrors.Should().BeFalse();
+
+        var wideRow = string.Join(",", Enumerable.Repeat("Text", 16)) + "\n";
+        using var wide = Csv("Subject,Notes,Line\n" + string.Concat(Enumerable.Repeat(wideRow, 500)));
+        var feedback = (await Reader(wide, "text/csv").ReadAsync(Organization, Document, Token)).ShouldSucceed();
+        feedback.Rows.Should().HaveCount(500);
+        feedback.Rows.Should().OnlyContain(row => row.Issues.Count == 1 && row.Issues[0].Code == "IMPORT_COLUMN_COUNT");
+
         using var over = Csv("Subject,Notes,Line\n" + string.Concat(Enumerable.Repeat("Request,,Line\n", 501)));
         (await Reader(over, "text/csv").ReadAsync(Organization, Document, Token)).ShouldFail().Code.Should().Be("IMPORT_LIMIT_EXCEEDED");
         using var pdf = Csv("not a supported import");
