@@ -253,6 +253,43 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "authorized-document-read-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
         new[] { "Documents/IAuthorizedDocumentReader.cs", "Requests/IAuthorizedLabRequestReportReader.cs" },
         new[] { "Arquitectura.Tests.Documents.DocumentServiceTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
+    "datatable-export-worker-execution" => ("Modules/DataTable/Modules.DataTable.Infrastructure",
+        new[] { "Jobs/DataTableExportJob.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.DataTableExportWorkerContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportWorkerContractTests", "Arquitectura.Tests.Modules.DataTableExportMemoryExecutionTests" }),
+    "datatable-export-port-contracts" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Errors/DataTableErrors.cs", "Persistence/ExportModels.cs", "Persistence/IDataTableRepository.cs", "Persistence/IExportFileStorage.cs", "Jobs/IExportJobQueue.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests" }),
+    "notification-event-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Jobs/LabRequestOutboxEvent.cs", "Notifications/FailureAlert.cs", "Notifications/JobLifecycleEvent.cs" },
+        new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests", "Arquitectura.Tests.Notifications.EmailTemplateRendererTests", "Arquitectura.Tests.Notifications.JobLifecycleEmailTests" }),
+    "documents-output-contracts" => ("Modules/Documents/Modules.Documents",
+        new[] { "Contracts/DocumentContracts.cs", "Contracts/PdfReportJobContracts.cs", "Errors/DocumentErrors.cs", "Persistence/IDocumentRepository.cs", "Persistence/IPdfReportJobRepository.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentServiceTests", "Arquitectura.Tests.Documents.PdfReportJobServiceTests" }),
+    "persistence-cache-port-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Caching/IDistributedCacheService.cs", "Persistence/IDbConnectionFactory.cs" },
+        new[] { "Arquitectura.Tests.Caching.RedisCacheServiceTests", "Arquitectura.Tests.Caching.RedisCacheFailureBoundaryTests", "Arquitectura.Tests.Persistence.UnitOfWorkBoundaryTests", "Arquitectura.Tests.Persistence.DbConnectionFactoryTests", "Arquitectura.Tests.Persistence.InfrastructurePortOptionsTests" }),
+    "host-correlation-middleware" => ("Arquitectura.Host",
+        new[] { "Web/Middleware/CorrelationIdMiddleware.cs" },
+        new[] { "Arquitectura.Tests.Host.CorrelationIdMiddlewareTests" }),
+    "document-scope-capability-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Documents/IDocumentTraceScope.cs", "Jobs/IPdfReportJobScope.cs" },
+        new[] { "Arquitectura.Tests.Persistence.LabRequestTraceRepositoryTests", "Arquitectura.Tests.Documents.DocumentScopeCapabilityTests" }),
+    "weather-wire-cache-contracts" => ("Modules/Weather/Modules.Weather",
+        new[] { "Contracts/WeatherCommands.cs", "Contracts/WeatherDtos.cs", "Contracts/WeatherQueries.cs",
+            "Errors/WeatherErrors.cs", "Persistence/IWeatherForecastRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.WeatherForecastHandlerTests", "Arquitectura.Tests.Modules.WeatherForecastMapperTests", "Arquitectura.Tests.Modules.WeatherWireContractTests" }),
+    "organization-settings-series-contracts" => ("Modules/Organizations/Modules.Organizations",
+        new[] { "Contracts/OrganizationSettingsContracts.cs", "Contracts/DocumentSeriesContracts.cs", "Errors/OrganizationSettingsErrors.cs", "Errors/DocumentSeriesErrors.cs", "Persistence/IOrganizationSettingsRepository.cs", "Persistence/IDocumentSeriesRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.OrganizationSettingsTests", "Arquitectura.Tests.Modules.DocumentSeriesTests" }),
+    "labrequest-lifecycle-contracts" => ("Modules/LabRequests/Modules.LabRequests",
+        new[] { "Contracts/LabRequestSubmitContracts.cs", "Contracts/LabRequestTransitionContracts.cs", "Contracts/LabRequestAuditContracts.cs", "Persistence/ILabRequestSubmissionRepository.cs", "Persistence/ILabRequestTransitionRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabRequestSubmissionTests", "Arquitectura.Tests.Modules.LabRequestTransitionTests", "Arquitectura.Tests.Modules.LabRequestHistoryTests" }),
+    "documents-composition-scope" => ("Modules/Documents/Modules.Documents.Infrastructure",
+        new[] { "DependencyInjection/DocumentsModuleExtensions.cs", "Jobs/PdfReportJobScope.cs", "Persistence/DocumentTraceScope.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentsCompositionTests" }),
+    "global-exception-handler-rfc9457" => ("Arquitectura.Host",
+        new[] { "Web/Middleware/GlobalExceptionHandler.cs" },
+        new[] { "Arquitectura.Tests.Host.GlobalExceptionHandlerTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -488,6 +525,42 @@ if (scope == "datatable-definition-provider-contracts" && !testClasses.Select(te
 
 if (scope == "authorized-document-read-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 2 }))
     throw new InvalidDataException("Authorized document read baseline differs from the 14 expected test cases");
+
+if (scope == "datatable-export-worker-execution" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 2, 7, 20 }))
+    throw new InvalidDataException("Export worker execution baseline differs from the 86 expected pure cases");
+
+if (scope == "datatable-export-port-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16 }))
+    throw new InvalidDataException("DataTable export port baseline differs from the 73 expected test cases");
+
+if (scope == "notification-event-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13, 5, 3 }))
+    throw new InvalidDataException("Notification event contracts baseline differs from the 21 expected test cases");
+
+if (scope == "documents-output-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 8 }))
+    throw new InvalidDataException("Documents output contract baseline differs from the 20 expected test cases");
+
+if (scope == "persistence-cache-port-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 11, 7, 2, 1 }))
+    throw new InvalidDataException("Persistence and cache port baseline differs from the 25 expected test cases");
+
+if (scope == "host-correlation-middleware" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6 }))
+    throw new InvalidDataException("Correlation middleware baseline differs from the six expected direct cases");
+
+if (scope == "document-scope-capability-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 1 }))
+    throw new InvalidDataException("Document scope capability baseline differs from the 13 expected test cases");
+
+if (scope == "weather-wire-cache-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15, 5, 2 }))
+    throw new InvalidDataException("Weather wire/cache baseline differs from the 22 expected test cases");
+
+if (scope == "organization-settings-series-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 24 }))
+    throw new InvalidDataException("Organization settings and series contract baseline differs from the 28 expected test cases");
+
+if (scope == "labrequest-lifecycle-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 11, 16, 3 }))
+    throw new InvalidDataException("Laboratory request lifecycle contracts baseline differs from the 30 expected test cases");
+
+if (scope == "documents-composition-scope" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6 }))
+    throw new InvalidDataException("Documents composition baseline differs from the six expected direct cases");
+
+if (scope == "global-exception-handler-rfc9457" && baselineCounts[testClasses[0]] != 11)
+    throw new InvalidDataException("Corrected RFC 9457 handler baseline differs from the eleven expected direct test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

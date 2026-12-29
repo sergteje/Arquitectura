@@ -163,7 +163,7 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | DataTable / #528 | Modules.DataTable.Infrastructure/DependencyInjection/DataTableModuleExtensions.cs | datatable-export-composition-repository | DataTableBaselineProbesTests, LabRequestGridRepositoryTests, DataTableExportInfrastructureContractTests | Mutado: 19K/2S/0NC/0T; 0CE/1I |
 | LabRequests / #529 | Modules.LabRequests.Infrastructure/Importing/LabRequestImportReader.cs | labrequest-import-reader | LabRequestImportTests | Mutado: 107K/0S/0NC/0T; 2CE/11I |
 | LabRequests / #529 | Modules.LabRequests.Infrastructure/Importing/LabRequestImportRepository.cs | labrequest-import-repository | LabRequestImportRepositoryTests | Mutado: 135K/5S/0NC/0T; 16CE/3I |
-| Arquitectura.Host / #530 | Web/Middleware/GlobalExceptionHandler.cs | host-http-defense-boundaries | GlobalExceptionHandlerTests, HostHttpDefenseTests | Mutado: 33K/8S/2NC/0T; 4CE/4I |
+| Arquitectura.Host / #534 | Web/Middleware/GlobalExceptionHandler.cs | global-exception-handler-rfc9457 | GlobalExceptionHandlerTests | Mutado: 35K/2S/2NC/0T; 4CE/4I; revalidado tras #555, histórico #530 33/43 conservado |
 | Arquitectura.Host / #530 | Web/Middleware/SecurityHeadersMiddleware.cs | host-http-defense-boundaries | GlobalExceptionHandlerTests, HostHttpDefenseTests | Mutado: 35K/2S/0NC/0T; 2CE/3I |
 | Arquitectura.Host / #530 | Web/Middleware/HangfireDashboardAuthorizationFilter.cs | host-http-defense-boundaries | GlobalExceptionHandlerTests, HostHttpDefenseTests | Mutado: 6K/0S/0NC/0T; 0CE/1I |
 | BuildingBlocks / #532 | BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs | infra-observability-safety | DurableJobTraceTests, LoggingBehaviorAlertTests | Mutado: 34K/4S/0NC/0T; 5CE/4I |
@@ -222,6 +222,44 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | DataTable / #557 | Modules.DataTable/Providers/IGridDataProviderRegistry.cs | datatable-definition-provider-contracts | DataTableDefinitionTests, DataTableValidatorBoundaryTests, DataTableGridDataTests | Revisado: 0 mutantes generados; sin score |
 | BuildingBlocks / #558 | BuildingBlocks.Abstractions/Documents/IAuthorizedDocumentReader.cs | authorized-document-read-contracts | DocumentServiceTests, PdfReportSourceReaderTests | Revisado: 0 mutantes generados; sin score |
 | BuildingBlocks / #558 | BuildingBlocks.Abstractions/Requests/IAuthorizedLabRequestReportReader.cs | authorized-document-read-contracts | DocumentServiceTests, PdfReportSourceReaderTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #546 | Modules.DataTable.Infrastructure/Jobs/DataTableExportJob.cs | datatable-export-worker-execution | DataTableExportContractTests, DataTableExportWorkerContractTests, LabRequestScopedExportWorkerContractTests, DataTableExportMemoryExecutionTests | Mutado: 303K/64S/17NC/0T; 60CE/24I |
+| DataTable / #559 | Modules.DataTable/Errors/DataTableErrors.cs | datatable-export-port-contracts | DataTableExportContractTests, LabRequestScopedExportContractTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #559 | Modules.DataTable/Persistence/ExportModels.cs | datatable-export-port-contracts | DataTableExportContractTests, LabRequestScopedExportContractTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #559 | Modules.DataTable/Persistence/IDataTableRepository.cs | datatable-export-port-contracts | DataTableExportContractTests, LabRequestScopedExportContractTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #559 | Modules.DataTable/Persistence/IExportFileStorage.cs | datatable-export-port-contracts | DataTableExportContractTests, LabRequestScopedExportContractTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #559 | Modules.DataTable/Jobs/IExportJobQueue.cs | datatable-export-port-contracts | DataTableExportContractTests, LabRequestScopedExportContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #560 | BuildingBlocks.Abstractions/Jobs/LabRequestOutboxEvent.cs | notification-event-contracts | OrganizationInboxTests, EmailTemplateRendererTests, JobLifecycleEmailTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #560 | BuildingBlocks.Abstractions/Notifications/FailureAlert.cs | notification-event-contracts | OrganizationInboxTests, EmailTemplateRendererTests, JobLifecycleEmailTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #560 | BuildingBlocks.Abstractions/Notifications/JobLifecycleEvent.cs | notification-event-contracts | OrganizationInboxTests, EmailTemplateRendererTests, JobLifecycleEmailTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #561 | Modules.Documents/Contracts/DocumentContracts.cs | documents-output-contracts | DocumentServiceTests, PdfReportJobServiceTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #561 | Modules.Documents/Contracts/PdfReportJobContracts.cs | documents-output-contracts | DocumentServiceTests, PdfReportJobServiceTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #561 | Modules.Documents/Errors/DocumentErrors.cs | documents-output-contracts | DocumentServiceTests, PdfReportJobServiceTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #561 | Modules.Documents/Persistence/IDocumentRepository.cs | documents-output-contracts | DocumentServiceTests, PdfReportJobServiceTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #561 | Modules.Documents/Persistence/IPdfReportJobRepository.cs | documents-output-contracts | DocumentServiceTests, PdfReportJobServiceTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #562 | BuildingBlocks.Abstractions/Caching/IDistributedCacheService.cs | persistence-cache-port-contracts | RedisCacheServiceTests, RedisCacheFailureBoundaryTests, UnitOfWorkBoundaryTests, DbConnectionFactoryTests, InfrastructurePortOptionsTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| BuildingBlocks / #562 | BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs | persistence-cache-port-contracts | RedisCacheServiceTests, RedisCacheFailureBoundaryTests, UnitOfWorkBoundaryTests, DbConnectionFactoryTests, InfrastructurePortOptionsTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| Arquitectura.Host / #563 | Web/Middleware/CorrelationIdMiddleware.cs | host-correlation-middleware | CorrelationIdMiddlewareTests | Mutado: 11K/0S/0NC/0T; 2CE/3I |
+| BuildingBlocks / #564 | BuildingBlocks.Abstractions/Documents/IDocumentTraceScope.cs | document-scope-capability-contracts | LabRequestTraceRepositoryTests, DocumentScopeCapabilityTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #564 | BuildingBlocks.Abstractions/Jobs/IPdfReportJobScope.cs | document-scope-capability-contracts | LabRequestTraceRepositoryTests, DocumentScopeCapabilityTests | Revisado: 0 mutantes generados; sin score |
+| Weather / #565 | Modules.Weather/Contracts/WeatherCommands.cs | weather-wire-cache-contracts | WeatherForecastHandlerTests, WeatherForecastMapperTests, WeatherWireContractTests | Mutado: 2K/0S/0NC/0T; 0CE/0I |
+| Weather / #565 | Modules.Weather/Contracts/WeatherDtos.cs | weather-wire-cache-contracts | WeatherForecastHandlerTests, WeatherForecastMapperTests, WeatherWireContractTests | Mutado: 5K/0S/0NC/0T; 0CE/0I |
+| Weather / #565 | Modules.Weather/Contracts/WeatherQueries.cs | weather-wire-cache-contracts | WeatherForecastHandlerTests, WeatherForecastMapperTests, WeatherWireContractTests | Revisado: 0 mutantes generados; sin score |
+| Weather / #565 | Modules.Weather/Errors/WeatherErrors.cs | weather-wire-cache-contracts | WeatherForecastHandlerTests, WeatherForecastMapperTests, WeatherWireContractTests | Revisado: 0 mutantes generados; sin score |
+| Weather / #565 | Modules.Weather/Persistence/IWeatherForecastRepository.cs | weather-wire-cache-contracts | WeatherForecastHandlerTests, WeatherForecastMapperTests, WeatherWireContractTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #566 | Modules.Organizations/Contracts/OrganizationSettingsContracts.cs | organization-settings-series-contracts | OrganizationSettingsTests, DocumentSeriesTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #566 | Modules.Organizations/Contracts/DocumentSeriesContracts.cs | organization-settings-series-contracts | OrganizationSettingsTests, DocumentSeriesTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #566 | Modules.Organizations/Errors/OrganizationSettingsErrors.cs | organization-settings-series-contracts | OrganizationSettingsTests, DocumentSeriesTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #566 | Modules.Organizations/Errors/DocumentSeriesErrors.cs | organization-settings-series-contracts | OrganizationSettingsTests, DocumentSeriesTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #566 | Modules.Organizations/Persistence/IOrganizationSettingsRepository.cs | organization-settings-series-contracts | OrganizationSettingsTests, DocumentSeriesTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #566 | Modules.Organizations/Persistence/IDocumentSeriesRepository.cs | organization-settings-series-contracts | OrganizationSettingsTests, DocumentSeriesTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #568 | Modules.LabRequests/Contracts/LabRequestSubmitContracts.cs | labrequest-lifecycle-contracts | LabRequestSubmissionTests, LabRequestTransitionTests, LabRequestHistoryTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #568 | Modules.LabRequests/Contracts/LabRequestTransitionContracts.cs | labrequest-lifecycle-contracts | LabRequestSubmissionTests, LabRequestTransitionTests, LabRequestHistoryTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #568 | Modules.LabRequests/Contracts/LabRequestAuditContracts.cs | labrequest-lifecycle-contracts | LabRequestSubmissionTests, LabRequestTransitionTests, LabRequestHistoryTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #568 | Modules.LabRequests/Persistence/ILabRequestSubmissionRepository.cs | labrequest-lifecycle-contracts | LabRequestSubmissionTests, LabRequestTransitionTests, LabRequestHistoryTests | Revisado: 0 mutantes generados; sin score |
+| LabRequests / #568 | Modules.LabRequests/Persistence/ILabRequestTransitionRepository.cs | labrequest-lifecycle-contracts | LabRequestSubmissionTests, LabRequestTransitionTests, LabRequestHistoryTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #567 | Modules.Documents.Infrastructure/DependencyInjection/DocumentsModuleExtensions.cs | documents-composition-scope | DocumentsCompositionTests | Mutado: 25K/0S/0NC/0T; 0CE/2I |
+| Documents / #567 | Modules.Documents.Infrastructure/Jobs/PdfReportJobScope.cs | documents-composition-scope | DocumentsCompositionTests | Revisado: 0 mutantes generados; sin score |
+| Documents / #567 | Modules.Documents.Infrastructure/Persistence/DocumentTraceScope.cs | documents-composition-scope | DocumentsCompositionTests | Revisado: 0 mutantes generados; sin score |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -291,7 +329,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 218 archivos productivos: 164 con mutantes válidos, 53 revisados sin mutantes generados y 1 sólo con mutantes inválidos. Inventario inicial: 217/313 (96 pendientes, 69,3%); inventario actual: 218/315 (97 pendientes, 69,2%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
+Contabilizados 256 archivos productivos: 171 con mutantes válidos, 84 revisados sin mutantes generados y 1 sólo con mutantes inválidos. Inventario inicial: 255/313 (58 pendientes, 81,5%); inventario actual: 256/315 (59 pendientes, 81,3%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
 
 Reconciliación exacta de rutas: `b4498113cddc80fe2f2c8f3c9c66fabd16d6724b` tenía 313 C# productivos, `9f0541ad4279441a239f60e9c055879b0babf900` tenía 315, sin eliminaciones: se añadieron `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs` (pendiente) y `BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs` (medido en #532). No se altera el inventario histórico ni los snapshots anteriores.
 
@@ -438,3 +476,39 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 
 
 - #558 authorized-document-read-contracts: [run 52558094436](https://github.com/sergteje/Arquitectura/actions/runs/52558094436), SHA `cede336b4992d1789772dea4ae5d193bfb11454e`, job162617808900, ZIP18160915949 855172B SHA256 `fef39ef8c785a6470ce1348f92d1a84717706cc97877bbdf82f74d16243fd90f`, CRC22/22, expires 2027-01-05T16:00:04Z; XML14/14 unique Pass, MTP14/2027, 57.8055823s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #546 datatable-export-worker-execution: [run 52558733697](https://github.com/sergteje/Arquitectura/actions/runs/52558733697), SHA `c2fcca18ebb16009713ed365fcddb6dfd00c8cb8`, job162619993403, ZIP18160502028 1016584B SHA256 `d91eb353e63c3582270d36c271b6b8e129375bf6cee30d149c1aa4231c44097a`, CRC24/24, expires 2027-01-05T16:04:43Z; XML86/86 unique Pass, MTP86/2047, 134.6010628s, 303/384 (78.91%), raw 303K/64S/17NC/0T/60CE/24I. No global score; ver README para limitaciones.
+
+
+- #559 datatable-export-port-contracts: [run 52558629019](https://github.com/sergteje/Arquitectura/actions/runs/52558629019), SHA `1ba5da449a7edbcc807ffc303e6deea98ca8b545`, job162619652314, ZIP18160598187 911421B SHA256 `39e9e1d7f7f524c108ef7892f3fb9722010666dd2d7d0cc485b3a92dea42f799`, CRC22/22, expires 2027-01-05T16:03:03Z; XML73/73 unique Pass, MTP73/2027, 55.0383756s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #560 notification-event-contracts: [run 52558977877](https://github.com/sergteje/Arquitectura/actions/runs/52558977877), SHA `899ea77390ec16fd9544d53d85a57460936051f0`, job162620844074, ZIP18160921521 858839B SHA256 `2204ffac608700dbaa10cbff3abe7c2fff96df8c5289f4d900ffb056a6361202`, CRC23/23, expires 2027-01-05T16:04:44Z; XML21/21 unique Pass, MTP21/2027, 51.6646866s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #561 documents-output-contracts: [run 52559759581](https://github.com/sergteje/Arquitectura/actions/runs/52559759581), SHA `a353bb660e8b3007fe16587224ae59aa335c1346`, job162623558781, ZIP18161450907 852967B SHA256 `b1625639aec6711cc9140ff3b542e48ceeaf6ca19154ce3f34ce5033e9231b86`, CRC22/22, expires 2027-01-05T16:08:18Z; XML20/20 unique Pass, MTP20/2027, 37.6778899s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #562 persistence-cache-port-contracts: [run 52559806743](https://github.com/sergteje/Arquitectura/actions/runs/52559806743), SHA `2d8017151f138f9e55d6e2270c90d501f3ada347`, job162623730099, ZIP18161236316 865823B SHA256 `e5161c8d0beab6ee03ec4a366be55eb38c932bf1fa42db8053f16dea6eae3ed6`, CRC25/25, expires 2027-01-05T16:08:41Z; XML25/25 unique Pass, MTP25/2028, 50.4484889s, 2/2 (100.0%), raw 2K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #563 host-correlation-middleware: [run 52560341007](https://github.com/sergteje/Arquitectura/actions/runs/52560341007), SHA `8f4f9d3f662a780f160d403e29b10d765de6d81b`, job162625619580, ZIP18162326105 891462B SHA256 `579dbb3be0082a12d17939b7ef1bf3dee602a3b840fc98444c866e7b447183b2`, CRC21/21, expires 2027-01-05T16:11:28Z; XML6/6 unique Pass, MTP6/2033, 46.3184242s, 11/11 (100.0%), raw 11K/0S/0NC/0T/2CE/3I. No global score; ver README para limitaciones.
+
+
+- #564 document-scope-capability-contracts: [run 52560561792](https://github.com/sergteje/Arquitectura/actions/runs/52560561792), SHA `40da14995ee4abedd082d3719e2a0fdfe6120530`, job162626373244, ZIP18161536377 854442B SHA256 `9b756280bdc0c6490c2d2ba57d94bf29bfe4c38d7416e9b5636f1a7d6422dcc5`, CRC22/22, expires 2027-01-05T16:12:44Z; XML13/13 unique Pass, MTP13/2028, 50.2908976s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #565 weather-wire-cache-contracts: [run 52561339582](https://github.com/sergteje/Arquitectura/actions/runs/52561339582), SHA `7ed7969b72b83fb4fab8e5ab500fa12e233bab46`, job162629091415, ZIP18162591313 859005B SHA256 `98ce9906469fb39b28ff6014ee72b51b11c7025c80371bd9e54deb44269651ba`, CRC23/23, expires 2027-01-05T16:16:38Z; XML22/22 unique Pass, MTP22/2029, 41.4657387s, 7/7 (100.0%), raw 7K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #566 organization-settings-series-contracts: [run 52560850534](https://github.com/sergteje/Arquitectura/actions/runs/52560850534), SHA `c250f41686ba5149543c89a4c9a9805db3242cfc`, job162627382030, ZIP18162900066 861343B SHA256 `093f89483bd0b81bbc9bdaf907b1ac4af508ee063b26476c424ae29491015f07`, CRC22/22, expires 2027-01-05T16:14:08Z; XML28/28 unique Pass, MTP28/2027, 40.1979842s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #568 labrequest-lifecycle-contracts: [run 52561462484](https://github.com/sergteje/Arquitectura/actions/runs/52561462484), SHA `18c5fb029099f807755c9727cadaa44f65e299c9`, job162629497729, ZIP18162340815 868079B SHA256 `ffd373f7261e9ed26ce1e0485ee849578697e450405655e46e720d0c8829eb4e`, CRC23/23, expires 2027-01-05T16:17:48Z; XML30/30 unique Pass, MTP30/2027, 51.0385868s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #567 documents-composition-scope: [run 52619404839](https://github.com/sergteje/Arquitectura/actions/runs/52619404839), SHA `1068f4c08910373430e7d7a38d2f48a0bd05b696`, job162829762072, ZIP18185502816 860828B SHA256 `bc0490ddb15dbda1a4f6b424bec652f492db0d14c141564e1d2cf16dde651c28`, CRC21/21, expires 2027-01-05T21:41:25Z; XML6/6 unique Pass, MTP6/2033, 65.7111472s, 25/25 (100.0%), raw 25K/0S/0NC/0T/0CE/2I. No global score; ver README para limitaciones.
+
+
+- #534 global-exception-handler-rfc9457: [run 52561702538](https://github.com/sergteje/Arquitectura/actions/runs/52561702538), SHA `a5bcfc94ec74868a2f8851d717ee83d934f9d9aa`, job162630330579, ZIP18162421146 895585B SHA256 `a3d58d89cc966918a9d3b5818a5369ffcc2b517ab09ff180cbb9d9f341464a59`, CRC21/21, expires 2027-01-05T16:19:15Z; XML11/11 unique Pass, MTP11/2027, 64.1722279s, 35/39 (89.74%), raw 35K/2S/2NC/0T/4CE/4I. No global score; ver README para limitaciones.
