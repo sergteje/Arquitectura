@@ -94,6 +94,22 @@ case "$scope" in
       BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/DiagnosticsBehavior.cs
       Arquitectura.Tests/packages.lock.json)
     ;;
+  lab-request-workflow-persistence)
+    config=tests/mutation/stryker-lab-request-workflow-persistence.json
+    test_classes=(Arquitectura.Tests.Persistence.LabRequestSubmissionRepositoryTests Arquitectura.Tests.Persistence.LabRequestSubmissionTransactionContractTests
+      Arquitectura.Tests.Persistence.LabRequestTransitionRepositoryTests Arquitectura.Tests.Persistence.LabRequestOutboxRepositoryTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests.Infrastructure/Persistence/{LabRequestSubmissionRepository,LabRequestTransitionRepository,LabRequestCorrelation,LabRequestOutboxRepository}.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Modules/LabRequests/Modules.LabRequests/Contracts/{LabRequestContracts,LabRequestSubmitContracts,LabRequestTransitionContracts}.cs
+      Modules/LabRequests/Modules.LabRequests/Features/{LabRequestSubmission,LabRequestTransition}.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/{LabRequestErrors,LabRequestOutboxErrors}.cs
+      Modules/LabRequests/Modules.LabRequests/Persistence/{ILabRequestSubmissionRepository,ILabRequestTransitionRepository,ILabRequestOutboxRepository}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/Persistence/{LabRequestSubmissionRepositoryTests,LabRequestTransitionRepositoryTests,LabRequestOutboxRepositoryTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   auth-declarations)
     config=tests/mutation/stryker-auth-declarations.json
     test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests Arquitectura.Tests.Modules.OwnSessionHandlerTests

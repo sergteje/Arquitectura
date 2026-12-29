@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using BuildingBlocks.Abstractions.Persistence;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Modules.LabRequests.Infrastructure.Persistence;
 using Moq;
 using ResulTus.Testing;
@@ -97,8 +98,11 @@ public sealed class LabRequestSubmissionTransactionContractTests
         var token=TestContext.Current.CancellationToken;
         using var fixture=new LabRequestSqlFixture(status,null);
         var (unit,factory,transaction)=Unit(fixture,token,commit:false);
-        var repository=new LabRequestSubmissionRepository(factory.Object,new RecordingLogger<LabRequestSubmissionRepository>());
+        var logger = new RecordingLogger<LabRequestSubmissionRepository>();
+        var repository = new LabRequestSubmissionRepository(factory.Object, logger);
         (await repository.SubmitAsync(42,Org,Request,"Key",new byte[8],token)).ShouldFail().Code.Should().Be(code);
+        if (status == 9) logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Error);
+        else logger.Entries.Should().BeEmpty();
         fixture.AssignedTransaction.Should().BeSameAs(transaction);
         unit.Verify(x=>x.BeginTransactionAsync(token),Times.Once);
         unit.Verify(x=>x.RollbackAsync(token),Times.Once);
@@ -152,6 +156,40 @@ public sealed class LabRequestSubmissionTransactionContractTests
         unit.Verify(x=>x.BeginTransactionAsync(token),Times.Once);
         unit.Verify(x=>x.DisposeAsync(),Times.Once);
         unit.Verify(x=>x.CommitAsync(It.IsAny<CancellationToken>()),Times.Never);
+    }
+
+    [Fact]
+    public async Task MalformedPersistedCorrelationIsNotAttachedEvenAfterSuccessfulReplay()
+    {
+        var token = TestContext.Current.CancellationToken;
+        foreach (var invalid in new[] { "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "12345678-90ab-cdef-abcd-ef1234567890" })
+        {
+            using var fixture = new LabRequestSqlFixture(0, Receipt);
+            fixture.ReturnEffectiveCorrelation(invalid);
+            var (unit, factory, _) = Unit(fixture, token, commit: true);
+            using var activity = new Activity("fixture-replay-invalid").Start();
+            unit.Setup(x => x.CommitAsync(token)).Callback(() => activity.GetTagItem("lab.audit.correlation").Should().BeNull()).Returns(Task.CompletedTask);
+            var repository = new LabRequestSubmissionRepository(factory.Object, new RecordingLogger<LabRequestSubmissionRepository>());
+            (await repository.SubmitAsync(42, Org, Request, "Key", new byte[8], token)).ShouldSucceed();
+            activity.GetTagItem("lab.audit.correlation").Should().BeNull();
+            unit.Verify(x => x.CommitAsync(token), Times.Once);
+        }
+    }
+
+    [Fact]
+    public async Task ReceiptWithoutRequiredSubmissionTimestampDoesNotCommit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var payload = Receipt.Replace(",\"submittedAtUtc\":\"2026-12-26T00:00:00Z\"", "", StringComparison.Ordinal);
+        payload.Should().NotBe(Receipt);
+        using var fixture = new LabRequestSqlFixture(0, payload);
+        var (unit, factory, _) = Unit(fixture, token, commit: false);
+        var logger = new RecordingLogger<LabRequestSubmissionRepository>();
+        var repository = new LabRequestSubmissionRepository(factory.Object, logger);
+        (await repository.SubmitAsync(42, Org, Request, "Key", new byte[8], token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+        unit.Verify(x => x.DisposeAsync(), Times.Once);
+        unit.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Error);
     }
 
     private static (Mock<IUnitOfWork> Unit,Mock<IUnitOfWorkFactory> Factory,System.Data.Common.DbTransaction Transaction)

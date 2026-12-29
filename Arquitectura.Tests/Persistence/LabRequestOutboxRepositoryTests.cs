@@ -34,6 +34,8 @@ public sealed class LabRequestOutboxRepositoryTests
             item.RequestId.Should().Be(9007199254741001L);
             fixture.Value("BatchSize").Should().Be(20);
             fixture.Value("LeaseSeconds").Should().Be(120);
+            fixture.AssertProcedure("dbo.sp_LabRequestOutbox_Claim");
+            fixture.OpenTokens.Should().Equal(token);
         }
         foreach(var success in new[]{true,false})
         {
@@ -50,8 +52,43 @@ public sealed class LabRequestOutboxRepositoryTests
                 result.ShouldSucceed().Should().Be(success);
                 fixture.Value("EventId").Should().Be(id);
                 fixture.Value("LeaseId").Should().Be(lease);
+                fixture.AssertProcedure(operation switch
+                {
+                    "receipt" => "dbo.sp_LabRequestOutbox_RecordReceipt",
+                    "complete" => "dbo.sp_LabRequestOutbox_Complete",
+                    _ => "dbo.sp_LabRequestOutbox_Fail"
+                });
+                fixture.OpenTokens.Should().Equal(token);
             }
         }
+    }
+
+    [Fact]
+    public async Task ClaimBoundsAreInclusiveAndPreserveExactSqlParameters()
+    {
+        var token = TestContext.Current.CancellationToken;
+        foreach (var (batch, seconds) in new[] { (1, 10), (50, 120) })
+        {
+            var now = new DateTimeOffset(2040, 2, 29, 0, 0, 0, TimeSpan.Zero);
+            using var fixture = new LabRequestSqlFixture([
+                ("EventId", typeof(Guid), Guid.NewGuid()), ("OrganizationId", typeof(long), 101L),
+                ("ActorUserId", typeof(int), 42), ("RecipientUserId", typeof(int), 43), ("RequestId", typeof(long), 7L),
+                ("EventType", typeof(string), "lab-request.submitted"), ("State", typeof(string), "submitted"),
+                ("OccurredAtUtc", typeof(DateTimeOffset), now), ("CorrelationId", typeof(string), Guid.NewGuid().ToString("N")),
+                ("LeaseId", typeof(Guid), Guid.NewGuid()), ("LeaseUntilUtc", typeof(DateTimeOffset), now.AddSeconds(seconds)),
+                ("AttemptCount", typeof(int), 1), ("TraceParent", typeof(string), DBNull.Value)]);
+            var repository = new LabRequestOutboxRepository(fixture.ConnectionFactory, new RecordingLogger<LabRequestOutboxRepository>());
+            (await repository.ClaimAsync(batch, seconds, token)).ShouldSucceed().Should().ContainSingle();
+            fixture.AssertProcedure("dbo.sp_LabRequestOutbox_Claim");
+            fixture.Value("BatchSize").Should().Be(batch);
+            fixture.Value("LeaseSeconds").Should().Be(seconds);
+            fixture.OpenTokens.Should().Equal(token);
+        }
+        var logger = new RecordingLogger<LabRequestOutboxRepository>();
+        var rejected = new LabRequestOutboxRepository(new ThrowingConnectionFactory(), logger);
+        foreach (var (batch, seconds) in new[] { (0, 10), (51, 120), (1, 9), (50, 121) })
+            (await rejected.ClaimAsync(batch, seconds, token)).ShouldFail().Code.Should().Be("LAB_OUTBOX_INVALID");
+        logger.Entries.Should().BeEmpty();
     }
 
     [Fact]
