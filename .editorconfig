@@ -13,6 +13,17 @@ dotnet_diagnostic.RESULT007.severity = error
 dotnet_diagnostic.RESULT008.severity = error
 dotnet_diagnostic.RESULT009.severity = warning
 
+# Temporary opt-in Meziantou baseline. All other MA rules are disabled by the
+# publisher's None mode; do not alter any existing SDK/ResulTus diagnostics.
+MA.report_generated_code = false
+MA0134.report_discarded = false
+dotnet_diagnostic.MA0009.severity = warning
+dotnet_diagnostic.MA0040.severity = warning
+dotnet_diagnostic.MA0100.severity = warning
+dotnet_diagnostic.MA0132.severity = warning
+dotnet_diagnostic.MA0134.severity = warning
+dotnet_diagnostic.MA0166.severity = warning
+
 [Arquitectura.Tests/**.cs]
 # Tests intentionally construct arbitrary Error values for HTTP mapping and failure classification.
 dotnet_diagnostic.RESULT009.severity = none

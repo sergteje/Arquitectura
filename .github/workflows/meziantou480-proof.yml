@@ -1,0 +1,193 @@
+name: QLT-01 disposable Meziantou diagnostic baseline
+on:
+  push:
+    branches: [proof/meziantou480-v2]
+permissions:
+  contents: read
+concurrency:
+  group: meziantou480-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/meziantou480-v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Verify package signature and exact assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/meziantou480"
+          feed="$RUNNER_TEMP/meziantou-feed"
+          mkdir -p "$out" "$feed"
+          git rev-parse HEAD > "$out/checkout.sha"
+          dotnet --version | tee "$out/sdk.txt" | grep -Fx 11.0.101
+          dotnet "$DOTNET_ROOT/sdk/11.0.101/Roslyn/bincore/csc.dll" -version > "$out/compiler.txt"
+          pkg="$feed/meziantou.analyzer.3.0.366.nupkg"
+          curl --fail --silent --show-error --max-time 120 https://api.nuget.org/v3-flatcontainer/meziantou.analyzer/3.0.366/meziantou.analyzer.3.0.366.nupkg -o "$pkg"
+          python - "$pkg" "$out" <<'PY'
+          import base64,hashlib,json,pathlib,sys,xml.etree.ElementTree as ET,zipfile
+          p=pathlib.Path(sys.argv[1]);out=pathlib.Path(sys.argv[2]);b=p.read_bytes()
+          expected='gAU8PzGHdgWtkQ65vljBnLzMB+Z6yj8CGIB5MHU+QaUJIfwwgG7B3MwDWz2MsqzJgRe46/RfD4NnxoTTyWgVhg=='
+          assert len(b)==3730602 and base64.b64encode(hashlib.sha512(b).digest()).decode()==expected
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              names=z.namelist()
+              assert len(names)==len(set(names)) and '.signature.p7s' in names
+              assert not any(n.lower().startswith(('lib/','runtimes/','native/','contentfiles/')) for n in names)
+              dlls=sorted(n for n in names if n.lower().endswith('.dll'))
+              expected_dlls=sorted(f'analyzers/dotnet/roslyn{version}/cs/{dll}.dll' for version in ('5.0','5.6','5.9') for dll in ('Meziantou.Analyzer','Meziantou.Analyzer.CodeFixers'))
+              assert dlls==expected_dlls,dlls
+              nuspec=ET.fromstring(z.read(next(n for n in names if n.endswith('.nuspec'))))
+              ns={'n':nuspec.tag.split('}')[0][1:]}
+              assert nuspec.findtext('.//n:id',namespaces=ns)=='Meziantou.Analyzer'
+              assert nuspec.findtext('.//n:version',namespaces=ns)=='3.0.366'
+              assert not nuspec.findall('.//n:dependency',ns)
+              assert nuspec.findtext('.//n:license',namespaces=ns)=='MIT'
+              (out/'package-manifest.json').write_text(json.dumps({'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'sha512':expected,'crcEntries':len(names),'assets':names,'dlls':dlls,'dependencies':0,'license':'MIT'},indent=2))
+          PY
+          dotnet nuget verify --all "$pkg" | tee "$out/signature.txt"
+      - name: Generate and verify disposable locked dependency graph
+        shell: bash
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/meziantou-packages
+          NUGET_HTTP_CACHE_PATH: ${{ runner.temp }}/meziantou-http-cache
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/meziantou480"
+          feed="$RUNNER_TEMP/meziantou-feed"
+          roots=(Arquitectura.Host Arquitectura.AppHost Arquitectura.Tests tests/TestcontainersPilot)
+          mkdir -p "$out/locks/base" "$out/locks/generated"
+          for root in "${roots[@]}"; do
+            mkdir -p "$out/locks/base/$root" "$out/locks/generated/$root"
+            cp "$root/packages.lock.json" "$out/locks/base/$root/"
+          done
+          # Regenerate only in this isolated opt-in checkout; normal CI locked mode remains intact.
+          audit=(-p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905)
+          sources=(--source "$feed" --source https://api.nuget.org/v3/index.json)
+          dotnet restore Arquitectura.Cli.slnf --force-evaluate -p:CI=true -p:RestoreLockedMode=false -p:EnableMeziantouPilot=true "${audit[@]}" "${sources[@]}"
+          dotnet restore tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj --force-evaluate -p:CI=true -p:RestoreLockedMode=false -p:EnableMeziantouPilot=true "${audit[@]}" "${sources[@]}"
+          for root in "${roots[@]}"; do cp "$root/packages.lock.json" "$out/locks/generated/$root/"; done
+          python - "$out" <<'PY'
+          import json,pathlib,sys
+          out=pathlib.Path(sys.argv[1]); roots=['Arquitectura.Host','Arquitectura.AppHost','Arquitectura.Tests','tests/TestcontainersPilot']
+          summary={}
+          for root in roots:
+              old=json.loads((out/'locks/base'/root/'packages.lock.json').read_text())
+              new=json.loads((out/'locks/generated'/root/'packages.lock.json').read_text())
+              assert set(old['dependencies'])==set(new['dependencies'])
+              additions=[]
+              for framework,graph in new['dependencies'].items():
+                  previous=old['dependencies'][framework]
+                  assert set(graph)-set(previous)=={'Meziantou.Analyzer'} and not set(previous)-set(graph),(root,framework)
+                  assert all(graph[k]==previous[k] for k in previous),(root,framework,'unexpected dependency change')
+                  analyzer=graph['Meziantou.Analyzer']
+                  assert analyzer['type']=='Direct' and analyzer['resolved']=='3.0.366' and not analyzer.get('dependencies'),analyzer
+                  additions.append({'framework':framework,'oldEntries':len(previous),'newEntries':len(graph),'analyzer':analyzer})
+              assets=json.loads((pathlib.Path(root)/'obj/project.assets.json').read_text())
+              rows=[v for target in assets['targets'].values() for k,v in target.items() if k=='Meziantou.Analyzer/3.0.366']
+              assert rows and all(not row.get('runtime') and not row.get('compile') and not row.get('native') for row in rows),root
+              summary[root]=additions
+          (out/'graph-summary.json').write_text(json.dumps(summary,indent=2))
+          PY
+          # Now prove real locked restore with the normal CI flag against actual generated locks.
+          sha256sum "${roots[@]/%//packages.lock.json}" > "$out/locks.sha256"
+          dotnet restore Arquitectura.Cli.slnf --force -p:CI=true -p:EnableMeziantouPilot=true "${audit[@]}" "${sources[@]}"
+          dotnet restore tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj --force -p:CI=true -p:EnableMeziantouPilot=true "${audit[@]}" "${sources[@]}"
+          sha256sum -c "$out/locks.sha256"
+          dotnet msbuild Arquitectura.Host/Arquitectura.Host.csproj -p:EnableMeziantouPilot=true -getItem:GlobalAnalyzerConfigFiles > "$out/global-config-items.json"
+          python - "$out/global-config-items.json" <<'PY'
+          import json,pathlib,sys
+          d=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert any(x['Identity'].replace('\\','/').endswith('/configuration/none.editorconfig') and 'meziantou.analyzer' in x['Identity'].lower() for x in d['Items']['GlobalAnalyzerConfigFiles']),d
+          PY
+      - name: Collect exact report-only diagnostics with normal build gates intact
+        shell: bash
+        env:
+          NUGET_PACKAGES: ${{ runner.temp }}/meziantou-packages
+          NUGET_HTTP_CACHE_PATH: ${{ runner.temp }}/meziantou-http-cache
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/meziantou480"
+          mkdir -p "$out/sarif" "$out/negative"
+          dotnet build Arquitectura.Cli.slnf -c Release --no-restore --no-incremental -p:CI=true -p:EnableMeziantouPilot=true -p:MeziantouDiagnosticDirectory="$out/sarif" -p:UseSharedCompilation=false | tee "$out/build.log"
+          dotnet build tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj -c Release --no-restore --no-incremental -p:CI=true -p:EnableMeziantouPilot=true -p:MeziantouDiagnosticDirectory="$out/sarif" -p:UseSharedCompilation=false | tee "$out/pilot-build.log"
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --no-restore -p:CI=true -p:EnableMeziantouPilot=true --report-xunit-xml --results-directory "$out/tests"
+          python - "$out" "$GITHUB_WORKSPACE" <<'PY'
+          import collections,json,pathlib,sys,urllib.parse
+          out=pathlib.Path(sys.argv[1]); root=pathlib.Path(sys.argv[2]).resolve()
+          selected={'MA0009','MA0040','MA0100','MA0132','MA0134','MA0166'}
+          rows=[]; seen=[]
+          for p in (out/'sarif').glob('*.sarif'):
+              seen.append(p.stem)
+              for run in json.loads(p.read_text(encoding='utf-8-sig'))['runs']:
+                  for r in run.get('results',[]):
+                      rule=r.get('ruleId','')
+                      if not rule.startswith('MA'):continue
+                      assert rule in selected and r.get('level','warning')!='error',(p,rule,r.get('level'))
+                      loc=r.get('locations',[{}])[0].get('physicalLocation',{})
+                      uri=loc.get('artifactLocation',{}).get('uri','')
+                      path=urllib.parse.unquote(urllib.parse.urlparse(uri).path or uri)
+                      if path.startswith(str(root)+'/'):path=path[len(str(root))+1:]
+                      rows.append({'project':p.stem,'rule':rule,'path':path,'line':loc.get('region',{}).get('startLine',0),'message':r.get('message',{}).get('text','')})
+          assert len(set(seen))>=27,seen
+          counts=collections.Counter(r['rule'] for r in rows)
+          (out/'diagnostic-summary.json').write_text(json.dumps({'projects':sorted(set(seen)),'selectedRules':sorted(selected),'counts':{rule:counts[rule] for rule in sorted(selected)},'diagnostics':rows},indent=2))
+          print('Baseline selected MA diagnostics:',dict(counts))
+          PY
+          # Synthetic negative control only: selected six must become errors when their
+          # temporary warning exception is removed. No product file is persisted.
+          fixture=BuildingBlocks/BuildingBlocks.Abstractions/Meziantou480NegativeControl.cs
+          trap 'rm -f "$fixture"' EXIT
+          cat > "$fixture" <<'CS'
+          using System.Text.RegularExpressions;
+          namespace Meziantou480Fixture;
+          internal static class NegativeControl
+          {
+              internal static Task Cancel(CancellationToken cancellationToken) => Task.Delay(1);
+              internal static Task DisposeEarly()
+              {
+                  using var memory = new MemoryStream();
+                  return Task.Delay(1);
+              }
+              internal static Task Clock(TimeProvider timeProvider) => Task.Delay(TimeSpan.FromSeconds(1));
+              internal static DateTimeOffset ImplicitZone(DateTime value) => value;
+              internal static Regex UnboundedRegex() => new("[a-z]+$");
+              internal static void UnobservedAsync() { Task.Delay(1); }
+          }
+          CS
+          set +e
+          dotnet build BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj -c Release --no-restore --no-incremental -p:CI=true -p:EnableMeziantouPilot=true -p:MeziantouNegativeControl=true -p:MeziantouDiagnosticDirectory="$out/negative" -p:UseSharedCompilation=false > "$out/negative-build.log" 2>&1
+          rc=$?
+          set -e
+          test "$rc" -ne 0
+          python - "$out" <<'PY'
+          import json,pathlib,sys
+          out=pathlib.Path(sys.argv[1]); expected={'MA0009','MA0040','MA0100','MA0132','MA0134','MA0166'}
+          observed=set()
+          for p in (out/'negative').glob('*.sarif'):
+              for run in json.loads(p.read_text(encoding='utf-8-sig'))['runs']:
+                  for result in run.get('results',[]):
+                      if not result.get('ruleId','').startswith('MA'):continue
+                      loc=result.get('locations',[{}])[0].get('physicalLocation',{}).get('artifactLocation',{}).get('uri','')
+                      if 'Meziantou480NegativeControl.cs' in loc and result.get('level')=='error':
+                          observed.add(result['ruleId'])
+          assert observed==expected,(observed,expected)
+          (out/'negative-control.json').write_text(json.dumps({'requiredErrors':sorted(expected),'observedErrors':sorted(observed),'buildRejected':True},indent=2))
+          PY
+          rm "$fixture"
+          trap - EXIT
+          sha256sum -c "$out/locks.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: meziantou480-baseline-v2
+          path: ${{ runner.temp }}/meziantou480/
+          if-no-files-found: warn
+          retention-days: 7
