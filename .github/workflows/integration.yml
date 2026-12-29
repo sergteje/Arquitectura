@@ -1,7 +1,7 @@
 name: Integration
 on:
   push:
-    branches: [master, proof/coverage479-v1]
+    branches: [master]
   pull_request:
     branches: [master]
   schedule:
