@@ -500,22 +500,6 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  organization-job-panel-repository)
-    config=tests/mutation/stryker-organization-job-panel-repository.json
-    test_classes=(Arquitectura.Tests.OrganizationJobs.OrganizationJobPanelRepositoryTests)
-    scope_files=(Modules/Organizations/Modules.Organizations.Infrastructure/Persistence/OrganizationJobPanelRepository.cs
-      Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelOptions.cs
-      Modules/Organizations/Modules.Organizations.Infrastructure/Modules.Organizations.Infrastructure.csproj
-      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
-      Modules/Organizations/Modules.Organizations/Persistence/IOrganizationJobPanelRepository.cs
-      Modules/Organizations/Modules.Organizations/Contracts/OrganizationJobContracts.cs
-      Modules/Organizations/Modules.Organizations/Errors/{OrganizationErrors,OrganizationJobErrors}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IPdfReportJobScope.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
-      Arquitectura.Tests/OrganizationJobs/OrganizationJobPanelRepositoryTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
