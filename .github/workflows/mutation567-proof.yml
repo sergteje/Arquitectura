@@ -1,4 +1,4 @@
-name: Stryker #567 isolated V1
+name: Stryker #567 isolated V2
 on:
   push:
     branches: [proof/mut567-documents-composition-v1]
