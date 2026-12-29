@@ -6,6 +6,7 @@ using System.Text.Json;
 using Arquitectura.Host.Web.Middleware;
 using BuildingBlocks.Abstractions.Notifications;
 using FluentAssertions;
+using FluentAssertions.Execution;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,7 +96,9 @@ public class GlobalExceptionHandlerTests
 
         var context = new DefaultHttpContext();
         var (status, problem) = await ExecuteAsync(exception, logger, httpContext: context);
-        TestContext.Current.TestOutputHelper?.WriteLine($"Observed HTTP status={status}; content-type={context.Response.ContentType}; problem-type={problem.Type}");
+        using var assertions = new AssertionScope();
+        context.Response.ContentType.Should().Be("application/problem+json");
+        problem.Type.Should().Be("about:blank");
 
         status.Should().Be(StatusCodes.Status500InternalServerError);
         problem.Detail.Should().Be("An unexpected error occurred.");
@@ -139,7 +142,9 @@ public class GlobalExceptionHandlerTests
         };
         var context = new DefaultHttpContext { TraceIdentifier = "fixture-trace" };
         var (status, problem) = await ExecuteAsync(exception, httpContext: context);
-        TestContext.Current.TestOutputHelper?.WriteLine($"Observed HTTP status={status}; content-type={context.Response.ContentType}; problem-type={problem.Type}");
+        using var assertions = new AssertionScope();
+        context.Response.ContentType.Should().Be("application/problem+json");
+        problem.Type.Should().Be("about:blank");
 
         status.Should().Be(expectedStatus);
         problem.Status.Should().Be(expectedStatus);
