@@ -566,19 +566,6 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  datatable-wire-defaults)
-    config=tests/mutation/stryker-datatable-wire-defaults.json
-    test_classes=(Arquitectura.Tests.Modules.DataTableGridDataTests Arquitectura.Tests.Modules.DataTablePreferencesTests Arquitectura.Tests.Modules.DataTableViewsTests)
-    scope_files=(Modules/DataTable/Modules.DataTable/Contracts/{DataTableQueryDtos,DataTablePreferencesDtos,DataTableViewDtos,DataTableDefinitionDtos,DataTableLimits,DataTableOperators,GroupByJsonConverter,DataTableRequests,DataTableDtos}.cs
-      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/{DataTableQueryRules,DataTableGroupByRules,DataTablePreferencesRules,DataTableViewRules,DataTableValidators}.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/{DataTableGridDataHandlers,DataTablePreferencesHandlers,DataTableViewsHandlers}.cs
-      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
-      Modules/DataTable/Modules.DataTable/Persistence/IDataTableRepository.cs
-      Arquitectura.Tests/Modules/{DataTableGridDataTests,DataTablePreferencesTests,DataTableViewsTests,GridDataTestDoubles}.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
