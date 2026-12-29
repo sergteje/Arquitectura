@@ -566,6 +566,16 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  job-scheduling-abstraction-contracts)
+    config=tests/mutation/stryker-job-scheduling-abstraction-contracts.json
+    test_classes=(Arquitectura.Tests.Jobs.JobsAbstractionTests Arquitectura.Tests.Jobs.JobAttributeContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{BackgroundJobEventExcludedAttribute,BackgroundJobRetryAttribute,DisableConcurrentJobExecutionAttribute,IBackgroundJobQueue,IRecurringJobScheduler}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/{BackgroundJobFilterProvider,HangfireBackgroundJobQueue,HangfireRecurringJobScheduler,JobServiceCollectionExtensions,UnavailableBackgroundJobQueue,UnavailableRecurringJobScheduler}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      Arquitectura.Tests/Jobs/{JobsAbstractionTests,JobAttributeContractTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
