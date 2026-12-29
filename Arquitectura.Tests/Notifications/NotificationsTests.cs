@@ -113,6 +113,16 @@ public class EmailTemplateRendererTests
         rendered.TextBody.Should().Contain("corr-1");
         rendered.TextBody.Should().Contain("trace-1");
     }
+
+    [Fact]
+    public void RenderFailureAlert_DoesNotExpandTokensInValues()
+    {
+        var renderer = new EmailTemplateRenderer();
+        var rendered = renderer.RenderFailureAlert(CreateAlert() with { StackFrame = "{{Code}} <b>" });
+
+        rendered.HtmlBody.Should().Contain("{{Code}} &lt;b&gt;");
+        rendered.TextBody.Should().Contain("{{Code}} <b>");
+    }
 }
 
 public class BackgroundJobFailureAlertQueueTests
@@ -514,6 +524,22 @@ public class JobLifecycleEmailTests
         rendered.TextBody.Should().Contain("Job type: Sample.Job<b>");
         rendered.TextBody.Should().Contain("Duration (ms): 1234");
         rendered.TextBody.Should().Contain("Occurrences since previous alert: 2");
+    }
+
+    [Fact]
+    public void RenderJobLifecycle_DoesNotExpandTokensInValues()
+    {
+        var renderer = new EmailTemplateRenderer();
+        var email = new JobLifecycleEmail(
+            "42", "Sample.{{Outcome}}<b>", "RunAsync", "exports", "Succeeded",
+            new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero), 1234, null, 2);
+
+        var rendered = renderer.RenderJobLifecycle(email);
+
+        rendered.Subject.Should().Be("Background job succeeded: Sample.{{Outcome}}<b>.RunAsync (42)");
+        rendered.HtmlBody.Should().Contain("Sample.{{Outcome}}&lt;b&gt;");
+        rendered.HtmlBody.Should().Contain("#15803d");
+        rendered.TextBody.Should().Contain("Job type: Sample.{{Outcome}}<b>");
     }
 }
 

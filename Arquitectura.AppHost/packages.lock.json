@@ -101,6 +101,12 @@
           "YamlDotNet": "18.1.0"
         }
       },
+      "Meziantou.Analyzer": {
+        "type": "Direct",
+        "requested": "[3.0.366, )",
+        "resolved": "3.0.366",
+        "contentHash": "PpIuZApgYT+mGQAiRukt28OVAP2SYwUNmSezlBqPCXNBdwmdg8FiFVuZPSN0XQN1+bACD+lP6eGDO1gUDuyUjg=="
+      },
       "ResulTus.Analyzers": {
         "type": "Direct",
         "requested": "[1.10.0, )",

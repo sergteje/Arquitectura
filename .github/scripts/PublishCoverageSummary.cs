@@ -42,18 +42,18 @@ foreach (var name in names)
     // Links to ReportGenerator documentation are navigational, not loaded resources.
     // Inline scripts and CSS are part of the upstream standalone summary. Deny network
     // and external resource loading even if bundled JavaScript tries it at runtime.
-    foreach (Match tag in Regex.Matches(document, @"<(?:script|img|link|iframe|object|embed|form|source|video|audio)\b[^>]*>", RegexOptions.IgnoreCase))
+    foreach (Match tag in Regex.Matches(document, @"<(?:script|img|link|iframe|object|embed|form|source|video|audio)\b[^>]*>", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
     {
         if (Regex.IsMatch(tag.Value, @"^<(?:iframe|object|embed|form)\b", RegexOptions.IgnoreCase))
             throw new InvalidOperationException("Unexpected active report content.");
-        foreach (Match attribute in Regex.Matches(tag.Value, @"\b(?:src|href|srcset|poster)\s*=\s*[""']([^""']*)[""']", RegexOptions.IgnoreCase))
+        foreach (Match attribute in Regex.Matches(tag.Value, @"\b(?:src|href|srcset|poster)\s*=\s*[""']([^""']*)[""']", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
             if (!attribute.Groups[1].Value.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Report has an external resource.");
     }
-    if (Regex.IsMatch(document, @"(?:url\(\s*[""']?|@import\s+[""'])(?:https?:|//)", RegexOptions.IgnoreCase))
+    if (Regex.IsMatch(document, @"(?:url\(\s*[""']?|@import\s+[""'])(?:https?:|//)", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         throw new InvalidOperationException("Report has an external CSS resource.");
-    var head = Regex.Match(document, @"<head\b[^>]*>", RegexOptions.IgnoreCase);
-    if (!head.Success || Regex.IsMatch(document, @"http-equiv\s*=\s*[""']?Content-Security-Policy", RegexOptions.IgnoreCase))
+    var head = Regex.Match(document, @"<head\b[^>]*>", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+    if (!head.Success || Regex.IsMatch(document, @"http-equiv\s*=\s*[""']?Content-Security-Policy", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         throw new InvalidOperationException("Unexpected standalone HTML structure.");
     const string policy = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">""";
     File.WriteAllText(html, document.Insert(head.Index + head.Length, policy));
@@ -61,7 +61,7 @@ foreach (var name in names)
 
     int Count(string key)
     {
-        var match = Regex.Match(summary, $@"(?m)^\s*{Regex.Escape(key)}:\s*([0-9,]+)\s*$");
+        var match = Regex.Match(summary, $@"(?m)^\s*{Regex.Escape(key)}:\s*([0-9,]+)\s*$", RegexOptions.None, TimeSpan.FromSeconds(1));
         return match.Success ? int.Parse(match.Groups[1].Value.Replace(",", ""), System.Globalization.CultureInfo.InvariantCulture)
             : throw new InvalidOperationException("Missing ReportGenerator line count.");
     }
@@ -105,6 +105,6 @@ static void VerifySafeContent(string content)
 {
     // Reject checkout paths, credentials and email-shaped personal details. Do not copy
     // matched values to the console or the artifact. The input is only a generated summary.
-    if (Regex.IsMatch(content, @"(?:[A-Za-z]:[\\/](?:Users|a|home|runner|workspace)[\\/]|/(?:home|Users|workspace|__w|tmp|mnt|runner|var/lib)/|file://|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?:Password|User ID|Jwt__Key|ConnectionStrings__DefaultConnection|Authorization)\s*[=:]\s*[^\s<""']+|Bearer\s+[A-Za-z0-9._-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)", RegexOptions.IgnoreCase))
+    if (Regex.IsMatch(content, @"(?:[A-Za-z]:[\\/](?:Users|a|home|runner|workspace)[\\/]|/(?:home|Users|workspace|__w|tmp|mnt|runner|var/lib)/|file://|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?:Password|User ID|Jwt__Key|ConnectionStrings__DefaultConnection|Authorization)\s*[=:]\s*[^\s<""']+|Bearer\s+[A-Za-z0-9._-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
         throw new InvalidOperationException("Potentially sensitive content in coverage summary.");
 }
