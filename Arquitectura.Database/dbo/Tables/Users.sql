@@ -10,7 +10,7 @@
     [LastLoginAt]           DATETIME       NULL,
     [RefreshToken]          NVARCHAR (500) NULL,
     [RefreshTokenExpiresAt] DATETIME       NULL,
-    [CreatedAt]             DATETIME       DEFAULT (getdate()) NULL,
+    [CreatedAt]             DATETIME       DEFAULT (SYSUTCDATETIME()) NULL,
     [UpdatedAt]             DATETIME       NULL,
     [CreatedBy]             NVARCHAR (100) DEFAULT ('system') NULL,
     [UpdatedBy]             NVARCHAR (100) NULL,
