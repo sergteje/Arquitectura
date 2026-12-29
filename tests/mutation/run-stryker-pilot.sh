@@ -566,6 +566,14 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  host-audit-boundaries)
+    config=tests/mutation/stryker-host-audit-boundaries.json
+    test_classes=(Arquitectura.Tests.Host.HostAuditBoundaryTests)
+    scope_files=(Arquitectura.Host/Web/Middleware/{AuditTrailMiddleware,ApiKeyMiddleware}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj
+      Arquitectura.Tests/Host/ProductionAuthenticationBoundaryTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
