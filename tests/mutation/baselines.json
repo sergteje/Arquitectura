@@ -3181,6 +3181,624 @@
         "Historical snapshot on exact proof and original 173-node test lock. No retrospective claim about current master or unselected tests, no repository score. Later dependency upgrades are separately validated and do not rewrite historical provenance.",
         "Tests-only PR #477 merged at 8a528d6fd98fc06e4f6eed73aa0e9896763fa9f5 (tree 70f46a3a85b5505eefceb60204e4f8c26d053749) with all three target blobs and selected test unchanged from proof. Current CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e and test lock d655beea2fca4d505b9e31f02ff06c7cc550860c differ from original proof graph; no retrospective claim about current master or unselected tests."
       ]
+    },
+    {
+      "scope": "auth-sessions",
+      "proofCommit": "aa5916024bb57bb071e456c35299c95922c21bd8",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.OwnSessionEndpointTests": 1,
+        "Arquitectura.Tests.Host.PasswordChangeBoundaryTests": 2,
+        "Arquitectura.Tests.Modules.AuthClockTests": 5,
+        "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests": 6,
+        "Arquitectura.Tests.Modules.LoginCommandHandlerTests": 4,
+        "Arquitectura.Tests.Modules.OwnSessionHandlerTests": 8,
+        "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests": 7
+      },
+      "baselineTests": 33,
+      "selected": [
+        {
+          "testCases": 33,
+          "discovered": 1748
+        }
+      ],
+      "durationSeconds": 58.8631719,
+      "counts": {
+        "Killed": 13,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 7
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Handlers/AuthHandlers.cs",
+          "counts": {
+            "Killed": 11,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 6
+          },
+          "blobSha": "d20c4d3baa1bcc62170e16338d1fbaea53e1f55b"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Features/Auth/Handlers/OwnSessionHandlers.cs",
+          "counts": {
+            "Killed": 2,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "a853267462043a92ba7284130ccf12596aff40be"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/OwnSessionEndpointTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "2f45b8ae6098af1d285ef5414aabfaac8dda8ae3"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/PasswordChangeBoundaryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "7d5e896528cf84d5cdd36aaa5fc87d60b46905b4"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/AuthClockTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "37684e528a2f9915f2f03caa4e32f6a3f229d247"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/ChangePasswordCommandHandlerTests.cs",
+          "reportedTestCases": 6,
+          "blobSha": "961310e97b82d297ed04df6a1258f90bd39cecbc"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LoginCommandHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "aeec54a3935f7933f957e9a2f1940696417dac32"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OwnSessionHandlerTests.cs",
+          "reportedTestCases": 8,
+          "blobSha": "34d6b8669d75394a1c2d0d67b5eb27e1bef90164"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/RegisterLogoutCommandHandlerTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "db6eb2538fa2cc92c7a25cd0fbe344668ca96a0a"
+        }
+      ],
+      "score": {
+        "detected": 13,
+        "valid": 13,
+        "percent": 100
+      },
+      "issue": 316,
+      "status": "accepted",
+      "run": {
+        "id": 52429690695,
+        "attempt": 1,
+        "jobId": 162185774238,
+        "artifactId": 18107400074,
+        "artifactSha256": "9ffcbe7b4a7e50f11ab66e57e96c03b0a0e061d85662bcc7882f56b9c65d63da",
+        "artifactBytes": 776415,
+        "artifactExpiresAt": "2027-01-05T02:03:17Z"
+      },
+      "limitations": [
+        "Distinct current-input revalidation of the same two #316 targets, superseding only the latest ledger evidence; historical a629d1e8f69ccd02425a0a7ba35a4ab8e814952a counts remain unchanged. AuthHandlers 11 killed/6 ignored; OwnSessionHandlers 2 killed/1 ignored. Raw killedBy includes the exact AuthClock login/register/refresh methods on related mutants #18/#22/#24/#26/#27/#29; no arbitrary attribution to infrastructure.",
+        "Original selected class sets retained, plus AuthClockTests five cases. In-memory strict doubles, TestServer and ephemeral JWT signing/validation; no SQL, Redis, SMTP, network, production or JWT infrastructure mutation score. No test or product changes in this revalidation.",
+        "Exact current #471 master 7a3336940875990f846332b2c394b39f7c8e01be; normal test lock d655beea2fca4d505b9e31f02ff06c7cc550860c (173 net11.0 entries), test project ba9999af2749855c6237af5fecc3d4cbc54926eb and CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e. Old proofs lacked a tracked test lock; FakeTimeProvider and seven later ResulTus version changes are not represented by the historic snapshots. Conditional Testcontainers versions do not enter this normal test graph. Actual restore audit and archive hashes passed; no new dependencies in the revalidation."
+      ]
+    },
+    {
+      "scope": "auth-declarations",
+      "proofCommit": "aa5916024bb57bb071e456c35299c95922c21bd8",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.OwnSessionEndpointTests": 1,
+        "Arquitectura.Tests.Host.PasswordChangeBoundaryTests": 2,
+        "Arquitectura.Tests.Modules.AuthClockTests": 5,
+        "Arquitectura.Tests.Modules.LoginCommandHandlerTests": 4,
+        "Arquitectura.Tests.Modules.OwnSessionHandlerTests": 8,
+        "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests": 7
+      },
+      "baselineTests": 27,
+      "selected": [
+        {
+          "testCases": 27,
+          "discovered": 1748
+        }
+      ],
+      "durationSeconds": 34.5199931,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Auth/Modules.Auth/Contracts/AuthCommands.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "dd5bf4d353516d892b6c467b20b019e525f808bb"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Contracts/AuthDtos.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "6ec201e5701aba078a36674ed638b28b8c91bcd6"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "8e717fee7ca240323648b212db295da3353dcac0"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Services/IJwtTokenService.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "04d406e9277d6c16de26ecd05e92325ba5bbbb6a"
+        },
+        {
+          "path": "Modules/Auth/Modules.Auth/Properties/AssemblyInfo.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "c03acedd212f8bacbf3611fb639c5f6ee3be98da"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/OwnSessionEndpointTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "2f45b8ae6098af1d285ef5414aabfaac8dda8ae3"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/PasswordChangeBoundaryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "7d5e896528cf84d5cdd36aaa5fc87d60b46905b4"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/AuthClockTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "37684e528a2f9915f2f03caa4e32f6a3f229d247"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LoginCommandHandlerTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "aeec54a3935f7933f957e9a2f1940696417dac32"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OwnSessionHandlerTests.cs",
+          "reportedTestCases": 8,
+          "blobSha": "34d6b8669d75394a1c2d0d67b5eb27e1bef90164"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/RegisterLogoutCommandHandlerTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "db6eb2538fa2cc92c7a25cd0fbe344668ca96a0a"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 344,
+      "status": "accepted",
+      "run": {
+        "id": 52429690695,
+        "attempt": 1,
+        "jobId": 162185774681,
+        "artifactId": 18105664416,
+        "artifactSha256": "ef3026353149df4b06e51200b350132463a2dc60882852133582be3fdf94f8fb",
+        "artifactBytes": 767780,
+        "artifactExpiresAt": "2027-01-05T02:02:36Z"
+      },
+      "limitations": [
+        "Distinct current-input revalidation of the same five #344 targets; historical c383574243cebe61095a8858103f3a970211df3f counts remain unchanged. All five explicit raw mutant arrays empty, including changed IJwtTokenService.cs with IssuedAccessToken and IssueAccessToken additions; zero generated/no score. No move into measured file accounting.",
+        "Original selected class sets retained, plus AuthClockTests five cases. In-memory strict doubles, TestServer and ephemeral JWT signing/validation; no SQL, Redis, SMTP, network, production or JWT infrastructure mutation score. No test or product changes in this revalidation.",
+        "Exact current #471 master 7a3336940875990f846332b2c394b39f7c8e01be; normal test lock d655beea2fca4d505b9e31f02ff06c7cc550860c (173 net11.0 entries), test project ba9999af2749855c6237af5fecc3d4cbc54926eb and CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e. Old proofs lacked a tracked test lock; FakeTimeProvider and seven later ResulTus version changes are not represented by the historic snapshots. Conditional Testcontainers versions do not enter this normal test graph. Actual restore audit and archive hashes passed; no new dependencies in the revalidation."
+      ]
+    },
+    {
+      "scope": "datatable-export-contract",
+      "proofCommit": "0b52637155695cbe704104f3161fe745ab546ba9",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableExportContractTests": 57,
+        "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests": 16,
+        "Arquitectura.Tests.Modules.DataTableExportPayloadTests": 11,
+        "Arquitectura.Tests.Modules.GridAccessPolicyTests": 5,
+        "Arquitectura.Tests.Modules.DataTableExposureTests": 12,
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1,
+        "Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests": 2,
+        "Arquitectura.Tests.Modules.ExportExpiryClockTests": 12
+      },
+      "baselineTests": 116,
+      "selected": [
+        {
+          "testCases": 116,
+          "discovered": 1748
+        }
+      ],
+      "durationSeconds": 105.3583449,
+      "counts": {
+        "Killed": 167,
+        "Survived": 2,
+        "Timeout": 0,
+        "NoCoverage": 3,
+        "CompileError": 43,
+        "Ignored": 22
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 5
+          },
+          "blobSha": "6db86698928fce213da51849dc579e46b2ee57ea"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs",
+          "counts": {
+            "Killed": 17,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 2,
+            "CompileError": 16,
+            "Ignored": 2
+          },
+          "blobSha": "f85a7dc743f16be1393e2b2e28b89438a097e2fa"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs",
+          "counts": {
+            "Killed": 14,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 3
+          },
+          "blobSha": "0399b72d2b0edf65097cfa2f2fa1b94804f485cf"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs",
+          "counts": {
+            "Killed": 64,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 18,
+            "Ignored": 8
+          },
+          "blobSha": "0459f87f1c0c36e477af1f3be6c572c4aa43abef"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs",
+          "counts": {
+            "Killed": 62,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 4,
+            "Ignored": 4
+          },
+          "blobSha": "a31184006b4d2cb4dfc2e29a1401672d9d4ff4d1"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportContractTests.cs",
+          "reportedTestCases": 57,
+          "blobSha": "8d8dee089d8d48e48dea7d93326879e7bed022c1"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedExportContractTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "40bfc51a1583f0758e0ab139d62a89f54cff8a99"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExportPayloadTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "78c42022e07435cc6942b853731da2d82c5a025f"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/GridAccessPolicyTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "87c053ab2d50a985e5e31ed0e6556ba176888395"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableExposureTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "c84cbb9cfe3baa9c0110a896176ab735cd7693bd"
+        },
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "311957d866261a2aa695be15e5a221516582d3b9"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestScopedExportMalformedProjectionTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "756f7a75ac46271afc8a41bbd11f5a45750e66f3"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/ExportExpiryClockTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "fa1dcf57fd759ca1b68b9a46b022e6c60addf159"
+        }
+      ],
+      "score": {
+        "detected": 167,
+        "valid": 172,
+        "percent": 97.09302325581395
+      },
+      "issue": 336,
+      "status": "accepted",
+      "run": {
+        "id": 52429653626,
+        "attempt": 1,
+        "jobId": 162185659336,
+        "artifactId": 18105509040,
+        "artifactSha256": "f30ac09b7b2e770d36953b99c7ab4f6426405fd1ee4b7a52f195fb063df8552c",
+        "artifactBytes": 897789,
+        "artifactExpiresAt": "2027-01-05T02:04:03Z"
+      },
+      "limitations": [
+        "Distinct post-TimeProvider revalidation on exact 7a3336940875990f846332b2c394b39f7c8e01be master. Same five core paths; historical pre-fix and post-#418 snapshots remain intact, not additive. Four unchanged target blobs and per-file outcomes; status now a31184006b4d2cb4dfc2e29a1401672d9d4ff4d1. Existing test constructors and central package versions changed by accepted prior work, so all five were actually rerun.",
+        "116 exact pure cases (104 retained, 12 deterministic clock tests: eight strict/inclusive/null/tick cases and four asynchronous lookup cases), selected without SQL, filesystem, host, queue/storage runtime or network services. The existing generated-mediator host fact was moved byte-identically into a separate class in the same file, not selected. Ordinary Build 52429653512, artifact18107365342 SHA256 4727df39831a31f35a66372cf4534825b15ae01784b9cf3530837737bf0a3952, xUnit1771 total:1716 pass/55 gated skips, all 13 clock cases pass including the host fact. No test removed or duplicated.",
+        "All previous status survivors #164/#183/#208/#216 now Killed by reported test hashes ce2d93f725c4610b467cbd6b72613bc6f7a8299609e0a0af7a024b0f2a91d115 and 766dcab625e94dd0172332e80dcb047addcd9e28efb4b7db4cc7ca641868bfa8, both identified as StatusAndDownloadPreserveLegacyInclusiveAndScopedStrictExpiry (the raw report does not distinguish theory row arguments). Status +4 K/-4 S with same valid denominator; actual 167/172 (97.09%) vs 163/172 post-fix.",
+        "Remaining Create #310 surviving null coalescing after guarded JSON Array and #257 NC defensive null response outside repository contract; Shape #514 surviving malformed-array catch bool with null out still rejected and #497/#510 NC guarded non-array paths. Retained all five in denominator, 43 CompileError and 22 Ignored excluded only as reported; no global/backend score. Pinned tool-only managed/native advisory isolation unchanged; no product or dependency changes in proof."
+      ]
+    },
+    {
+      "scope": "weather-core",
+      "proofCommit": "3ddc6f76fd5163b2f30722aa540f56167bfbd671",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.WeatherCommandValidatorTests": 12,
+        "Arquitectura.Tests.Modules.WeatherForecastHandlerTests": 15,
+        "Arquitectura.Tests.Modules.WeatherForecastMapperTests": 5,
+        "Arquitectura.Tests.Mediator.ContractValidationGoldenTests": 1
+      },
+      "baselineTests": 33,
+      "selected": [
+        {
+          "testCases": 33,
+          "discovered": 1748
+        }
+      ],
+      "durationSeconds": 69.8515043,
+      "counts": {
+        "Killed": 41,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 5
+      },
+      "files": [
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/Handlers/WeatherForecastHandlers.cs",
+          "counts": {
+            "Killed": 6,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "5825c8ea9c112dedb13d8ec9f825cdca5a6fea5c"
+        },
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/Mapping/WeatherForecastMapper.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "c8c3d6e43b740a79cf9d00289ca4a35f3b3f406b"
+        },
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/Validators/WeatherForecastValidators.cs",
+          "counts": {
+            "Killed": 31,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "0eb3aa9258f70a9437c9c0e72a21ebc586143197"
+        },
+        {
+          "path": "Modules/Weather/Modules.Weather/Features/Weather/WeatherVersion.cs",
+          "counts": {
+            "Killed": 4,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "ae0e0b14211db69aa08b437d47527363bab5225c"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "311957d866261a2aa695be15e5a221516582d3b9"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherCommandValidatorTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "3d18a622254b630c2549ec8802bb1439a3762f28"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherForecastHandlerTests.cs",
+          "reportedTestCases": 15,
+          "blobSha": "6b104fb008fd930c2289f4d3b96f4191b3fd4d38"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/WeatherForecastMapperTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "1c92d5d8bec429cb68943091a5f54495a2d150e1"
+        }
+      ],
+      "score": {
+        "detected": 41,
+        "valid": 42,
+        "percent": 97.61904761904762
+      },
+      "issue": 328,
+      "status": "accepted",
+      "run": {
+        "id": 52429883842,
+        "attempt": 1,
+        "jobId": 162186405561,
+        "artifactId": 18106253276,
+        "artifactSha256": "9a95c71377d91484f64f8a8e0b54661610a53de3b79c55d5d4889c595c906ca3",
+        "artifactBytes": 771497,
+        "artifactExpiresAt": "2027-01-05T02:05:16Z"
+      },
+      "limitations": [
+        "TimeProvider revalidation on exact 7a333694 master, same four historical files and 33 selected cases. Validator and two test blobs changed by accepted clock work. Existing ordinary-only generated-mediator host case excluded. V1 52429731727 failed pretests at shallow checkout parent guard, no score; V2 corrected guard with git cat-file -p HEAD.",
+        "Same 41K/1S/0NC/T/CE/5I=41/42; survivor #53 line11 coalescing empty string to Stryker was here is observably equivalent (both invalid before hex conversion), retained denominator. Mapper reviewed zero generated; no score. Historical record intact, no new unique file or backend aggregate."
+      ]
+    },
+    {
+      "scope": "lab-request-workflow",
+      "proofCommit": "f083c78117dc9685acb813d13958851e7e253f97",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabRequestSubmissionTests": 11,
+        "Arquitectura.Tests.Modules.LabRequestTransitionTests": 16,
+        "Arquitectura.Tests.Modules.LabRequestWorkflowActivityTests": 12
+      },
+      "baselineTests": 39,
+      "selected": [
+        {
+          "testCases": 39,
+          "discovered": 1748
+        }
+      ],
+      "durationSeconds": 42.1593006,
+      "counts": {
+        "Killed": 83,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 13,
+        "Ignored": 4
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestSubmission.cs",
+          "counts": {
+            "Killed": 27,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 7,
+            "Ignored": 1
+          },
+          "blobSha": "0eafbc0d5d0738af628ff293a6cdfa9c71c8f09d"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Features/LabRequestTransition.cs",
+          "counts": {
+            "Killed": 56,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 6,
+            "Ignored": 3
+          },
+          "blobSha": "bdba65af80481f87f3a89ff995e9379c29875f8d"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestSubmissionTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "d0f65ce5a010f24abb1375cd7a63d300066d35d7"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestTransitionTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "031579b6ea2fdb78dde73367dd7b00782b9b3871"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestWorkflowActivityTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "da5b8e7b4b60951ad06b20b238f84bbad4ebeccc"
+        }
+      ],
+      "score": {
+        "detected": 83,
+        "valid": 83,
+        "percent": 100
+      },
+      "issue": 325,
+      "status": "accepted",
+      "run": {
+        "id": 52429642371,
+        "attempt": 1,
+        "jobId": 162185625106,
+        "artifactId": 18104969022,
+        "artifactSha256": "1f2c6fe0a58a840c3110d3403ef836d782e1bc446e341c7b68bdeafbfe480a08",
+        "artifactBytes": 794188,
+        "artifactExpiresAt": "2027-01-05T02:02:23Z"
+      },
+      "limitations": [
+        "Revalidation of the same two target paths on exact 7a333694 master after #461 Workflow Activity adoption. 39 selected tests (11 submission,16 transition,12 real Activity cases); strict mock/ambient Activity, no live host/SQL/services. Exact locked test graph, scope-only locked restore in proof; canonical retains stricter general locked restore from Auth revalidation.",
+        "Same historical denominator 83K/0S/0NC/T/13CE/4I=83/83; Submission27K/7CE/1I, Transition56K/6CE/3I. All killedBy nonempty. No new unique inventory rows, prior historical snapshot preserved, not a global score."
+      ]
     }
   ]
 }

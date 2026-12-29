@@ -25,7 +25,7 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Features/Auth/Handlers/AuthHandlers.cs", "Features/Auth/Handlers/OwnSessionHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.LoginCommandHandlerTests", "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests",
             "Arquitectura.Tests.Modules.OwnSessionHandlerTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests", "Arquitectura.Tests.Host.OwnSessionEndpointTests",
-            "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests" }),
+            "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests", "Arquitectura.Tests.Modules.AuthClockTests" }),
     "auth-recovery-validation" => ("Modules/Auth/Modules.Auth",
         new[] { "Features/Auth/Handlers/AccountRecoveryHandlers.cs", "Features/Auth/Validators/AuthValidators.cs",
             "Features/Auth/Validators/AccountRecoveryValidators.cs", "Features/Auth/Validators/OwnSessionValidators.cs" },
@@ -44,11 +44,12 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Arquitectura.Tests.Host.AccountRecoveryEndpointTests", "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests" }),
     "lab-request-workflow" => ("Modules/LabRequests/Modules.LabRequests",
         new[] { "Features/LabRequestSubmission.cs", "Features/LabRequestTransition.cs" },
-        new[] { "Arquitectura.Tests.Modules.LabRequestSubmissionTests", "Arquitectura.Tests.Modules.LabRequestTransitionTests" }),
+        new[] { "Arquitectura.Tests.Modules.LabRequestSubmissionTests", "Arquitectura.Tests.Modules.LabRequestTransitionTests", "Arquitectura.Tests.Modules.LabRequestWorkflowActivityTests" }),
     "auth-declarations" => ("Modules/Auth/Modules.Auth",
         new[] { "Contracts/AuthCommands.cs", "Contracts/AuthDtos.cs", "Persistence/IUserRepository.cs", "Services/IJwtTokenService.cs", "Properties/AssemblyInfo.cs" },
         new[] { "Arquitectura.Tests.Modules.LoginCommandHandlerTests", "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests", "Arquitectura.Tests.Modules.OwnSessionHandlerTests",
-            "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests" }),
+            "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests",
+            "Arquitectura.Tests.Modules.AuthClockTests" }),
     "lab-request-service-validation" => ("Modules/LabRequests/Modules.LabRequests",
         new[] { "Features/LabRequestValidators.cs", "Features/LabRequestService.cs", "Features/LabRequestHandlers.cs", "Features/LabRequestAuditHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestTests", "Arquitectura.Tests.Modules.LabRequestHistoryTests",
@@ -81,7 +82,7 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
     "datatable-export-contract" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Contracts/DataTableDtos.cs", "Features/DataTable/Validators/DataTableExportShapeRules.cs", "Persistence/ExportFilterPayload.cs", "Features/DataTable/Handlers/DataTableHandlers.cs", "Features/DataTable/Handlers/DataTableExportStatusHandlers.cs" },
-        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests", "Arquitectura.Tests.Modules.DataTableExportPayloadTests", "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.DataTableExposureTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests", "Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests" }),
+        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests", "Arquitectura.Tests.Modules.DataTableExportPayloadTests", "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.DataTableExposureTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests", "Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests", "Arquitectura.Tests.Modules.ExportExpiryClockTests" }),
     "datatable-validators" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Features/DataTable/Validators/DataTableValidators.cs" },
         new[] { "Arquitectura.Tests.Modules.DataTableDefinitionTests", "Arquitectura.Tests.Modules.DataTableDataProbeTests", "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Mediator.ContractValidationGoldenTests", "Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests" }),
@@ -149,9 +150,19 @@ foreach (var path in xml)
 if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
 
+// Revalidate the unchanged Auth target sets against the real clock boundaries.
+if (scope == "auth-sessions" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 6, 8, 2, 1, 7, 5 }))
+    throw new InvalidDataException("Auth sessions baseline differs from the 33 expected test cases");
+if (scope == "auth-declarations" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 7, 8, 1, 2, 5 }))
+    throw new InvalidDataException("Auth declarations baseline differs from the 27 expected test cases");
+
+// #325 revalidation: exact original tests and real Workflow Activity cases.
+if (scope == "lab-request-workflow" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 11, 16, 12 }))
+    throw new InvalidDataException("Workflow revalidation baseline differs from the 39 expected test cases");
+
 // Verify the exact selected export contract pass count per class.
-if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2 }))
-    throw new InvalidDataException("Export contract baseline differs from the 104 expected test cases");
+if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2, 12 }))
+    throw new InvalidDataException("Export contract baseline differs from the 116 expected test cases");
 
 // #337A exact observed source inventory; do not silently collapse test cases.
 if (scope == "datatable-validators" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 48, 33, 50, 57, 1, 10 }))
@@ -180,6 +191,10 @@ if (scope == "sql-error-classification" && !testClasses.Select(testClass => base
 // #440 exact fixed entity, audit, specification and paging baseline.
 if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6, 3, 6, 7 }))
     throw new InvalidDataException("Abstractions domain baseline differs from the 22 expected test cases");
+
+// #328 clock revalidation preserves the exact four historical class scopes.
+if (scope == "weather-core" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 15, 5, 1 }))
+    throw new InvalidDataException("Weather core baseline differs from the 33 expected test cases");
 
 // Verify the exact selected inbox contract pass count.
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))

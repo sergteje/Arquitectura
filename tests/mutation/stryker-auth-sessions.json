@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "Modules.Auth.csproj",
     "test-runner": "mtp",
-    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.LoginCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.OwnSessionHandlerTests|ClassName=Arquitectura.Tests.Host.PasswordChangeBoundaryTests|ClassName=Arquitectura.Tests.Host.OwnSessionEndpointTests|ClassName=Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.LoginCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.OwnSessionHandlerTests|ClassName=Arquitectura.Tests.Host.PasswordChangeBoundaryTests|ClassName=Arquitectura.Tests.Host.OwnSessionEndpointTests|ClassName=Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests|ClassName=Arquitectura.Tests.Modules.AuthClockTests",
     "target-framework": "net11.0",
     "configuration": "Release",
     "mutate": [
