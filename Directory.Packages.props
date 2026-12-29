@@ -5,10 +5,6 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <ItemGroup Label="Disposable Meziantou diagnostic baseline" Condition="'$(EnableMeziantouPilot)' == 'true'">
-    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.366" />
-  </ItemGroup>
-
   <ItemGroup Label="Aspire">
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
