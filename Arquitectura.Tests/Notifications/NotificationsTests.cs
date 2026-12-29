@@ -548,6 +548,108 @@ public class LoggingBehaviorAlertTests
 
         queue.Alerts.Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(ErrorType.Unauthorized, LogLevel.Information, false)]
+    [InlineData(ErrorType.Forbidden, LogLevel.Information, false)]
+    [InlineData(ErrorType.NotFound, LogLevel.Information, false)]
+    [InlineData(ErrorType.Validation, LogLevel.Information, false)]
+    [InlineData(ErrorType.Failure, LogLevel.Error, true)]
+    [InlineData(ErrorType.Timeout, LogLevel.Error, true)]
+    [InlineData(ErrorType.Unexpected, LogLevel.Error, true)]
+    public async Task TypedErrorsPreserveResultLogSeverityAndAlertPolicy(ErrorType type, LogLevel severity, bool actionable)
+    {
+        var error = type switch
+        {
+            ErrorType.Unauthorized => Error.Unauthorized("FIXTURE", "fixture"),
+            ErrorType.Forbidden => Error.Forbidden("FIXTURE", "fixture"),
+            ErrorType.NotFound => Error.NotFound("FIXTURE", "fixture"),
+            ErrorType.Validation => Error.Validation("FIXTURE", "fixture"),
+            ErrorType.Failure => Error.Failure("FIXTURE", "fixture"),
+            ErrorType.Timeout => Error.Timeout("FIXTURE", "fixture"),
+            ErrorType.Unexpected => Error.Unexpected("FIXTURE", "fixture"),
+            _ => throw new ArgumentOutOfRangeException(nameof(type))
+        };
+        var requestError = RequestError.From(error);
+        var logger = new RecordingLogger<LoggingBehavior<TestRequest, string>>();
+        var queue = new CapturingQueue();
+        var clock = new FakeTimeProvider();
+        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue, clock);
+        var token = TestContext.Current.CancellationToken;
+
+        var result = await behavior.Handle(new TestRequest(),
+            (_, ct) =>
+            {
+                Assert.Equal(token, ct);
+                return ValueTask.FromResult(Result<string, RequestError>.Failure(requestError));
+            }, token);
+
+        result.ShouldFail().Should().BeSameAs(requestError);
+        Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Debug);
+        var entry = Assert.Single(logger.Entries, entry => entry.Level != LogLevel.Debug);
+        Assert.Equal(severity, entry.Level);
+        Assert.Null(entry.Exception);
+        if (actionable)
+        {
+            var alert = Assert.Single(queue.Alerts);
+            Assert.Equal(error.Code, alert.Code);
+            Assert.Equal(type, alert.Type);
+            Assert.Equal(nameof(TestRequest), alert.Source);
+            Assert.Equal(clock.GetUtcNow(), alert.OccurredAt);
+        }
+        else
+        {
+            Assert.Empty(queue.Alerts);
+        }
+    }
+
+    [Fact]
+    public async Task SuccessHasOnlyDebugLifecycleAndNoAlert()
+    {
+        var logger = new RecordingLogger<LoggingBehavior<TestRequest, string>>();
+        var queue = new CapturingQueue();
+        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue, new FakeTimeProvider());
+        var result = await behavior.Handle(new TestRequest(),
+            (_, _) => ValueTask.FromResult(Result<string, RequestError>.Success("ok")), TestContext.Current.CancellationToken);
+        result.ShouldSucceed().Should().Be("ok");
+        Assert.Equal(2, logger.Entries.Count);
+        Assert.All(logger.Entries, entry => Assert.Equal(LogLevel.Debug, entry.Level));
+        Assert.Empty(queue.Alerts);
+    }
+
+    [Fact]
+    public async Task CallerCancellationPropagatesWithoutErrorAlert()
+    {
+        var logger = new RecordingLogger<LoggingBehavior<TestRequest, string>>();
+        var queue = new CapturingQueue();
+        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue, new FakeTimeProvider());
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            behavior.Handle(new TestRequest(), (_, ct) => ValueTask.FromCanceled<Result<string, RequestError>>(ct), cancellation.Token).AsTask());
+        Assert.Equal(cancellation.Token, exception.CancellationToken);
+        var entry = Assert.Single(logger.Entries, entry => entry.Level != LogLevel.Debug);
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Null(entry.Exception);
+        Assert.Empty(queue.Alerts);
+    }
+
+    [Fact]
+    public async Task ExceptionalHandlerPropagatesOriginalExceptionAndLogsIt()
+    {
+        var logger = new RecordingLogger<LoggingBehavior<TestRequest, string>>();
+        var queue = new CapturingQueue();
+        var behavior = new LoggingBehavior<TestRequest, string>(logger, queue, new FakeTimeProvider());
+        var failure = new InvalidOperationException("fixture exception");
+        var actual = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            behavior.Handle(new TestRequest(), (_, _) => ValueTask.FromException<Result<string, RequestError>>(failure),
+                TestContext.Current.CancellationToken).AsTask());
+        Assert.Same(failure, actual);
+        var entry = Assert.Single(logger.Entries, entry => entry.Level != LogLevel.Debug);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(failure, entry.Exception);
+        Assert.Empty(queue.Alerts);
+    }
 }
 
 public class EmailNotificationOptionsTests
