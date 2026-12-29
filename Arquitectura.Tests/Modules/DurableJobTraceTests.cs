@@ -122,8 +122,9 @@ public sealed class DurableJobTraceTests
         };
         ActivitySource.AddActivityListener(listener);
         using var parent = new Activity("fixture-parent").SetIdFormat(ActivityIdFormat.Hierarchical).Start();
-        using var server = source.StartActivity("server", ActivityKind.Server, parent.Id!);
+        using var server = source.CreateActivity("server", ActivityKind.Server, parent.Id!);
         Assert.NotNull(server);
+        server.SetIdFormat(ActivityIdFormat.Hierarchical).Start();
         Assert.Equal(ActivityIdFormat.Hierarchical, server.IdFormat);
         Assert.Null(DurableJobTrace.CaptureServerTraceParent());
     }

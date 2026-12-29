@@ -6066,7 +6066,7 @@
     },
     {
       "scope": "infra-observability-safety",
-      "proofCommit": "fff3a32a06984858b183b35079f26d3508ae69e3",
+      "proofCommit": "c6aa84a8e9568b91de101f9289c0c1ab46ceb237",
       "baselineByClass": {
         "Arquitectura.Tests.Modules.DurableJobTraceTests": 13,
         "Arquitectura.Tests.Notifications.LoggingBehaviorAlertTests": 13
@@ -6078,7 +6078,7 @@
           "discovered": 1968
         }
       ],
-      "durationSeconds": 53.3171809,
+      "durationSeconds": 76.2880031,
       "counts": {
         "Killed": 50,
         "Survived": 11,
@@ -6117,7 +6117,7 @@
         {
           "path": "Arquitectura.Tests/Modules/DurableJobTraceTests.cs",
           "reportedTestCases": 13,
-          "blobSha": "c75e9a963c922c8aaaca994e9f361526a63ddfc5"
+          "blobSha": "bd6ac3c280b9a26074570dc3abddaca02681dd96"
         },
         {
           "path": "Arquitectura.Tests/Notifications/NotificationsTests.cs",
@@ -6133,19 +6133,22 @@
       "issue": 532,
       "status": "accepted",
       "run": {
-        "id": 52544802408,
+        "id": 52549337797,
         "attempt": 1,
-        "jobId": 162571598052,
-        "artifactId": 18153987503,
-        "artifactSha256": "e1182f94eaaaef4c44e09a87904017ee0392bf2a95bccebbb2b6c08f8cac98e7",
-        "artifactBytes": 888346,
-        "artifactExpiresAt": "2027-01-05T14:48:46Z"
+        "jobId": 162587255113,
+        "artifactId": 18157110975,
+        "artifactSha256": "93beb23bd7f86e02c10be8be82dbe65586698562087111dac0f19859d8e089d8",
+        "artifactBytes": 888383,
+        "artifactExpiresAt": "2027-01-05T15:13:53Z"
       },
       "limitations": [
         "V1 run52542346394 SHA f3dcbdf50464f54f2a720d219aef544166450215 job162563105076 ZIP18154720036 877917B SHA256 fa611fb340da49c7e80ac612db36c963db3df7dae26788217f420e08f24e4bfc CRC21/21, XML12 Pass but only10 unique due truncated long theory names, MTP12/1954,76.8568586s raw37K16S8NC7CE11I NOT accepted score. V2 label-only fix run52543351598 SHAa6abc66f4166203ec81862c9821f73d27798022e job162566579738 ZIP18154076630 878622B SHA966b8eb9a5a79abfdb43f081248d02ce2d6a689fcbd444e797a1db3b853ca406 CRC22/22,12/1954 unique,49.5266179s 37/61. V3 run52544204346 SHA10e4bbb0228ab19ded65787f08ca4da0341125ba job162569542900 ZIP18153004231 17916B SHAd5065091200749394f01c3c29b64eec13d4f2011c9f39741887cfa3f168e5307 compile xUnit2031 on four Assert.Single.Where, no baseline/mutations.",
         "V3b equivalent overload fix; 13 new kills clearly related direct tests (#13/#22/25/26/29/33/36/38/41/43 logging, #1357/1394/1397 trace). 7 logging message/elapsed-stop/nullable redundant and 4 parser guard redundancy #1359/1372/1392/1393 survivors retained, no equivalence claim. 14 net new cases (9→13,3→13), original8 InlineData labels only; other classes of NotificationsTests bytes identical and historical #510/#509 FQN counts unchanged, whole-file historic evidence immutable.",
         "Pure in-process no network/host/DB/FS/native, no product/dependencies. Retired V1 0fe33255a3347bed9bc011d616259dde96f87315, V2 47412144c737fa78aa56c40b633fd3d59debebd3, V3 bf95ab98780d11410fa31705fa5112cff428d7e7, V3b 1e642ab78661cfc0970004ce417d9bc0e787276b.",
-        "Base b602a08b90405ff374da1388aa3236809a5dae40; exact 15 scoped witness paths reviewed. Temporary trigger retired forward, branches retained."
+        "Base b602a08b90405ff374da1388aa3236809a5dae40; exact 15 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.",
+        "Superseded V3b exact head fff3a32a06984858b183b35079f26d3508ae69e3 tree defd92ec79e9b27d1232174fceb39e9bf2b5ef19, run52544802408 job162571598052 ZIP18153987503 888346B SHA256 e1182f94eaaaef4c44e09a87904017ee0392bf2a95bccebbb2b6c08f8cac98e7 CRC22/22 expires2027-01-05T14:48:46Z, elapsed53.3171809s, XML26 unique Pass (13+13), MTP26/1968, 50K/11S/0NC/T/7CE/11I=50/61. V3b test DurableJobTraceTests c75e9a963c922c8aaaca994e9f361526a63ddfc5; LoggingBehavior tests unchanged a598ac7f9ca65c43cffa8a534cc1c99716660a19. Retired1e642ab78661cfc0970004ce417d9bc0e787276b.",
+        "Full combined candidate109f4cc1b64fcde32c30206efcfba997e247dc0d, synthetic088df83ba8958af1939200908077311ab02fd5ff, Integration run52548107996 job162583988305 ZIP18157350460 319896B SHA256 c3a117ef167f94da6de916aada7c93b424991c5678f226e206f0e6f5cba5615f CRC4/4: ordinary2045=1988 Pass+56 Skip+1 Fail, exact DurableJobTraceTests.HierarchicalServerContextIsNotPersisted expected Hierarchical actual W3C. Full host test execution has process default W3C; no product defect or retry claimed.",
+        "V3c uses CreateActivity and explicit per-instance SetIdFormat(Hierarchical) before Start; keeps both hierarchy and CaptureServerTraceParent null assertions; no changes to global Activity defaults or production, no race introduced. Microsoft Activity.SetIdFormat docs specify precedence over ForceDefaultIdFormat. Exact same target files and every mutant ID/status pair as V3b, 50/61 and raw category counts unchanged. Retired5bb4fd69a1ba73f51908ed2496ddf5b4618db3c1. Full integrated CI required."
       ]
     },
     {

@@ -1078,7 +1078,10 @@ Con este scope, total 162/313 contabilizados (136 medidos, 26 cero, 151 restante
 
 ### 532 — infra-observability-safety
 
-- #532 infra-observability-safety: [run 52544802408](https://github.com/sergteje/Arquitectura/actions/runs/52544802408), SHA `fff3a32a06984858b183b35079f26d3508ae69e3`, job162571598052, ZIP18153987503 888346B SHA256 `e1182f94eaaaef4c44e09a87904017ee0392bf2a95bccebbb2b6c08f8cac98e7`, CRC22/22, expires 2027-01-05T14:48:46Z; XML26/26 unique Pass, MTP26/1968, 53.3171809s, 50/61 (81.97%), raw 50K/11S/0NC/0T/7CE/11I.
+- #532 infra-observability-safety: [run 52549337797](https://github.com/sergteje/Arquitectura/actions/runs/52549337797), SHA `c6aa84a8e9568b91de101f9289c0c1ab46ceb237`, job162587255113, ZIP18157110975 888383B SHA256 `93beb23bd7f86e02c10be8be82dbe65586698562087111dac0f19859d8e089d8`, CRC22/22, expires 2027-01-05T15:13:53Z; XML26/26 unique Pass, MTP26/1968, 76.2880031s, 50/61 (81.97%), raw 50K/11S/0NC/0T/7CE/11I.
+- Superseded V3b exact head fff3a32a06984858b183b35079f26d3508ae69e3 tree defd92ec79e9b27d1232174fceb39e9bf2b5ef19, run52544802408 job162571598052 ZIP18153987503 888346B SHA256 e1182f94eaaaef4c44e09a87904017ee0392bf2a95bccebbb2b6c08f8cac98e7 CRC22/22 expires2027-01-05T14:48:46Z, elapsed53.3171809s, XML26 unique Pass (13+13), MTP26/1968, 50K/11S/0NC/T/7CE/11I=50/61. V3b test DurableJobTraceTests c75e9a963c922c8aaaca994e9f361526a63ddfc5; LoggingBehavior tests unchanged a598ac7f9ca65c43cffa8a534cc1c99716660a19. Retired1e642ab78661cfc0970004ce417d9bc0e787276b.
+- Full combined candidate109f4cc1b64fcde32c30206efcfba997e247dc0d, synthetic088df83ba8958af1939200908077311ab02fd5ff, Integration run52548107996 job162583988305 ZIP18157350460 319896B SHA256 c3a117ef167f94da6de916aada7c93b424991c5678f226e206f0e6f5cba5615f CRC4/4: ordinary2045=1988 Pass+56 Skip+1 Fail, exact DurableJobTraceTests.HierarchicalServerContextIsNotPersisted expected Hierarchical actual W3C. Full host test execution has process default W3C; no product defect or retry claimed.
+- V3c uses CreateActivity and explicit per-instance SetIdFormat(Hierarchical) before Start; keeps both hierarchy and CaptureServerTraceParent null assertions; no changes to global Activity defaults or production, no race introduced. Microsoft Activity.SetIdFormat docs specify precedence over ForceDefaultIdFormat. Exact same target files and every mutant ID/status pair as V3b, 50/61 and raw category counts unchanged. Retired5bb4fd69a1ba73f51908ed2496ddf5b4618db3c1. Full integrated CI required.
 
 | Target | K | S | NC | T | CE | I |
 |---|---:|---:|---:|---:|---:|---:|
@@ -1124,3 +1127,6 @@ Con este scope, total 165/313 contabilizados (139 medidos, 26 cero, 148 restante
 - Base b602a08b90405ff374da1388aa3236809a5dae40; exact 25 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
 
 Con este scope, total 166/313 contabilizados (140 medidos, 26 cero, 147 restantes).
+
+
+**Reconciliación del inventario (#310).** Comparación de rutas productivas entre b4498113cddc80fe2f2c8f3c9c66fabd16d6724b (313) y 9f0541ad4279441a239f60e9c055879b0babf900 (315), sin eliminaciones. Dos archivos nuevos: `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs` pendiente y `BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs` medido en #532. Con este grupo son 165/313 históricos (148 pendientes) y 166/315 actuales (149 pendientes), ambos 52,7%. Las cifras intermedias de seguimiento sobre 313 no se reinterpretan como cobertura global. Se preservan las 53 pruebas históricas previas a este grupo.
