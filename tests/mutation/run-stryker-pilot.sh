@@ -697,6 +697,22 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  authorized-document-read-contracts)
+    config=tests/mutation/stryker-authorized-document-read-contracts.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentServiceTests Arquitectura.Tests.Documents.PdfReportSourceReaderTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Documents/{IAuthorizedDocumentReader,IPrivateDocumentFileStore}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Requests/IAuthorizedLabRequestReportReader.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Identity/{ICurrentUser,IOrganizationPermissionAccess}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/{CommonErrors,DocumentFileErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Modules/Documents/Modules.Documents/Features/DocumentService.cs
+      Modules/Documents/Modules.Documents/Modules.Documents.csproj
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Persistence/LabRequestReportReader.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Arquitectura.Tests/Documents/{DocumentServiceTests,PdfReportSourceReaderTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
