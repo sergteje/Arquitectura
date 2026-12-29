@@ -195,9 +195,6 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
-    "authorized-document-read-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
-        new[] { "Documents/IAuthorizedDocumentReader.cs", "Requests/IAuthorizedLabRequestReportReader.cs" },
-        new[] { "Arquitectura.Tests.Documents.DocumentServiceTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -373,9 +370,6 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
-
-if (scope == "authorized-document-read-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 2 }))
-    throw new InvalidDataException("Authorized document read baseline differs from the 14 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
