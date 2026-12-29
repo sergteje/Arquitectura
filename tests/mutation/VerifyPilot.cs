@@ -164,6 +164,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "import-stream-guard" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Importing/ImportFileReader.cs", "Importing/ImportInputStream.cs", "Importing/ImportReadLimits.cs", "Importing/XlsxPackageGuard.cs" },
         new[] { "Arquitectura.Tests.Importing.ImportFileReaderTests", "Arquitectura.Tests.Importing.ImportPackageBoundaryTests" }),
+    "weather-repository-boundaries" => ("Modules/Weather/Modules.Weather.Infrastructure",
+        new[] { "Persistence/WeatherForecastRepository.cs" },
+        new[] { "Arquitectura.Tests.Persistence.WeatherRepositoryContractTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -306,6 +309,10 @@ if (scope == "datatable-sql-provider-contracts" && !testClasses.Select(testClass
 // Exact pure import stream and package boundaries (#519).
 if (scope == "import-stream-guard" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 35, 24 }))
     throw new InvalidDataException("Import stream guard baseline differs from the 59 expected test cases");
+
+// Exact direct Weather repository cases (#536).
+if (scope == "weather-repository-boundaries" && baselineCounts[testClasses[0]] != 20)
+    throw new InvalidDataException("Weather repository baseline differs from the twenty expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

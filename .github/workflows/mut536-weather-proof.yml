@@ -1,0 +1,37 @@
+name: MUT-536 isolated Weather repository proof
+on:
+  push:
+    branches: [proof/mut536-weather-v2]
+permissions:
+  contents: read
+concurrency:
+  group: mut536-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mutation:
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/mut536-weather-v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
+      - name: Verify fixed source and run isolated Weather repository shard
+        env:
+          MUTATION_SCOPE: weather-repository-boundaries
+        run: |
+          set -euo pipefail
+          test "$(git cat-file -p HEAD | sed -n 's/^parent //p')" = b602a08b90405ff374da1388aa3236809a5dae40
+          bash tests/mutation/run-stryker-pilot.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: mut536-weather-v2
+          path: ${{ runner.temp }}/stryker-pilot-report/
+          if-no-files-found: warn
+          retention-days: 7
