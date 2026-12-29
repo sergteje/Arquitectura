@@ -125,6 +125,11 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Arquitectura.Tests.Host.CurrentUserTests", "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests",
             "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests", "Arquitectura.Tests.Host.LogBodyRedactorTests",
             "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests" }),
+    "organization-repository-contracts" => ("Modules/Organizations/Modules.Organizations.Infrastructure",
+        new[] { "Persistence/OrganizationRbacRepository.cs", "Persistence/OrganizationRepository.cs",
+            "Persistence/DocumentSeriesRepository.cs", "Persistence/OrganizationSettingsRepository.cs", "Persistence/WorkContextRepository.cs" },
+        new[] { "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryContractTests", "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryFailureTests",
+            "Arquitectura.Tests.Persistence.OrganizationRepositoryFailureTests", "Arquitectura.Tests.Persistence.RepositoryResponseResultTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -230,10 +235,14 @@ if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
 if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 32, 4, 4, 16, 3, 17, 24 }))
     throw new InvalidDataException("Host security boundary baseline differs from the 100 expected test cases");
 
+// Strict synthetic Dapper contracts, no SQL Server connection (#512).
+if (scope == "organization-repository-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 80, 2, 2, 32 }))
+    throw new InvalidDataException("Organization repository baseline differs from the 116 expected test cases");
+
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
-var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll");
+var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll", RegexOptions.None, TimeSpan.FromSeconds(1));
 if (selected.Count == 0 || selected.Any(match =>
     int.Parse(match.Groups["selected"].Value) != tests.Count ||
     int.Parse(match.Groups["total"].Value) <= tests.Count))
@@ -287,7 +296,7 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
             // and the precise mutant's equality run. A different crash is not accepted.
             var repeatedCrash = Regex.IsMatch(log,
                 @"MtpRunner-(?<runner>\d+): Test run for Arquitectura\.Tests\.dll failed on attempt 1/2; discarding crashed server.*?MtpRunner-\k<runner>: Test run for Arquitectura\.Tests\.dll failed on attempt 2/2; discarding crashed server.*?MtpRunner-\k<runner>: A test host crashed during this run; reporting a runtime error for the affected mutant\(s\)\.\r?\n[^\r\n]*Test run for 85: Equality mutation",
-                RegexOptions.Singleline);
+                RegexOptions.Singleline, TimeSpan.FromSeconds(1));
             if (scope != "abstractions-domain" || path != "Domain/Entity.cs" || validatedRuntimeErrors != 0
                 || mutant.GetProperty("id").GetString() != "85" || mutant.GetProperty("mutatorName").GetString() != "Equality mutation"
                 || mutant.GetProperty("replacement").GetString() != "left != right"
