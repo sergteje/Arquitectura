@@ -32,12 +32,12 @@ public sealed class DataTableInfrastructureFailureTests
         var id = Guid.NewGuid();
         var failures = new[]
         {
-            ((await repository.GetUserViewByIdAsync(7, 5, Token)).ShouldFail().Error, "CONFIG_ERROR"),
-            ((await repository.UpdateUserViewAsync(7, 5, "fixture", null, new(), false, Token)).ShouldFail().Error, "SAVE_CONFIG_ERROR"),
-            ((await repository.SetDefaultUserViewAsync(7, 5, Token)).ShouldFail().Error, "RESET_CONFIG_ERROR"),
-            ((await repository.DeleteUserPreferencesAsync(7, "WeatherForecasts", Token)).ShouldFail().Error, "RESET_CONFIG_ERROR"),
-            ((await repository.ClaimExportRequestAsync(7, id, Guid.NewGuid(), Token)).ShouldFail().Error, "EXPORT_ERROR"),
-            ((await repository.GetExportDispatchBatchAsync(Token)).ShouldFail().Error, "EXPORT_ERROR"),
+            ((await repository.GetUserViewByIdAsync(7, 5, Token)).ShouldFail(), "CONFIG_ERROR"),
+            ((await repository.UpdateUserViewAsync(7, 5, "fixture", null, new(), false, Token)).ShouldFail(), "SAVE_CONFIG_ERROR"),
+            ((await repository.SetDefaultUserViewAsync(7, 5, Token)).ShouldFail(), "RESET_CONFIG_ERROR"),
+            ((await repository.DeleteUserPreferencesAsync(7, "WeatherForecasts", Token)).ShouldFail(), "RESET_CONFIG_ERROR"),
+            ((await repository.ClaimExportRequestAsync(7, id, Guid.NewGuid(), Token)).ShouldFail(), "EXPORT_ERROR"),
+            ((await repository.GetExportDispatchBatchAsync(Token)).ShouldFail(), "EXPORT_ERROR"),
         };
         foreach (var (error, code) in failures)
         {
