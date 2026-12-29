@@ -172,6 +172,121 @@ public sealed class PrivateDocumentFileStoreTests : IDisposable
         Assert.Empty(Directory.GetFiles(_root));
     }
 
+    [Theory]
+    [InlineData("empty CSV", DocumentFilePolicy.Csv, "")]
+    [InlineData("wrong PDF header", DocumentFilePolicy.Pdf, "%BAD-1.0\n%%EOF")]
+    [InlineData("missing PDF trailer", DocumentFilePolicy.Pdf, "%PDF-1.0\ntruncated")]
+    public async Task Publish_RejectsIncompleteContentWithoutLeavingFiles(string scenario, string mime, string content)
+    {
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(content));
+        var result = await Store.PublishAsync(Guid.NewGuid(), mime, input, Token);
+        Assert.True(result.TryGetError(out var error), scenario);
+        Assert.Equal("DOCUMENT_INVALID", error.Code);
+        Assert.Empty(Directory.GetFiles(_root));
+    }
+
+    [Fact]
+    public async Task Publish_ExistingStagingFileIsAConflictAndIsNotDeleted()
+    {
+        Assert.True(Store.FindAgedFiles(DateTimeOffset.UnixEpoch, 1).IsSuccess);
+        var id = Guid.NewGuid();
+        var staged = Path.Combine(_root, id.ToString("N") + ".part");
+        await File.WriteAllTextAsync(staged, "existing writer", Token);
+        using var input = new MemoryStream("new writer"u8.ToArray());
+
+        AssertFailure(await Store.PublishAsync(id, DocumentFilePolicy.Csv, input, Token), "DOCUMENT_STORAGE_CONFLICT");
+        Assert.Equal(staged, Assert.Single(Directory.GetFiles(_root)));
+        Assert.Equal("existing writer", await File.ReadAllTextAsync(staged, Token));
+    }
+
+    private const string TypesStart = "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">";
+    private const string WorkbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+    private const string WorkbookOverride = "<Override PartName=\"/xl/workbook.xml\" ContentType=\"" + WorkbookType + "\"/>";
+    private const string WorkbookDefault = "<Default Extension=\"xml\" ContentType=\"" + WorkbookType + "\"/>";
+    private const string ValidTypes = TypesStart + WorkbookOverride + "</Types>";
+    private const string ValidWorkbook = "<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"/>";
+
+    [Theory]
+    [InlineData("wrong types root", "<Types/>", ValidWorkbook)]
+    [InlineData("wrong workbook namespace", ValidTypes, "<workbook/>")]
+    [InlineData("empty workbook", ValidTypes, "")]
+    [InlineData("duplicate workbook override", TypesStart + WorkbookOverride + WorkbookOverride + "</Types>", ValidWorkbook)]
+    [InlineData("duplicate XML default", TypesStart + WorkbookDefault + WorkbookDefault + "</Types>", ValidWorkbook)]
+    [InlineData("missing content type mapping", TypesStart + "</Types>", ValidWorkbook)]
+    [InlineData("wrong content type mapping", TypesStart + "<Override PartName=\"/xl/workbook.xml\" ContentType=\"text/xml\"/></Types>", ValidWorkbook)]
+    [InlineData("malformed workbook XML", ValidTypes, "<workbook")]
+    [InlineData("prohibited DTD", ValidTypes, "<!DOCTYPE workbook [<!ENTITY test 'synthetic'>]>" + ValidWorkbook)]
+    public async Task Publish_RejectsUnsafeWorkbookMetadataWithoutLeavingFiles(string scenario, string types, string workbook)
+    {
+        using var input = Archive(("[Content_Types].xml", types), ("xl/workbook.xml", workbook));
+        var result = await Store.PublishAsync(Guid.NewGuid(), DocumentFilePolicy.Xlsx, input, Token);
+        Assert.True(result.TryGetError(out var error), scenario);
+        Assert.Equal("DOCUMENT_INVALID", error.Code);
+        Assert.Empty(Directory.GetFiles(_root));
+    }
+
+    [Fact]
+    public async Task Publish_ValidOverrideTakesPrecedenceOverDifferentXmlDefault()
+    {
+        using var input = Archive(("[Content_Types].xml", TypesStart +
+            "<Default Extension=\"xml\" ContentType=\"text/xml\"/>" + WorkbookOverride + "</Types>"),
+            ("xl/workbook.xml", "<workbook xmlns=\"http://purl.oclc.org/ooxml/spreadsheetml/main\"/>"));
+        var stored = Value(await Store.PublishAsync(Guid.NewGuid(), DocumentFilePolicy.Xlsx, input, Token));
+        Assert.True(stored.Length > 0);
+        Assert.EndsWith(".blob", Assert.Single(Directory.GetFiles(_root)));
+    }
+
+    [Fact]
+    public async Task Publish_RejectsMissingWorkbookPart()
+    {
+        using var input = Archive(("[Content_Types].xml", ValidTypes));
+        AssertFailure(await Store.PublishAsync(Guid.NewGuid(), DocumentFilePolicy.Xlsx, input, Token), "DOCUMENT_INVALID");
+        Assert.Empty(Directory.GetFiles(_root));
+    }
+
+    [Theory]
+    [InlineData("xl/externalLinks/link.xml")]
+    [InlineData("xl/vbaProject.bin")]
+    [InlineData("XL/WORKBOOK.XML")] // duplicates are case-insensitive
+    public async Task Publish_RejectsUnsafeWorkbookPartNames(string partName)
+    {
+        using var input = Archive(("[Content_Types].xml", ValidTypes), ("xl/workbook.xml", ValidWorkbook), (partName, "<extra/>"));
+        AssertFailure(await Store.PublishAsync(Guid.NewGuid(), DocumentFilePolicy.Xlsx, input, Token), "DOCUMENT_INVALID");
+        Assert.Empty(Directory.GetFiles(_root));
+    }
+
+    [Theory]
+    [InlineData("multidisk")]
+    [InlineData("invalid central signature")]
+    [InlineData("ZIP64 local header offset")]
+    [InlineData("truncated central entry")]
+    public async Task Publish_RejectsUnsupportedOrMalformedCentralDirectory(string defect)
+    {
+        using var workbook = Workbook("[Content_Types].xml", "xl/workbook.xml");
+        var bytes = workbook.ToArray();
+        var eocd = bytes.AsSpan().LastIndexOf("PK\x05\x06"u8);
+        Assert.True(eocd >= 0);
+        var centralOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(eocd + 16)));
+        switch (defect)
+        {
+            case "multidisk":
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(eocd + 4), 1);
+                break;
+            case "invalid central signature":
+                bytes[centralOffset] = 0;
+                break;
+            case "ZIP64 local header offset":
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(centralOffset + 42), uint.MaxValue);
+                break;
+            case "truncated central entry":
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(centralOffset + 30), ushort.MaxValue);
+                break;
+        }
+        using var altered = new MemoryStream(bytes);
+        AssertFailure(await Store.PublishAsync(Guid.NewGuid(), DocumentFilePolicy.Xlsx, altered, Token), "DOCUMENT_INVALID");
+        Assert.Empty(Directory.GetFiles(_root));
+    }
+
     [Fact]
     public async Task OpenVerified_RejectsSymlinkEvenWhenTargetMatchesDigest()
     {
@@ -290,23 +405,26 @@ public sealed class PrivateDocumentFileStoreTests : IDisposable
         Assert.Equal(code, error.Code);
     }
 
-    private static MemoryStream Workbook(params string[] entries)
+    private static MemoryStream Workbook(params string[] entries) => Archive(entries.Select(entry =>
+        (entry, entry switch
+        {
+            "[Content_Types].xml" => """
+                <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+                </Types>
+                """,
+            "xl/workbook.xml" => ValidWorkbook,
+            _ => "<xml/>"
+        })).ToArray());
+
+    private static MemoryStream Archive(params (string Name, string Content)[] entries)
     {
         var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var entry in entries)
+            foreach (var (name, content) in entries)
             {
-                using var writer = new StreamWriter(archive.CreateEntry(entry).Open());
-                writer.Write(entry switch
-                {
-                    "[Content_Types].xml" => """
-                        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-                         <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-                        </Types>
-                        """,
-                    "xl/workbook.xml" => """<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>""",
-                    _ => "<xml/>"
-                });
+                using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+                writer.Write(content);
             }
         stream.Position = 0;
         return stream;
