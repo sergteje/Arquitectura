@@ -232,6 +232,24 @@ case "$scope" in
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
       Arquitectura.Tests/Modules/{LabRequestScopedGridTests,LabRequestScopedExportContractTests,LabRequestScopedExportTests}.cs)
     ;;
+  datatable-sql-provider-contracts)
+    config=tests/mutation/stryker-datatable-sql-provider-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableGridDataTests Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests)
+    scope_files=(Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Providers/{GridQueryPayload,WeatherForecastGridDataProvider}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Scoped/{LabRequestGridDataProvider,LabRequestGridRepository}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Modules.DataTable.Infrastructure.csproj
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Contracts/{DataTableDefinitionDtos,DataTableDtos,DataTableLimits,DataTableOperators,DataTablePreferencesDtos,DataTableQueryDtos,DataTableRequests,DataTableViewDtos,GroupByJsonConverter}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/{DataTableQueryRules,DataTableValidators,DataTableGroupByRules}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs
+      Modules/DataTable/Modules.DataTable/Scoped/{LabRequestGridAccess,LabRequestGridErrors,LabRequestGridQueryRules,ILabRequestGridRepository}.cs
+      Modules/DataTable/Modules.DataTable/Providers/{GridAccessPolicy,GridAggregatePlan}.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/Modules/DataTableGridDataTests.cs
+      Arquitectura.Tests/Persistence/{LabRequestGridRepositoryTests,RepositoryFailureClassificationTests}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   query-caching)
     config=tests/mutation/stryker-query-caching.json
     test_classes=(Arquitectura.Tests.Caching.QueryCachingExtensionsTests Arquitectura.Tests.Modules.WeatherForecastHandlerTests)
