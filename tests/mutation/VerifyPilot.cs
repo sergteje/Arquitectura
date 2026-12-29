@@ -93,6 +93,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "datatable-scoped-query-service" => ("Modules/DataTable/Modules.DataTable",
         new[] { "Scoped/LabRequestGridQueryRules.cs", "Scoped/LabRequestGridService.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestScopedGridTests", "Arquitectura.Tests.Modules.LabRequestScopedExportContractTests" }),
+    "datatable-access-policy" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Providers/GridAccessPolicy.cs", "Scoped/LabRequestGridAccess.cs", "Scoped/LabRequestGridErrors.cs", "Scoped/ILabRequestGridRepository.cs", "Contracts/DataTableRequests.cs" },
+        new[] { "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
     "query-caching" => ("BuildingBlocks/BuildingBlocks.Abstractions",
         new[] { "Caching/QueryCachingExtensions.cs" },
         new[] { "Arquitectura.Tests.Caching.QueryCachingExtensionsTests", "Arquitectura.Tests.Modules.WeatherForecastHandlerTests" }),
@@ -185,6 +188,10 @@ if (scope == "datatable-validators" && !testClasses.Select(testClass => baseline
 // Exact selected class counts for the scoped service and query-rules proof.
 if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 39, 16 }))
     throw new InvalidDataException("Scoped query/service baseline differs from the 55 expected test cases");
+
+// Exact selected baseline for shared/scoped access policy and declarations.
+if (scope == "datatable-access-policy" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5, 39 }))
+    throw new InvalidDataException("DataTable access policy baseline differs from the 44 expected test cases");
 
 // Exact selected class counts for the query caching proof.
 if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 15 }))
