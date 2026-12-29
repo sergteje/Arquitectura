@@ -4,6 +4,7 @@ using BuildingBlocks.Abstractions.Jobs;
 using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Persistence;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Modules.Organizations.Infrastructure.DependencyInjection;
 using Modules.Organizations.Infrastructure.Persistence;
@@ -40,6 +41,18 @@ public sealed class OrganizationJobPanelRepositoryTests
         else{Assert.True(result.TryGetError(out var actual));Assert.Equal(error,actual.Code);}
     }
     [Fact]
+    public async Task TotalCountEqualToReturnedRowsIsValid()
+    {
+        using var fixture = new Fixture(0, withRow: true, total: 1);
+        var result = await fixture.Repository(true).ListAsync(Org, 7, 1, 1, Token);
+        Assert.True(result.TryGetValue(out var page));
+        Assert.NotNull(page);
+        Assert.Equal(1, page.TotalCount);
+        Assert.Equal(fixture.Id, Assert.Single(page.Items).Id);
+        fixture.Check("dbo.sp_OrganizationJobs_List", ("OrganizationId", Org), ("Page", 1), ("PageSize", 1));
+    }
+
+    [Fact]
     public async Task MissingReportsScopeIsTypedFailureWhileDisabledReportsUsesNullScope()
     {
         using var fixture=new Fixture(0,withRow:false);
@@ -68,12 +81,43 @@ public sealed class OrganizationJobPanelRepositoryTests
     public async Task InvalidHeaderAndDatabaseFailureRemainResults()
     {
         using(var fixture=new Fixture(0,withRow:true,total:0)) Assert.True((await fixture.Repository(true).ListAsync(Org,7,1,20,Token)).IsFailure);
-        var connections=new Mock<IDbConnectionFactory>();connections.Setup(x=>x.CreateConnection()).Throws(new InvalidOperationException("Disposable outage"));
-        var files=new Mock<IPdfReportJobScope>();files.SetupGet(x=>x.ScopeId).Returns(Result<Guid>.Success(Guid.NewGuid()));
-        var repo=new OrganizationJobPanelRepository(connections.Object,[files.Object],new(true),NullLogger<OrganizationJobPanelRepository>.Instance);
-        Assert.True((await repo.ListAsync(Org,7,1,20,Token)).IsFailure);
-        Assert.True((await repo.CancelPdfAsync(Org,7,Guid.NewGuid(),Token)).IsFailure);
+        const string marker = "Disposable synthetic outage";
+        var connections = new Mock<IDbConnectionFactory>();
+        connections.Setup(x => x.CreateConnection()).Throws(new InvalidOperationException(marker));
+        var files = new Mock<IPdfReportJobScope>();
+        files.SetupGet(x => x.ScopeId).Returns(Result<Guid>.Success(Guid.NewGuid()));
+        var logger = new WarningProbeLogger();
+        var repo = new OrganizationJobPanelRepository(connections.Object, [files.Object], new(true), logger);
+
+        Assert.True((await repo.ListAsync(Org, 7, 1, 20, Token)).TryGetError(out var listError));
+        Assert.Equal("DATABASE_ERROR", listError.Code);
+        Assert.DoesNotContain(marker, listError.Message);
+        Assert.True((await repo.CancelPdfAsync(Org, 7, Guid.NewGuid(), Token)).TryGetError(out var cancelError));
+        Assert.Equal("DATABASE_ERROR", cancelError.Code);
+        Assert.DoesNotContain(marker, cancelError.Message);
+
+        Assert.Equal(2, logger.Entries.Count);
+        Assert.All(logger.Entries, entry =>
+        {
+            Assert.Equal(LogLevel.Warning, entry.Level);
+            Assert.Null(entry.Exception);
+            Assert.Contains(entry.Fields, pair => pair.Key == "ErrorCode" && Equals(pair.Value, "DATABASE_ERROR"));
+            Assert.DoesNotContain(marker, entry.Message);
+            Assert.DoesNotContain(entry.Fields, pair => pair.Value?.ToString()?.Contains(marker, StringComparison.Ordinal) == true);
+        });
     }
+    private sealed class WarningProbeLogger : ILogger<OrganizationJobPanelRepository>
+    {
+        public List<(LogLevel Level, string Message, Exception? Exception, KeyValuePair<string, object?>[] Fields)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Entries.Add((logLevel, formatter(state, exception), exception,
+                state is IEnumerable<KeyValuePair<string, object?>> fields ? fields.ToArray() : []));
+    }
+
     private sealed class Fixture:IDisposable
     {
         private readonly DataSet _results=new();private readonly SqlCommand _parameters=new();private readonly Mock<DbCommand> _command=new();
