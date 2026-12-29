@@ -1,0 +1,31 @@
+{
+  "stryker-config": {
+    "project": "Modules.Weather.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.WeatherForecastHandlerTests|ClassName=Arquitectura.Tests.Modules.WeatherForecastMapperTests|ClassName=Arquitectura.Tests.Modules.WeatherWireContractTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Contracts/WeatherCommands.cs",
+      "**/Contracts/WeatherDtos.cs",
+      "**/Contracts/WeatherQueries.cs",
+      "**/Errors/WeatherErrors.cs",
+      "**/Persistence/IWeatherForecastRepository.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
