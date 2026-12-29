@@ -17,25 +17,26 @@ using Moq;
 using ResulTus;
 using ResulTus.Testing;
 using Xunit;
+using static Arquitectura.Tests.Modules.ExportExpiryClockTests;
 
 namespace Arquitectura.Tests.Modules;
 
 public sealed class ExportExpiryClockTests
 {
-    private static readonly DateTimeOffset Start = new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero).AddTicks(123);
-    private const string GlobalPath = "/tmp/fixture.csv";
-    private const string GlobalFileName = "fixture.csv";
-    private const int Actor = 12;
+    internal static readonly DateTimeOffset Start = new DateTimeOffset(2040, 2, 29, 23, 59, 59, TimeSpan.Zero).AddTicks(123);
+    internal const string GlobalPath = "/tmp/fixture.csv";
+    internal const string GlobalFileName = "fixture.csv";
+    internal const int Actor = 12;
     private const long Organization = 101;
 
-    private static FakeTimeProvider Clock()
+    internal static FakeTimeProvider Clock()
     {
         var clock = new FakeTimeProvider(Start);
         clock.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Fixture+14", TimeSpan.FromHours(14), "Fixture+14", "Fixture+14"));
         return clock;
     }
 
-    private static ExportRequestRecord Completed(Guid id, bool isScoped, DateTime? expiry) => new(
+    internal static ExportRequestRecord Completed(Guid id, bool isScoped, DateTime? expiry) => new(
         RequestId: id, TableKey: isScoped ? "LabRequests" : "WeatherForecasts", Status: "Completed",
         FiltersJson: "[]", Search: null, SortingJson: "[]", Page: 1, PageSize: 1, AllFiltered: true,
         SortColumn: null, SortDirection: null, FileName: isScoped ? $"LabRequests-{id:N}.csv" : GlobalFileName,
@@ -163,6 +164,11 @@ public sealed class ExportExpiryClockTests
         storage.VerifyNoOtherCalls();
     }
 
+}
+
+// Keep the generated host/DI integration test outside the pure mutation selector.
+public sealed class ExportExpiryClockGeneratedDispatchTests
+{
     [Fact]
     public async Task GeneratedMediatorResolvesTheOverriddenClockAndKeepsTheLegacyEqualityBoundary()
     {
