@@ -343,6 +343,26 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
+  auth-infrastructure-issuance)
+    config=tests/mutation/stryker-auth-infrastructure-issuance.json
+    test_classes=(Arquitectura.Tests.Modules.AuthClockTests Arquitectura.Tests.Modules.AccountRecoveryOptionsTests)
+    scope_files=(Modules/Auth/Modules.Auth.Infrastructure/Auth/{JwtTokenService,JwtOptions,AccountRecoveryOptions,AccountRecoveryWorker}.cs
+      Modules/Auth/Modules.Auth.Infrastructure/DependencyInjection/AuthModuleExtensions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Persistence/UserRepository.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Modules/Auth/Modules.Auth/Services/{IJwtTokenService,RefreshTokenHash,AccountRecovery}.cs
+      Modules/Auth/Modules.Auth/Features/Auth/Handlers/AuthHandlers.cs
+      Modules/Auth/Modules.Auth/Features/Auth/Validators/{AuthValidators,OwnSessionValidators,AccountRecoveryValidators}.cs
+      Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs Modules/Auth/Modules.Auth/Domain/User.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Contracts/{AuthCommands,AuthDtos,SessionManagementContracts,AccountRecoveryContracts}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/ContractValidationServiceCollectionExtensions.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/{AuthClockTests,AccountRecoveryOptionsTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
