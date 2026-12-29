@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.Extensions.Primitives;
 using Arquitectura.Host.Web.Middleware;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
@@ -171,5 +173,82 @@ public class ApiKeyMiddlewareEdgeCaseTests
 
         result.NextCalled.Should().BeTrue();
         result.StatusCode.Should().Be(StatusCodes.Status200OK);
+    }
+
+    [Theory]
+    [InlineData("dedicated-valid", "jobs-fixture", "jobs-fixture", false, 200, null, null)]
+    [InlineData("general-denied", "jobs-fixture", "machine-fixture", false, 403, "Invalid API Key", "The provided API key is not valid")]
+    [InlineData("duplicate-denied", "jobs-fixture", "jobs-fixture", true, 403, "Invalid API Key", "The provided API key is not valid")]
+    [InlineData("missing-header", "jobs-fixture", null, false, 401, "API Key not provided", "Please include 'X-API-Key' header with a valid API key")]
+    [InlineData("missing-config", null, "machine-fixture", false, 500, "API Key not configured", "The server is not configured to authenticate API keys")]
+    [InlineData("same-credential", "machine-fixture", "machine-fixture", false, 500, "API Key not configured", "The server is not configured to authenticate API keys")]
+    public async Task ProductionJobs_RequireDedicatedCredentialAndOnlyMarkVerifiedRequests(
+        string caseName, string? jobsKey, string? provided, bool duplicate, int expectedStatus,
+        string? expectedError, string? expectedMessage)
+    {
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ApiKey:Key"] = "machine-fixture",
+            ["Jobs:Api:Key"] = jobsKey
+        }).Build();
+        var result = await InvokeMachineAsync("/api/jobs/stats", settings, provided, duplicate);
+
+        result.Status.Should().Be(expectedStatus, "fixture {0} must enforce the machine credential policy", caseName);
+        result.NextCalled.Should().Be(expectedStatus == 200);
+        if (expectedStatus == 200)
+        {
+            result.Verified.Should().Be(true);
+            result.Body.Should().BeEmpty();
+        }
+        else
+        {
+            result.Verified.Should().BeNull();
+            using var json = JsonDocument.Parse(result.Body);
+            json.RootElement.GetProperty("error").GetString().Should().Be(expectedError);
+            json.RootElement.GetProperty("message").GetString().Should().Be(expectedMessage);
+            result.Body.Should().NotContain("jobs-fixture").And.NotContain("machine-fixture");
+        }
+    }
+
+    [Theory]
+    [InlineData("/api/documents/1", true, 200)]
+    [InlineData("/api/documents/1", false, 401)]
+    [InlineData("/api/documents2", true, 401)]
+    [InlineData("/api/machine-test", true, 401)]
+    public async Task DocumentExemption_RequiresEnabledExactRouteSegment(string path, bool enabled, int expectedStatus)
+    {
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ApiKey:Key"] = "machine-fixture",
+            ["Documents:Enabled"] = enabled.ToString()
+        }).Build();
+        var result = await InvokeMachineAsync(path, settings, null, false);
+        result.Status.Should().Be(expectedStatus);
+        result.NextCalled.Should().Be(expectedStatus == 200);
+        result.Verified.Should().BeNull("an exempt request is not a verified machine credential");
+    }
+
+    private static async Task<(int Status, bool NextCalled, object? Verified, string Body)> InvokeMachineAsync(
+        string path, IConfiguration settings, string? provided, bool duplicate)
+    {
+        var nextCalled = false;
+        var middleware = new ApiKeyMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        }, settings, Environment("Production"), NullLogger<ApiKeyMiddleware>.Instance);
+        var context = new DefaultHttpContext();
+        context.Request.Path = path;
+        if (provided is not null)
+        {
+            context.Request.Headers["X-API-Key"] = duplicate
+                ? new StringValues([provided, provided]) : new StringValues(provided);
+        }
+        using var response = new MemoryStream();
+        context.Response.Body = response;
+        await middleware.InvokeAsync(context);
+        context.Items.TryGetValue(ApiKeyMiddleware.MachineCredentialVerified, out var verified);
+        return (context.Response.StatusCode, nextCalled, verified,
+            System.Text.Encoding.UTF8.GetString(response.ToArray()));
     }
 }
