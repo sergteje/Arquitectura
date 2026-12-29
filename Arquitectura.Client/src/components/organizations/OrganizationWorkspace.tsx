@@ -23,7 +23,7 @@ function VerifiedPermissions({ permissions }: { permissions: readonly string[] }
 export function VerifiedSummary({ expanded = true }: { expanded?: boolean }) {
   useUiLocale()
   const scope = useOrganizationScope()
-  return <section aria-label={t('organization.verified')} className="rounded-lg border bg-card p-3 space-y-3">
+  return <section aria-label={t('organization.verified')} className="rounded-lg border bg-card p-2 space-y-2 sm:p-3 sm:space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p role="status" className="rounded-md bg-success-muted px-2 py-1 text-sm font-medium text-success">{t('organization.verified')}</p>
       <p className="min-w-0 break-all text-sm tabular-nums text-muted-foreground">{t('organization.identifier', { id: scope.organizationId })}</p>

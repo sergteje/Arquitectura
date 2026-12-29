@@ -40,7 +40,7 @@ function SettingsForm({ row, onSaved }: { row: Settings; onSaved: () => void }) 
     finally { if (operation.current === controller) { operation.current = null; setBusy(false) } }
   }
   return <form className="min-w-0 space-y-4 border-t pt-4" onSubmit={event => {event.preventDefault(); void save()}}>
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:items-end">
       <SelectField fieldClassName="min-w-0" className="max-sm:min-h-11" label={t('settings.importEnabled')} value={enabled} onChange={event => setEnabled(event.target.value)} disabled={busy}>
         <option value="">{t('settings.inherit')}</option><option value="true">{t('settings.yes')}</option><option value="false">{t('settings.no')}</option>
       </SelectField>

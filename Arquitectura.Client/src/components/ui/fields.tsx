@@ -128,7 +128,7 @@ type SwitchFieldProps = FieldProps & Omit<ComponentProps<'input'>, keyof FieldPr
 /** Native checkbox behaviour (Tab, Space, label activation and fieldset disabled) with switch semantics. */
 export function SwitchField({ id, label, hint, error, fieldClassName, labelClassName,
   'aria-describedby': description, 'aria-invalid': invalid, checked, onCheckedChange, className, ...input }: SwitchFieldProps) {
-  return <Field {...{ id, label, hint, error, fieldClassName, labelClassName }} aria-describedby={description} aria-invalid={invalid}>
+  return <Field {...{ id, label, hint, error, labelClassName }} fieldClassName={cn('flex flex-col items-start gap-1.5 space-y-0', fieldClassName)} aria-describedby={description} aria-invalid={invalid}>
     {control => <span className={cn('relative inline-flex h-11 w-12 shrink-0 align-middle sm:h-7', className)}>
       <input {...input} {...control} type="checkbox" role="switch" checked={checked}
         onChange={event => onCheckedChange(event.target.checked)}
