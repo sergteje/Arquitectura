@@ -1,11 +1,13 @@
 using System.Data;
 using System.Data.Common;
+using System.Text.Json;
 using BuildingBlocks.Abstractions.Persistence;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
 using Modules.DataTable.Contracts;
 using Modules.DataTable.Infrastructure.Persistence.Scoped;
+using Modules.DataTable.Infrastructure.Persistence.Providers;
 using Modules.DataTable.Persistence;
 using Modules.DataTable.Scoped;
 using Moq;
@@ -174,6 +176,215 @@ public sealed class LabRequestGridRepositoryTests
         providerLogger.Entries.Should().Contain(entry=>entry.Exception==null);
     }
 
+    [Fact]
+    public async Task WeatherProvider_PreservesParameterContractAndFiltersProjection()
+    {
+        var rowVersion = new byte[] { 0, 1, 2, 3, 4, 5, 6, 255 };
+        var rows = Table([("Id", typeof(int)), ("Summary", typeof(string)), ("__version", typeof(byte[])), ("Private", typeof(string))],
+            [7, "Rain", rowVersion, "hidden"], [8, "Sun", new byte[] { 1, 2 }, "hidden"]);
+        using var fixture = new Fixture([rows, Table([("TotalCount", typeof(int))], [12])]);
+        var request = new DataTableQueryRequestDto
+        {
+            Search = " ", Page = 2, PageSize = 10,
+            Filters = [new() { Id = "Summary", Operator = "equals", Value = JsonSerializer.SerializeToElement("Rain") }],
+            Sorting = [new() { Id = "Id", Desc = true }]
+        };
+        var page = (await fixture.WeatherProvider.ExecuteAsync(request, WeatherDefinition(), Token)).ShouldSucceed();
+        page.Page.Should().Be(2);
+        page.TotalCount.Should().Be(12);
+        page.Items[0].Keys.Should().BeEquivalentTo(new[] { "Id", "Summary", "__version" });
+        page.Items[0]["__version"].Should().Be("00010203040506FF");
+        page.Items[1].Keys.Should().BeEquivalentTo(new[] { "Id", "Summary" });
+        fixture.WeatherProvider.TableKey.Should().Be("WeatherForecasts");
+        var command = fixture.Commands.Single();
+        command.CommandText.Should().Be("sp_WeatherForecast_GridData");
+        command.Parameters["Search"].Value.Should().Be(DBNull.Value);
+        command.Parameters["GroupBy"].Value.Should().Be(DBNull.Value);
+        command.Parameters["GroupByJson"].Value.Should().Be(DBNull.Value);
+        command.Parameters["GroupPathJson"].Value.Should().Be(DBNull.Value);
+        command.Parameters["Page"].Value.Should().Be(2);
+        command.Parameters["PageSize"].Value.Should().Be(10);
+        using var filters = JsonDocument.Parse((string)command.Parameters["FiltersJson"].Value!);
+        filters.RootElement[0].GetProperty("value").GetString().Should().Be("Rain");
+        using var sorting = JsonDocument.Parse((string)command.Parameters["SortingJson"].Value!);
+        sorting.RootElement[0].GetProperty("desc").GetBoolean().Should().BeTrue();
+        fixture.OpenTokens.Should().Equal(Token);
+    }
+
+    [Fact]
+    public async Task WeatherProvider_SerializesNestedFilterProgramAndGroupParameters()
+    {
+        DataTableFilterDto Rule(string value) => new() { Id = "Summary", Operator = "equals", Value = JsonSerializer.SerializeToElement(value) };
+        var request = new DataTableQueryRequestDto
+        {
+            Search = "rain", GroupBy = [" Summary ", "Id"],
+            Filters = [Rule("flat")],
+            FilterGroup = new()
+            {
+                Operator = "and", Filters = [Rule("a"), Rule("b")],
+                Groups = [new() { Operator = "or", Filters = [Rule("c"), Rule("d")] }]
+            }
+        };
+        var groupRows = Table([("Summary", typeof(string)), ("__count", typeof(int)), ("__level", typeof(int))], ["Rain", 1, 0]);
+        using var fixture = new Fixture([groupRows, Table([("TotalCount", typeof(int))], [1])],
+            [Table([("Summary", typeof(string))], ["Rain"]), Table([("TotalCount", typeof(int))], [1])],
+            [Table([("Id", typeof(int)), ("Summary", typeof(string))], [7, "Rain"]), Table([("TotalCount", typeof(int))], [1])]);
+        var page = (await fixture.WeatherProvider.ExecuteAsync(request, WeatherDefinition(), Token)).ShouldSucceed();
+        page.Items.Single()["__count"].Should().Be(1);
+        page.Items.Single()["__level"].Should().Be(0);
+        var command = fixture.Commands[0];
+        command.Parameters["Search"].Value.Should().Be("rain");
+        command.Parameters["GroupBy"].Value.Should().Be(DBNull.Value);
+        using var grouping = JsonDocument.Parse((string)command.Parameters["GroupByJson"].Value!);
+        grouping.RootElement.EnumerateArray().Select(x => x.GetString()).Should().Equal("Summary", "Id");
+        using var filters = JsonDocument.Parse((string)command.Parameters["FiltersJson"].Value!);
+        filters.RootElement.GetProperty("filters").EnumerateArray().Select(x => x.GetProperty("value").GetString())
+            .Should().Equal("a", "b", "c", "d", "flat");
+        filters.RootElement.GetProperty("program").EnumerateArray().Select(x => x.GetInt32())
+            .Should().Equal(0, 1, -1, 2, 3, -2, -1, 4, -1);
+
+        (await fixture.WeatherProvider.ExecuteAsync(new() { GroupBy = [" Summary "] }, WeatherDefinition(), Token)).ShouldSucceed();
+        fixture.Commands[1].Parameters["GroupBy"].Value.Should().Be("Summary");
+        var detail = new DataTableQueryRequestDto { GroupPath = [new() { Id = "Summary", Value = JsonSerializer.SerializeToElement("Rain") }] };
+        (await fixture.WeatherProvider.ExecuteAsync(detail, WeatherDefinition(), Token)).ShouldSucceed().Items.Single()["Id"].Should().Be(7);
+        using var path = JsonDocument.Parse((string)fixture.Commands[2].Parameters["GroupPathJson"].Value!);
+        path.RootElement[0].GetProperty("value").GetString().Should().Be("Rain");
+    }
+
+    [Fact]
+    public async Task ScopedProvider_GroupAndDetailRequestsPreserveDemandAndCountBoundaries()
+    {
+        using var fixture = new Fixture([DefinitionStatus(0, 1), Definition(), Columns("Id", "Subject")],
+            [Status(0), Table([("Subject", typeof(string)), ("__count", typeof(long)), ("__level", typeof(int))], ["A", 2L, 0]), Table([("TotalCount", typeof(long))], [1L])],
+            [Status(0), Table([("Id", typeof(long)), ("Subject", typeof(string))], [7L, "A"]), Table([("TotalCount", typeof(long))], [(long)int.MaxValue])],
+            [Status(0), Table([("Id", typeof(long))]), Table([("TotalCount", typeof(long))], [0L])],
+            [Status(0), Table([("Id", typeof(long))]), Table([("TotalCount", typeof(long))], [-1L])]);
+        var definition = (await fixture.Repo.GetDefinitionAsync(101, 12, null, Token)).ShouldSucceed().Definition;
+        var grouped = (await fixture.Provider.ExecuteAsync(Scope, new() { GroupBy = [" Subject "], Search = "A" }, definition, Token)).ShouldSucceed();
+        grouped.Items.Single()["__count"].Should().Be(2L);
+        grouped.Items.Single().Should().NotContainKey("Id");
+        fixture.Commands[1].Parameters["Search"].Value.Should().Be("A");
+        fixture.Commands[1].Parameters["GroupByJson"].Value.Should().Be("[\"Subject\"]");
+        fixture.Commands[1].Parameters["GroupPathJson"].Value.Should().Be(DBNull.Value);
+
+        var detail = new DataTableQueryRequestDto { GroupPath = [new() { Id = "Subject", Value = JsonSerializer.SerializeToElement("A") }], Search = " " };
+        var detailed = (await fixture.Provider.ExecuteAsync(Scope, detail, definition, Token)).ShouldSucceed();
+        detailed.Items.Single()["Id"].Should().Be("7");
+        detailed.TotalCount.Should().Be(int.MaxValue);
+        fixture.Commands[2].Parameters["Search"].Value.Should().Be(DBNull.Value);
+        fixture.Commands[2].Parameters["GroupByJson"].Value.Should().Be(DBNull.Value);
+        using var path = JsonDocument.Parse((string)fixture.Commands[2].Parameters["GroupPathJson"].Value!);
+        path.RootElement[0].GetProperty("value").GetString().Should().Be("A");
+        (await fixture.Provider.ExecuteAsync(Scope, new(), definition, Token)).ShouldSucceed().Items.Should().BeEmpty();
+        (await fixture.Provider.ExecuteAsync(Scope, new(), definition, Token)).ShouldFail().Code.Should().Be("GRID_GROUP_LIMIT_EXCEEDED");
+        fixture.OpenTokens.Should().HaveCount(5).And.OnlyContain(x => x == Token);
+    }
+
+    [Fact]
+    public async Task ScopedProjection_ConvertsDatesNullsAndMetadataAndRejectsMalformedRows()
+    {
+        using var fixture = new Fixture([DefinitionStatus(0, 1), Definition(), Columns("Id", "Subject", "CreatedAt", "UpdatedAt")]);
+        var def = (await fixture.Repo.GetDefinitionAsync(101, 12, null, Token)).ShouldSucceed().Definition;
+        var date = new DateTime(2040, 2, 29, 0, 0, 0, DateTimeKind.Unspecified);
+        var raw = new Dictionary<string, object> { ["Id"] = 7, ["Subject"] = DBNull.Value, ["CreatedAt"] = date, ["UpdatedAt"] = date, ["__count"] = (long)int.MaxValue, ["__level"] = 1 };
+        var row = LabRequestGridDataProvider.NormalizeRow(raw, def, Scope.Required).ShouldSucceed();
+        row["Id"].Should().Be("7");
+        row["Subject"].Should().BeNull();
+        ((DateTime)row["CreatedAt"]).Kind.Should().Be(DateTimeKind.Utc);
+        ((DateTime)row["UpdatedAt"]).Kind.Should().Be(DateTimeKind.Utc);
+        row["__count"].Should().Be((long)int.MaxValue);
+        row["__level"].Should().Be(1);
+        LabRequestGridDataProvider.NormalizeRow(new Dictionary<string, object> { ["__count"] = (long)int.MaxValue + 1 }, def, Scope.Required)
+            .ShouldFail().Code.Should().Be("GRID_GROUP_LIMIT_EXCEEDED");
+        LabRequestGridDataProvider.NormalizeRow(new Dictionary<string, object> { ["Subject"] = "A", ["subject"] = "B" }, def, Scope.Required).ShouldFail();
+        LabRequestGridDataProvider.NormalizeRow(new Dictionary<string, object> { ["Id"] = "01" }, def, Scope.Required).ShouldFail();
+        LabRequestGridDataProvider.NormalizeRow(new Dictionary<string, object> { ["Notes"] = "hidden" }, def, Scope.Required).ShouldFail();
+        LabRequestGridDataProvider.NormalizeRow(new Dictionary<string, object> { ["LineCount"] = 1 }, def, Scope.Required).ShouldFail();
+        LabRequestGridDataProvider.NormalizeRow(raw, def, LabRequestGridAccessMask.None).ShouldFail();
+        LabRequestGridDataProvider.NormalizeRow(raw, def with { TableKey = "WeatherForecasts" }, Scope.Required).ShouldFail();
+    }
+
+    [Fact]
+    public async Task RepositoryDefinition_RejectsWrongTableEmptyAndDuplicateColumns()
+    {
+        var wrong = Definition();
+        wrong.Rows[0]["TableKey"] = "WeatherForecasts";
+        using var fixture = new Fixture([DefinitionStatus(0, 1), wrong, Columns("Id")],
+            [DefinitionStatus(0, 1), Definition(), Columns()],
+            [DefinitionStatus(0, 1), Definition(), Columns("Subject", "subject")]);
+        for (var i = 0; i < 3; i++)
+            (await fixture.Repo.GetDefinitionAsync(101, 12, Scope.Required, Token)).ShouldFail().Code.Should().Be("GRID_PRIVATE_PROJECTION_INVALID");
+        foreach (var command in fixture.Commands)
+        {
+            command.CommandText.Should().Be("sp_LabRequestGrid_Definition");
+            command.Parameters["organizationId"].Value.Should().Be(101L);
+            command.Parameters["actorUserId"].Value.Should().Be(12);
+            command.Parameters["RequiredAccessMask"].Value.Should().Be((byte)1);
+        }
+    }
+
+    [Fact]
+    public async Task RepositoryCommands_PreservePreferencesViewAndExportPayload()
+    {
+        var all = new LabRequestGridAccess(101, 12, LabRequestGridAccessMask.AllRows);
+        using var fixture = new Fixture([PreferenceOutcome(0, 2)], [ViewOutcome(0, 1)], [Status(0), View(shared: true)],
+            [Table([("Outcome", typeof(string))], ["CREATED"])], [Status(0), Export()]);
+        var preferences = new SaveDataTablePreferencesRequestDto { ExpectedRevision = 1, Preferences = new() { Density = "compact", PageSize = 50 } };
+        (await fixture.Repo.PreferencesAsync(Scope, GridPreferenceOperation.Save, preferences, Token)).ShouldSucceed().Revision.Should().Be(2);
+        var pref = fixture.Commands[0];
+        pref.CommandText.Should().Be("sp_LabRequestGrid_Preferences");
+        pref.Parameters["Operation"].Value.Should().Be("save");
+        pref.Parameters["ExpectedRevision"].Value.Should().Be(1);
+        pref.Parameters["SchemaVersion"].Value.Should().Be(1);
+        using var prefJson = JsonDocument.Parse((string)pref.Parameters["PreferencesJson"].Value!);
+        prefJson.RootElement.GetProperty("pageSize").GetInt32().Should().Be(50);
+        var view = new SaveDataTableViewRequestDto { Name = "Shared", IsShared = true, Configuration = new() { Search = "A" } };
+        (await fixture.Repo.ViewsAsync(all, GridViewOperation.Create, null, view, Token)).ShouldSucceed().Single().IsShared.Should().BeTrue();
+        var viewCommand = fixture.Commands[1];
+        viewCommand.CommandText.Should().Be("sp_LabRequestGrid_Views");
+        viewCommand.Parameters["Operation"].Value.Should().Be("create");
+        viewCommand.Parameters["IsShared"].Value.Should().Be(true);
+        using var viewJson = JsonDocument.Parse((string)viewCommand.Parameters["ConfigurationJson"].Value!);
+        viewJson.RootElement.GetProperty("search").GetString().Should().Be("A");
+        fixture.Commands[2].Parameters["Operation"].Value.Should().Be("get");
+        fixture.Commands[2].Parameters["IsShared"].Value.Should().Be(false);
+
+        var payload = new ExportRequestPayload("[]", "A", "[]", 1, 20, true, null, null);
+        var export = (await fixture.Repo.CreateExportAsync(Scope, payload, Token)).ShouldSucceed();
+        export.Message.Should().NotBeNullOrWhiteSpace();
+        var exportCommand = fixture.Commands[3];
+        exportCommand.CommandText.Should().Be("sp_CreateExportRequest");
+        exportCommand.Parameters["RequestId"].Value.Should().Be(export.RequestId);
+        exportCommand.Parameters["UserId"].Value.Should().Be(12);
+        exportCommand.Parameters["OrganizationId"].Value.Should().Be(101L);
+        exportCommand.Parameters["Search"].Value.Should().Be("A");
+        exportCommand.Parameters["AllFiltered"].Value.Should().Be(true);
+        (await fixture.Repo.GetExportAsync(101, 12, Id, Token)).ShouldSucceed();
+        fixture.Commands[4].CommandText.Should().Be("sp_GetScopedExportRequest");
+        fixture.OpenTokens.Should().HaveCount(5).And.OnlyContain(x => x == Token);
+    }
+
+    [Fact]
+    public async Task WorkerExport_RejectsZeroOrganizationAndMismatchedActorOrIdentity()
+    {
+        var wrongActor = Export();
+        wrongActor.Rows[0]["UserId"] = 99;
+        var wrongId = Export();
+        wrongId.Rows[0]["RequestId"] = Guid.Empty;
+        using var fixture = new Fixture([Export(0)], [wrongActor], [wrongId]);
+        for (var i = 0; i < 3; i++)
+            (await fixture.Repo.ResolveWorkerExportAsync(12, Id, Token)).ShouldFail().Code.Should().Be("GRID_PRIVATE_PROJECTION_INVALID");
+    }
+
+    private static DataTableDefinitionDto WeatherDefinition()
+    {
+        DataTableColumnDefinitionDto Column(string key, string type) =>
+            new(key, key, null, type, "text", null, true, 1, null, null, null, null,
+                true, true, true, true, true, true, false, null, ["equals"], null, null);
+        return new("WeatherForecasts", "Weather", null, 1, 20, 100, "comfortable",
+            new(true, true, true, true, true, true, true), [Column("Id", "integer"), Column("Summary", "string")]);
+    }
+
     private static DataTable Status(int status)=>Table([("Status",typeof(int))],[status]);
     private static DataTable DefinitionStatus(int status,byte mask)=>Table([("Status",typeof(int)),("AccessMask",typeof(byte))],[status,mask]);
     private static DataTable Definition()=>Table([("TableKey",typeof(string)),("Title",typeof(string)),("Description",typeof(string)),("DefinitionVersion",typeof(int)),
@@ -218,12 +429,14 @@ public sealed class LabRequestGridRepositoryTests
         public List<SqlCommand> Commands{get;}=[];
         public LabRequestGridRepository Repo{get;}
         public LabRequestGridDataProvider Provider{get;}
+        public WeatherForecastGridDataProvider WeatherProvider{get;}
+        public List<CancellationToken> OpenTokens { get; } = [];
         public Fixture(params DataTable[][] results)
         {
             _results=new(results);_tables.AddRange(results.SelectMany(x=>x));
             var connection=new Mock<DbConnection>();
             connection.SetupGet(x=>x.State).Returns(ConnectionState.Open);
-            connection.Setup(x=>x.OpenAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+            connection.Setup(x=>x.OpenAsync(It.IsAny<CancellationToken>())).Callback<CancellationToken>(OpenTokens.Add).Returns(Task.CompletedTask);
             connection.Protected().Setup<DbCommand>("CreateDbCommand").Returns(()=>
             {
                 var parameters=new SqlCommand();Commands.Add(parameters);
@@ -238,6 +451,7 @@ public sealed class LabRequestGridRepositoryTests
             var factory=new Mock<IDbConnectionFactory>();factory.Setup(x=>x.CreateConnection()).Returns(connection.Object);
             Repo=new(factory.Object,NullLogger<LabRequestGridRepository>.Instance);
             Provider=new(factory.Object,NullLogger<LabRequestGridDataProvider>.Instance);
+            WeatherProvider=new(factory.Object,NullLogger<WeatherForecastGridDataProvider>.Instance);
         }
         public void Dispose(){foreach(var cmd in Commands)cmd.Dispose();foreach(var t in _tables)t.Dispose();}
     }
