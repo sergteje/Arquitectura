@@ -42,6 +42,11 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | Modules.LabRequests / actor/scope/servicio | Features/LabRequestService.cs | actor, CRUD, schema, history/audit | LabRequestTests, LabRequestHistoryTests, LabCustomFieldServiceTests | Mutado: 46 K / 0 S/NC; 5 CE |
 | Modules.LabRequests / adaptadores | Features/LabRequestHandlers.cs | cinco forwarders Result→RequestError | LabRequestTests, LabRequestHistoryTests | Revisado, 0 mutantes generados; sin score |
 | Modules.LabRequests / auditoría | Features/LabRequestAuditHandlers.cs | AuditRules, validator, handler | LabRequestHistoryTests | Mutado: 37 K / 0 S/NC; 1 I |
+| Modules.LabRequests / importación | Importing/LabRequestImportService.cs | actor, permisos, preview/commit | LabRequestImportTests | Mutado: 7 K / 0 S/NC/T; 5 CE, 2 I |
+| Modules.LabRequests / validación importación | Importing/LabRequestImportHandlers.cs | validadores preview/commit y adaptadores | LabRequestImportTests | Mutado: 6 K / 0 S/NC/T/CE; 2 I |
+| Modules.LabRequests / snapshot importación | Importing/LabRequestImportContracts.cs | filas mixtas, HasErrors y contratos | LabRequestImportTests | Mutado: 4 K / 0 S/NC/T/CE/I |
+| Modules.LabRequests / errores importación | Importing/LabRequestImportErrors.cs | errores declarativos | LabRequestImportTests | Revisado, 0 mutantes generados; sin score |
+| Modules.LabRequests / contrato público importación | Contracts/LabRequestImportContracts.cs | comandos y DTOs | LabRequestImportTests | Revisado, 0 mutantes generados; sin score |
 | Modules.LabRequests / trazabilidad | Features/LabRequestTrace.cs | identidad, ámbito, lectura/enlace/adjunto, validators y Result→RequestError | LabRequestTraceTests | Mutado: 44 K / 0 S/NC/T; 7 CE, 3 I |
 | Modules.Weather / validación | Features/Weather/Validators/WeatherForecastValidators.cs | fecha UTC, temperatura y resumen, comandos | WeatherCommandValidatorTests, ContractValidationGoldenTests | Revalidado #328: 31 K / 0 S/NC/T; 4 I |
 | Modules.Weather / versión | Features/Weather/WeatherVersion.cs | rowversion exacta hexadecimal y error tipado | WeatherCommandValidatorTests, WeatherForecastHandlerTests | Revalidado #328: 4 K / 1 S equivalente observable / 0 NC/T |
@@ -155,7 +160,9 @@ Revalidación real #328 tras TIME-01: [52429883842](https://github.com/sergteje/
 
 Revalidación real #325 tras #461: [52429642371](https://github.com/sergteje/Arquitectura/actions/runs/52429642371), SHA `f083c78117dc9685acb813d13958851e7e253f97`, job162185625106 ZIP18104969022 SHA256 `1f2c6fe0a58a840c3110d3403ef836d782e1bc446e341c7b68bdeafbfe480a08`, 39/39 de1748, 83K/0S/NC/T/13CE/4I=83/83, idéntico histórico. 12 casos Activity adicionales de #461 seleccionados, mismos dos archivos, ninguna nueva fila.
 
-Contabilizados 86/313 archivos del inventario de partida: 69 con mutantes válidos y 17 revisados sin mutantes generados. Restan 227 por contabilizar (revisar inventario al cambiar código productivo).
+MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/actions/runs/52432010108), SHA 76437ea93c0095b6ccddb3827e4ea3c6c7294b04, job162193631014, ZIP18107617423 780087 bytes SHA256 `6c750b21ccae4f452baf38f2c80464510c02ce5df5726b0df1a07f3c75473ea8`, CRC22/22/XML/JSON/HTML verificados; exact33/33 de1751,17K/0S/NC/T/5CE/4I=17/17 (100%),69.6874078s. V1 52431410831 30/30 de1748,10/17 (58.82%). Tres Facts directos detectan la fila mixta y los límites de ambos validadores; atribución exacta por nombre de test en reporte. Dos rutas declarativas cero generados, sin score. Sin mutación de lector, filesystem, SQL, host, servicios ni cambios productivos. Tests primero, tooling después, sin rerun retrospectivo; ver README.
+
+Contabilizados 91/313 archivos del inventario de partida: 72 con mutantes válidos y 19 revisados sin mutantes generados. Restan 222 por contabilizar (revisar inventario al cambiar código productivo).
 
 MUT-08a #456 final: [run 52353215898](https://github.com/sergteje/Arquitectura/actions/runs/52353215898), SHA `6a94388ac6796856c91299bb251134916a68cf05`, job161925969189, ZIP18074991761 SHA256 `abe1fc476b951e444baebb6e2f1784d863f502bbc43191379de00d27c90fcde3`, digest/CRC/XML/JSON/HTML exactos,3/3 de1689,44.7397627s,5K/0S/0NC/0T/2CE/2I=5/5 de mutantes válidos sólo logging. V1 0/5; V2 fallo de proxy test-only antes de mutar, sin score; V3 único Fact operativo verifica nivel/prefijo/TTL y llamadas/Result, preservando los dos anteriores. No Redis real/producto/dependencias ni score global.
 
