@@ -58,6 +58,38 @@ public sealed class OrganizationTransportSecurityTests
     }
 
     [Fact]
+    public void SecureDeploymentFlagRejectsNonProductionHostBeforeOpeningServices()
+    {
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("Deployment:RequireSecureSettings", "true");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
+        });
+        FluentActions.Invoking(() => factory.CreateClient().Dispose())
+            .Should().Throw<InvalidOperationException>().WithMessage("*requires the Production environment*");
+    }
+
+    [Fact]
+    public void MissingSigningKeyRejectsHostRatherThanStartingAnUnprotectedApi()
+    {
+        using var root = new WebApplicationFactory<global::Program>();
+        using var factory = root.WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Development");
+            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
+            builder.UseSetting("Jwt:Key", " ");
+        });
+        FluentActions.Invoking(() => factory.CreateClient().Dispose())
+            .Should().Throw<InvalidOperationException>().WithMessage("*Jwt:Key*required*");
+    }
+}
+
+public sealed class HostHttpDefenseTests
+{
+    [Fact]
     public async Task AlreadyStartedResponseIsNotMutatedBySecurityMiddleware()
     {
         var response = new Mock<IHttpResponseFeature>();
@@ -102,32 +134,58 @@ public sealed class OrganizationTransportSecurityTests
         new HangfireDashboardAuthorizationFilter(environment.Object).Authorize(dashboard).Should().Be(expected);
     }
 
-    [Fact]
-    public void SecureDeploymentFlagRejectsNonProductionHostBeforeOpeningServices()
+    [Theory]
+    [InlineData("/api/auth/login", true)]
+    [InlineData("/api/organizations/1", true)]
+    [InlineData("/api/admin", true)]
+    [InlineData("/api/documents/1", true)]
+    [InlineData("/api/user/profile", true)]
+    [InlineData("/api/authentication", false)]
+    [InlineData("/api/organizations-other", false)]
+    [InlineData("/api/administrator", false)]
+    [InlineData("/api/documents-public", false)]
+    [InlineData("/api/user/profile-image", false)]
+    [InlineData("/api/weatherforecast", false)]
+    public async Task ResponseHeaders_PreserveSecurityAndOnlyDisableCachingForSensitiveSegments(string path, bool sensitive)
     {
-        using var root = new WebApplicationFactory<global::Program>();
-        using var factory = root.WithWebHostBuilder(builder =>
+        var context = new DefaultHttpContext();
+        context.Request.Path = path;
+        context.Response.Headers.CacheControl = "public, max-age=60";
+        var calls = 0;
+        var middleware = new SecurityHeadersMiddleware(next =>
         {
-            builder.UseEnvironment("Development");
-            builder.UseSetting("Deployment:RequireSecureSettings", "true");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
-            builder.UseSetting("Jwt:Key", Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"));
-        });
-        FluentActions.Invoking(() => factory.CreateClient().Dispose())
-            .Should().Throw<InvalidOperationException>().WithMessage("*requires the Production environment*");
+            next.Should().BeSameAs(context);
+            calls++;
+            return Task.CompletedTask;
+        }, NullLogger<SecurityHeadersMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context);
+
+        calls.Should().Be(1);
+        var headers = context.Response.Headers;
+        headers.StrictTransportSecurity.ToString().Should().Be("max-age=31536000; includeSubDomains; preload");
+        headers.XContentTypeOptions.ToString().Should().Be("nosniff");
+        headers.XFrameOptions.ToString().Should().Be("DENY");
+        headers.XXSSProtection.ToString().Should().Be("1; mode=block");
+        headers["Referrer-Policy"].ToString().Should().Be("strict-origin-when-cross-origin");
+        headers.ContentSecurityPolicy.ToString().Should().Be(
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+            + "font-src 'self'; connect-src 'self'; frame-ancestors 'none';");
+        headers["Permissions-Policy"].ToString().Should().Be(
+            "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()");
+
+        if (sensitive)
+        {
+            headers.CacheControl.ToString().Should().Be("no-store, no-cache, must-revalidate, private");
+            headers.Pragma.ToString().Should().Be("no-cache");
+            headers.Expires.ToString().Should().Be("0");
+        }
+        else
+        {
+            headers.CacheControl.ToString().Should().Be("public, max-age=60");
+            headers.ContainsKey("Pragma").Should().BeFalse();
+            headers.ContainsKey("Expires").Should().BeFalse();
+        }
     }
 
-    [Fact]
-    public void MissingSigningKeyRejectsHostRatherThanStartingAnUnprotectedApi()
-    {
-        using var root = new WebApplicationFactory<global::Program>();
-        using var factory = root.WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Development");
-            builder.UseSetting("ConnectionStrings:DefaultConnection", " ");
-            builder.UseSetting("Jwt:Key", " ");
-        });
-        FluentActions.Invoking(() => factory.CreateClient().Dispose())
-            .Should().Throw<InvalidOperationException>().WithMessage("*Jwt:Key*required*");
-    }
 }

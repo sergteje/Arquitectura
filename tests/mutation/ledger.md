@@ -157,6 +157,19 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | LabRequests / #526 | Modules.LabRequests.Infrastructure/Persistence/LabRequestRepository.cs | persistencia y proyección de solicitudes | LabRequestRepositoryContractTests, LabRequestRepositoryFailureTests, LabRequestHistoryRepositoryTests, LabRequestAuditRepositoryTests, LabCustomFieldRepositoryTests, LabRequestTraceRepositoryTests, PdfReportSourceReaderTests | Mutado: 131K/5S/0NC/0T; 15CE/4I |
 | LabRequests / #526 | Modules.LabRequests.Infrastructure/Persistence/LabRequestTraceRepository.cs | trazas y proyección privada | LabRequestRepositoryContractTests, LabRequestRepositoryFailureTests, LabRequestHistoryRepositoryTests, LabRequestAuditRepositoryTests, LabCustomFieldRepositoryTests, LabRequestTraceRepositoryTests, PdfReportSourceReaderTests | Mutado: 63K/6S/0NC/0T; 14CE/3I |
 | LabRequests / #526 | Modules.LabRequests.Infrastructure/Persistence/LabRequestReportReader.cs | lectura autorizada de reportes | LabRequestRepositoryContractTests, LabRequestRepositoryFailureTests, LabRequestHistoryRepositoryTests, LabRequestAuditRepositoryTests, LabCustomFieldRepositoryTests, LabRequestTraceRepositoryTests, PdfReportSourceReaderTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| DataTable / #528 | Modules.DataTable.Infrastructure/Persistence/DataTableRepository.cs | datatable-export-composition-repository | DataTableBaselineProbesTests, LabRequestGridRepositoryTests, DataTableExportInfrastructureContractTests | Mutado: 107K/2S/0NC/0T; 0CE/31I |
+| DataTable / #528 | Modules.DataTable.Infrastructure/Jobs/BackgroundJobExportJobQueue.cs | datatable-export-composition-repository | DataTableBaselineProbesTests, LabRequestGridRepositoryTests, DataTableExportInfrastructureContractTests | Mutado: 4K/1S/0NC/0T; 0CE/3I |
+| DataTable / #528 | Modules.DataTable.Infrastructure/Jobs/DataTableExportOptions.cs | datatable-export-composition-repository | DataTableBaselineProbesTests, LabRequestGridRepositoryTests, DataTableExportInfrastructureContractTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| DataTable / #528 | Modules.DataTable.Infrastructure/DependencyInjection/DataTableModuleExtensions.cs | datatable-export-composition-repository | DataTableBaselineProbesTests, LabRequestGridRepositoryTests, DataTableExportInfrastructureContractTests | Mutado: 19K/2S/0NC/0T; 0CE/1I |
+| LabRequests / #529 | Modules.LabRequests.Infrastructure/Importing/LabRequestImportReader.cs | labrequest-import-reader | LabRequestImportTests | Mutado: 107K/0S/0NC/0T; 2CE/11I |
+| LabRequests / #529 | Modules.LabRequests.Infrastructure/Importing/LabRequestImportRepository.cs | labrequest-import-repository | LabRequestImportRepositoryTests | Mutado: 135K/5S/0NC/0T; 16CE/3I |
+| Arquitectura.Host / #530 | Web/Middleware/GlobalExceptionHandler.cs | host-http-defense-boundaries | GlobalExceptionHandlerTests, HostHttpDefenseTests | Mutado: 33K/8S/2NC/0T; 4CE/4I |
+| Arquitectura.Host / #530 | Web/Middleware/SecurityHeadersMiddleware.cs | host-http-defense-boundaries | GlobalExceptionHandlerTests, HostHttpDefenseTests | Mutado: 35K/2S/0NC/0T; 2CE/3I |
+| Arquitectura.Host / #530 | Web/Middleware/HangfireDashboardAuthorizationFilter.cs | host-http-defense-boundaries | GlobalExceptionHandlerTests, HostHttpDefenseTests | Mutado: 6K/0S/0NC/0T; 0CE/1I |
+| BuildingBlocks / #532 | BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs | infra-observability-safety | DurableJobTraceTests, LoggingBehaviorAlertTests | Mutado: 34K/4S/0NC/0T; 5CE/4I |
+| BuildingBlocks / #532 | BuildingBlocks.Infrastructure/Behaviors/LoggingBehavior.cs | infra-observability-safety | DurableJobTraceTests, LoggingBehaviorAlertTests | Mutado: 16K/7S/0NC/0T; 2CE/7I |
+| Notifications / #533 | Modules.Notifications.Infrastructure/Jobs/LabNotificationOutboxConsumer.cs | notification-durable-consumer | OrganizationInboxTests | Mutado: 15K/2S/0NC/0T; 0CE/3I |
+| Notifications / #533 | Modules.Notifications.Infrastructure/Persistence/OrganizationNotificationRepository.cs | notification-repository-contract | OrganizationNotificationRepositoryTests | Mutado: 12K/9S/0NC/0T; 7CE/2I |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -226,7 +239,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 153/313 archivos del inventario de partida: 127 con mutantes válidos y 26 revisados sin mutantes generados. Restan 160 por contabilizar (revisar inventario al cambiar código productivo).
+Contabilizados 166/313 archivos del inventario de partida: 140 con mutantes válidos y 26 revisados sin mutantes generados. Restan 147 por contabilizar (revisar inventario al cambiar código productivo).
 
 MUT-08a #456 final: [run 52353215898](https://github.com/sergteje/Arquitectura/actions/runs/52353215898), SHA `6a94388ac6796856c91299bb251134916a68cf05`, job161925969189, ZIP18074991761 SHA256 `abe1fc476b951e444baebb6e2f1784d863f502bbc43191379de00d27c90fcde3`, digest/CRC/XML/JSON/HTML exactos,3/3 de1689,44.7397627s,5K/0S/0NC/0T/2CE/2I=5/5 de mutantes válidos sólo logging. V1 0/5; V2 fallo de proxy test-only antes de mutar, sin score; V3 único Fact operativo verifica nivel/prefijo/TTL y llamadas/Result, preservando los dos anteriores. No Redis real/producto/dependencias ni score global.
 
@@ -287,3 +300,24 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 ## MUT — proyecciones y trazas de solicitudes (#526)
 
 - #526 labrequest-projection-contracts: [run 52539239964](https://github.com/sergteje/Arquitectura/actions/runs/52539239964), SHA `3cf6c9bff99fa565fba52bca12defe55f9f59414`, ZIP18150914471 SHA256 `8259078952fdeafb6bba26c99a5443b919cf1ff99ebc9f4cdaa8ca31abdf4555`, 56/1931 seleccionados, 195/206 (94,66% de mutantes válidos);195K/11S/0NC/T/29CE/7I. Tres targets medidos, once supervivientes conservados, sin SQL real ni score agregado.
+
+
+- #528 datatable-export-composition-repository: [run 52543718700](https://github.com/sergteje/Arquitectura/actions/runs/52543718700), SHA `a1db5fe909af6b2422a0767e6eeac9a3c9a590c4`, job162567847873, ZIP18155165050 931421B SHA256 `af10bf8ca84936b9c7fda7881d3a57702ce658df571d22021716d02dca640577`, CRC23/23, expires 2027-01-05T14:43:51Z; XML70/70 unique Pass, MTP70/1962, 97.5775055s, 131/136 (96.32%), raw 131K/5S/0NC/0T/0CE/35I. No global score; ver README para limitaciones.
+
+
+- #529 labrequest-import-reader: [run 52542431626](https://github.com/sergteje/Arquitectura/actions/runs/52542431626), SHA `5e6cdac363ecd1447a9a771db603c4a5a5de123f`, job162563399473, ZIP18152897595 852110B SHA256 `def4461afe194e4b529cf991b8414f9330b2b58bcb4f3ccccb07257e7012b8b4`, CRC21/21, expires 2027-01-05T14:36:35Z; XML33/33 unique Pass, MTP33/1921, 77.8133824s, 107/107 (100.0%), raw 107K/0S/0NC/0T/2CE/11I. No global score; ver README para limitaciones.
+
+
+- #529 labrequest-import-repository: [run 52542428126](https://github.com/sergteje/Arquitectura/actions/runs/52542428126), SHA `d090b9e13f946ab3768aeab3110f955e7d9a8457`, job162563388779, ZIP18154170704 850574B SHA256 `7fce8465c24350bfc2abef74f461e906c63817f71cc7e3c68380fdfe1fe2982a`, CRC21/21, expires 2027-01-05T14:35:51Z; XML20/20 unique Pass, MTP20/1925, 59.9892007s, 135/140 (96.43%), raw 135K/5S/0NC/0T/16CE/3I. No global score; ver README para limitaciones.
+
+
+- #530 host-http-defense-boundaries: [run 52542695855](https://github.com/sergteje/Arquitectura/actions/runs/52542695855), SHA `8d671bf5445effb03ea7c9cef9344ba94003072d`, job162564309254, ZIP18154555516 869824B SHA256 `2c1cd73ca62d8483f020031e0cc64018442b78f36bb3fc8dd7e8f1d1745a6824`, CRC22/22, expires 2027-01-05T14:38:02Z; XML28/28 unique Pass, MTP28/1939, 46.8439724s, 74/86 (86.05%), raw 74K/10S/2NC/0T/6CE/8I. No global score; ver README para limitaciones.
+
+
+- #532 infra-observability-safety: [run 52544802408](https://github.com/sergteje/Arquitectura/actions/runs/52544802408), SHA `fff3a32a06984858b183b35079f26d3508ae69e3`, job162571598052, ZIP18153987503 888346B SHA256 `e1182f94eaaaef4c44e09a87904017ee0392bf2a95bccebbb2b6c08f8cac98e7`, CRC22/22, expires 2027-01-05T14:48:46Z; XML26/26 unique Pass, MTP26/1968, 53.3171809s, 50/61 (81.97%), raw 50K/11S/0NC/0T/7CE/11I. No global score; ver README para limitaciones.
+
+
+- #533 notification-durable-consumer: [run 52544371475](https://github.com/sergteje/Arquitectura/actions/runs/52544371475), SHA `e35313c91a723b99bb178401b115bfc48f18327b`, job162570127121, ZIP18153832736 825039B SHA256 `3438a550b06c95b9b443d2a2ea79feaddca675ee550f4682d0fae04fe515fc22`, CRC21/21, expires 2027-01-05T14:46:54Z; XML13/13 unique Pass, MTP13/1954, 58.3784876s, 15/17 (88.24%), raw 15K/2S/0NC/0T/0CE/3I. No global score; ver README para limitaciones.
+
+
+- #533 notification-repository-contract: [run 52543627796](https://github.com/sergteje/Arquitectura/actions/runs/52543627796), SHA `0860a06f1b14ed565c910569063ea7d658498d45`, job162567539914, ZIP18153614438 826251B SHA256 `5d13c00b1abddfd25c7c493e855dc7b2530070499043ea1c4b514be97f08e515`, CRC21/21, expires 2027-01-05T14:42:23Z; XML15/15 unique Pass, MTP15/1954, 41.9792293s, 12/21 (57.14%), raw 12K/9S/0NC/0T/7CE/2I. No global score; ver README para limitaciones.

@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Arquitectura.Host.Web.Middleware;
@@ -90,7 +93,9 @@ public class GlobalExceptionHandlerTests
         var logger = new CapturingLogger();
         var exception = new InvalidCastException("Server=localhost;User Id=sa;Password=YourStrong!Passw0rd");
 
-        var (status, problem) = await ExecuteAsync(exception, logger);
+        var context = new DefaultHttpContext();
+        var (status, problem) = await ExecuteAsync(exception, logger, httpContext: context);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Observed HTTP status={status}; content-type={context.Response.ContentType}; problem-type={problem.Type}");
 
         status.Should().Be(StatusCodes.Status500InternalServerError);
         problem.Detail.Should().Be("An unexpected error occurred.");
@@ -107,29 +112,41 @@ public class GlobalExceptionHandlerTests
     /// WHEN it reaches the handler
     /// THEN the status, the code and the message MUST survive, because that detail is API feedback.
     /// </summary>
-    public static TheoryData<Exception, int, string> ClientMappedCases => new()
-    {
-        { new ArgumentException("Name is required."), StatusCodes.Status400BadRequest, "BAD_REQUEST" },
-        { new ArgumentNullException("email", "Email is required."), StatusCodes.Status400BadRequest, "BAD_REQUEST" },
-        { new BadHttpRequestException("Malformed payload."), StatusCodes.Status400BadRequest, "BAD_REQUEST" },
-        { new KeyNotFoundException("Table 'employees' not found"), StatusCodes.Status404NotFound, "NOT_FOUND" },
-        { new UnauthorizedAccessException("Token expired."), StatusCodes.Status401Unauthorized, "UNAUTHORIZED" },
-        { new InvalidOperationException("State conflict."), StatusCodes.Status409Conflict, "CONFLICT" }
-    };
-
     [Theory]
-    [MemberData(nameof(ClientMappedCases))]
+    [InlineData("argument", StatusCodes.Status400BadRequest, "BAD_REQUEST", "Bad Request")]
+    [InlineData("argument-null", StatusCodes.Status400BadRequest, "BAD_REQUEST", "Bad Request")]
+    [InlineData("bad-http", StatusCodes.Status400BadRequest, "BAD_REQUEST", "Bad Request")]
+    [InlineData("not-found", StatusCodes.Status404NotFound, "NOT_FOUND", "Not Found")]
+    [InlineData("unauthorized", StatusCodes.Status401Unauthorized, "UNAUTHORIZED", "Unauthorized")]
+    [InlineData("conflict", StatusCodes.Status409Conflict, "CONFLICT", "Conflict")]
     public async Task ClientMappedException_ShouldKeepItsStatusAndMessage(
-        Exception exception,
+        string exceptionKind,
         int expectedStatus,
-        string expectedCode)
+        string expectedCode,
+        string expectedTitle)
     {
-        var (status, problem) = await ExecuteAsync(exception);
+        // Discover each case independently in MTP using a serializable key;
+        // construct the original exception type and message at execution.
+        Exception exception = exceptionKind switch
+        {
+            "argument" => new ArgumentException("Name is required."),
+            "argument-null" => new ArgumentNullException("email", "Email is required."),
+            "bad-http" => new BadHttpRequestException("Malformed payload."),
+            "not-found" => new KeyNotFoundException("Table 'employees' not found"),
+            "unauthorized" => new UnauthorizedAccessException("Token expired."),
+            "conflict" => new InvalidOperationException("State conflict."),
+            _ => throw new ArgumentOutOfRangeException(nameof(exceptionKind))
+        };
+        var context = new DefaultHttpContext { TraceIdentifier = "fixture-trace" };
+        var (status, problem) = await ExecuteAsync(exception, httpContext: context);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Observed HTTP status={status}; content-type={context.Response.ContentType}; problem-type={problem.Type}");
 
         status.Should().Be(expectedStatus);
         problem.Status.Should().Be(expectedStatus);
         problem.Detail.Should().Be(exception.Message);
+        problem.Title.Should().Be(expectedTitle);
         problem.Extensions["code"]!.ToString().Should().Be(expectedCode);
+        problem.Extensions["traceId"]!.ToString().Should().Be(context.TraceIdentifier);
     }
 
     [Fact]
@@ -171,4 +188,38 @@ public class GlobalExceptionHandlerTests
 
         queue.Alerts.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task UnexpectedException_UsesNameIdentifierFallbackButPrefersSubject()
+    {
+        var queue = new CapturingAlertQueue();
+        var context = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [new Claim(ClaimTypes.NameIdentifier, "42")], "fixture"))
+        };
+        await ExecuteAsync(new FormatException("fixture"), alertQueue: queue, httpContext: context);
+        context.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "42"), new Claim("sub", "7")], "fixture"));
+        await ExecuteAsync(new FormatException("fixture"), alertQueue: queue, httpContext: context);
+
+        queue.Alerts.Select(alert => alert.UserId).Should().Equal(42, 7);
+    }
+
+    [Fact]
+    public async Task UnexpectedException_AlertCarriesOneTrimmedActualStackFrameAndActivityTrace()
+    {
+        var queue = new CapturingAlertQueue();
+        var exception = Assert.Throws<FormatException>(() => int.Parse("not-an-integer", CultureInfo.InvariantCulture));
+        using var activity = new Activity("fixture-alert").Start();
+
+        await ExecuteAsync(exception, alertQueue: queue);
+
+        var alert = queue.Alerts.Should().ContainSingle().Subject;
+        alert.StackFrame.Should().NotBeNullOrWhiteSpace();
+        alert.StackFrame.Should().StartWith("at ").And.NotContain("\n").And.NotContain("\r");
+        exception.StackTrace.Should().Contain(alert.StackFrame!);
+        alert.TraceId.Should().Be(activity.TraceId.ToString());
+    }
+
 }

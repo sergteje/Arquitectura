@@ -1001,3 +1001,126 @@ Con #525, total 150/313 contabilizados (124 medidos, 26 cero, 163 restantes). Lo
 - Base0fc18338fb827a9ffadff820e4f67ad3b249f70a. V1 retired c2a5311e765ad324718eb6db3ebb898bbd74f211, V2 retired353d555eaffc269bfe1329ea28d8dce84d4595e2, V2b retired3cb2cf753a20add197810eae5f5b98c1b47f61ec, V3 retiredf3aae43e088d66a3d5dfe33fb2c2b72f969d9ec8 (base tree restored); triggers retired forward, branches retained.
 
 Con #526, total 153/313 contabilizados (127 medidos, 26 cero, 160 restantes). Se conservan exactos los 52 snapshots precedentes; la guarda histórica de lab-pricing-custom-fields permanece dinámica y su cambio de recuento se documenta arriba. La nueva guarda exige 56 casos en las siete clases.
+
+
+### 528 — datatable-export-composition-repository
+
+- #528 datatable-export-composition-repository: [run 52543718700](https://github.com/sergteje/Arquitectura/actions/runs/52543718700), SHA `a1db5fe909af6b2422a0767e6eeac9a3c9a590c4`, job162567847873, ZIP18155165050 931421B SHA256 `af10bf8ca84936b9c7fda7881d3a57702ce658df571d22021716d02dca640577`, CRC23/23, expires 2027-01-05T14:43:51Z; XML70/70 unique Pass, MTP70/1962, 97.5775055s, 131/136 (96.32%), raw 131K/5S/0NC/0T/0CE/35I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| DataTableRepository.cs | 107 | 2 | 0 | 0 | 0 | 31 |
+| BackgroundJobExportJobQueue.cs | 4 | 1 | 0 | 0 | 0 | 3 |
+| DataTableExportOptions.cs | 1 | 0 | 0 | 0 | 0 | 0 |
+| DataTableModuleExtensions.cs | 19 | 2 | 0 | 0 | 0 | 1 |
+
+- V1 run52541715389 SHA18f88f9068c93797e9852537e755d31cf0bfbfe3 job162560982282 ZIP18151414607 906043B SHA256 d18145c2958f8f8943b7219fa6a826e558811f3ff5fa582a1b7446b7ab67acde CRC23/23,62/1954,64.7699606s,18K/30S/88NC/0T/CE/35I=18/136. V2 initial compile failure CS0246 missing using run52542782066 SHA3352fa3b15e3fb32a652786d1e1de2fabe3fec0e ZIP18153952270 SHA50782914a1f3c870f11e643f17553467cfbd75c4730116ad0f5a110f08158f32 CRC15/15; V2b compile failure CS8122 expression tree is null run52543177452 SHA60b25b0c1134cf674878b48584d5a67710ca2351 ZIP18155080023 SHA56c98f1b25deeccf597fa96b7d2d26066ca7eb9e0a0b30b586fec5bc2b6fc7d9 CRC15/15; no baseline or score in either failed run.
+- V2c 113 new K related to eight new public Facts. Four existing pure test bodies extracted byte identical from DataTableExportTests and DataTableInfrastructureFailureTests, 8 net new, no original assertion removed. Historical #521 LabRequestGridRepositoryTests37 same count and original assertions despite additive fixture exposure; old proof remains exact, new shared helper blob 83875afd52eb3e627a04bb363760e57d2345493d. DataTableExportTests previously helper input but not a selected FQN; moved bodies preserve coverage, no retrospective rerun claimed.
+- Residual DI #1/#2 ThrowIfNull public contract untested, #28/#664 diagnostic strings, #545 empty preference DTO defaults observably unchanged. Keep all5 survivors, no global score. Mock/synthetic ADO and composition, no actual FS/SQL/host; no product/dependency changes.
+- Retired d796fc5b7ee4e3e972efeee83b574a756598f6b5 / 72a485070449b08ba88d08202655a3cf070113ff / 01fce8c5ffeaf888fb762a01312a3a2453f41644 / 5240634c8fe88d5b5888beda3782d4f00df42309 forward, branch retained.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 45 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 157/313 contabilizados (131 medidos, 26 cero, 156 restantes).
+
+
+### 529 — labrequest-import-reader
+
+- #529 labrequest-import-reader: [run 52542431626](https://github.com/sergteje/Arquitectura/actions/runs/52542431626), SHA `5e6cdac363ecd1447a9a771db603c4a5a5de123f`, job162563399473, ZIP18152897595 852110B SHA256 `def4461afe194e4b529cf991b8414f9330b2b58bcb4f3ccccb07257e7012b8b4`, CRC21/21, expires 2027-01-05T14:36:35Z; XML33/33 unique Pass, MTP33/1921, 77.8133824s, 107/107 (100.0%), raw 107K/0S/0NC/0T/2CE/11I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabRequestImportReader.cs | 107 | 0 | 0 | 0 | 2 | 11 |
+
+- V1 combined run52540719015 SHAa7ae3201fec5e30bbbb2ff55ea9472fbc8048979 job162557509571 ZIP18151419227 887672B SHA256 60a468ade6d33f0cab5e81c3b3c2683bd54ee63c025c09d9e4afbd894e87a0ad CRC22/22,49/1921,100.9592861s raw247K/0S/18CE/14I contaminated attribution: all140 repository mutants included unrelated reader tests, 26 solely unrelated. NOT accepted as combined canonical measure.
+- V2A run52541605184 SHAfd02b5ec279609fd7536f7675e6d3b4c234f9724 job162560592090 ZIP18151983420 851589B SHA256 c5c796cdb46ec8a0e4f430edb49dac32f9a23ee196959ee47746d0dc9744b802 CRC21/21,33/1921,58.2900530s raw107/107. V3A all same own class, 6 static IDs29–34 same seven names/no coveredBy; raw107/107 is not a semantic100% claim. Existing assertion strengthened to 500 valid, 500×16 ragged row feedback, 501 terminal; all33 retained; no count change in historical reader selector.
+- Pure existing reader test, separate reader and repository proofs only. No live SQL/network/FS/host or product/dependency change. Retired combined V1 857461b544033284d5f98d52fb67cb0abc346e44; V2A 91504c8412c8bc655f4e55845aeb2f0a9a8c743e; V3A c1fffc840f7134277f9cbcc12d1e5cb1a01f6a6e.
+- Shared LabRequestSqlFixture proof f0a8e8897cfa8478982885256125d1b89f578521 differs from integrated additive #524 helper 76c6948cab6a5dd7528834362cd95ff6acef43e3: records OpenAsync token, preserves completed Task and all original AssertCommand assertions. Historical proof immutable; ordinary integrated CI required. Exact proof/current blob: f0a8e8897cfa8478982885256125d1b89f578521/76c6948cab6a5dd7528834362cd95ff6acef43e3.
+- Base 0fc18338fb827a9ffadff820e4f67ad3b249f70a; exact 33 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 158/313 contabilizados (132 medidos, 26 cero, 155 restantes).
+
+
+### 529 — labrequest-import-repository
+
+- #529 labrequest-import-repository: [run 52542428126](https://github.com/sergteje/Arquitectura/actions/runs/52542428126), SHA `d090b9e13f946ab3768aeab3110f955e7d9a8457`, job162563388779, ZIP18154170704 850574B SHA256 `7fce8465c24350bfc2abef74f461e906c63817f71cc7e3c68380fdfe1fe2982a`, CRC21/21, expires 2027-01-05T14:35:51Z; XML20/20 unique Pass, MTP20/1925, 59.9892007s, 135/140 (96.43%), raw 135K/5S/0NC/0T/16CE/3I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabRequestImportRepository.cs | 135 | 5 | 0 | 0 | 16 | 3 |
+
+- V1 combined invalid attribution see sibling reader snapshot. V2B run52541607883 SHA0679fb800b177b82987edf6166f798ead46de606 job162560600953 ZIP18153356905 846202B SHA256 e7f1c58c275cc8cdc31e7b30c351842064c1c71f2e9f31c1250b354da84b074a CRC21/21,16/1921,61.0999667s,114K/26S/16CE/3I=114/140; all26 falsely solely reader-killed in V1 now survivors.
+- V3B 21 new kills via 4 related direct Facts (5 bounds+SHA/mixed rows,8 sheet/text,7 code/field,1 committed errors); all KilledBy repository class only. Residual #149/#150 static JSON options, #178 row count OR redundant under constrained rows, #294 OpenAsync downstream Dapper opens (not equivalence assertion), #307 log string. Five retained, no global score.
+- Synthetic Dapper repository contracts, no SQL execution/network/FS/host or product/dependency change. V2B retired50f5e67a45e84c10d9c3d5c4575b17439a86e9a7; V3B retired797d1ef6f6979c1569bc888eaceea6c826a14698.
+- Shared LabRequestSqlFixture proof f0a8e8897cfa8478982885256125d1b89f578521 differs from integrated additive #524 helper 76c6948cab6a5dd7528834362cd95ff6acef43e3: records OpenAsync token, preserves completed Task and all original AssertCommand assertions. Historical proof immutable; ordinary integrated CI required. Exact proof/current blob: f0a8e8897cfa8478982885256125d1b89f578521/76c6948cab6a5dd7528834362cd95ff6acef43e3.
+- Sibling reader test input changed only by strengthened existing reader cases. This repository selector excludes reader class; exact repository proof measured independently, not combined. Historic test input blob remains documented, no retrospective rerun. Exact proof/current blob: 441280dd4064b63093fd2cce33ae50d84fc85b02/ae4e41eaa5e4e60b3122acea33a9f4f3266377e2.
+- Base 0fc18338fb827a9ffadff820e4f67ad3b249f70a; exact 33 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 159/313 contabilizados (133 medidos, 26 cero, 154 restantes).
+
+
+### 530 — host-http-defense-boundaries
+
+- #530 host-http-defense-boundaries: [run 52542695855](https://github.com/sergteje/Arquitectura/actions/runs/52542695855), SHA `8d671bf5445effb03ea7c9cef9344ba94003072d`, job162564309254, ZIP18154555516 869824B SHA256 `2c1cd73ca62d8483f020031e0cc64018442b78f36bb3fc8dd7e8f1d1745a6824`, CRC22/22, expires 2027-01-05T14:38:02Z; XML28/28 unique Pass, MTP28/1939, 46.8439724s, 74/86 (86.05%), raw 74K/10S/2NC/0T/6CE/8I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| GlobalExceptionHandler.cs | 33 | 8 | 2 | 0 | 4 | 4 |
+| SecurityHeadersMiddleware.cs | 35 | 2 | 0 | 0 | 2 | 3 |
+| HangfireDashboardAuthorizationFilter.cs | 6 | 0 | 0 | 0 | 0 | 1 |
+
+- V1 rejected run52540726830 SHA56fe4ec1c16f451cb7d0b4affa6ecbfd99e90518 job162557537643 ZIP18153650749 855874B SHA256 2a18cfc772b3c91c7e6c9b9072ea03d74d217bf0f62bda3482fb27ceacd124cf CRC21/21 XML15 Pass but MTP10/1921 due nonserializable MemberData exceptions; verifier rejected, no score. V1b run52541790849 SHAe120dbf4b1d902734e4301c41f415d9c9485afda job162561224193 ZIP18151554333 858687B SHA256 87490653cedb534fd515750be36a45e5abcd0782cb648de8b5d107b4c0f64a1f CRC22/22,15/1926,51.4599369s,33K/16S/37NC/6CE/8I=33/86. Six string InlineData preserve exact exception types/messages/status/assertions and separately discover.
+- V2 41 related new kills (8S,33NC→K; 2NC→S logger), 13 added cases from V1b and five extra discovery cases; 3 host-dependent original Facts remain unchanged/excluded. Residual #553 overwritten media, #580–584 invalid URI, #557 status fallback, #565 redundant First, #589/#592 unreachable403/503, #723/#724 diagnostic logger. Observed real application/json and RFC URI defect tracked separately #534; this snapshot strictly historical source before that fix, no mutation claim for corrected source.
+- Pure DefaultHttpContext/MemoryStream/mock JobStorage, no live host, no product/dependency changes, no global score. V1 retired32535bc88238b304bfe62ab10108666f27ec283e, V1b retired954013c67acd2038fe9dd3155cfefe1060218de2, V2 retired145bc305fa4c42692f25ddcda78a48bb2ac8412d.
+- Base 0fc18338fb827a9ffadff820e4f67ad3b249f70a; exact 11 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 162/313 contabilizados (136 medidos, 26 cero, 151 restantes).
+
+
+### 532 — infra-observability-safety
+
+- #532 infra-observability-safety: [run 52544802408](https://github.com/sergteje/Arquitectura/actions/runs/52544802408), SHA `fff3a32a06984858b183b35079f26d3508ae69e3`, job162571598052, ZIP18153987503 888346B SHA256 `e1182f94eaaaef4c44e09a87904017ee0392bf2a95bccebbb2b6c08f8cac98e7`, CRC22/22, expires 2027-01-05T14:48:46Z; XML26/26 unique Pass, MTP26/1968, 53.3171809s, 50/61 (81.97%), raw 50K/11S/0NC/0T/7CE/11I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| DurableJobTrace.cs | 34 | 4 | 0 | 0 | 5 | 4 |
+| LoggingBehavior.cs | 16 | 7 | 0 | 0 | 2 | 7 |
+
+- V1 run52542346394 SHA f3dcbdf50464f54f2a720d219aef544166450215 job162563105076 ZIP18154720036 877917B SHA256 fa611fb340da49c7e80ac612db36c963db3df7dae26788217f420e08f24e4bfc CRC21/21, XML12 Pass but only10 unique due truncated long theory names, MTP12/1954,76.8568586s raw37K16S8NC7CE11I NOT accepted score. V2 label-only fix run52543351598 SHAa6abc66f4166203ec81862c9821f73d27798022e job162566579738 ZIP18154076630 878622B SHA966b8eb9a5a79abfdb43f081248d02ce2d6a689fcbd444e797a1db3b853ca406 CRC22/22,12/1954 unique,49.5266179s 37/61. V3 run52544204346 SHA10e4bbb0228ab19ded65787f08ca4da0341125ba job162569542900 ZIP18153004231 17916B SHAd5065091200749394f01c3c29b64eec13d4f2011c9f39741887cfa3f168e5307 compile xUnit2031 on four Assert.Single.Where, no baseline/mutations.
+- V3b equivalent overload fix; 13 new kills clearly related direct tests (#13/#22/25/26/29/33/36/38/41/43 logging, #1357/1394/1397 trace). 7 logging message/elapsed-stop/nullable redundant and 4 parser guard redundancy #1359/1372/1392/1393 survivors retained, no equivalence claim. 14 net new cases (9→13,3→13), original8 InlineData labels only; other classes of NotificationsTests bytes identical and historical #510/#509 FQN counts unchanged, whole-file historic evidence immutable.
+- Pure in-process no network/host/DB/FS/native, no product/dependencies. Retired V1 0fe33255a3347bed9bc011d616259dde96f87315, V2 47412144c737fa78aa56c40b633fd3d59debebd3, V3 bf95ab98780d11410fa31705fa5112cff428d7e7, V3b 1e642ab78661cfc0970004ce417d9bc0e787276b.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 15 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 164/313 contabilizados (138 medidos, 26 cero, 149 restantes).
+
+
+### 533 — notification-durable-consumer
+
+- #533 notification-durable-consumer: [run 52544371475](https://github.com/sergteje/Arquitectura/actions/runs/52544371475), SHA `e35313c91a723b99bb178401b115bfc48f18327b`, job162570127121, ZIP18153832736 825039B SHA256 `3438a550b06c95b9b443d2a2ea79feaddca675ee550f4682d0fae04fe515fc22`, CRC21/21, expires 2027-01-05T14:46:54Z; XML13/13 unique Pass, MTP13/1954, 58.3784876s, 15/17 (88.24%), raw 15K/2S/0NC/0T/0CE/3I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| LabNotificationOutboxConsumer.cs | 15 | 2 | 0 | 0 | 0 | 3 |
+
+- V1A run52543625246 SHA77f91916d9f3824a8fe14d55832f8e6f91c1fd54 job162567531959 ZIP18153409847 824371B SHA256 420236e3409ceb05afca59a4e5a32137f8aa5850a71c4bac617517db3424a965 CRC21/21,13/1954,45.4693514s 9K/8S/3I=9/17.
+- Six additional kills #10/14/17 invalid asymmetric/zero and #19/21/24 cancellation precedence/deadline warning, related two enhanced existing tests. Residual #20/25 warning strings only, retain two. Historical organization-inbox strict count13 unchanged; proof historic test blob remains exact, no retrospective rerun. No combined score with repository scope.
+- Pure strict repo/wake mocks+FakeTimeProvider, no real network/host/FS/SQL. No product/dependencies. V1A retired aa6be01fa00a1f9aa98e9dd65a69dfb8baa47725; V2A retired 2f3cdfe6e111df2ceb5f07f0d8655fad53d157b5.
+- Shared LabRequestSqlFixture proof f0a8e8897cfa8478982885256125d1b89f578521 differs from integrated additive #524 helper 76c6948cab6a5dd7528834362cd95ff6acef43e3: records OpenAsync token, preserves completed Task and all original AssertCommand assertions. Historical proof immutable; ordinary integrated CI required. Exact proof/current blob: f0a8e8897cfa8478982885256125d1b89f578521/76c6948cab6a5dd7528834362cd95ff6acef43e3.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 25 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 165/313 contabilizados (139 medidos, 26 cero, 148 restantes).
+
+
+### 533 — notification-repository-contract
+
+- #533 notification-repository-contract: [run 52543627796](https://github.com/sergteje/Arquitectura/actions/runs/52543627796), SHA `0860a06f1b14ed565c910569063ea7d658498d45`, job162567539914, ZIP18153614438 826251B SHA256 `5d13c00b1abddfd25c7c493e855dc7b2530070499043ea1c4b514be97f08e515`, CRC21/21, expires 2027-01-05T14:42:23Z; XML15/15 unique Pass, MTP15/1954, 41.9792293s, 12/21 (57.14%), raw 12K/9S/0NC/0T/7CE/2I.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| OrganizationNotificationRepository.cs | 12 | 9 | 0 | 0 | 7 | 2 |
+
+- V1B accepted unchanged, no V2B. Own class only. Residual #26/#27 static JsonOptions, #34 OpenAsync deletion downstream Dapper opens (not equivalence assertion), #36/#37/#48/#49 diagnostic reason labels, #52/#55 generic log literal; retained 9, no artificial log/flag chase.
+- Strict factory/ADO in-memory Dapper, no real SQL/network/host/FS, no product/dependencies. No combined score with durable consumer scope. Retired1c916650cfd3c6e00c3ddae45fda28f502a49db3.
+- Shared LabRequestSqlFixture proof f0a8e8897cfa8478982885256125d1b89f578521 differs from integrated additive #524 helper 76c6948cab6a5dd7528834362cd95ff6acef43e3: records OpenAsync token, preserves completed Task and all original AssertCommand assertions. Historical proof immutable; ordinary integrated CI required. Exact proof/current blob: f0a8e8897cfa8478982885256125d1b89f578521/76c6948cab6a5dd7528834362cd95ff6acef43e3.
+- Base b602a08b90405ff374da1388aa3236809a5dae40; exact 25 scoped witness paths reviewed. Temporary trigger retired forward, branches retained.
+
+Con este scope, total 166/313 contabilizados (140 medidos, 26 cero, 147 restantes).
