@@ -448,6 +448,14 @@ case "$scope" in
       Arquitectura.Tests/Persistence/{OrganizationRbacRepositoryContractTests,OrganizationRbacRepositoryFailureTests,OrganizationRepositoryFailureTests,RepositoryResponseResultTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  host-http-defense-boundaries)
+    config=tests/mutation/stryker-host-http-defense-boundaries.json
+    test_classes=(Arquitectura.Tests.Host.GlobalExceptionHandlerTests Arquitectura.Tests.Host.HostHttpDefenseTests)
+    scope_files=(Arquitectura.Host/Web/Middleware/{GlobalExceptionHandler,SecurityHeadersMiddleware,HangfireDashboardAuthorizationFilter}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Notifications/FailureAlert.cs
+      Arquitectura.Tests/Host/{GlobalExceptionHandlerTests,OrganizationTransportSecurityTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

@@ -1,0 +1,29 @@
+{
+  "stryker-config": {
+    "project": "Arquitectura.Host.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Host.GlobalExceptionHandlerTests|ClassName=Arquitectura.Tests.Host.HostHttpDefenseTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Web/Middleware/GlobalExceptionHandler.cs",
+      "**/Web/Middleware/SecurityHeadersMiddleware.cs",
+      "**/Web/Middleware/HangfireDashboardAuthorizationFilter.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
