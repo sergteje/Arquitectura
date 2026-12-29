@@ -29,6 +29,44 @@ public sealed class LabRequestScopedGridTests
     private static JsonElement Json(string value) => JsonSerializer.Deserialize<JsonElement>(value);
     
     [Fact]
+    public void ScopedProjection_ExposesOnlyReviewedCommonColumnsAndAuthorizedNotes()
+    {
+        string[] columns = ["Id", "Subject", "State", "CreatedAt", "UpdatedAt", "LineCount"];
+        var ownWithNotes = LabRequestGridAccessMask.OwnRows | LabRequestGridAccessMask.Notes;
+        var all = LabRequestGridAccessMask.AllRows;
+        LabRequestGridAccessMask[] valid = [Own.Required, ownWithNotes, all, Full.Required];
+        foreach (var mask in valid)
+        {
+            foreach (var column in columns)
+            {
+                LabRequestGridPolicy.IsColumnAllowed(mask, column).Should().BeTrue();
+                LabRequestGridPolicy.IsColumnAllowed(mask, column.ToUpperInvariant()).Should().BeTrue();
+            }
+
+            LabRequestGridPolicy.IsColumnAllowed(mask, "").Should().BeFalse();
+            LabRequestGridPolicy.IsColumnAllowed(mask, "Version").Should().BeFalse();
+        }
+
+        LabRequestGridPolicy.IsColumnAllowed(ownWithNotes, "notes").Should().BeTrue();
+        LabRequestGridPolicy.IsColumnAllowed(all, "notes").Should().BeFalse();
+    }
+
+    [Fact]
+    public void AccessDemand_NotesAndAllRowsAreIndependent()
+    {
+        var all = new LabRequestGridAccess(101, 12, LabRequestGridAccessMask.AllRows);
+        var ownWithNotes = new LabRequestGridAccess(101, 12, LabRequestGridAccessMask.OwnRows | LabRequestGridAccessMask.Notes);
+        Own.CanReadNotes.Should().BeFalse();
+        Own.CanReadAllRows.Should().BeFalse();
+        ownWithNotes.CanReadNotes.Should().BeTrue();
+        ownWithNotes.CanReadAllRows.Should().BeFalse();
+        all.CanReadNotes.Should().BeFalse();
+        all.CanReadAllRows.Should().BeTrue();
+        Full.CanReadNotes.Should().BeTrue();
+        Full.CanReadAllRows.Should().BeTrue();
+    }
+
+    [Fact]
     public void AccessMaskIsOrthogonalAndNeverWidensPersistedDemand()
     {
         foreach(var current in Enumerable.Range(0,8))
