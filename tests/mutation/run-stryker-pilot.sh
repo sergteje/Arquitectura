@@ -697,6 +697,24 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  datatable-export-worker-execution)
+    config=tests/mutation/stryker-datatable-export-worker-execution.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableExportContractTests Arquitectura.Tests.Modules.DataTableExportWorkerContractTests Arquitectura.Tests.Modules.LabRequestScopedExportWorkerContractTests)
+    scope_files=(Modules/DataTable/Modules.DataTable.Infrastructure/Jobs/DataTableExportJob.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Modules.DataTable.Infrastructure.csproj
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Contracts/{DataTableDefinitionDtos,DataTableDtos,DataTableLimits,DataTableOperators,DataTableQueryDtos,DataTableRequests,DataTableViewDtos,GroupByJsonConverter}.cs
+      Modules/DataTable/Modules.DataTable/Persistence/{IDataTableRepository,ExportModels,ExportFilterPayload,IExportFileStorage}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/{DataTableQueryRules,DataTableValidators,DataTableGroupByRules}.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Modules/DataTable/Modules.DataTable/Providers/{GridDataProviderRegistry,GridAccessPolicy,IGridDataProvider,IGridDataProviderRegistry}.cs
+      Modules/DataTable/Modules.DataTable/Scoped/{LabRequestGridAccess,LabRequestGridErrors,LabRequestGridQueryRules,ILabRequestGridRepository}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{BackgroundJobRetryAttribute,DisableConcurrentJobExecutionAttribute}.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs
+      Arquitectura.Tests/Modules/{DataTableExportContractTests,DataTableExportWorkerContractTests,LabRequestScopedExportWorkerContractTests,DataTableExportTests,LabRequestScopedExportTests,GridDataTestDoubles}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
