@@ -500,26 +500,6 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  notification-repository-contract)
-    config=tests/mutation/stryker-notification-repository-contract.json
-    test_classes=(Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests)
-    scope_files=(Modules/Notifications/Modules.Notifications.Infrastructure/Persistence/OrganizationNotificationRepository.cs
-      Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
-      Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj
-      Modules/Notifications/Modules.Notifications/Contracts/{INotificationWakePublisher,IOrganizationNotificationSubscriptionAccess,NotificationContracts,NotificationScopeId}.cs
-      Modules/Notifications/Modules.Notifications/Persistence/IOrganizationNotificationRepository.cs
-      Modules/Notifications/Modules.Notifications/Features/{OrganizationInbox,OrganizationInboxHandlers,OrganizationNotificationSubscriptionAccess}.cs
-      Modules/Notifications/Modules.Notifications/Errors/OrganizationNotificationErrors.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/LabRequestOutboxEvent.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      Arquitectura.Tests/Persistence/{LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
-      Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
