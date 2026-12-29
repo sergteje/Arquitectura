@@ -343,6 +343,18 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
+  jobs-adapters-registration)
+    config=tests/mutation/stryker-jobs-adapters-registration.json
+    test_classes=(Arquitectura.Tests.Jobs.JobsAbstractionTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/{BackgroundJobFilterProvider,HangfireBackgroundJobQueue,HangfireRecurringJobScheduler,JobServiceCollectionExtensions,UnavailableBackgroundJobQueue,UnavailableRecurringJobScheduler}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{BackgroundJobRetryAttribute,DisableConcurrentJobExecutionAttribute,IBackgroundJobQueue,IRecurringJobScheduler}.cs
+      Modules/Weather/Modules.Weather.Infrastructure/Modules.Weather.Infrastructure.csproj
+      Modules/Weather/Modules.Weather.Infrastructure/Jobs/WeatherForecastJobs.cs
+      Arquitectura.Tests/Jobs/JobsAbstractionTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
