@@ -343,6 +343,16 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
+  import-stream-guard)
+    config=tests/mutation/stryker-import-stream-guard.json
+    test_classes=(Arquitectura.Tests.Importing.ImportFileReaderTests Arquitectura.Tests.Importing.ImportPackageBoundaryTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Importing/{ImportFileReader,ImportInputStream,ImportReadLimits,XlsxPackageGuard}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/ImportErrors.cs
+      Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
