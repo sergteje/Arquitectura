@@ -343,6 +343,19 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
+  notification-transport-security)
+    config=tests/mutation/stryker-notification-transport-security.json
+    test_classes=(Arquitectura.Tests.Host.OrganizationNotificationTransportTests)
+    scope_files=(Modules/Notifications/Modules.Notifications.Api/{OrganizationNotificationsHub,HubNotificationWakePublisher}.cs
+      Modules/Notifications/Modules.Notifications.Api/Modules.Notifications.Api.csproj
+      Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj
+      Modules/Notifications/Modules.Notifications/Contracts/{NotificationScopeId,INotificationWakePublisher,IOrganizationNotificationSubscriptionAccess,NotificationContracts}.cs
+      Modules/Notifications/Modules.Notifications/Errors/OrganizationNotificationErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.AspNetCore/BuildingBlocks.AspNetCore.csproj
+      Arquitectura.Tests/Host/OrganizationNotificationTransportTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
