@@ -122,11 +122,143 @@ public sealed class ImportPackageBoundaryTests
         Assert.True(workbook.CanRead);
     }
 
-    private static async Task RejectBeforeAnyRow(MemoryStream workbook, string code)
+    [Fact]
+    public async Task XlsxAcceptsExactArchiveAndRowBudgetsAndRejectsOneShort()
+    {
+        using var workbook = await Workbook();
+        (string Name, long Length)[] entries;
+        using (var zip = new ZipArchive(workbook, ZipArchiveMode.Read, leaveOpen: true))
+            entries = zip.Entries.Select(e => (e.FullName, e.Length)).ToArray();
+        var maxMetadata = entries.Where(entry =>
+                !entry.Name.StartsWith("xl/worksheets/", StringComparison.OrdinalIgnoreCase) &&
+                !entry.Name.Equals("xl/sharedStrings.xml", StringComparison.OrdinalIgnoreCase))
+            .Max(entry => entry.Length);
+        var exact = new ImportReadLimits
+        {
+            MaxInputBytes = workbook.Length,
+            MaxArchiveEntries = entries.Length,
+            MaxExpandedBytes = entries.Sum(e => e.Length),
+            MaxArchiveEntryBytes = entries.Max(e => e.Length),
+            MaxMetadataEntryBytes = maxMetadata,
+            MaxRows = 1,
+            MaxColumns = 2,
+            MaxCells = 2,
+            MaxCellChars = 5
+        };
+        await AcceptOneRow(workbook, exact);
+        ImportReadLimits[] tooSmall =
+        [
+            exact with { MaxInputBytes = exact.MaxInputBytes - 1 },
+            exact with { MaxArchiveEntries = exact.MaxArchiveEntries - 1 },
+            exact with { MaxExpandedBytes = exact.MaxExpandedBytes - 1 },
+            exact with { MaxArchiveEntryBytes = exact.MaxArchiveEntryBytes - 1 },
+            exact with { MaxMetadataEntryBytes = exact.MaxMetadataEntryBytes - 1 },
+            exact with { MaxColumns = 1 }
+        ];
+        foreach (var limits in tooSmall)
+            await RejectBeforeAnyRow(workbook, "IMPORT_LIMIT_EXCEEDED", limits);
+    }
+
+    [Fact]
+    public async Task XlsxRejectsDangerousAndDuplicateArchivePartNames()
+    {
+        foreach (var name in new[] { "[Content_Types].xml", "XL/WORKBOOK.XML", "/outside.xml", "xl/../outside.xml",
+                     "xl/./outside.xml", "xl/%2e%2e.xml", "xl/name:part.xml", "xl/" + '\\' + "outside.xml", "xl/vbaProject.bin" })
+        {
+            using var workbook = await Workbook();
+            AddPart(workbook, name, "<a/>");
+            await RejectBeforeAnyRow(workbook, "IMPORT_XLSX_UNSUPPORTED");
+        }
+    }
+
+    [Fact]
+    public async Task XlsxAcceptsExactXmlDepthAndRejectsOneMore()
+    {
+        using var workbook = await Workbook();
+        AddPart(workbook, "xl/unreferenced-depth.xml",
+            string.Concat(Enumerable.Repeat("<a>", 129)) + string.Concat(Enumerable.Repeat("</a>", 129)));
+        await AcceptOneRow(workbook);
+
+        using var excessive = await Workbook();
+        AddPart(excessive, "xl/unreferenced-depth.xml",
+            string.Concat(Enumerable.Repeat("<a>", 130)) + string.Concat(Enumerable.Repeat("</a>", 130)));
+        await RejectBeforeAnyRow(excessive, "IMPORT_LIMIT_EXCEEDED");
+    }
+
+    [Fact]
+    public async Task XlsxRejectsEmptyOrExternalRelationshipWithProperIdentityAndExistingTarget()
+    {
+        foreach (var relationship in new[]
+                 {
+                     "<Relationship Id='extra' Target=''/>",
+                     "<Relationship Id='extra' Target='workbook.xml' TargetMode='External'/>",
+                     "<Relationship Id='extra' Target=' workbook.xml '/>"
+                 })
+        {
+            using var workbook = await Workbook();
+            AddPart(workbook, "xl/_rels/unreferenced.xml.rels", "<Relationships>" + relationship + "</Relationships>");
+            await RejectBeforeAnyRow(workbook, "IMPORT_XLSX_UNSUPPORTED");
+        }
+        using var valid = await Workbook();
+        AddPart(valid, "xl/_rels/unreferenced.xml.rels", "<Relationships><Relationship Id='extra' Target='workbook.xml'/></Relationships>");
+        await AcceptOneRow(valid);
+    }
+
+    [Fact]
+    public async Task XlsxPreflightsImplicitRowsAndColumnsAtExactLimits()
+    {
+        const string prefix = "<worksheet xmlns='http://schemas.openxmlformats.org/spreadsheetml/2006/main'><sheetData>";
+        const string suffix = "</sheetData></worksheet>";
+        var limits = new ImportReadLimits { MaxRows = 1, MaxColumns = 2 };
+        using var valid = await Workbook();
+        AddPart(valid, "xl/worksheets/unreferenced.xml", prefix + "<row><c/><c/></row>" + suffix);
+        await AcceptOneRow(valid, limits);
+
+        using var tooManyColumns = await Workbook();
+        AddPart(tooManyColumns, "xl/worksheets/unreferenced.xml", prefix + "<row><c/><c/><c/></row>" + suffix);
+        await RejectBeforeAnyRow(tooManyColumns, "IMPORT_LIMIT_EXCEEDED", limits);
+
+        using var tooManyRows = await Workbook();
+        AddPart(tooManyRows, "xl/worksheets/unreferenced.xml", prefix + "<row/><row/>" + suffix);
+        await RejectBeforeAnyRow(tooManyRows, "IMPORT_LIMIT_EXCEEDED", limits);
+
+        using var repeated = await Workbook();
+        AddPart(repeated, "xl/worksheets/unreferenced.xml", prefix + "<row/><row r='1'/>" + suffix);
+        await RejectBeforeAnyRow(repeated, "IMPORT_XLSX_MALFORMED", limits with { MaxRows = 2 });
+    }
+
+    [Fact]
+    public async Task XlsxAcceptsWorksheetPartLargerThanMetadataBudgetButNotMetadataOfSameSize()
+    {
+        using var valid = await Workbook();
+        string padded = "<a>" + new string('x', 8192) + "</a>";
+        AddPart(valid, "xl/worksheets/unreferenced.xml", padded);
+        var limits = new ImportReadLimits { MaxArchiveEntryBytes = 16384, MaxMetadataEntryBytes = 4096 };
+        await AcceptOneRow(valid, limits);
+
+        using var invalid = await Workbook();
+        AddPart(invalid, "xl/unreferenced.xml", padded);
+        await RejectBeforeAnyRow(invalid, "IMPORT_LIMIT_EXCEEDED", limits);
+    }
+
+    private static async Task AcceptOneRow(MemoryStream workbook, ImportReadLimits? limits = null)
     {
         workbook.Position = 0;
         var rows = new List<Result<ImportedRow>>();
-        await foreach (var row in ImportFileReader.ReadXlsxAsync(workbook, cancellationToken: Token))
+        await foreach (var row in ImportFileReader.ReadXlsxAsync(workbook, limits, Token))
+            rows.Add(row);
+        var actual = Assert.Single(rows).ShouldSucceed();
+        Assert.Equal("Records", actual.Worksheet);
+        Assert.Equal(1, actual.RowNumber);
+        Assert.Equal(new object?[] { "001", "value" }, actual.Cells);
+        Assert.True(workbook.CanRead);
+    }
+
+    private static async Task RejectBeforeAnyRow(MemoryStream workbook, string code, ImportReadLimits? limits = null)
+    {
+        workbook.Position = 0;
+        var rows = new List<Result<ImportedRow>>();
+        await foreach (var row in ImportFileReader.ReadXlsxAsync(workbook, limits, Token))
             rows.Add(row);
         var error = Assert.Single(rows).ShouldFail();
         Assert.Equal(code, error.Code);
