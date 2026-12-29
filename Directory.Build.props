@@ -15,4 +15,14 @@
     <PackageReference Include="ResulTus.Analyzers" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- Disposable diagnostic baseline only; canonical adoption is a separate reviewed change. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(EnableMeziantouPilot)' == 'true'">
+    <MeziantouAnalysisMode>None</MeziantouAnalysisMode>
+    <WarningsNotAsErrors Condition="'$(MeziantouNegativeControl)' != 'true'">$(WarningsNotAsErrors);MA0009;MA0040;MA0100;MA0132;MA0134;MA0166</WarningsNotAsErrors>
+    <ErrorLog Condition="'$(MeziantouDiagnosticDirectory)' != ''">$(MeziantouDiagnosticDirectory)/$(MSBuildProjectName).sarif,version=2.1</ErrorLog>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and '$(EnableMeziantouPilot)' == 'true'">
+    <PackageReference Include="Meziantou.Analyzer" PrivateAssets="all" IncludeAssets="analyzers;build" />
+  </ItemGroup>
+
 </Project>
