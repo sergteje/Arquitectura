@@ -3912,6 +3912,168 @@
         "Five exact relative targets including two distinct contracts with identical basename; both public Contracts/LabRequestImportContracts.cs and Importing/LabRequestImportErrors.cs zero generated, reviewed without score. Existing other scopes unchanged. No global performance or coverage claim.",
         "Historical isolated V2 on 7a3336940875990f846332b2c394b39f7c8e01be, then tests-only integration before tooling; no retrospective mutation rerun."
       ]
+    },
+    {
+      "scope": "host-security-boundaries",
+      "proofCommit": "0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.ApiKeyMiddlewareEdgeCaseTests": 32,
+        "Arquitectura.Tests.Host.ApiKeyMiddlewareTests": 4,
+        "Arquitectura.Tests.Host.CurrentUserTests": 4,
+        "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests": 3,
+        "Arquitectura.Tests.Host.LogBodyRedactorTests": 17,
+        "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests": 16,
+        "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests": 24
+      },
+      "baselineTests": 100,
+      "selected": [
+        {
+          "testCases": 100,
+          "discovered": 1773
+        }
+      ],
+      "durationSeconds": 67.7774857,
+      "counts": {
+        "Killed": 184,
+        "Survived": 29,
+        "Timeout": 0,
+        "NoCoverage": 1,
+        "CompileError": 8,
+        "Ignored": 20
+      },
+      "files": [
+        {
+          "path": "Arquitectura.Host/Identity/CurrentUser.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 2,
+            "Ignored": 1
+          },
+          "blobSha": "2b52322e30c0aaf43ad1576708220ec3e63e8fe4"
+        },
+        {
+          "path": "Arquitectura.Host/Configuration/ProductionDeploymentSettings.cs",
+          "counts": {
+            "Killed": 45,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 1,
+            "CompileError": 6,
+            "Ignored": 1
+          },
+          "blobSha": "6ab3b81186b00fecc3e20a97cd8c706ee46885bc"
+        },
+        {
+          "path": "Arquitectura.Host/Web/Middleware/ApiKeyMiddleware.cs",
+          "counts": {
+            "Killed": 63,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 5
+          },
+          "blobSha": "0dbd916bd39c32840c20d8913cfe527da5491ed2"
+        },
+        {
+          "path": "Arquitectura.Host/Web/Middleware/LogBodyRedactor.cs",
+          "counts": {
+            "Killed": 26,
+            "Survived": 23,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 5
+          },
+          "blobSha": "fffefbfa5c6f8f611d60b68901424dc3aa3c5eb9"
+        },
+        {
+          "path": "Arquitectura.Host/Web/Middleware/RequestResponseLoggingMiddleware.cs",
+          "counts": {
+            "Killed": 30,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 6
+          },
+          "blobSha": "86bfcc06510b6f0bdab0134a1b102392364bf6d5"
+        },
+        {
+          "path": "Arquitectura.Host/Web/Jobs/JobsApiAuthorizationFilter.cs",
+          "counts": {
+            "Killed": 10,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 2
+          },
+          "blobSha": "3f2d17d3500c990baecc816513acf66e89e5f7ac"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/ApiKeyMiddlewareEdgeCaseTests.cs",
+          "reportedTestCases": 32,
+          "blobSha": "806374ea9972f9d961be995460fac93d6ee37a0f"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/ApiKeyMiddlewareTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "b4d92045c693f48fb845ecd60c97901285d15d0f"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/CurrentUserTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "ebf110fd368fa097511fb1d7d5819f3ec3a5e275"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/JobsApiTests.cs",
+          "reportedTestCases": 3,
+          "blobSha": "fa670b3c83c89e66c40cda024827a5798cc84763"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/LogBodyRedactorTests.cs",
+          "reportedTestCases": 17,
+          "blobSha": "2812aa1380173471d48ab5e48b61f39d8b452e26"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/ProductionDeploymentSettingsTests.cs",
+          "reportedTestCases": 16,
+          "blobSha": "981de249bc98bd2508d6a51378bdb222c47aca90"
+        },
+        {
+          "path": "Arquitectura.Tests/Host/RequestResponseLoggingMiddlewareTests.cs",
+          "reportedTestCases": 24,
+          "blobSha": "952e8e3341413e68f1432dd85ea4b8d09bfeb325"
+        }
+      ],
+      "score": {
+        "detected": 184,
+        "valid": 214,
+        "percent": 85.98130841121495
+      },
+      "issue": 475,
+      "status": "accepted",
+      "run": {
+        "id": 52432445358,
+        "attempt": 1,
+        "jobId": 162195105262,
+        "artifactId": 18106374383,
+        "artifactSha256": "f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0",
+        "artifactBytes": 896594,
+        "artifactExpiresAt": "2027-01-05T02:24:12Z"
+      },
+      "limitations": [
+        "Six new exact Host source paths, seven direct test classes; no WAF/host startup, SQL/Redis connections, filesystem, network or production execution. Config parsers, DefaultHttpContext, claims, in-memory config and synthetic markers only. JobsApiTests.cs is mixed; only exact JobsApiAuthorizationFilterTests selected. Host and test project/CPM/lock unchanged; no production/dependency changes.",
+        "V1 exact 7b4ea1b13eb304cf939848de1895b4312ea3303c run52431388782 job162191494854 artifact18106458189 SHA256 6e2185ff0cca6bc98b214b8715a108c26b82b71ff10ba5a656378cccbbbc53f3 bytes872417 CRC26/26 had raw 149K/58S/7NC/0T/8CE/20I and 75 passing XML cases, but failed uniqueness verifier because two distinct long SQL fixture display names were truncated identically; no accepted V1 score. V2 preserves originals/outcomes/inputs with explicit short unique theory labels, strengthens expected diagnostic and adds 25 genuine cases. Verifier uniqueness gate unchanged.",
+        "V2 184K/29S/1NC on same valid denominator214. Actual relevant killedBy verified for claims precedence/fallback, distinct credentials and missing SQL fields, dedicated machine credential/marker/denial and document segment gating, redactor truncation and GET/zero/nonseekable streams. All 23 LogBodyRedactor static alias survivors #601–623 have empty coveredBy despite existing direct alias tests, a known MTP static attribution limitation; retain in denominator, no semantic equivalence or redaction vulnerability claim inferred from the tool. Remaining 6 S (JWT/API fallback strings, machine diagnostic log statement/message, stopwatch/reader disposal) and one NC Redis fallback remain, no artificial assertions or score inflation.",
+        "Exact test inputs and target raw source matched Git blobs; current test graph #471 lock d655beea2fca4d505b9e31f02ff06c7cc550860c, Tests ba9999af2749855c6237af5fecc3d4cbc54926eb, Host 1eeb230511f7795dc8a6f42892d9ca39c5915f1d and CPM 293ab14a526a7d76969fbbd0e391cd894a4b621e unchanged. Only tests first then manual tooling; no aggregate score or retrospective rerun."
+      ]
     }
   ]
 }

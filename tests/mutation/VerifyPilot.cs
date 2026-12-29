@@ -118,6 +118,13 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "mediator-resilience" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Behaviors/MediatorResiliencePolicy.cs", "Behaviors/ResilienceBehavior.cs", "DependencyInjection/MediatorResilienceServiceCollectionExtensions.cs" },
         new[] { "Arquitectura.Tests.Mediator.ResilienceBehaviorTests" }),
+    "host-security-boundaries" => ("Arquitectura.Host",
+        new[] { "Identity/CurrentUser.cs", "Configuration/ProductionDeploymentSettings.cs", "Web/Middleware/ApiKeyMiddleware.cs",
+            "Web/Middleware/LogBodyRedactor.cs", "Web/Middleware/RequestResponseLoggingMiddleware.cs", "Web/Jobs/JobsApiAuthorizationFilter.cs" },
+        new[] { "Arquitectura.Tests.Host.ApiKeyMiddlewareEdgeCaseTests", "Arquitectura.Tests.Host.ApiKeyMiddlewareTests",
+            "Arquitectura.Tests.Host.CurrentUserTests", "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests",
+            "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests", "Arquitectura.Tests.Host.LogBodyRedactorTests",
+            "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -218,6 +225,10 @@ if (scope == "cache-invalidation" && baselineCounts[testClasses[0]] != 3)
 // Mediator resilience: exact sixteen direct contract cases.
 if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
     throw new InvalidDataException("Mediator resilience baseline differs from the 16 expected test cases");
+
+// Strict seven-class baseline for direct Host security boundaries (#475).
+if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 32, 4, 4, 16, 3, 17, 24 }))
+    throw new InvalidDataException("Host security boundary baseline differs from the 100 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
