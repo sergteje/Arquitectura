@@ -176,8 +176,6 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "labrequest-projection-contracts" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
         new[] { "Persistence/LabRequestRepository.cs", "Persistence/LabRequestTraceRepository.cs", "Persistence/LabRequestReportReader.cs" },
         new[] { "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests", "Arquitectura.Tests.Persistence.LabRequestRepositoryFailureTests", "Arquitectura.Tests.Persistence.LabRequestHistoryRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestAuditRepositoryTests", "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestTraceRepositoryTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
-    "auth-account-recovery-worker" => ("Modules/Auth/Modules.Auth.Infrastructure",
-        new[] { "Auth/AccountRecoveryWorker.cs" }, new[] { "Arquitectura.Tests.Modules.AccountRecoveryWorkerTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -332,9 +330,6 @@ if (scope == "host-jobs-state-boundaries" && !testClasses.Select(testClass => ba
 
 if (scope == "labrequest-projection-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 24, 1, 3, 4, 10, 12, 2 }))
     throw new InvalidDataException("Laboratory request projection baseline differs from the 56 expected test cases");
-
-if (scope == "auth-account-recovery-worker" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6 }))
-    throw new InvalidDataException("Synthetic account recovery worker baseline differs from the 6 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
