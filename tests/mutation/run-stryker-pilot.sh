@@ -566,6 +566,19 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  mediator-diagnostics-boundaries)
+    config=tests/mutation/stryker-mediator-diagnostics-boundaries.json
+    test_classes=(Arquitectura.Tests.Mediator.DiagnosticsBehaviorTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/{DiagnosticsBehavior,LoggingBehavior}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,IPipelineBehavior,RequestError}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/NullFailureAlertQueue.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Arquitectura.Tests/Mediator/DiagnosticsBehaviorTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
