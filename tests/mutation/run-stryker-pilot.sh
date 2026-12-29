@@ -566,21 +566,6 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  contract-validation-composition)
-    config=tests/mutation/stryker-contract-validation-composition.json
-    test_classes=(Arquitectura.Tests.Mediator.CompositeContractConsumerTests)
-    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/ContractValidationServiceCollectionExtensions.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,RequestError}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
-      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
-      Modules/LabRequests/Modules.LabRequests/Features/LabRequestValidators.cs
-      Modules/LabRequests/Modules.LabRequests/Contracts/LabRequestContracts.cs
-      Arquitectura.Tests/Mediator/CompositeContractConsumerTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
