@@ -343,6 +343,15 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
+  host-jobs-state-boundaries)
+    config=tests/mutation/stryker-host-jobs-state-boundaries.json
+    test_classes=(Arquitectura.Tests.Host.HangfireJobsStoreTests Arquitectura.Tests.Host.HangfireJobsServiceTests Arquitectura.Tests.Host.JobsStateBoundaryTests)
+    scope_files=(Arquitectura.Host/Web/Jobs/{HangfireJobsService,HangfireJobsStore,JobQueryRules,JobsApiDtos,JobsErrors,IHangfireJobsService,IHangfireJobsStore}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/RequestError.cs
+      Arquitectura.Tests/Host/{JobsApiTests,JobsStateBoundaryTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

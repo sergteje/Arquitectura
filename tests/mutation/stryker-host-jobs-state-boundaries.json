@@ -1,0 +1,29 @@
+{
+  "stryker-config": {
+    "project": "Arquitectura.Host.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Host.HangfireJobsStoreTests|ClassName=Arquitectura.Tests.Host.HangfireJobsServiceTests|ClassName=Arquitectura.Tests.Host.JobsStateBoundaryTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Web/Jobs/HangfireJobsService.cs",
+      "**/Web/Jobs/HangfireJobsStore.cs",
+      "**/Web/Jobs/JobQueryRules.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}
