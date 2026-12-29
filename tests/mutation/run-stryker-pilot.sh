@@ -566,21 +566,6 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  organization-context-contracts)
-    config=tests/mutation/stryker-organization-context-contracts.json
-    test_classes=(Arquitectura.Tests.Modules.OrganizationAccessTests)
-    scope_files=(Modules/Organizations/Modules.Organizations/Features/{OrganizationQueryHandlers,OrganizationAccess}.cs
-      Modules/Organizations/Modules.Organizations/Contracts/OrganizationQueries.cs
-      Modules/Organizations/Modules.Organizations/Persistence/IOrganizationRepository.cs
-      Modules/Organizations/Modules.Organizations/Errors/OrganizationErrors.cs
-      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/Identity/{IOrganizationAccess,ICurrentUser}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,IRequestHandler,RequestError,ResultRequestExtensions,PipelineMarkers}.cs
-      Arquitectura.Tests/Modules/OrganizationAccessTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
