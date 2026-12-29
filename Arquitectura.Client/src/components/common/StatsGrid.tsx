@@ -11,10 +11,10 @@ interface StatsGridProps {
 
 export function StatsGrid({ stats }: StatsGridProps) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+    <div className="grid min-w-0 grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 sm:gap-4">
       {stats.map((stat, index) => (
-        <Card key={index} className="min-w-0 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-4 pb-2">
+        <Card key={index} className="flex min-w-0 flex-col shadow-sm">
+          <CardHeader className="flex flex-1 flex-row items-start justify-between gap-2 space-y-0 p-4 pb-2">
             <CardTitle className="min-w-0 break-words text-sm font-medium leading-snug text-muted-foreground">
               {stat.title}
             </CardTitle>

@@ -44,7 +44,7 @@ function ExampleSection({ id, title, description, children }: {
   id: string; title: UiTextKey; description: UiTextKey; children: ReactNode
 }) {
   const heading = useId()
-  return <section id={id} aria-labelledby={heading} className={'min-w-0 scroll-mt-4' + ((id === 'charts' || id === 'planner') ? ' xl:col-span-2' : '')}>
+  return <section id={id} aria-labelledby={heading} className={'min-w-0 scroll-mt-20' + ((id === 'charts' || id === 'planner') ? ' xl:col-span-2' : '')}>
     <Card className="min-w-0 shadow-sm">
       <CardHeader className="p-4 sm:p-5">
         <h2 id={heading} className="text-lg font-semibold tracking-tight">{t(title)}</h2>

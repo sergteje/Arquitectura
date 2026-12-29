@@ -17,7 +17,7 @@ const grid = <CartesianGrid stroke="var(--color-border)" vertical={false}/>
 const tooltipStyle = {
   contentStyle: { ...chartTooltip, whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.875rem' } as const,
   // Reserve the widest Y axis and right chart margin so the tooltip fits the plot view box.
-  wrapperStyle: { maxWidth: 'calc(100% - 72px)' }, isAnimationActive: false,
+  wrapperStyle: { maxWidth: 'calc(100% - 84px)' }, isAnimationActive: false,
   labelStyle: {color: 'var(--color-foreground)'}, itemStyle: {color: 'var(--color-foreground)'},
 }
 
@@ -65,7 +65,7 @@ export default function ChartExamples() {
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <ChartCard {...common} title={t('suite.chartArea')} summary={t('suite.chartAreaSummary')} series={[...one(currentLabel), ...(compare ? [{label:priorLabel,color:secondary,dashed:true}] : [])]}>
           <ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={chartMargin} accessibilityLayer title={t('suite.chartArea')}>
-            {grid}<XAxis dataKey="month" tick={chartAxis} tickLine={false}/><YAxis tick={chartAxis} tickFormatter={value => compact.format(Number(value))} width={44}/>
+            {grid}<XAxis dataKey="month" tick={chartAxis} tickLine={false}/><YAxis tick={chartAxis} tickFormatter={value => compact.format(Number(value))} width={68}/>
             <Tooltip {...tooltipStyle} formatter={value => currency.format(Number(value))}/>
             <Area type="monotone" dataKey="current" name={currentLabel} stroke={primary} fill={primary} fillOpacity={0.12} strokeWidth={2} isAnimationActive={false}/>
             {compare && <Area type="monotone" dataKey="prior" name={priorLabel} stroke={secondary} strokeDasharray="5 4" fill="none" strokeWidth={2} isAnimationActive={false}/>}
@@ -97,7 +97,7 @@ export default function ChartExamples() {
           </PieChart></ResponsiveContainer>
           <p className="sr-only">{composition.map(row => `${row.name}: ${number.format(row.value)} (${percent.format(row.value/count)})`).join('; ')}</p>
         </ChartCard>
-        <section id={detailId} tabIndex={-1} aria-label={t('suite.chartDetail')} className="min-w-0 scroll-mt-4 rounded-lg border bg-card p-4">
+        <section id={detailId} tabIndex={-1} aria-label={t('suite.chartDetail')} className="min-w-0 scroll-mt-20 rounded-lg border bg-card p-4">
           <h3 className="font-semibold">{t('suite.chartDetail')}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t('suite.chartDetailSummary')}</p>
           <dl className="my-3 grid grid-cols-2 gap-3 text-sm">

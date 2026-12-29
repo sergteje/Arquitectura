@@ -81,7 +81,7 @@ function Dashboard({onOpenRequest}:{onOpenRequest?:(id:string)=>void}){
 }
 function Metric({label,value,onClick}:{label:string;value:string;onClick?:()=>void}){
   return <Card className="flex min-w-0 flex-col gap-3 p-4 shadow-none">
-    <p className="min-w-0 break-words text-sm text-muted-foreground">{label}</p>
+    <p className="min-w-0 break-words text-sm leading-5 text-muted-foreground sm:min-h-10">{label}</p>
     <p className="min-w-0 break-words text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
     {onClick&&<Button type="button" variant="outline" className="mt-auto h-auto min-h-11 w-full whitespace-normal sm:min-h-9" onClick={onClick}>{t('dashboard.detail')}</Button>}
   </Card>
