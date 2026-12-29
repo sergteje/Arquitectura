@@ -1212,6 +1212,87 @@ case "$scope" in
       Arquitectura.Tests/Host/GlobalExceptionHandlerTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  organization-work-context-records)
+    config=tests/mutation/stryker-organization-work-context-records.json
+    test_classes=(Arquitectura.Tests.Modules.WorkContextRecordContractTests)
+    scope_files=(Modules/Organizations/Modules.Organizations/Contracts/WorkContextContracts.cs
+      Modules/Organizations/Modules.Organizations/Persistence/IWorkContextRepository.cs
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/IRequest.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/WorkContextRecordContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  weather-composition-registration)
+    config=tests/mutation/stryker-weather-composition-registration.json
+    test_classes=(Arquitectura.Tests.Modules.WeatherModuleRegistrationTests)
+    scope_files=(Modules/Weather/Modules.Weather.Infrastructure/DependencyInjection/WeatherModuleExtensions.cs
+      Modules/Weather/Modules.Weather.Infrastructure/{Modules.Weather.Infrastructure.csproj,Persistence/WeatherForecastRepository.cs,Jobs/WeatherForecastJobs.cs}
+      Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      Modules/Weather/Modules.Weather/Contracts/{WeatherCommands,WeatherDtos,WeatherQueries}.cs
+      Modules/Weather/Modules.Weather/Features/Weather/Validators/WeatherForecastValidators.cs
+      Modules/Weather/Modules.Weather/Persistence/IWeatherForecastRepository.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/{ContractValidationServiceCollectionExtensions,MediatorResilienceServiceCollectionExtensions}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/WeatherModuleRegistrationTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  notification-noop-contracts)
+    config=tests/mutation/stryker-notification-noop-contracts.json
+    test_classes=(Arquitectura.Tests.Notifications.NotificationNoopContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/NullFailureAlertQueue.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/NullJobLifecycleEventQueue.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/IEmailSender.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/{FailureAlert,JobLifecycleEvent}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Notifications/NotificationNoopContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  document-infrastructure-data-contracts)
+    config=tests/mutation/stryker-document-infrastructure-data-contracts.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentInfrastructureDataContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Documents/{PdfReport,PrivateDocumentStorageOptions}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      Arquitectura.Tests/Documents/DocumentInfrastructureDataContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  labrequest-record-contracts)
+    config=tests/mutation/stryker-labrequest-record-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestRecordContractTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Contracts/{LabRequestContracts,LabRequestTraceContracts,LabCustomFieldContracts}.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/IRequest.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/LabRequestRecordContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  labrequest-error-factory-contracts)
+    config=tests/mutation/stryker-labrequest-error-factory-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestErrorFactoryContractTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Errors/LabCustomFieldErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/LabRequestOutboxErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Arquitectura.Tests/Modules/LabRequestErrorFactoryContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  notification-wire-record-contracts)
+    config=tests/mutation/stryker-notification-wire-record-contracts.json
+    test_classes=(Arquitectura.Tests.Notifications.NotificationWireContractTests)
+    scope_files=(Modules/Notifications/Modules.Notifications/Contracts/NotificationContracts.cs
+      Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj
+      Arquitectura.Tests/Notifications/NotificationWireContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  organization-job-records)
+    config=tests/mutation/stryker-organization-job-records.json
+    test_classes=(Arquitectura.Tests.OrganizationJobs.OrganizationJobRecordContractTests)
+    scope_files=(Modules/Organizations/Modules.Organizations/Contracts/OrganizationJobContracts.cs
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      Arquitectura.Tests/OrganizationJobs/OrganizationJobRecordContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
