@@ -80,10 +80,12 @@ case "$scope" in
     ;;
   lab-request-workflow)
     config=tests/mutation/stryker-lab-request-workflow.json
-    test_classes=(Arquitectura.Tests.Modules.LabRequestSubmissionTests Arquitectura.Tests.Modules.LabRequestTransitionTests)
+    test_classes=(Arquitectura.Tests.Modules.LabRequestSubmissionTests Arquitectura.Tests.Modules.LabRequestTransitionTests Arquitectura.Tests.Modules.LabRequestWorkflowActivityTests)
     scope_files=(Modules/LabRequests/Modules.LabRequests/Features/{LabRequestSubmission,LabRequestTransition}.cs
       Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
-      Arquitectura.Tests/Modules/{LabRequestSubmissionTests,LabRequestTransitionTests}.cs)
+      Arquitectura.Tests/Modules/{LabRequestSubmissionTests,LabRequestTransitionTests,LabRequestWorkflowActivityTests}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/DiagnosticsBehavior.cs
+      Arquitectura.Tests/packages.lock.json)
     ;;
   auth-declarations)
     config=tests/mutation/stryker-auth-declarations.json
@@ -352,7 +354,9 @@ EOF
 NUGET_PACKAGES="$tmp/tool-packages" dotnet tool install dotnet-stryker --tool-path "$tmp/tool" --version 5.2.0 --configfile "$tmp/feed/NuGet.Config"
 export NUGET_PACKAGES="$tmp/app-packages" NUGET_HTTP_CACHE_PATH="$tmp/http-cache"
 # Preserve normal app security checks; audit before turning off external networking.
-dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+restore_mode=()
+if [[ "$scope" == "lab-request-workflow" ]]; then restore_mode+=(--locked-mode); fi
+dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj "${restore_mode[@]}" --source https://api.nuget.org/v3/index.json -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
 dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-restore
 
 # Only localhost is enabled for MTP's local host. The untrusted-capability tool

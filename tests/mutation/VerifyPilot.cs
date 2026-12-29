@@ -44,7 +44,7 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Arquitectura.Tests.Host.AccountRecoveryEndpointTests", "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests" }),
     "lab-request-workflow" => ("Modules/LabRequests/Modules.LabRequests",
         new[] { "Features/LabRequestSubmission.cs", "Features/LabRequestTransition.cs" },
-        new[] { "Arquitectura.Tests.Modules.LabRequestSubmissionTests", "Arquitectura.Tests.Modules.LabRequestTransitionTests" }),
+        new[] { "Arquitectura.Tests.Modules.LabRequestSubmissionTests", "Arquitectura.Tests.Modules.LabRequestTransitionTests", "Arquitectura.Tests.Modules.LabRequestWorkflowActivityTests" }),
     "auth-declarations" => ("Modules/Auth/Modules.Auth",
         new[] { "Contracts/AuthCommands.cs", "Contracts/AuthDtos.cs", "Persistence/IUserRepository.cs", "Services/IJwtTokenService.cs", "Properties/AssemblyInfo.cs" },
         new[] { "Arquitectura.Tests.Modules.LoginCommandHandlerTests", "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests", "Arquitectura.Tests.Modules.OwnSessionHandlerTests",
@@ -142,6 +142,10 @@ foreach (var path in xml)
 }
 if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
+
+// #325 revalidation: exact original tests and real Workflow Activity cases.
+if (scope == "lab-request-workflow" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 11, 16, 12 }))
+    throw new InvalidDataException("Workflow revalidation baseline differs from the 39 expected test cases");
 
 // Verify the exact selected export contract pass count per class.
 if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2 }))
