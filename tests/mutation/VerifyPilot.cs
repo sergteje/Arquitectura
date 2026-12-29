@@ -54,6 +54,10 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Features/LabRequestValidators.cs", "Features/LabRequestService.cs", "Features/LabRequestHandlers.cs", "Features/LabRequestAuditHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestTests", "Arquitectura.Tests.Modules.LabRequestHistoryTests",
             "Arquitectura.Tests.Modules.LabCustomFieldServiceTests", "Arquitectura.Tests.Modules.DocumentSeriesTests" }),
+    "lab-request-import-core" => ("Modules/LabRequests/Modules.LabRequests",
+        new[] { "Importing/LabRequestImportService.cs", "Importing/LabRequestImportHandlers.cs",
+            "Importing/LabRequestImportContracts.cs", "Importing/LabRequestImportErrors.cs", "Contracts/LabRequestImportContracts.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabRequestImportTests" }),
     "lab-request-trace" => ("Modules/LabRequests/Modules.LabRequests",
         new[] { "Features/LabRequestTrace.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestTraceTests" }),
@@ -119,7 +123,10 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
     throw new InvalidDataException("Scope evidence does not match the selected shard");
 var expectedRoot = Path.GetFullPath(projectDirectory, Path.GetFullPath(args[2]));
-var files = relativeFiles.Select(file => Path.GetFileName(file)).ToArray();
+// Import core has two distinct scoped files with the same basename. Use the
+// exact relative path for this scope only; preserve historical keys elsewhere.
+string FileKey(string path) => scope == "lab-request-import-core" ? path : Path.GetFileName(path);
+var files = relativeFiles.Select(FileKey).ToArray();
 // Only #440 has one documented recursive-operator runtime mutant. Other shards retain
 // the existing exact status vocabulary and reject any unexpected RuntimeError.
 string[] statuses = scope == "abstractions-domain"
@@ -196,6 +203,10 @@ if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineC
 if (scope == "weather-core" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 15, 5, 1 }))
     throw new InvalidDataException("Weather core baseline differs from the 33 expected test cases");
 
+// #474 fixed import scope with 30 retained cases and 3 direct boundary cases.
+if (scope == "lab-request-import-core" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 33 }))
+    throw new InvalidDataException("Lab request import core baseline differs from the 33 expected test cases");
+
 // Verify the exact selected inbox contract pass count.
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
@@ -241,7 +252,7 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
         throw new InvalidDataException("Duplicate scoped report file: " + path);
     if (!entry.Value.TryGetProperty("mutants", out var mutants) || mutants.ValueKind != JsonValueKind.Array)
         throw new InvalidDataException("Missing mutants array: " + path);
-    var file = Path.GetFileName(path);
+    var file = FileKey(path);
     foreach (var mutant in mutants.EnumerateArray())
     {
         var status = mutant.GetProperty("status").GetString() ?? "";

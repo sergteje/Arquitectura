@@ -3799,6 +3799,119 @@
         "Revalidation of the same two target paths on exact 7a333694 master after #461 Workflow Activity adoption. 39 selected tests (11 submission,16 transition,12 real Activity cases); strict mock/ambient Activity, no live host/SQL/services. Exact locked test graph, scope-only locked restore in proof; canonical retains stricter general locked restore from Auth revalidation.",
         "Same historical denominator 83K/0S/0NC/T/13CE/4I=83/83; Submission27K/7CE/1I, Transition56K/6CE/3I. All killedBy nonempty. No new unique inventory rows, prior historical snapshot preserved, not a global score."
       ]
+    },
+    {
+      "scope": "lab-request-import-core",
+      "proofCommit": "76437ea93c0095b6ccddb3827e4ea3c6c7294b04",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.LabRequestImportTests": 33
+      },
+      "baselineTests": 33,
+      "selected": [
+        {
+          "testCases": 33,
+          "discovered": 1751
+        }
+      ],
+      "durationSeconds": 69.6874078,
+      "counts": {
+        "Killed": 17,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 5,
+        "Ignored": 4
+      },
+      "files": [
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Importing/LabRequestImportService.cs",
+          "counts": {
+            "Killed": 7,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 5,
+            "Ignored": 2
+          },
+          "blobSha": "07a7cf707b54337f1590b75e8aa647f141b241cd"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Importing/LabRequestImportHandlers.cs",
+          "counts": {
+            "Killed": 6,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 2
+          },
+          "blobSha": "8ec00c354746a1fe22fd94e064e9188b2f19446d"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Importing/LabRequestImportContracts.cs",
+          "counts": {
+            "Killed": 4,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "6f33a2258fff70850ca8940c6522b69679a4c30e"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Importing/LabRequestImportErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "0dbba00715fe47ba516fe5ef603e1773dcd09f04"
+        },
+        {
+          "path": "Modules/LabRequests/Modules.LabRequests/Contracts/LabRequestImportContracts.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "2b735f4f385ba1c91c90ca4273f6c6ee3ec56a74"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/LabRequestImportTests.cs",
+          "reportedTestCases": 33,
+          "blobSha": "441280dd4064b63093fd2cce33ae50d84fc85b02"
+        }
+      ],
+      "score": {
+        "detected": 17,
+        "valid": 17,
+        "percent": 100
+      },
+      "issue": 474,
+      "status": "accepted",
+      "run": {
+        "id": 52432010108,
+        "attempt": 1,
+        "jobId": 162193631014,
+        "artifactId": 18107617423,
+        "artifactSha256": "6c750b21ccae4f452baf38f2c80464510c02ce5df5726b0df1a07f3c75473ea8",
+        "artifactBytes": 780087,
+        "artifactExpiresAt": "2027-01-05T02:20:52Z"
+      },
+      "limitations": [
+        "Pure import core, direct validators, strict in-process doubles and MemoryStream CSV/XLSX; no real filesystem, SQL, host, or services and no reader implementation mutation. V1 30/30, 10/17 (58.82%), one survivor and six no-coverage; V2 33/33 and 17/17 with unchanged denominator. Raw killedBy names directly attribute #538 to mixed rows and #543–545/#547–549 to the respective preview/commit validator facts. Five compile-invalid and four ignored excluded as reported.",
+        "Five exact relative targets including two distinct contracts with identical basename; both public Contracts/LabRequestImportContracts.cs and Importing/LabRequestImportErrors.cs zero generated, reviewed without score. Existing other scopes unchanged. No global performance or coverage claim.",
+        "Historical isolated V2 on 7a3336940875990f846332b2c394b39f7c8e01be, then tests-only integration before tooling; no retrospective mutation rerun."
+      ]
     }
   ]
 }
