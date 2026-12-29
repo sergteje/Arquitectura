@@ -107,6 +107,13 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "organization-inbox" => ("Modules/Notifications/Modules.Notifications",
         new[] { "Features/OrganizationInbox.cs", "Features/OrganizationNotificationSubscriptionAccess.cs", "Features/OrganizationInboxHandlers.cs", "Contracts/NotificationScopeId.cs" },
         new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
+    "host-security-boundaries" => ("Arquitectura.Host",
+        new[] { "Identity/CurrentUser.cs", "Configuration/ProductionDeploymentSettings.cs", "Web/Middleware/ApiKeyMiddleware.cs",
+            "Web/Middleware/LogBodyRedactor.cs", "Web/Middleware/RequestResponseLoggingMiddleware.cs", "Web/Jobs/JobsApiAuthorizationFilter.cs" },
+        new[] { "Arquitectura.Tests.Host.ApiKeyMiddlewareEdgeCaseTests", "Arquitectura.Tests.Host.ApiKeyMiddlewareTests",
+            "Arquitectura.Tests.Host.CurrentUserTests", "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests",
+            "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests", "Arquitectura.Tests.Host.LogBodyRedactorTests",
+            "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -180,6 +187,10 @@ if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCo
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
+// Strict seven-class baseline for direct Host security boundaries (#475).
+if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 22, 4, 2, 9, 2, 15, 21 }))
+    throw new InvalidDataException("Host security boundary baseline differs from the 75 expected test cases");
+
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
 var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll");

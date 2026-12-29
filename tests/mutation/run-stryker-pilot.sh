@@ -278,6 +278,18 @@ case "$scope" in
       Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
       Arquitectura.Tests/Modules/OrganizationInboxTests.cs)
     ;;
+  host-security-boundaries)
+    config=tests/mutation/stryker-host-security-boundaries.json
+    test_classes=(Arquitectura.Tests.Host.ApiKeyMiddlewareEdgeCaseTests Arquitectura.Tests.Host.ApiKeyMiddlewareTests
+      Arquitectura.Tests.Host.CurrentUserTests Arquitectura.Tests.Host.ProductionDeploymentSettingsTests
+      Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests Arquitectura.Tests.Host.LogBodyRedactorTests
+      Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests)
+    scope_files=(Arquitectura.Host/Identity/CurrentUser.cs Arquitectura.Host/Configuration/ProductionDeploymentSettings.cs
+      Arquitectura.Host/Web/Middleware/{ApiKeyMiddleware,LogBodyRedactor,RequestResponseLoggingMiddleware}.cs
+      Arquitectura.Host/Web/Jobs/{JobsApiAuthorizationFilter,JobsErrors}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
+      Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
