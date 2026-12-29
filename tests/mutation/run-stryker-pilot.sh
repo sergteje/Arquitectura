@@ -697,6 +697,18 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  identity-access-abstractions)
+    config=tests/mutation/stryker-identity-access-abstractions.json
+    test_classes=(Arquitectura.Tests.Modules.OrganizationAccessTests Arquitectura.Tests.Modules.OrganizationRbacTests Arquitectura.Tests.Identity.IdentityAccessContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Identity/{ICurrentUser,IOrganizationAccess,IOrganizationPermissionAccess}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Modules/Organizations/Modules.Organizations/Features/{OrganizationAccess,OrganizationRbac,OrganizationRbacHandlers}.cs
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      Arquitectura.Tests/Modules/{OrganizationAccessTests,OrganizationRbacTests}.cs
+      Arquitectura.Tests/Identity/IdentityAccessContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
