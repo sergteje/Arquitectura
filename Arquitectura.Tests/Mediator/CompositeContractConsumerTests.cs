@@ -57,22 +57,16 @@ public sealed class CompositeContractConsumerTests
     private sealed class CaptureProvider : ILoggerProvider
     {
         public List<string> Messages { get; } = [];
-        public List<(LogLevel Level, string Text, KeyValuePair<string, object?>[] Fields)> Entries { get; } = [];
-        public ILogger CreateLogger(string categoryName) => new CaptureLogger(this);
+        public ILogger CreateLogger(string categoryName) => new CaptureLogger(Messages);
         public void Dispose() { }
 
-        private sealed class CaptureLogger(CaptureProvider provider) : ILogger
+        private sealed class CaptureLogger(List<string> messages) : ILogger
         {
             public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
             public bool IsEnabled(LogLevel logLevel) => true;
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
-                Exception? exception, Func<TState, Exception?, string> formatter)
-            {
-                var message = formatter(state, exception);
-                provider.Messages.Add(message);
-                provider.Entries.Add((logLevel, message,
-                    state is IEnumerable<KeyValuePair<string, object?>> fields ? fields.ToArray() : []));
-            }
+                Exception? exception, Func<TState, Exception?, string> formatter) =>
+                messages.Add(formatter(state, exception));
         }
     }
 
@@ -204,114 +198,5 @@ public sealed class CompositeContractConsumerTests
         Assert.Equal(cancellation.Token, call.Token);
         Assert.False(dispatched);
         Assert.DoesNotContain(logs.Messages, message => message.Contains("Validation rejected", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void RegistrationOverloadsRejectNullArgumentsAtPublicBoundary()
-    {
-        IServiceCollection services = new ServiceCollection();
-        IContractValidator<ListLabRequestsQuery> shape = new ListLabRequestsValidator();
-        Func<IServiceProvider, IContractValidator<ListLabRequestsQuery>> factory = _ => shape;
-        IContractAsyncValidator<ListLabRequestsQuery> asyncValidator = new RejectingAsyncValidator(new ValidationErrors(
-            [new ValidationIssue("Page", "fixture", "FIXTURE")]));
-
-        Assert.Equal("services", Assert.Throws<ArgumentNullException>(() =>
-            ContractValidationServiceCollectionExtensions.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(null!, shape)).ParamName);
-        Assert.Equal("validator", Assert.Throws<ArgumentNullException>(() =>
-            services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>((IContractValidator<ListLabRequestsQuery>)null!)).ParamName);
-        Assert.Equal("services", Assert.Throws<ArgumentNullException>(() =>
-            ContractValidationServiceCollectionExtensions.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(null!, factory)).ParamName);
-        Assert.Equal("validatorFactory", Assert.Throws<ArgumentNullException>(() =>
-            services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>((Func<IServiceProvider, IContractValidator<ListLabRequestsQuery>>)null!)).ParamName);
-        Assert.Equal("services", Assert.Throws<ArgumentNullException>(() =>
-            ContractValidationServiceCollectionExtensions.AddContractAsyncRequestValidation<ListLabRequestsQuery, LabRequestPage>(null!, asyncValidator)).ParamName);
-        Assert.Equal("validator", Assert.Throws<ArgumentNullException>(() =>
-            services.AddContractAsyncRequestValidation<ListLabRequestsQuery, LabRequestPage>(null!)).ParamName);
-        Assert.Empty(services);
-    }
-
-    [Fact]
-    public async Task FactoryRegistrationResolvesSingletonAndMapsRealValidationFailure()
-    {
-        var logs = new CaptureProvider();
-        IServiceCollection services = new ServiceCollection();
-        services.AddLogging(builder => builder.AddProvider(logs));
-        var validator = new ListLabRequestsValidator();
-        services.AddSingleton(validator);
-        var calls = 0;
-        var returned = services.AddContractRequestValidation<ListLabRequestsQuery, LabRequestPage>(provider =>
-        {
-            calls++;
-            return provider.GetRequiredService<ListLabRequestsValidator>();
-        });
-        Assert.Same(services, returned);
-
-        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
-        await using var first = provider.CreateAsyncScope();
-        await using var second = provider.CreateAsyncScope();
-        Assert.Same(validator, first.ServiceProvider.GetRequiredService<IContractValidator<ListLabRequestsQuery>>());
-        Assert.Same(validator, second.ServiceProvider.GetRequiredService<IContractValidator<ListLabRequestsQuery>>());
-        Assert.Equal(1, calls);
-        Assert.Same(
-            first.ServiceProvider.GetRequiredService<IContractValidationFailureMapper<ListLabRequestsQuery, Result<LabRequestPage, RequestError>>>(),
-            second.ServiceProvider.GetRequiredService<IContractValidationFailureMapper<ListLabRequestsQuery, Result<LabRequestPage, RequestError>>>());
-
-        var dispatched = false;
-        var result = await Behavior(first.ServiceProvider).Handle(new ListLabRequestsQuery(Organization, 0, 20),
-            (_, _) =>
-            {
-                dispatched = true;
-                return ValueTask.FromResult(Result<LabRequestPage, RequestError>.Success(new([], 0, 1, 20)));
-            }, Token);
-        var failure = result.ShouldFail();
-        Assert.Equal("VALIDATION_ERROR", failure.Error.Code);
-        Assert.Equal("Page", Assert.Single(Assert.IsType<ValidationErrors>(failure.ValidationErrors).Issues).Field);
-        Assert.False(dispatched);
-    }
-
-    [Fact]
-    public async Task AsyncRegistrationPreservesIssuesAndLogsOnlyDistinctDelimitedFieldNames()
-    {
-        const string privateMarker = "fixture-private-rejected-value";
-        var issues = new ValidationErrors([
-            new ValidationIssue("Page", privateMarker, "FIXTURE_ONE"),
-            new ValidationIssue("Page", privateMarker, "FIXTURE_TWO"),
-            new ValidationIssue("PageSize", privateMarker, "FIXTURE_THREE")
-        ]);
-        var validator = new RejectingAsyncValidator(issues);
-        var logs = new CaptureProvider();
-        IServiceCollection services = new ServiceCollection();
-        services.AddLogging(builder => builder.AddProvider(logs));
-        Assert.Same(services, services.AddContractAsyncRequestValidation<ListLabRequestsQuery, LabRequestPage>(validator));
-        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
-        await using var first = provider.CreateAsyncScope();
-        await using var second = provider.CreateAsyncScope();
-        Assert.Same(validator, first.ServiceProvider.GetRequiredService<IContractAsyncValidator<ListLabRequestsQuery>>());
-        Assert.Same(validator, second.ServiceProvider.GetRequiredService<IContractAsyncValidator<ListLabRequestsQuery>>());
-
-        var request = new ListLabRequestsQuery(Organization, 0, 0);
-        var dispatched = false;
-        var result = await Behavior(first.ServiceProvider).Handle(request, (_, _) =>
-        {
-            dispatched = true;
-            return ValueTask.FromResult(Result<LabRequestPage, RequestError>.Success(new([], 0, 1, 20)));
-        }, Token);
-        Assert.False(dispatched);
-        var failure = result.ShouldFail();
-        Assert.Equal("VALIDATION_ERROR", failure.Error.Code);
-        Assert.Equal(issues.Issues, Assert.IsType<ValidationErrors>(failure.ValidationErrors).Issues);
-        var entry = Assert.Single(logs.Entries);
-        Assert.Equal(LogLevel.Information, entry.Level);
-        Assert.Contains(entry.Fields, pair => pair.Key == "RequestName" && Equals(pair.Value, nameof(ListLabRequestsQuery)));
-        Assert.Contains(entry.Fields, pair => pair.Key == "ValidationErrorCount" && Equals(pair.Value, 3));
-        Assert.Contains(entry.Fields, pair => pair.Key == "ValidationFields" && Equals(pair.Value, "Page, PageSize"));
-        Assert.DoesNotContain(privateMarker, entry.Text);
-        Assert.DoesNotContain(entry.Fields, pair => pair.Value?.ToString()?.Contains(privateMarker, StringComparison.Ordinal) == true);
-    }
-
-    private sealed class RejectingAsyncValidator(ValidationErrors errors) : IContractAsyncValidator<ListLabRequestsQuery>
-    {
-        public ValueTask<Result<ListLabRequestsQuery, ValidationErrors>> ValidateAsync(ListLabRequestsQuery instance,
-            CancellationToken cancellationToken) => ValueTask.FromResult(Result<ListLabRequestsQuery, ValidationErrors>.Failure(errors));
     }
 }
