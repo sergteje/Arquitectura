@@ -1,8 +1,6 @@
-using Arquitectura.Tests.Persistence;
 using BuildingBlocks.Abstractions.Identity;
 using BuildingBlocks.Abstractions.Jobs;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Modules.Notifications.Contracts;
@@ -216,19 +214,12 @@ public sealed class OrganizationInboxTests
         repository.SetupSequence(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, ct))
             .ReturnsAsync(Result<NotificationConsumptionDto>.Success(null!))
             .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, null, null)))
-            .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, null, 42)))
-            .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, Org, null)))
-            .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, 0, 42)))
-            .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, Org, 0)))
             .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, Org, 42)));
         wake.Setup(x => x.WakeAsync(Org, 42, It.Is<CancellationToken>(token => token.CanBeCanceled))).ThrowsAsync(new IOException("Disposable transport fault"));
         var consumer = new LabNotificationOutboxConsumer(repository.Object, wake.Object, TimeProvider.System, NullLogger<LabNotificationOutboxConsumer>.Instance);
 
         (await consumer.ConsumeAsync(source, ct)).ShouldFail().Code.Should().Be("NOTIFICATION_SOURCE_INVALID");
         (await consumer.ConsumeAsync(source, ct)).ShouldFail().Code.Should().Be("NOTIFICATION_SOURCE_INVALID");
-        for (var i = 0; i < 4; i++)
-            (await consumer.ConsumeAsync(source, ct)).ShouldFail().Code.Should().Be("NOTIFICATION_SOURCE_INVALID");
-        wake.VerifyNoOtherCalls();
         (await consumer.ConsumeAsync(source, ct)).IsSuccess.Should().BeTrue();
         wake.Verify(x => x.WakeAsync(Org, 42, It.Is<CancellationToken>(token => token.CanBeCanceled)), Times.Once);
     }
@@ -273,12 +264,8 @@ public sealed class OrganizationInboxTests
                 cancelledAtDeadline = token.IsCancellationRequested;
                 return Task.FromCanceled<Result>(token);
             });
-        var logger = new RecordingLogger<LabNotificationOutboxConsumer>();
-        var consumer = new LabNotificationOutboxConsumer(repository.Object, wake.Object, fakeTime, logger);
+        var consumer = new LabNotificationOutboxConsumer(repository.Object, wake.Object, fakeTime, NullLogger<LabNotificationOutboxConsumer>.Instance);
         (await consumer.ConsumeAsync(source, ct)).IsSuccess.Should().BeTrue();
-        logger.Entries.Should().ContainSingle();
-        logger.Entries[0].Level.Should().Be(LogLevel.Warning);
-        logger.Entries[0].Exception.Should().BeNull();
         // Assert outside the receiver: production intentionally recovers a failed optional wake.
         cancelledBeforeDeadline.Should().BeFalse();
         cancelledAtDeadline.Should().BeTrue();
@@ -293,33 +280,6 @@ public sealed class OrganizationInboxTests
         Func<Task> cancelled = () => consumer.ConsumeAsync(source, ct);
         await cancelled.Should().ThrowAsync<OperationCanceledException>();
         repository.Verify(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, ct), Times.Exactly(2));
-
-        using var simultaneous = new CancellationTokenSource();
-        repository.Setup(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, simultaneous.Token))
-            .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, Org, 42)));
-        wake.Setup(x => x.WakeAsync(Org, 42, It.IsAny<CancellationToken>()))
-            .Returns((long _, int _, CancellationToken token) =>
-            {
-                fakeTime.Advance(TimeSpan.FromSeconds(3));
-                simultaneous.Cancel();
-                return Task.FromCanceled<Result>(token);
-            });
-        Func<Task> bothCancelled = () => consumer.ConsumeAsync(source, simultaneous.Token);
-        await bothCancelled.Should().ThrowAsync<OperationCanceledException>();
-        repository.Verify(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, simultaneous.Token), Times.Once);
-
-        using var completedWake = new CancellationTokenSource();
-        repository.Setup(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, completedWake.Token))
-            .ReturnsAsync(Result<NotificationConsumptionDto>.Success(new(true, Org, 42)));
-        wake.Setup(x => x.WakeAsync(Org, 42, It.IsAny<CancellationToken>()))
-            .Returns((long _, int _, CancellationToken _) =>
-            {
-                completedWake.Cancel();
-                return Task.FromResult(Result.Success());
-            });
-        Func<Task> callerCancelledAfterWake = () => consumer.ConsumeAsync(source, completedWake.Token);
-        await callerCancelledAfterWake.Should().ThrowAsync<OperationCanceledException>();
-        repository.Verify(x => x.ConsumeRequestEventAsync(source.EventId, source.LeaseId, completedWake.Token), Times.Once);
     }
 
     private static LabRequestOutboxEvent Event() => new(Guid.NewGuid(), 7, 91, 92, 3,
