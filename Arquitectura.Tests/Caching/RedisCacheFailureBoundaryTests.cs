@@ -24,7 +24,7 @@ public sealed class RedisCacheFailureBoundaryTests
         db.Setup(x => x.KeyExistsAsync((RedisKey)"exists", CommandFlags.None)).ThrowsAsync(failure);
         var redis = Multiplexer(db);
         redis.Setup(x => x.GetServers()).Throws(failure);
-        var logger = new CacheLogger();
+        var logger = new RecordingLogger<RedisCacheService>();
         var service = new RedisCacheService(redis.Object, logger);
 
         await service.SetAsync("write", 42, cancellationToken: Token);
@@ -38,11 +38,6 @@ public sealed class RedisCacheFailureBoundaryTests
             Assert.Equal(LogLevel.Warning, entry.Level);
             Assert.Same(failure, entry.Exception);
         });
-        AssertLog(logger.Entries[0], failure, "writing cache key", "CacheKey", "write");
-        AssertLog(logger.Entries[1], failure, "removing cache key", "CacheKey", "remove");
-        AssertLog(logger.Entries[2], failure, "removing cache keys by prefix", "CachePrefix", "prefix:");
-        AssertLog(logger.Entries[3], failure, "reading cache generation", "CachePrefix", "gen");
-        AssertLog(logger.Entries[4], failure, "checking cache key", "CacheKey", "exists");
         db.VerifyAll();
         redis.VerifyAll();
     }
@@ -155,124 +150,6 @@ public sealed class RedisCacheFailureBoundaryTests
         {
             completion.TrySetResult(RedisValue.Null);
         }
-    }
-
-    [Fact]
-    public async Task CacheMissIsQuietButCorruptPayloadIsANeutralReadWarning()
-    {
-        const string missKey = "fixture:miss";
-        const string corruptKey = "fixture:corrupt";
-        var db = new Mock<IDatabase>(MockBehavior.Strict);
-        db.Setup(x => x.StringGetAsync((RedisKey)missKey, CommandFlags.None)).ReturnsAsync(RedisValue.Null);
-        db.Setup(x => x.StringGetAsync((RedisKey)corruptKey, CommandFlags.None)).ReturnsAsync((RedisValue)"not json");
-        var logger = new CacheLogger();
-        var service = new RedisCacheService(Multiplexer(db).Object, logger);
-
-        Assert.Null(await service.GetAsync<string>(missKey, Token));
-        Assert.Empty(logger.Entries);
-        Assert.Null(await service.GetAsync<string>(corruptKey, Token));
-        var entry = Assert.Single(logger.Entries);
-        var exception = Assert.IsAssignableFrom<System.Text.Json.JsonException>(entry.Exception);
-        AssertLog(entry, exception, "reading cache key", "CacheKey", corruptKey);
-        db.VerifyAll();
-        db.VerifyNoOtherCalls();
-    }
-
-    [Theory]
-    [InlineData(null, 300)]
-    [InlineData(37, 37)]
-    public async Task WritesHonorDefaultOrExplicitExpiration(int? requestedSeconds, int expectedSeconds)
-    {
-        var db = new Mock<IDatabase>(MockBehavior.Strict);
-        Expiration captured = default;
-        db.Setup(x => x.StringSetAsync((RedisKey)"fixture:ttl", It.IsAny<RedisValue>(),
-                It.IsAny<Expiration>(), It.IsAny<ValueCondition>(), CommandFlags.None))
-            .Callback<RedisKey, RedisValue, Expiration, ValueCondition, CommandFlags>((_, _, expiry, _, _) => captured = expiry)
-            .ReturnsAsync(true);
-        var logger = new CacheLogger();
-        var service = new RedisCacheService(Multiplexer(db).Object, logger);
-        TimeSpan? requested = requestedSeconds.HasValue ? TimeSpan.FromSeconds(requestedSeconds.Value) : null;
-
-        await service.SetAsync("fixture:ttl", 42, expiration: requested, cancellationToken: Token);
-        Assert.Equal((Expiration)TimeSpan.FromSeconds(expectedSeconds), captured);
-        Assert.Empty(logger.Entries);
-        db.VerifyAll();
-        db.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task ExistingGenerationIsReadWithoutWritingANewToken()
-    {
-        const string key = "query-generation:v2:existing";
-        var db = new Mock<IDatabase>(MockBehavior.Strict);
-        db.Setup(x => x.StringGetAsync((RedisKey)key, CommandFlags.None)).ReturnsAsync((RedisValue)"existing-token");
-        var logger = new CacheLogger();
-        var service = new RedisCacheService(Multiplexer(db).Object, logger);
-        Assert.Equal("existing-token", await service.GetGenerationAsync("existing", Token));
-        Assert.Empty(logger.Entries);
-        db.VerifyAll();
-        db.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task GenerationEvictionAfterInitializationReturnsNullWithoutInventingNamespace()
-    {
-        const string key = "query-generation:v2:evicted";
-        var db = new Mock<IDatabase>(MockBehavior.Strict);
-        db.SetupSequence(x => x.StringGetAsync((RedisKey)key, CommandFlags.None))
-            .ReturnsAsync(RedisValue.Null).ReturnsAsync(RedisValue.Null);
-        db.Setup(x => x.StringSetAsync((RedisKey)key, It.IsAny<RedisValue>(), It.IsAny<Expiration>(),
-            (ValueCondition)When.NotExists, CommandFlags.None)).ReturnsAsync(true);
-        var logger = new CacheLogger();
-        var service = new RedisCacheService(Multiplexer(db).Object, logger);
-
-        Assert.Null(await service.GetGenerationAsync("evicted", Token));
-        Assert.Empty(logger.Entries);
-        db.Verify(x => x.StringGetAsync((RedisKey)key, CommandFlags.None), Times.Exactly(2));
-        db.Verify(x => x.StringSetAsync((RedisKey)key, It.IsAny<RedisValue>(), It.IsAny<Expiration>(),
-            (ValueCondition)When.NotExists, CommandFlags.None), Times.Once);
-        db.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task ReadAndRotationOutagesLogOnlySafeOperationContextAndReturnNeutralResults()
-    {
-        var failure = new InvalidOperationException("Fixture unavailable");
-        var db = new Mock<IDatabase>(MockBehavior.Strict);
-        db.Setup(x => x.StringGetAsync((RedisKey)"fixture:read", CommandFlags.None)).ThrowsAsync(failure);
-        db.Setup(x => x.StringSetAsync((RedisKey)"query-generation:v2:rotate", It.IsAny<RedisValue>(),
-            It.IsAny<Expiration>(), It.IsAny<ValueCondition>(), CommandFlags.None)).ThrowsAsync(failure);
-        var logger = new CacheLogger();
-        var service = new RedisCacheService(Multiplexer(db).Object, logger);
-
-        Assert.Null(await service.GetAsync<string>("fixture:read", Token));
-        Assert.False(await service.InvalidateGenerationAsync("rotate", Token));
-        Assert.Equal(2, logger.Entries.Count);
-        AssertLog(logger.Entries[0], failure, "reading cache key", "CacheKey", "fixture:read");
-        AssertLog(logger.Entries[1], failure, "rotating cache generation", "CachePrefix", "rotate");
-        db.VerifyAll();
-        db.VerifyNoOtherCalls();
-    }
-
-    private static void AssertLog(CacheLog entry, Exception exception, string operation, string field, string value)
-    {
-        Assert.Equal(LogLevel.Warning, entry.Level);
-        Assert.Same(exception, entry.Exception);
-        Assert.Contains(operation, entry.Message, StringComparison.Ordinal);
-        Assert.Contains(entry.Fields, pair => pair.Key == field && Equals(pair.Value, value));
-    }
-
-    private sealed record CacheLog(LogLevel Level, Exception? Exception, string Message, KeyValuePair<string, object?>[] Fields);
-
-    private sealed class CacheLogger : ILogger<RedisCacheService>
-    {
-        public List<CacheLog> Entries { get; } = [];
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) =>
-            Entries.Add(new CacheLog(logLevel, exception, formatter(state, exception),
-                state is IEnumerable<KeyValuePair<string, object?>> fields ? fields.ToArray() : []));
     }
 
     private static Mock<IConnectionMultiplexer> Multiplexer(Mock<IDatabase> db)

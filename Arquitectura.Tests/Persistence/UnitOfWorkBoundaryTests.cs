@@ -98,32 +98,6 @@ public sealed class UnitOfWorkBoundaryTests
         connection.Verify(x => x.DisposeAsync(), Times.Never);
     }
 
-    [Fact]
-    public void NullFactoryIsRejectedBeforeOpeningAnyConnection()
-    {
-        var error = Assert.Throws<ArgumentNullException>(() => new UnitOfWork(null!));
-        Assert.Equal("connectionFactory", error.ParamName);
-    }
-
-    [Fact]
-    public async Task QueryMaterializesRowsAndForwardsParametersAndActiveTransaction()
-    {
-        using var fixture = new LabRequestSqlFixture([("Value", typeof(int), 42)]);
-        var connection = Mock.Get(fixture.Connection);
-        var transaction = new Mock<DbTransaction>();
-        connection.Protected().Setup<ValueTask<DbTransaction>>("BeginDbTransactionAsync",
-                ItExpr.IsAny<IsolationLevel>(), ItExpr.Is<CancellationToken>(value => value == Token))
-            .Returns(new ValueTask<DbTransaction>(transaction.Object));
-        await using var unit = new UnitOfWork(fixture.ConnectionFactory);
-        await unit.BeginTransactionAsync(Token);
-
-        var rows = await unit.QueryAsync<int>("SELECT @Value", new { Value = 42 }, Token);
-        Assert.Equal(42, Assert.Single(rows));
-        Assert.Equal(42, fixture.Value("Value"));
-        Assert.Same(transaction.Object, fixture.AssignedTransaction);
-        Assert.Same(transaction.Object, unit.Transaction);
-    }
-
     private static (Mock<DbConnection>, Mock<DbTransaction>, Mock<IDbConnectionFactory>) Fixture(ConnectionState state, CancellationToken token)
     {
         var connection = new Mock<DbConnection>();

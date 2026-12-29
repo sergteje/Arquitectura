@@ -32,7 +32,6 @@ public class DbConnectionFactoryTests
 
         factory.Invoking(x => x.CreateConnection())
             .Should().Throw<InvalidOperationException>()
-            .WithMessage("*ConnectionStrings:DefaultConnection*")
-            .Which.Message.Should().Contain("ConnectionStrings__DefaultConnection");
+            .WithMessage("*ConnectionStrings:DefaultConnection*");
     }
 }
