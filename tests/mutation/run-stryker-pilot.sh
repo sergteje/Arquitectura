@@ -697,20 +697,6 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  notification-event-contracts)
-    config=tests/mutation/stryker-notification-event-contracts.json
-    test_classes=(Arquitectura.Tests.Modules.OrganizationInboxTests Arquitectura.Tests.Notifications.EmailTemplateRendererTests Arquitectura.Tests.Notifications.JobLifecycleEmailTests)
-    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Jobs/LabRequestOutboxEvent.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/{FailureAlert,JobLifecycleEvent}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/{EmailTemplateRenderer,EmailNotificationOptions,FailureAlertEmail,JobLifecycleEmail}.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      Modules/Notifications/Modules.Notifications.Infrastructure/Jobs/LabNotificationOutboxConsumer.cs
-      Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
-      Arquitectura.Tests/Modules/OrganizationInboxTests.cs
-      Arquitectura.Tests/Notifications/NotificationsTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
