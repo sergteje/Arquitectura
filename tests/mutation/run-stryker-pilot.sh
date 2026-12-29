@@ -699,12 +699,12 @@ case "$scope" in
     ;;
   weather-wire-cache-contracts)
     config=tests/mutation/stryker-weather-wire-cache-contracts.json
-    test_classes=(Arquitectura.Tests.Modules.WeatherForecastHandlerTests Arquitectura.Tests.Modules.WeatherForecastMapperTests)
+    test_classes=(Arquitectura.Tests.Modules.WeatherForecastHandlerTests Arquitectura.Tests.Modules.WeatherForecastMapperTests Arquitectura.Tests.Modules.WeatherWireContractTests)
     scope_files=(Modules/Weather/Modules.Weather/Contracts/{WeatherCommands,WeatherDtos,WeatherQueries}.cs
       Modules/Weather/Modules.Weather/Errors/WeatherErrors.cs Modules/Weather/Modules.Weather/Persistence/IWeatherForecastRepository.cs
       Modules/Weather/Modules.Weather/Features/Weather/{WeatherVersion.cs,Handlers/WeatherForecastHandlers.cs,Mapping/WeatherForecastMapper.cs}
       Modules/Weather/Modules.Weather/Modules.Weather.csproj
-      Arquitectura.Tests/Modules/{WeatherForecastHandlerTests,WeatherForecastMapperTests}.cs
+      Arquitectura.Tests/Modules/{WeatherForecastHandlerTests,WeatherForecastMapperTests,WeatherWireContractTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
