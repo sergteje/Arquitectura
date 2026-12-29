@@ -195,6 +195,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
+    "document-infrastructure-data-contracts" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Documents/PdfReport.cs", "Documents/PrivateDocumentStorageOptions.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentInfrastructureDataContractTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -370,6 +373,9 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
+
+if (scope == "document-infrastructure-data-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4 }))
+    throw new InvalidDataException("Document infrastructure data baseline differs from the four expected cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
