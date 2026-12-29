@@ -1,0 +1,153 @@
+name: Proof 499 - MailKit and MimeKit security updates
+on:
+  push:
+    branches: [proof/mailkit-mimekit-security-499-v1]
+permissions:
+  contents: read
+jobs:
+  restore-audit-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Regenerate four native locks on pinned SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = sergteje/Arquitectura
+          test "$GITHUB_REF" = refs/heads/proof/mailkit-mimekit-security-499-v1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 9f790d9f8322c1f77e7c53a842e917570df5bd99
+          test "$(dotnet --version)" = 11.0.101
+          mkdir -p "$RUNNER_TEMP/proof499"
+          dotnet --info > "$RUNNER_TEMP/proof499/sdk.txt"
+          git rev-parse HEAD > "$RUNNER_TEMP/proof499/commit.txt"
+          dotnet restore Arquitectura.Cli.slnf --force-evaluate -p:RestoreLockedMode=false --configfile .github/nuget-audit.config -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low 2>&1 | tee "$RUNNER_TEMP/proof499/restore.log"
+          dotnet restore tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj --force-evaluate -p:RestoreLockedMode=false --configfile .github/nuget-audit.config -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low 2>&1 | tee "$RUNNER_TEMP/proof499/pilot-restore.log"
+      - name: Verify native lock graph and official archive bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' | tee "$RUNNER_TEMP/proof499/graph.txt"
+          import copy,hashlib,json,os,subprocess
+          from pathlib import Path
+          base = '9f790d9f8322c1f77e7c53a842e917570df5bd99'
+          old_version, new_version = '5.2.0', '5.2.1'
+          archives = {
+              'MailKit':'5ae996ea3812ef302e11a3644c9d66622a9607af7824485a95f7bd1f02a82c87',
+              'MimeKit':'1db148694d0772b923ea5d50611ce66437a64cfbe738bb527386943fa1a1ca45',
+              'MimeKit.Core':'f49079b93260848d300681781cb8b043a29ee215ca4bba75fa0b8bc87698e866',
+              'MimeKit.Cryptography':'1d9b4b36470db0f64cb67a53e5cd720f03184d8da61637f079349de705448108',
+          }
+          root = Path(os.environ.get('NUGET_PACKAGES') or Path.home()/'.nuget/packages')
+          hashes = {}
+          for pkg, expected in archives.items():
+              directory = root/pkg.lower()/new_version
+              archive = directory/f'{pkg.lower()}.{new_version}.nupkg'
+              assert hashlib.sha256(archive.read_bytes()).hexdigest() == expected, pkg
+              hashes[pkg] = Path(str(archive)+'.sha512').read_text().strip()
+              print('Official archive SHA256 verified',pkg,new_version,expected)
+          roots = ('Arquitectura.Host','Arquitectura.AppHost','Arquitectura.Tests','tests/TestcontainersPilot')
+          for project in roots:
+              path = project+'/packages.lock.json'
+              old_bytes=subprocess.check_output(['git','show',base+':'+path])
+              new_bytes=Path(path).read_bytes()
+              if project not in ('Arquitectura.Host','Arquitectura.Tests'):
+                  assert new_bytes==old_bytes,(path,'unexpected graph drift')
+                  print(path,'unchanged byte for byte')
+                  continue
+              old=json.loads(old_bytes)
+              new=json.loads(new_bytes)
+              assert old['version']==new['version'] and set(old['dependencies'])==set(new['dependencies']),path
+              for tfm,graph in new['dependencies'].items():
+                  previous=old['dependencies'][tfm]
+                  assert set(previous)==set(graph),(path,set(graph)-set(previous),set(previous)-set(graph))
+                  changed={pkg for pkg,entry in graph.items() if entry!=previous[pkg]}
+                  assert changed==set(archives)|{'buildingblocks.infrastructure'},(path,changed)
+                  for pkg in changed:
+                      prior=previous[pkg]
+                      expected=copy.deepcopy(prior)
+                      if pkg=='buildingblocks.infrastructure':
+                          assert expected['type']=='Project'
+                          for dep in ('MailKit','MimeKit'):
+                              assert expected['dependencies'][dep]=='[5.2.0, )'
+                              expected['dependencies'][dep]='[5.2.1, )'
+                      else:
+                          assert prior['resolved']==old_version
+                          expected['resolved']=new_version
+                          expected['contentHash']=hashes[pkg]
+                          if pkg in ('MailKit','MimeKit'):
+                              assert prior['requested']=='[5.2.0, )'
+                              expected['requested']='[5.2.1, )'
+                          for dep in expected.get('dependencies',{}):
+                              if dep in archives:
+                                  assert expected['dependencies'][dep]==old_version
+                                  expected['dependencies'][dep]=new_version
+                          print(path,pkg,old_version,'->',new_version,expected.get('dependencies',{}))
+                      assert graph[pkg]==expected,(path,pkg,'unexpected package metadata or edge drift')
+                  assert graph['BouncyCastle.Cryptography']['resolved']=='2.7.0'
+                  if 'System.Security.Cryptography.Pkcs' in graph:
+                      assert graph['System.Security.Cryptography.Pkcs']['resolved']=='10.0.16'
+                  print(path,'exact four upgraded packages plus one project edge; no new IDs',len(graph))
+          allowed={'Arquitectura.Host/packages.lock.json','Arquitectura.Tests/packages.lock.json'}
+          assert set(subprocess.check_output(['git','diff','--name-only']).decode().splitlines())==allowed
+          PY
+      - name: Locked restore and low-to-critical all-transitive audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json tests/TestcontainersPilot/packages.lock.json > "$RUNNER_TEMP/proof499/locks.sha256"
+          dotnet restore Arquitectura.Cli.slnf --force -p:CI=true --configfile .github/nuget-audit.config --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905 2>&1 | tee "$RUNNER_TEMP/proof499/audit.log"
+          dotnet restore tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj --locked-mode --configfile .github/nuget-audit.config --force --no-http-cache -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905 2>&1 | tee "$RUNNER_TEMP/proof499/pilot-audit.log"
+          sha256sum -c "$RUNNER_TEMP/proof499/locks.sha256"
+          dotnet build tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj -c Release --no-restore 2>&1 | tee "$RUNNER_TEMP/proof499/pilot-build.log"
+          dotnet build Arquitectura.Cli.slnf -c Release --no-restore 2>&1 | tee "$RUNNER_TEMP/proof499/build.log"
+          sha256sum -c "$RUNNER_TEMP/proof499/locks.sha256"
+          git diff --check
+          git diff --stat > "$RUNNER_TEMP/proof499/diff-stat.txt"
+          for root in Arquitectura.Host Arquitectura.AppHost Arquitectura.Tests tests/TestcontainersPilot; do
+            mkdir -p "$RUNNER_TEMP/proof499/$root"
+            cp "$root/packages.lock.json" "$RUNNER_TEMP/proof499/$root/"
+          done
+      - name: Full ordinary tests with explicit security consumer evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Real external SMTP/SQL/Redis/AuthLive are not enabled in this ordinary proof.
+          # The existing SmtpEmailSenderTests use only a disposable loopback listener.
+          dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --results-directory "$RUNNER_TEMP/proof499/ordinary" --report-xunit-xml
+          python - <<'PY' | tee "$RUNNER_TEMP/proof499/consumer-tests.txt"
+          import collections,os,xml.etree.ElementTree as ET
+          from pathlib import Path
+          directory=Path(os.environ['RUNNER_TEMP'])/'proof499/ordinary'
+          files=list(directory.rglob('*.xunit.xml'))
+          assert len(files)==1
+          root=ET.parse(files[0]).getroot()
+          assemblies=root.findall('assembly')
+          assert assemblies
+          totals={k:sum(int(a.attrib.get(k,0)) for a in assemblies) for k in ('passed','failed','errors','not-run','skipped')}
+          assert totals['passed']>0 and all(totals[k]==0 for k in ('failed','errors','not-run')),totals
+          tests=list(root.iter('test'))
+          smtp=[t for t in tests if t.attrib.get('type')=='Arquitectura.Tests.Notifications.SmtpEmailSenderTests']
+          worker=[t for t in tests if t.attrib.get('type')=='Arquitectura.Tests.Modules.AccountRecoveryWorkerTests']
+          notifications=[t for t in tests if t.attrib.get('type','').startswith('Arquitectura.Tests.Notifications.')]
+          assert len(smtp)==2 and len(worker)==9 and len(notifications)==30
+          for label,group in [('SMTP',smtp),('AccountRecoveryWorker',worker),('Notifications',notifications)]:
+              assert all(t.attrib.get('result')=='Pass' for t in group),(label,collections.Counter(t.attrib.get('result') for t in group))
+              print(label,len(group),'Pass')
+          print('Full ordinary',totals)
+          PY
+          sha256sum -c "$RUNNER_TEMP/proof499/locks.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: mailkit-mimekit-499-proof
+          path: ${{ runner.temp }}/proof499
+          if-no-files-found: error
+          retention-days: 7
