@@ -195,6 +195,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
+    "labrequest-lifecycle-contracts" => ("Modules/LabRequests/Modules.LabRequests",
+        new[] { "Contracts/LabRequestSubmitContracts.cs", "Contracts/LabRequestTransitionContracts.cs", "Contracts/LabRequestAuditContracts.cs", "Persistence/ILabRequestSubmissionRepository.cs", "Persistence/ILabRequestTransitionRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabRequestSubmissionTests", "Arquitectura.Tests.Modules.LabRequestTransitionTests", "Arquitectura.Tests.Modules.LabRequestHistoryTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -370,6 +373,9 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
+
+if (scope == "labrequest-lifecycle-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 11, 16, 3 }))
+    throw new InvalidDataException("Laboratory request lifecycle contracts baseline differs from the 30 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

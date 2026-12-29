@@ -697,6 +697,18 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  labrequest-lifecycle-contracts)
+    config=tests/mutation/stryker-labrequest-lifecycle-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.LabRequestSubmissionTests Arquitectura.Tests.Modules.LabRequestTransitionTests Arquitectura.Tests.Modules.LabRequestHistoryTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests/Contracts/{LabRequestSubmitContracts,LabRequestTransitionContracts,LabRequestAuditContracts}.cs
+      Modules/LabRequests/Modules.LabRequests/Persistence/{ILabRequestSubmissionRepository,ILabRequestTransitionRepository,ILabRequestRepository}.cs
+      Modules/LabRequests/Modules.LabRequests/Features/{LabRequestSubmission,LabRequestTransition,LabRequestService,LabRequestValidators,LabRequestAuditHandlers}.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/LabRequestErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/{LabRequestSubmissionTests,LabRequestTransitionTests,LabRequestHistoryTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
