@@ -188,8 +188,8 @@ if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCo
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Strict seven-class baseline for direct Host security boundaries (#475).
-if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 22, 4, 2, 9, 2, 15, 21 }))
-    throw new InvalidDataException("Host security boundary baseline differs from the 75 expected test cases");
+if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 32, 4, 4, 16, 3, 17, 24 }))
+    throw new InvalidDataException("Host security boundary baseline differs from the 100 expected test cases");
 
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
