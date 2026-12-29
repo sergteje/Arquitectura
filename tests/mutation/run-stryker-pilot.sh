@@ -697,51 +697,6 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  datatable-definition-provider-contracts)
-    config=tests/mutation/stryker-datatable-definition-provider-contracts.json
-    test_classes=(Arquitectura.Tests.Modules.DataTableDefinitionTests Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests Arquitectura.Tests.Modules.DataTableGridDataTests)
-    scope_files=(Modules/DataTable/Modules.DataTable/Contracts/DataTableDefinitionDtos.cs
-      Modules/DataTable/Modules.DataTable/Contracts/DataTableLimits.cs
-      Modules/DataTable/Modules.DataTable/Providers/IGridDataProvider.cs
-      Modules/DataTable/Modules.DataTable/Providers/IGridDataProviderRegistry.cs
-      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
-      Modules/DataTable/Modules.DataTable/Contracts/DataTableOperators.cs
-      Modules/DataTable/Modules.DataTable/Contracts/DataTablePreferencesDtos.cs
-      Modules/DataTable/Modules.DataTable/Contracts/DataTableViewDtos.cs
-      Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs
-      Modules/DataTable/Modules.DataTable/Contracts/DataTableRequests.cs
-      Modules/DataTable/Modules.DataTable/Contracts/GroupByJsonConverter.cs
-      Modules/DataTable/Modules.DataTable/Contracts/DataTableQueryDtos.cs
-      Modules/DataTable/Modules.DataTable/Providers/GridAccessPolicy.cs
-      Modules/DataTable/Modules.DataTable/Providers/GridAggregatePlan.cs
-      Modules/DataTable/Modules.DataTable/Providers/GridDataProviderRegistry.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableViewsHandlers.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableDefinitionHandlers.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTablePreferencesHandlers.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableViewRules.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableGroupByRules.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTablePreferencesRules.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableQueryRules.cs
-      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableValidators.cs
-      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
-      Modules/DataTable/Modules.DataTable/Persistence/IExportFileStorage.cs
-      Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs
-      Modules/DataTable/Modules.DataTable/Persistence/IDataTableRepository.cs
-      Modules/DataTable/Modules.DataTable/Persistence/ExportModels.cs
-      Arquitectura.Tests/Modules/DataTableDefinitionTests.cs
-      Arquitectura.Tests/Modules/DataTableValidatorBoundaryTests.cs
-      Arquitectura.Tests/Modules/DataTableGridDataTests.cs
-      Arquitectura.Tests/Modules/GridDataTestDoubles.cs
-      Arquitectura.Tests/packages.lock.json
-      Arquitectura.Host/packages.lock.json
-      Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json
-      .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
