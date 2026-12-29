@@ -185,6 +185,43 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | Arquitectura.Host / #545 | Web/Notifications/SendFailureAlertJob.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 8K/3S/0NC/0T; 0CE/2I |
 | Arquitectura.Host / #545 | Web/Notifications/SendJobLifecycleEventJob.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 11K/2S/0NC/0T; 0CE/2I |
 | Arquitectura.Host / #545 | Web/Notifications/JobLifecycleNotificationFilter.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 19K/4S/1NC/0T; 9CE/4I |
+| BuildingBlocks / #547 | BuildingBlocks.Infrastructure/DependencyInjection/ContractValidationServiceCollectionExtensions.cs | contract-validation-composition | CompositeContractConsumerTests | Mutado: 9K/3S/0NC/0T; 0CE/4I |
+| BuildingBlocks / #548 | BuildingBlocks.Infrastructure/Mediator/Sender.cs | mediator-sender-composition | SenderContractTests | Mutado: 1K/1S/0NC/0T; 0CE/1I |
+| BuildingBlocks / #548 | BuildingBlocks.Infrastructure/DependencyInjection/MediatorServiceCollectionExtensions.cs | mediator-sender-composition | SenderContractTests | Mutado: 1K/0S/0NC/0T; 0CE/1I |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/IRequest.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/IRequestHandler.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/IPipelineBehavior.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/ISender.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/RequestError.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/ResultRequestExtensions.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/Unit.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #549 | BuildingBlocks.Abstractions/Mediator/PipelineMarkers.cs | mediator-request-contracts | RequestResultHttpResultsTests, RequestMarkerContractTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #550 | Modules.Organizations/Features/OrganizationQueryHandlers.cs | organization-context-contracts | OrganizationAccessTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| Organizations / #550 | Modules.Organizations/Contracts/OrganizationQueries.cs | organization-context-contracts | OrganizationAccessTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #550 | Modules.Organizations/Persistence/IOrganizationRepository.cs | organization-context-contracts | OrganizationAccessTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #551 | BuildingBlocks.Abstractions/Jobs/BackgroundJobEventExcludedAttribute.cs | job-scheduling-abstraction-contracts | JobsAbstractionTests, JobAttributeContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #551 | BuildingBlocks.Abstractions/Jobs/BackgroundJobRetryAttribute.cs | job-scheduling-abstraction-contracts | JobsAbstractionTests, JobAttributeContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #551 | BuildingBlocks.Abstractions/Jobs/DisableConcurrentJobExecutionAttribute.cs | job-scheduling-abstraction-contracts | JobsAbstractionTests, JobAttributeContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #551 | BuildingBlocks.Abstractions/Jobs/IBackgroundJobQueue.cs | job-scheduling-abstraction-contracts | JobsAbstractionTests, JobAttributeContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #551 | BuildingBlocks.Abstractions/Jobs/IRecurringJobScheduler.cs | job-scheduling-abstraction-contracts | JobsAbstractionTests, JobAttributeContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #552 | BuildingBlocks.Abstractions/Errors/CommonErrors.cs | shared-error-factory-contracts | SharedErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #552 | BuildingBlocks.Abstractions/Errors/DocumentFileErrors.cs | shared-error-factory-contracts | SharedErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #552 | BuildingBlocks.Abstractions/Errors/ImportErrors.cs | shared-error-factory-contracts | SharedErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #552 | BuildingBlocks.Abstractions/Errors/PdfReportErrors.cs | shared-error-factory-contracts | SharedErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #552 | BuildingBlocks.Abstractions/Errors/ScaledNumberErrors.cs | shared-error-factory-contracts | SharedErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #553 | Modules.DataTable/Contracts/DataTableQueryDtos.cs | datatable-wire-defaults | DataTableGridDataTests, DataTablePreferencesTests, DataTableViewsTests, DataTableWireDefaultTests | Mutado: 5K/0S/0NC/0T; 0CE/0I |
+| DataTable / #553 | Modules.DataTable/Contracts/DataTablePreferencesDtos.cs | datatable-wire-defaults | DataTableGridDataTests, DataTablePreferencesTests, DataTableViewsTests, DataTableWireDefaultTests | Mutado: 3K/0S/0NC/0T; 0CE/0I |
+| DataTable / #553 | Modules.DataTable/Contracts/DataTableViewDtos.cs | datatable-wire-defaults | DataTableGridDataTests, DataTablePreferencesTests, DataTableViewsTests, DataTableWireDefaultTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| BuildingBlocks / #554 | BuildingBlocks.Abstractions/Documents/IPrivateDocumentFileStore.cs | document-metadata-policy | DocumentMetadataPolicyTests | Mutado: 48K/2S/0NC/0T; 7CE/0I |
+| BuildingBlocks / #556 | BuildingBlocks.Abstractions/Identity/ICurrentUser.cs | identity-access-abstractions | OrganizationAccessTests, OrganizationRbacTests, IdentityAccessContractTests | Revisado: sin mutantes válidos; 3CE/0I; sin score |
+| BuildingBlocks / #556 | BuildingBlocks.Abstractions/Identity/IOrganizationAccess.cs | identity-access-abstractions | OrganizationAccessTests, OrganizationRbacTests, IdentityAccessContractTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #556 | BuildingBlocks.Abstractions/Identity/IOrganizationPermissionAccess.cs | identity-access-abstractions | OrganizationAccessTests, OrganizationRbacTests, IdentityAccessContractTests | Mutado: 15K/0S/0NC/0T; 1CE/0I |
+| DataTable / #557 | Modules.DataTable/Contracts/DataTableDefinitionDtos.cs | datatable-definition-provider-contracts | DataTableDefinitionTests, DataTableValidatorBoundaryTests, DataTableGridDataTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #557 | Modules.DataTable/Contracts/DataTableLimits.cs | datatable-definition-provider-contracts | DataTableDefinitionTests, DataTableValidatorBoundaryTests, DataTableGridDataTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #557 | Modules.DataTable/Providers/IGridDataProvider.cs | datatable-definition-provider-contracts | DataTableDefinitionTests, DataTableValidatorBoundaryTests, DataTableGridDataTests | Revisado: 0 mutantes generados; sin score |
+| DataTable / #557 | Modules.DataTable/Providers/IGridDataProviderRegistry.cs | datatable-definition-provider-contracts | DataTableDefinitionTests, DataTableValidatorBoundaryTests, DataTableGridDataTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #558 | BuildingBlocks.Abstractions/Documents/IAuthorizedDocumentReader.cs | authorized-document-read-contracts | DocumentServiceTests, PdfReportSourceReaderTests | Revisado: 0 mutantes generados; sin score |
+| BuildingBlocks / #558 | BuildingBlocks.Abstractions/Requests/IAuthorizedLabRequestReportReader.cs | authorized-document-read-contracts | DocumentServiceTests, PdfReportSourceReaderTests | Revisado: 0 mutantes generados; sin score |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -254,7 +291,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 181 archivos productivos: 155 con mutantes válidos y 26 revisados sin mutantes generados. Inventario inicial: 180/313 (133 pendientes, 57,5%); inventario actual: 181/315 (134 pendientes, 57,5%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
+Contabilizados 218 archivos productivos: 164 con mutantes válidos, 53 revisados sin mutantes generados y 1 sólo con mutantes inválidos. Inventario inicial: 217/313 (96 pendientes, 69,3%); inventario actual: 218/315 (97 pendientes, 69,2%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
 
 Reconciliación exacta de rutas: `b4498113cddc80fe2f2c8f3c9c66fabd16d6724b` tenía 313 C# productivos, `9f0541ad4279441a239f60e9c055879b0babf900` tenía 315, sin eliminaciones: se añadieron `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs` (pendiente) y `BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs` (medido en #532). No se altera el inventario histórico ni los snapshots anteriores.
 
@@ -368,3 +405,36 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 
 
 - #541 — pdf-renderer-boundaries revalidated: [run 52549557121](https://github.com/sergteje/Arquitectura/actions/runs/52549557121), SHA `5a895593f5a3f09a430476376267f14838a11007`, job162588020030, ZIP18155358689 917383B SHA256 `9f17ab7458ab6323cf95539f10d3c61d0cafe825518a2e87e4476490382864a9`, CRC21/21, XML33/33 unique Pass, MTP33/1993,70.6203748s;143K/0S/NC/T/9CE/16I=143/143. Same single target, not double counted, #537 historical preserved.
+
+
+- #547 contract-validation-composition: [run 52552783398](https://github.com/sergteje/Arquitectura/actions/runs/52552783398), SHA `c5380c7a39fd993bcbe004a74f620f27e04a29cd`, job162599234700, ZIP18156289343 884177B SHA256 `20d71656c48fdb67633d4e5336bcac055e6adec001855430e366bb8759b4ee7d`, CRC21/21, expires 2027-01-05T15:31:35Z; XML7/7 unique Pass, MTP7/1986, 52.7545438s, 9/12 (75.0%), raw 9K/3S/0NC/0T/0CE/4I. No global score; ver README para limitaciones.
+
+
+- #548 mediator-sender-composition: [run 52552499029](https://github.com/sergteje/Arquitectura/actions/runs/52552499029), SHA `683c795aca6f3085e28817d2658e175683e4d6e6`, job162598216363, ZIP18159120284 881859B SHA256 `b8bedf624fda4cabc083d0dea67d2950584bb8b193d81a687d8c7decfeb55e5e`, CRC21/21, expires 2027-01-05T15:30:22Z; XML5/5 unique Pass, MTP5/1988, 62.3326268s, 2/3 (66.67%), raw 2K/1S/0NC/0T/0CE/2I. No global score; ver README para limitaciones.
+
+
+- #549 mediator-request-contracts: [run 52553331678](https://github.com/sergteje/Arquitectura/actions/runs/52553331678), SHA `734625b4b2bcebb282c91b81a16ed0a1d8be86a9`, job162601122460, ZIP18158746193 841166B SHA256 `93ae16588eb38faa01b655aaa4edc94535522c656ab7083fca5c0f75f7b5f714`, CRC22/22, expires 2027-01-05T15:34:39Z; XML11/11 unique Pass, MTP11/1984, 54.7837294s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #550 organization-context-contracts: [run 52554045437](https://github.com/sergteje/Arquitectura/actions/runs/52554045437), SHA `f5dc64053dadbcf404d58560634f8365afddcd00`, job162603606028, ZIP18159240718 842640B SHA256 `b56d9becddc4b57ee5c14efafca071e393434c8472ead23dd2acf726e6e12f8b`, CRC21/21, expires 2027-01-05T15:37:53Z; XML10/10 unique Pass, MTP10/1983, 42.4183053s, 1/1 (100.0%), raw 1K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #551 job-scheduling-abstraction-contracts: [run 52554262622](https://github.com/sergteje/Arquitectura/actions/runs/52554262622), SHA `f43cde48f72187290e6d71c155e00f29bc2d39fc`, job162604371950, ZIP18157872721 840187B SHA256 `5769786624ea398710c4f3155bc506af4f5a39f96a87f492221675ffc2e49f93`, CRC22/22, expires 2027-01-05T15:38:58Z; XML15/15 unique Pass, MTP15/1985, 38.324525s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #552 shared-error-factory-contracts: [run 52554946882](https://github.com/sergteje/Arquitectura/actions/runs/52554946882), SHA `1004b82171c03a4dc716edd55dcaa4f701a99b3e`, job162606788223, ZIP18159696405 841679B SHA256 `1dc6d06c87826e5f771f110c5a11d8298fd33bdc79063ac085560494b13718af`, CRC21/21, expires 2027-01-05T15:42:41Z; XML5/5 unique Pass, MTP5/1988, 38.0784483s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #553 datatable-wire-defaults: [run 52555939480](https://github.com/sergteje/Arquitectura/actions/runs/52555939480), SHA `814a9e1374868affcfad7f96603ea0f0eee00e7f`, job162610256021, ZIP18159248510 915539B SHA256 `ccdd9bccd81b73a5a7c60e57d51113e1a46a1fbbb16a58dfb6542669912f135a`, CRC24/24, expires 2027-01-05T15:48:14Z; XML105/105 unique Pass, MTP105/1986, 50.8603398s, 9/9 (100.0%), raw 9K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #554 document-metadata-policy: [run 52556446714](https://github.com/sergteje/Arquitectura/actions/runs/52556446714), SHA `6eaca6c4da96909490e54312ddf404b1fe070b19`, job162612046696, ZIP18159526754 864321B SHA256 `eae081d5d6a97ac7d7b66cc60dcb92733ac87f3c6f93a9f6884f7bc9b3794ea7`, CRC21/21, expires 2027-01-05T15:50:55Z; XML18/18 unique Pass, MTP18/2033, 48.4554242s, 48/50 (96.0%), raw 48K/2S/0NC/0T/7CE/0I. No global score; ver README para limitaciones.
+
+
+- #556 identity-access-abstractions: [run 52557317615](https://github.com/sergteje/Arquitectura/actions/runs/52557317615), SHA `4d47f135492f883c46821a63d39c3c1b7d2f71b3`, job162615091122, ZIP18158149377 870900B SHA256 `900c52022a41bc8c6ac6f49561190bf172e1d39de74abd913ecd4968e3a86f1f`, CRC23/23, expires 2027-01-05T15:55:42Z; XML42/42 unique Pass, MTP42/2029, 47.0553858s, 15/15 (100.0%), raw 15K/0S/0NC/0T/4CE/0I. No global score; ver README para limitaciones.
+
+
+- #557 datatable-definition-provider-contracts: [run 52557614712](https://github.com/sergteje/Arquitectura/actions/runs/52557614712), SHA `55b9b33472581da72cc31b3257c4cb0b8ebbfe03`, job162616127342, ZIP18160038428 901906B SHA256 `66280a4b7125bc064783ebcecef1b3ecc1b0b0826db281ab4b2baadcc2424684`, CRC23/23, expires 2027-01-05T15:57:00Z; XML38/38 unique Pass, MTP38/2027, 41.0552504s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #558 authorized-document-read-contracts: [run 52558094436](https://github.com/sergteje/Arquitectura/actions/runs/52558094436), SHA `cede336b4992d1789772dea4ae5d193bfb11454e`, job162617808900, ZIP18160915949 855172B SHA256 `fef39ef8c785a6470ce1348f92d1a84717706cc97877bbdf82f74d16243fd90f`, CRC22/22, expires 2027-01-05T16:00:04Z; XML14/14 unique Pass, MTP14/2027, 57.8055823s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.

@@ -821,6 +821,171 @@ case "$scope" in
       Arquitectura.Tests/Notifications/NotificationsTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  contract-validation-composition)
+    config=tests/mutation/stryker-contract-validation-composition.json
+    test_classes=(Arquitectura.Tests.Mediator.CompositeContractConsumerTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/ContractValidationServiceCollectionExtensions.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,RequestError}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Modules/LabRequests/Modules.LabRequests/Features/LabRequestValidators.cs
+      Modules/LabRequests/Modules.LabRequests/Contracts/LabRequestContracts.cs
+      Arquitectura.Tests/Mediator/CompositeContractConsumerTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  mediator-sender-composition)
+    config=tests/mutation/stryker-mediator-sender-composition.json
+    test_classes=(Arquitectura.Tests.Mediator.SenderContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Mediator/Sender.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/MediatorServiceCollectionExtensions.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,ISender,RequestError}.cs
+      Arquitectura.Tests/Mediator/SenderContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  mediator-request-contracts)
+    config=tests/mutation/stryker-mediator-request-contracts.json
+    test_classes=(Arquitectura.Tests.Host.RequestResultHttpResultsTests Arquitectura.Tests.Mediator.RequestMarkerContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,IRequestHandler,IPipelineBehavior,ISender,RequestError,ResultRequestExtensions,Unit,PipelineMarkers}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.AspNetCore/{ResultStatus,ResultHttpResults,RequestResultHttpResults}.cs
+      BuildingBlocks/BuildingBlocks.AspNetCore/BuildingBlocks.AspNetCore.csproj
+      Arquitectura.Tests/Host/RequestResultHttpResultsTests.cs
+      Arquitectura.Tests/Mediator/RequestMarkerContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  organization-context-contracts)
+    config=tests/mutation/stryker-organization-context-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.OrganizationAccessTests)
+    scope_files=(Modules/Organizations/Modules.Organizations/Features/{OrganizationQueryHandlers,OrganizationAccess}.cs
+      Modules/Organizations/Modules.Organizations/Contracts/OrganizationQueries.cs
+      Modules/Organizations/Modules.Organizations/Persistence/IOrganizationRepository.cs
+      Modules/Organizations/Modules.Organizations/Errors/OrganizationErrors.cs
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Identity/{IOrganizationAccess,ICurrentUser}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,IRequestHandler,RequestError,ResultRequestExtensions,PipelineMarkers}.cs
+      Arquitectura.Tests/Modules/OrganizationAccessTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  job-scheduling-abstraction-contracts)
+    config=tests/mutation/stryker-job-scheduling-abstraction-contracts.json
+    test_classes=(Arquitectura.Tests.Jobs.JobsAbstractionTests Arquitectura.Tests.Jobs.JobAttributeContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{BackgroundJobEventExcludedAttribute,BackgroundJobRetryAttribute,DisableConcurrentJobExecutionAttribute,IBackgroundJobQueue,IRecurringJobScheduler}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/{BackgroundJobFilterProvider,HangfireBackgroundJobQueue,HangfireRecurringJobScheduler,JobServiceCollectionExtensions,UnavailableBackgroundJobQueue,UnavailableRecurringJobScheduler}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      Arquitectura.Tests/Jobs/{JobsAbstractionTests,JobAttributeContractTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  shared-error-factory-contracts)
+    config=tests/mutation/stryker-shared-error-factory-contracts.json
+    test_classes=(Arquitectura.Tests.Errors.SharedErrorFactoryContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Errors/{CommonErrors,DocumentFileErrors,ImportErrors,PdfReportErrors,ScaledNumberErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Errors/SharedErrorFactoryContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  datatable-wire-defaults)
+    config=tests/mutation/stryker-datatable-wire-defaults.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableGridDataTests Arquitectura.Tests.Modules.DataTablePreferencesTests Arquitectura.Tests.Modules.DataTableViewsTests Arquitectura.Tests.Modules.DataTableWireDefaultTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Contracts/{DataTableQueryDtos,DataTablePreferencesDtos,DataTableViewDtos,DataTableDefinitionDtos,DataTableLimits,DataTableOperators,GroupByJsonConverter,DataTableRequests,DataTableDtos}.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/{DataTableQueryRules,DataTableGroupByRules,DataTablePreferencesRules,DataTableViewRules,DataTableValidators}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/{DataTableGridDataHandlers,DataTablePreferencesHandlers,DataTableViewsHandlers}.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Modules/DataTable/Modules.DataTable/Persistence/IDataTableRepository.cs
+      Arquitectura.Tests/Modules/{DataTableGridDataTests,DataTablePreferencesTests,DataTableViewsTests,DataTableWireDefaultTests,GridDataTestDoubles}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  document-metadata-policy)
+    config=tests/mutation/stryker-document-metadata-policy.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentMetadataPolicyTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Documents/IPrivateDocumentFileStore.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/DocumentFileErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Documents/{DocumentMetadataPolicyTests,PrivateDocumentFileStoreTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  identity-access-abstractions)
+    config=tests/mutation/stryker-identity-access-abstractions.json
+    test_classes=(Arquitectura.Tests.Modules.OrganizationAccessTests Arquitectura.Tests.Modules.OrganizationRbacTests Arquitectura.Tests.Identity.IdentityAccessContractTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Identity/{ICurrentUser,IOrganizationAccess,IOrganizationPermissionAccess}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Modules/Organizations/Modules.Organizations/Features/{OrganizationAccess,OrganizationRbac,OrganizationRbacHandlers}.cs
+      Modules/Organizations/Modules.Organizations/Modules.Organizations.csproj
+      Arquitectura.Tests/Modules/{OrganizationAccessTests,OrganizationRbacTests}.cs
+      Arquitectura.Tests/Identity/IdentityAccessContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  datatable-definition-provider-contracts)
+    config=tests/mutation/stryker-datatable-definition-provider-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableDefinitionTests Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests Arquitectura.Tests.Modules.DataTableGridDataTests)
+    scope_files=(Modules/DataTable/Modules.DataTable/Contracts/DataTableDefinitionDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableLimits.cs
+      Modules/DataTable/Modules.DataTable/Providers/IGridDataProvider.cs
+      Modules/DataTable/Modules.DataTable/Providers/IGridDataProviderRegistry.cs
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableOperators.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTablePreferencesDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableViewDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableRequests.cs
+      Modules/DataTable/Modules.DataTable/Contracts/GroupByJsonConverter.cs
+      Modules/DataTable/Modules.DataTable/Contracts/DataTableQueryDtos.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridAccessPolicy.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridAggregatePlan.cs
+      Modules/DataTable/Modules.DataTable/Providers/GridDataProviderRegistry.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableViewsHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableDefinitionHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTablePreferencesHandlers.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableViewRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableGroupByRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTablePreferencesRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableQueryRules.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableValidators.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      Modules/DataTable/Modules.DataTable/Persistence/IExportFileStorage.cs
+      Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs
+      Modules/DataTable/Modules.DataTable/Persistence/IDataTableRepository.cs
+      Modules/DataTable/Modules.DataTable/Persistence/ExportModels.cs
+      Arquitectura.Tests/Modules/DataTableDefinitionTests.cs
+      Arquitectura.Tests/Modules/DataTableValidatorBoundaryTests.cs
+      Arquitectura.Tests/Modules/DataTableGridDataTests.cs
+      Arquitectura.Tests/Modules/GridDataTestDoubles.cs
+      Arquitectura.Tests/packages.lock.json
+      Arquitectura.Host/packages.lock.json
+      Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json
+      .editorconfig)
+    ;;
+  authorized-document-read-contracts)
+    config=tests/mutation/stryker-authorized-document-read-contracts.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentServiceTests Arquitectura.Tests.Documents.PdfReportSourceReaderTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Abstractions/Documents/{IAuthorizedDocumentReader,IPrivateDocumentFileStore}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Requests/IAuthorizedLabRequestReportReader.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Identity/{ICurrentUser,IOrganizationPermissionAccess}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/{CommonErrors,DocumentFileErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Modules/Documents/Modules.Documents/Features/DocumentService.cs
+      Modules/Documents/Modules.Documents/Modules.Documents.csproj
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Persistence/LabRequestReportReader.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Arquitectura.Tests/Documents/{DocumentServiceTests,PdfReportSourceReaderTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
