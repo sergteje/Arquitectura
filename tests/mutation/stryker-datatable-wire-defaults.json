@@ -1,0 +1,29 @@
+{
+  "stryker-config": {
+    "project": "Modules.DataTable.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Modules.DataTableGridDataTests|ClassName=Arquitectura.Tests.Modules.DataTablePreferencesTests|ClassName=Arquitectura.Tests.Modules.DataTableViewsTests|ClassName=Arquitectura.Tests.Modules.DataTableWireDefaultTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Contracts/DataTableQueryDtos.cs",
+      "**/Contracts/DataTablePreferencesDtos.cs",
+      "**/Contracts/DataTableViewDtos.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}

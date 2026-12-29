@@ -220,6 +220,39 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "host-notification-jobs" => ("Arquitectura.Host",
         new[] { "Web/Notifications/BackgroundJobFailureAlertQueue.cs", "Web/Notifications/BackgroundJobJobLifecycleEventQueue.cs", "Web/Notifications/SendFailureAlertJob.cs", "Web/Notifications/SendJobLifecycleEventJob.cs", "Web/Notifications/JobLifecycleNotificationFilter.cs" },
         new[] { "Arquitectura.Tests.Notifications.BackgroundJobFailureAlertQueueTests", "Arquitectura.Tests.Notifications.SendFailureAlertJobTests", "Arquitectura.Tests.Notifications.BackgroundJobJobLifecycleEventQueueTests", "Arquitectura.Tests.Notifications.SendJobLifecycleEventJobTests", "Arquitectura.Tests.Notifications.JobLifecycleNotificationFilterTests" }),
+    "contract-validation-composition" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "DependencyInjection/ContractValidationServiceCollectionExtensions.cs" },
+        new[] { "Arquitectura.Tests.Mediator.CompositeContractConsumerTests" }),
+    "mediator-sender-composition" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Mediator/Sender.cs", "DependencyInjection/MediatorServiceCollectionExtensions.cs" },
+        new[] { "Arquitectura.Tests.Mediator.SenderContractTests" }),
+    "mediator-request-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Mediator/IRequest.cs", "Mediator/IRequestHandler.cs", "Mediator/IPipelineBehavior.cs", "Mediator/ISender.cs", "Mediator/RequestError.cs", "Mediator/ResultRequestExtensions.cs", "Mediator/Unit.cs", "Mediator/PipelineMarkers.cs" },
+        new[] { "Arquitectura.Tests.Host.RequestResultHttpResultsTests", "Arquitectura.Tests.Mediator.RequestMarkerContractTests" }),
+    "organization-context-contracts" => ("Modules/Organizations/Modules.Organizations",
+        new[] { "Features/OrganizationQueryHandlers.cs", "Contracts/OrganizationQueries.cs", "Persistence/IOrganizationRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.OrganizationAccessTests" }),
+    "job-scheduling-abstraction-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Jobs/BackgroundJobEventExcludedAttribute.cs", "Jobs/BackgroundJobRetryAttribute.cs", "Jobs/DisableConcurrentJobExecutionAttribute.cs", "Jobs/IBackgroundJobQueue.cs", "Jobs/IRecurringJobScheduler.cs" },
+        new[] { "Arquitectura.Tests.Jobs.JobsAbstractionTests", "Arquitectura.Tests.Jobs.JobAttributeContractTests" }),
+    "shared-error-factory-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Errors/CommonErrors.cs", "Errors/DocumentFileErrors.cs", "Errors/ImportErrors.cs", "Errors/PdfReportErrors.cs", "Errors/ScaledNumberErrors.cs" },
+        new[] { "Arquitectura.Tests.Errors.SharedErrorFactoryContractTests" }),
+    "datatable-wire-defaults" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Contracts/DataTableQueryDtos.cs", "Contracts/DataTablePreferencesDtos.cs", "Contracts/DataTableViewDtos.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableGridDataTests", "Arquitectura.Tests.Modules.DataTablePreferencesTests", "Arquitectura.Tests.Modules.DataTableViewsTests", "Arquitectura.Tests.Modules.DataTableWireDefaultTests" }),
+    "document-metadata-policy" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Documents/IPrivateDocumentFileStore.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentMetadataPolicyTests" }),
+    "identity-access-abstractions" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Identity/ICurrentUser.cs", "Identity/IOrganizationAccess.cs", "Identity/IOrganizationPermissionAccess.cs" },
+        new[] { "Arquitectura.Tests.Modules.OrganizationAccessTests", "Arquitectura.Tests.Modules.OrganizationRbacTests", "Arquitectura.Tests.Identity.IdentityAccessContractTests" }),
+    "datatable-definition-provider-contracts" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Contracts/DataTableDefinitionDtos.cs", "Contracts/DataTableLimits.cs", "Providers/IGridDataProvider.cs", "Providers/IGridDataProviderRegistry.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableDefinitionTests", "Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests", "Arquitectura.Tests.Modules.DataTableGridDataTests" }),
+    "authorized-document-read-contracts" => ("BuildingBlocks/BuildingBlocks.Abstractions",
+        new[] { "Documents/IAuthorizedDocumentReader.cs", "Requests/IAuthorizedLabRequestReportReader.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentServiceTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -422,6 +455,39 @@ if (scope == "host-audit-boundaries" && baselineCounts[testClasses[0]] != 18)
 
 if (scope == "host-notification-jobs" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 4, 5, 4, 6 }))
     throw new InvalidDataException("Host notification jobs baseline differs from the 23 expected test cases");
+
+if (scope == "contract-validation-composition" && baselineCounts[testClasses[0]] != 7)
+    throw new InvalidDataException("Contract validation composition baseline differs from the 7 expected test cases");
+
+if (scope == "mediator-sender-composition" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5 }))
+    throw new InvalidDataException("Sender composition baseline differs from the 5 expected test cases");
+
+if (scope == "mediator-request-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 10, 1 }))
+    throw new InvalidDataException("Mediator request contracts baseline differs from the 11 expected test cases");
+
+if (scope == "organization-context-contracts" && baselineCounts[testClasses[0]] != 10)
+    throw new InvalidDataException("Organization context contracts baseline differs from the 10 expected test cases");
+
+if (scope == "job-scheduling-abstraction-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13, 2 }))
+    throw new InvalidDataException("Job abstraction contracts baseline differs from the 15 expected test cases");
+
+if (scope == "shared-error-factory-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5 }))
+    throw new InvalidDataException("Shared error factories baseline differs from the 5 expected test cases");
+
+if (scope == "datatable-wire-defaults" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 19, 33, 50, 3 }))
+    throw new InvalidDataException("DataTable wire default baseline differs from the 105 expected test cases");
+
+if (scope == "document-metadata-policy" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 18 }))
+    throw new InvalidDataException("Document metadata baseline differs from the 18 expected test cases");
+
+if (scope == "identity-access-abstractions" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 10, 30, 2 }))
+    throw new InvalidDataException("Identity access baseline differs from the 42 expected test cases");
+
+if (scope == "datatable-definition-provider-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 10, 19 }))
+    throw new InvalidDataException("DataTable definition/provider baseline differs from the 38 expected test cases");
+
+if (scope == "authorized-document-read-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 2 }))
+    throw new InvalidDataException("Authorized document read baseline differs from the 14 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

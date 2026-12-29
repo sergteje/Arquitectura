@@ -7046,6 +7046,1093 @@
         "Native .nupkg archive SHA256 d67171846ea8c28f50359137065fec4514266d7a32b23eae6c5f2ebed8ffcfc4, official catalog archive SHA512 clPAR660u7oGMGO0+I4JAq3olrsbIcKO2m3JtAuOow+IbS62Pyfh00GFnG10Ngl2nizTS5+DsCSlndW6sLvNBQ==; signed canonical content SHA512 qQcbsNMYVY+K5ELptax2S8thNMk0+rSQq3H/KdYj3LLcko8yTCz8y5KIvsKxIyAuTN0ZYNnfsZkM+0EvxTwHVA== exactly SDK lock (distinct). Official repo signing fingerprint 1f4b311d9acc115c8dc8018b5a49e00fce6da8e2855f9f014ca6f34570bc482d, net9 7 managed runtime/compile assets, no dependencies/native/tools. No private credentials or product changes.",
         "Proof base9f0541ad4279441a239f60e9c055879b0babf900; exact all10 scope witness files, source/test and native package locks verified on candidate; only strict test count 27→33, fixed selector/config unchanged. Existing QuestPDF native bundled font reads, MemoryStream only; no external network/SQL/host. The previous historical scopes remain exact proof snapshots on their earlier graph; no retrospective rerun claimed."
       ]
+    },
+    {
+      "scope": "contract-validation-composition",
+      "proofCommit": "c5380c7a39fd993bcbe004a74f620f27e04a29cd",
+      "baselineByClass": {
+        "Arquitectura.Tests.Mediator.CompositeContractConsumerTests": 7
+      },
+      "baselineTests": 7,
+      "selected": [
+        {
+          "testCases": 7,
+          "discovered": 1986
+        }
+      ],
+      "durationSeconds": 52.7545438,
+      "counts": {
+        "Killed": 9,
+        "Survived": 3,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 4
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/ContractValidationServiceCollectionExtensions.cs",
+          "counts": {
+            "Killed": 9,
+            "Survived": 3,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "49891ada073fa7ed5c5f0c1a9ad9dc6edce9161a"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Mediator/CompositeContractConsumerTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "618495ced2790089b99e9ca410748d8d3cf75ca5"
+        }
+      ],
+      "score": {
+        "detected": 9,
+        "valid": 12,
+        "percent": 75.0
+      },
+      "issue": 547,
+      "status": "accepted",
+      "run": {
+        "id": 52552783398,
+        "attempt": 1,
+        "jobId": 162599234700,
+        "artifactId": 18156289343,
+        "artifactSha256": "20d71656c48fdb67633d4e5336bcac055e6adec001855430e366bb8759b4ee7d",
+        "artifactBytes": 884177,
+        "artifactExpiresAt": "2027-01-05T15:31:35Z"
+      },
+      "limitations": [
+        "V1 raw 3K/3S/6NC/4I (strict4); V2b 9K/3S/0NC/4I (strict7). Three related direct contract cases added; all residuals retained. Historical V1 source 583f3f8b1a25ce1241b4a1f6c850daaf8bc78369 and ZIP SHA256 e4eb172db9b5c7fdd27e83b5c3a502f5732efdf162f1c1606af438cac28da30d, CRC21.",
+        "Exact 15 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "mediator-sender-composition",
+      "proofCommit": "683c795aca6f3085e28817d2658e175683e4d6e6",
+      "baselineByClass": {
+        "Arquitectura.Tests.Mediator.SenderContractTests": 5
+      },
+      "baselineTests": 5,
+      "selected": [
+        {
+          "testCases": 5,
+          "discovered": 1988
+        }
+      ],
+      "durationSeconds": 62.3326268,
+      "counts": {
+        "Killed": 2,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 2
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Mediator/Sender.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "1867178db6b25d30f5ad7dec95d17f480a35a686"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/MediatorServiceCollectionExtensions.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "01f90429fa9447e116a7e2c0cbb91cc935139f5c"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Mediator/SenderContractTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "c3d968ea36ce0e510c7fc523969fcd258d17cff1"
+        }
+      ],
+      "score": {
+        "detected": 2,
+        "valid": 3,
+        "percent": 66.67
+      },
+      "issue": 548,
+      "status": "accepted",
+      "run": {
+        "id": 52552499029,
+        "attempt": 1,
+        "jobId": 162598216363,
+        "artifactId": 18159120284,
+        "artifactSha256": "b8bedf624fda4cabc083d0dea67d2950584bb8b193d81a687d8c7decfeb55e5e",
+        "artifactBytes": 881859,
+        "artifactExpiresAt": "2027-01-05T15:30:22Z"
+      },
+      "limitations": [
+        "Five direct tests, first measured baseline for this exact sender/DI composition scope. One surviving mutant retained.",
+        "Exact 12 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "mediator-request-contracts",
+      "proofCommit": "734625b4b2bcebb282c91b81a16ed0a1d8be86a9",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.RequestResultHttpResultsTests": 10,
+        "Arquitectura.Tests.Mediator.RequestMarkerContractTests": 1
+      },
+      "baselineTests": 11,
+      "selected": [
+        {
+          "testCases": 11,
+          "discovered": 1984
+        }
+      ],
+      "durationSeconds": 54.7837294,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/IRequest.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "85d4734a9442ac5b225409c7c875c57d6cb65faa"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/IRequestHandler.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "07a4f6850b38689a1b2063142483b54a2fc684d1"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/IPipelineBehavior.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "2cf637497cb3dc3d4b1fec876ce116d05303b53c"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/ISender.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "4f161187d681357dee24372cd5951bdb88501319"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/RequestError.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "3d312072c723bb228042374f6f3a0422f735ed3e"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/ResultRequestExtensions.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "64438e9ebd5f4fb9f872acc23fd97d530689c06a"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/Unit.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "3b7688988086e0aecd98552fd9de83191180c76d"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Mediator/PipelineMarkers.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "af265d93e8e8afa74e5a96e306e1c14f02f10600"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/RequestResultHttpResultsTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "48c0a88b91231a1c9353947c18099749c7e9bef0"
+        },
+        {
+          "path": "Arquitectura.Tests/Mediator/RequestMarkerContractTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "52eab6aad314608d68c16994d933d05d37ca0823"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 549,
+      "status": "accepted",
+      "run": {
+        "id": 52553331678,
+        "attempt": 1,
+        "jobId": 162601122460,
+        "artifactId": 18158746193,
+        "artifactSha256": "93ae16588eb38faa01b655aaa4edc94535522c656ab7083fca5c0f75f7b5f714",
+        "artifactBytes": 841166,
+        "artifactExpiresAt": "2027-01-05T15:34:39Z"
+      },
+      "limitations": [
+        "Eight reported source files each have an empty mutant array; declarations and contract projections, not a mutation score. Existing ten tests plus a new default/override marker contract test.",
+        "Exact 19 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "organization-context-contracts",
+      "proofCommit": "f5dc64053dadbcf404d58560634f8365afddcd00",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.OrganizationAccessTests": 10
+      },
+      "baselineTests": 10,
+      "selected": [
+        {
+          "testCases": 10,
+          "discovered": 1983
+        }
+      ],
+      "durationSeconds": 42.4183053,
+      "counts": {
+        "Killed": 1,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Features/OrganizationQueryHandlers.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "6c2f1019f0e5fad085f156c3f4dbb53e546c3472"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Contracts/OrganizationQueries.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "037654a73c04708852536ddcfb3e9d3ea21de618"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations/Persistence/IOrganizationRepository.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "80398cb39115f14fcb261bb824db29da1426a851"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationAccessTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "4836caa10edbec36a267c3ab03c14e286888e28a"
+        }
+      ],
+      "score": {
+        "detected": 1,
+        "valid": 1,
+        "percent": 100.0
+      },
+      "issue": 550,
+      "status": "accepted",
+      "run": {
+        "id": 52554045437,
+        "attempt": 1,
+        "jobId": 162603606028,
+        "artifactId": 18159240718,
+        "artifactSha256": "b56d9becddc4b57ee5c14efafca071e393434c8472ead23dd2acf726e6e12f8b",
+        "artifactBytes": 842640,
+        "artifactExpiresAt": "2027-01-05T15:37:53Z"
+      },
+      "limitations": [
+        "One valid handler mutant killed; two exact files generated zero mutants. Ten existing isolated contract tests, no changes to selected test class.",
+        "Exact 20 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "job-scheduling-abstraction-contracts",
+      "proofCommit": "f43cde48f72187290e6d71c155e00f29bc2d39fc",
+      "baselineByClass": {
+        "Arquitectura.Tests.Jobs.JobsAbstractionTests": 13,
+        "Arquitectura.Tests.Jobs.JobAttributeContractTests": 2
+      },
+      "baselineTests": 15,
+      "selected": [
+        {
+          "testCases": 15,
+          "discovered": 1985
+        }
+      ],
+      "durationSeconds": 38.324525,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Jobs/BackgroundJobEventExcludedAttribute.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "1598a6320ef5ab5f1ad205c68507118e5d9f66b1"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Jobs/BackgroundJobRetryAttribute.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "e6dd782243cff21a1a43da744933425126143ea9"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Jobs/DisableConcurrentJobExecutionAttribute.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "b551642ac13c11ad568452d2fe5af56ed63365d1"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IBackgroundJobQueue.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "cf7867b19d6b8486b8fbaa0d60d9b402f18d994e"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IRecurringJobScheduler.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "4baa23a5040f2ffdfe4b688a1b6e6da4c13beaec"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Jobs/JobsAbstractionTests.cs",
+          "reportedTestCases": 13,
+          "blobSha": "4a342e97937de5ad6c0be4f1654e88342dc42a60"
+        },
+        {
+          "path": "Arquitectura.Tests/Jobs/JobAttributeContractTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "ad322d4277395fd2d287fb81d290e6e13e4cd30e"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 551,
+      "status": "accepted",
+      "run": {
+        "id": 52554262622,
+        "attempt": 1,
+        "jobId": 162604371950,
+        "artifactId": 18157872721,
+        "artifactSha256": "5769786624ea398710c4f3155bc506af4f5a39f96a87f492221675ffc2e49f93",
+        "artifactBytes": 840187,
+        "artifactExpiresAt": "2027-01-05T15:38:58Z"
+      },
+      "limitations": [
+        "Five exact files generated zero mutants. Existing scheduling tests plus two direct attribute default/usage cases.",
+        "Exact 19 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "shared-error-factory-contracts",
+      "proofCommit": "1004b82171c03a4dc716edd55dcaa4f701a99b3e",
+      "baselineByClass": {
+        "Arquitectura.Tests.Errors.SharedErrorFactoryContractTests": 5
+      },
+      "baselineTests": 5,
+      "selected": [
+        {
+          "testCases": 5,
+          "discovered": 1988
+        }
+      ],
+      "durationSeconds": 38.0784483,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "fee9857564196a6e9ad80bd7c4ee21b267db9f71"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Errors/DocumentFileErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "59be21031be7c8521c43c9cbca84d4aff732e6e7"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Errors/ImportErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "d896d7d303ee0ed51f2a2e891855221045358b86"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Errors/PdfReportErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "8fc608b238c6568dea704450e64db52694947ee0"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Errors/ScaledNumberErrors.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "68a672d6469352ce30559e2b3dbe2af50b2cccdf"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Errors/SharedErrorFactoryContractTests.cs",
+          "reportedTestCases": 5,
+          "blobSha": "3bec91eef8e99839bf3a9909f8529f32434e8f71"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 552,
+      "status": "accepted",
+      "run": {
+        "id": 52554946882,
+        "attempt": 1,
+        "jobId": 162606788223,
+        "artifactId": 18159696405,
+        "artifactSha256": "1dc6d06c87826e5f771f110c5a11d8298fd33bdc79063ac085560494b13718af",
+        "artifactBytes": 841679,
+        "artifactExpiresAt": "2027-01-05T15:42:41Z"
+      },
+      "limitations": [
+        "Five exact files generated zero mutants. Five direct tests of 34 generated public error-factory contracts.",
+        "Exact 11 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "datatable-wire-defaults",
+      "proofCommit": "814a9e1374868affcfad7f96603ea0f0eee00e7f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableGridDataTests": 19,
+        "Arquitectura.Tests.Modules.DataTablePreferencesTests": 33,
+        "Arquitectura.Tests.Modules.DataTableViewsTests": 50,
+        "Arquitectura.Tests.Modules.DataTableWireDefaultTests": 3
+      },
+      "baselineTests": 105,
+      "selected": [
+        {
+          "testCases": 105,
+          "discovered": 1986
+        }
+      ],
+      "durationSeconds": 50.8603398,
+      "counts": {
+        "Killed": 9,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableQueryDtos.cs",
+          "counts": {
+            "Killed": 5,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "3cb7e0a01c9809edd61be00ca2b8c89defce893a"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTablePreferencesDtos.cs",
+          "counts": {
+            "Killed": 3,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "2775c159276696c13e0adf5b5fbda1cc2a89a703"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableViewDtos.cs",
+          "counts": {
+            "Killed": 1,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "f2eec83e79125f90b896c6a2ec1579825faba808"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableGridDataTests.cs",
+          "reportedTestCases": 19,
+          "blobSha": "79e847923370484d3c49e3569d3a540acc1f4a9c"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTablePreferencesTests.cs",
+          "reportedTestCases": 33,
+          "blobSha": "9556b409085250c0e95b5f95ccf18bc8c8843285"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableViewsTests.cs",
+          "reportedTestCases": 50,
+          "blobSha": "0bbb2745fb52feaa48e19d85fa9361144612970a"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableWireDefaultTests.cs",
+          "reportedTestCases": 3,
+          "blobSha": "7be7182c3e7413b20594782aad885208cd52bfb8"
+        }
+      ],
+      "score": {
+        "detected": 9,
+        "valid": 9,
+        "percent": 100.0
+      },
+      "issue": 553,
+      "status": "accepted",
+      "run": {
+        "id": 52555939480,
+        "attempt": 1,
+        "jobId": 162610256021,
+        "artifactId": 18159248510,
+        "artifactSha256": "ccdd9bccd81b73a5a7c60e57d51113e1a46a1fbbb16a58dfb6542669912f135a",
+        "artifactBytes": 915539,
+        "artifactExpiresAt": "2027-01-05T15:48:14Z"
+      },
+      "limitations": [
+        "V1 raw 0K/9S, strict102 (source bf072aeadccbb48400f4eb5cfc3f247e0fdedb46, ZIP SHA256 1069605e20ee08134ba6a7f3960c1ea0402d4a3dee0d07b611a54a397c149cf0 CRC23). V2 9K/0S, strict105; three new direct JSON default cases. All nine valid mutations killed in the exact scope.",
+        "Exact 30 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "document-metadata-policy",
+      "proofCommit": "6eaca6c4da96909490e54312ddf404b1fe070b19",
+      "baselineByClass": {
+        "Arquitectura.Tests.Documents.DocumentMetadataPolicyTests": 18
+      },
+      "baselineTests": 18,
+      "selected": [
+        {
+          "testCases": 18,
+          "discovered": 2033
+        }
+      ],
+      "durationSeconds": 48.4554242,
+      "counts": {
+        "Killed": 48,
+        "Survived": 2,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 7,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Documents/IPrivateDocumentFileStore.cs",
+          "counts": {
+            "Killed": 48,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 7,
+            "Ignored": 0
+          },
+          "blobSha": "16b3b85ec8391e312b073c972475903317757f36"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Documents/DocumentMetadataPolicyTests.cs",
+          "reportedTestCases": 18,
+          "blobSha": "a26e43b5a32b7caf2377ee7d34ec52ba3e43cc3a"
+        }
+      ],
+      "score": {
+        "detected": 48,
+        "valid": 50,
+        "percent": 96.0
+      },
+      "issue": 554,
+      "status": "accepted",
+      "run": {
+        "id": 52556446714,
+        "attempt": 1,
+        "jobId": 162612046696,
+        "artifactId": 18159526754,
+        "artifactSha256": "eae081d5d6a97ac7d7b66cc60dcb92733ac87f3c6f93a9f6884f7bc9b3794ea7",
+        "artifactBytes": 864321,
+        "artifactExpiresAt": "2027-01-05T15:50:55Z"
+      },
+      "limitations": [
+        "Twelve original theory rows moved to isolated metadata policy class, six new direct cases; remaining ordinary storage tests retained. Two residual mutants remain in the denominator; seven compile-invalid excluded.",
+        "Exact 9 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "identity-access-abstractions",
+      "proofCommit": "4d47f135492f883c46821a63d39c3c1b7d2f71b3",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.OrganizationAccessTests": 10,
+        "Arquitectura.Tests.Modules.OrganizationRbacTests": 30,
+        "Arquitectura.Tests.Identity.IdentityAccessContractTests": 2
+      },
+      "baselineTests": 42,
+      "selected": [
+        {
+          "testCases": 42,
+          "discovered": 2029
+        }
+      ],
+      "durationSeconds": 47.0553858,
+      "counts": {
+        "Killed": 15,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 4,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 3,
+            "Ignored": 0
+          },
+          "blobSha": "1e97510fdff5a1b4c5f433a106f17fa1196b66b5"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Identity/IOrganizationAccess.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "147df8d74d02a3f749ffff604ac4f4d1631af7d1"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Identity/IOrganizationPermissionAccess.cs",
+          "counts": {
+            "Killed": 15,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 0
+          },
+          "blobSha": "dc3ace003f0377a001a300c969b58135188a35b4"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationAccessTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "4836caa10edbec36a267c3ab03c14e286888e28a"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/OrganizationRbacTests.cs",
+          "reportedTestCases": 30,
+          "blobSha": "ec7375a6eeddfe3c6fc590eed045a4260cd3cfef"
+        },
+        {
+          "path": "Arquitectura.Tests/Identity/IdentityAccessContractTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "1b09fb65b2d7b0956aa35d5c5357f98f13bd454d"
+        }
+      ],
+      "score": {
+        "detected": 15,
+        "valid": 15,
+        "percent": 100.0
+      },
+      "issue": 556,
+      "status": "accepted",
+      "run": {
+        "id": 52557317615,
+        "attempt": 1,
+        "jobId": 162615091122,
+        "artifactId": 18158149377,
+        "artifactSha256": "900c52022a41bc8c6ac6f49561190bf172e1d39de74abd913ecd4968e3a86f1f",
+        "artifactBytes": 870900,
+        "artifactExpiresAt": "2027-01-05T15:55:42Z"
+      },
+      "limitations": [
+        "ICurrentUser has three compile-invalid mutations and no valid denominator: compile-only, not zero-generated. IOrganizationAccess generated zero; IOrganizationPermissionAccess has 15 valid killed and one compile-invalid. Two direct public result/catalog cases plus 40 existing contract tests.",
+        "Exact 16 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "datatable-definition-provider-contracts",
+      "proofCommit": "55b9b33472581da72cc31b3257c4cb0b8ebbfe03",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableDefinitionTests": 9,
+        "Arquitectura.Tests.Modules.DataTableValidatorBoundaryTests": 10,
+        "Arquitectura.Tests.Modules.DataTableGridDataTests": 19
+      },
+      "baselineTests": 38,
+      "selected": [
+        {
+          "testCases": 38,
+          "discovered": 2027
+        }
+      ],
+      "durationSeconds": 41.0552504,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableDefinitionDtos.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "d815330fa0ac2bdb7daeccde34f15ee379eb6b74"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Contracts/DataTableLimits.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "48ca3702fc2c24be02daf2fd198f28a88dc4cd17"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Providers/IGridDataProvider.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "54a13f18c98ce0e157355383b0eea73f1edf9120"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable/Providers/IGridDataProviderRegistry.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "5b8ef0f4942243c5e23ad23a727544ace8fb9825"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableDefinitionTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "bf92f744ec0698f7fca0f5eda67530803590cfd1"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableValidatorBoundaryTests.cs",
+          "reportedTestCases": 10,
+          "blobSha": "c21a131b940444dfdb9807bec923b61c45090017"
+        },
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableGridDataTests.cs",
+          "reportedTestCases": 19,
+          "blobSha": "79e847923370484d3c49e3569d3a540acc1f4a9c"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 557,
+      "status": "accepted",
+      "run": {
+        "id": 52557614712,
+        "attempt": 1,
+        "jobId": 162616127342,
+        "artifactId": 18160038428,
+        "artifactSha256": "66280a4b7125bc064783ebcecef1b3ecc1b0b0826db281ab4b2baadcc2424684",
+        "artifactBytes": 901906,
+        "artifactExpiresAt": "2027-01-05T15:57:00Z"
+      },
+      "limitations": [
+        "Four exact files generated zero mutants; 38 existing isolated definition/provider contract test cases.",
+        "Exact 41 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
+    },
+    {
+      "scope": "authorized-document-read-contracts",
+      "proofCommit": "cede336b4992d1789772dea4ae5d193bfb11454e",
+      "baselineByClass": {
+        "Arquitectura.Tests.Documents.DocumentServiceTests": 12,
+        "Arquitectura.Tests.Documents.PdfReportSourceReaderTests": 2
+      },
+      "baselineTests": 14,
+      "selected": [
+        {
+          "testCases": 14,
+          "discovered": 2027
+        }
+      ],
+      "durationSeconds": 57.8055823,
+      "counts": {
+        "Killed": 0,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 0
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Documents/IAuthorizedDocumentReader.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "d65487dc03a63b1074b8a3de1fb4c4a942a37f3a"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Abstractions/Requests/IAuthorizedLabRequestReportReader.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "172fe73c3d2d0da832fab7b570547d738ef80f6e"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Documents/DocumentServiceTests.cs",
+          "reportedTestCases": 12,
+          "blobSha": "fcab88fdf47890c6412786d361a508bceff4a722"
+        },
+        {
+          "path": "Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "8dbabe536e9a149f3b97276ae895387fcd11e9c7"
+        }
+      ],
+      "score": {
+        "detected": 0,
+        "valid": 0,
+        "percent": null
+      },
+      "issue": 558,
+      "status": "accepted",
+      "run": {
+        "id": 52558094436,
+        "attempt": 1,
+        "jobId": 162617808900,
+        "artifactId": 18160915949,
+        "artifactSha256": "fef39ef8c785a6470ce1348f92d1a84717706cc97877bbdf82f74d16243fd90f",
+        "artifactBytes": 855172,
+        "artifactExpiresAt": "2027-01-05T16:00:04Z"
+      },
+      "limitations": [
+        "Two exact files generated zero mutants; 14 existing isolated document/report reader contract test cases.",
+        "Exact 19 witness paths checked against prospective #541 stage: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
+        "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
+      ]
     }
   ]
 }
