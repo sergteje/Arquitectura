@@ -195,6 +195,31 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
+    "auth-user-repository" => ("Modules/Auth/Modules.Auth.Infrastructure",
+        new[] { "Persistence/UserRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.AccountTokenRepositoryTests", "Arquitectura.Tests.Persistence.OwnSessionRepositoryTests", "Arquitectura.Tests.Persistence.PasswordChangeRepositoryTests", "Arquitectura.Tests.Persistence.RepositoryFailureClassificationTests", "Arquitectura.Tests.Persistence.AuthUserRepositoryContractTests" }),
+    "weather-repository-boundaries" => ("Modules/Weather/Modules.Weather.Infrastructure",
+        new[] { "Persistence/WeatherForecastRepository.cs" },
+        new[] { "Arquitectura.Tests.Persistence.WeatherRepositoryContractTests" }),
+    "pdf-renderer-boundaries" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Documents/PdfReportRenderer.cs" },
+        new[] { "Arquitectura.Tests.Documents.PdfReportRendererTests" }),
+    "organization-job-panel-repository" => ("Modules/Organizations/Modules.Organizations.Infrastructure",
+        new[] { "Persistence/OrganizationJobPanelRepository.cs" },
+        new[] { "Arquitectura.Tests.OrganizationJobs.OrganizationJobPanelRepositoryTests" }),
+    "auth-account-recovery-worker" => ("Modules/Auth/Modules.Auth.Infrastructure",
+        new[] { "Auth/AccountRecoveryWorker.cs" }, new[] { "Arquitectura.Tests.Modules.AccountRecoveryWorkerTests" }),
+    "lab-request-outbox-delivery" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
+        new[] { "Jobs/LabRequestOutboxWorker.cs", "Jobs/LabRequestLocalReceiptConsumer.cs", "DependencyInjection/LabRequestsModuleExtensions.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabRequestOutboxWorkerTests" }),
+    "mediator-diagnostics-boundaries" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Behaviors/DiagnosticsBehavior.cs" },
+        new[] { "Arquitectura.Tests.Mediator.DiagnosticsBehaviorTests" }),
+    "host-audit-boundaries" => ("Arquitectura.Host",
+        new[] { "Web/Middleware/AuditTrailMiddleware.cs" },
+        new[] { "Arquitectura.Tests.Host.HostAuditBoundaryTests" }),
+    "host-notification-jobs" => ("Arquitectura.Host",
+        new[] { "Web/Notifications/BackgroundJobFailureAlertQueue.cs", "Web/Notifications/BackgroundJobJobLifecycleEventQueue.cs", "Web/Notifications/SendFailureAlertJob.cs", "Web/Notifications/SendJobLifecycleEventJob.cs", "Web/Notifications/JobLifecycleNotificationFilter.cs" },
+        new[] { "Arquitectura.Tests.Notifications.BackgroundJobFailureAlertQueueTests", "Arquitectura.Tests.Notifications.SendFailureAlertJobTests", "Arquitectura.Tests.Notifications.BackgroundJobJobLifecycleEventQueueTests", "Arquitectura.Tests.Notifications.SendJobLifecycleEventJobTests", "Arquitectura.Tests.Notifications.JobLifecycleNotificationFilterTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -370,6 +395,33 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
+
+if (scope == "auth-user-repository" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 2, 2, 2, 6, 8 }))
+    throw new InvalidDataException("Auth user repository baseline differs from the 20 expected test cases");
+
+if (scope == "weather-repository-boundaries" && baselineCounts[testClasses[0]] != 20)
+    throw new InvalidDataException("Weather repository baseline differs from the twenty expected test cases");
+
+if (scope == "pdf-renderer-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 27 }))
+    throw new InvalidDataException("PDF renderer baseline differs from the 27 expected pure cases");
+
+if (scope == "organization-job-panel-repository" && baselineCounts[testClasses[0]] != 12)
+    throw new InvalidDataException("Organization job panel repository baseline differs from the 12 expected test cases");
+
+if (scope == "auth-account-recovery-worker" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 8 }))
+    throw new InvalidDataException("Synthetic account recovery worker baseline differs from the 8 expected test cases");
+
+if (scope == "lab-request-outbox-delivery" && baselineCounts[testClasses[0]] != 23)
+    throw new InvalidDataException("Lab request outbox delivery baseline differs from the 23 expected test cases");
+
+if (scope == "mediator-diagnostics-boundaries" && baselineCounts[testClasses[0]] != 3)
+    throw new InvalidDataException("Mediator diagnostics baseline differs from the three expected direct test cases");
+
+if (scope == "host-audit-boundaries" && baselineCounts[testClasses[0]] != 18)
+    throw new InvalidDataException("Host audit baseline differs from the eighteen expected direct test cases");
+
+if (scope == "host-notification-jobs" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 4, 5, 4, 6 }))
+    throw new InvalidDataException("Host notification jobs baseline differs from the 23 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

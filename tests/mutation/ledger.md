@@ -170,6 +170,21 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | BuildingBlocks / #532 | BuildingBlocks.Infrastructure/Behaviors/LoggingBehavior.cs | infra-observability-safety | DurableJobTraceTests, LoggingBehaviorAlertTests | Mutado: 16K/7S/0NC/0T; 2CE/7I |
 | Notifications / #533 | Modules.Notifications.Infrastructure/Jobs/LabNotificationOutboxConsumer.cs | notification-durable-consumer | OrganizationInboxTests | Mutado: 15K/2S/0NC/0T; 0CE/3I |
 | Notifications / #533 | Modules.Notifications.Infrastructure/Persistence/OrganizationNotificationRepository.cs | notification-repository-contract | OrganizationNotificationRepositoryTests | Mutado: 12K/9S/0NC/0T; 7CE/2I |
+| Auth / #535 | Modules.Auth.Infrastructure/Persistence/UserRepository.cs | auth-user-repository | AccountTokenRepositoryTests, OwnSessionRepositoryTests, PasswordChangeRepositoryTests, RepositoryFailureClassificationTests, AuthUserRepositoryContractTests | Mutado: 36K/1S/0NC/0T; 0CE/8I |
+| Weather / #536 | Modules.Weather.Infrastructure/Persistence/WeatherForecastRepository.cs | weather-repository-boundaries | WeatherRepositoryContractTests | Mutado: 16K/2S/0NC/0T; 2CE/7I |
+| BuildingBlocks / #537 | BuildingBlocks.Infrastructure/Documents/PdfReportRenderer.cs | pdf-renderer-boundaries | PdfReportRendererTests | Mutado: 70K/73S/0NC/0T; 9CE/16I |
+| Organizations / #538 | Modules.Organizations.Infrastructure/Persistence/OrganizationJobPanelRepository.cs | organization-job-panel-repository | OrganizationJobPanelRepositoryTests | Mutado: 15K/2S/0NC/0T; 3CE/6I |
+| Auth / #539 | Modules.Auth.Infrastructure/Auth/AccountRecoveryWorker.cs | auth-account-recovery-worker | AccountRecoveryWorkerTests | Mutado: 47K/2S/12NC/0T; 2CE/9I |
+| LabRequests / #540 | Modules.LabRequests.Infrastructure/Jobs/LabRequestOutboxWorker.cs | lab-request-outbox-delivery | LabRequestOutboxWorkerTests | Mutado: 44K/2S/0NC/0T; 4CE/12I |
+| LabRequests / #540 | Modules.LabRequests.Infrastructure/Jobs/LabRequestLocalReceiptConsumer.cs | lab-request-outbox-delivery | LabRequestOutboxWorkerTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
+| LabRequests / #540 | Modules.LabRequests.Infrastructure/DependencyInjection/LabRequestsModuleExtensions.cs | lab-request-outbox-delivery | LabRequestOutboxWorkerTests | Mutado: 28K/0S/0NC/0T; 0CE/1I |
+| BuildingBlocks / #542 | BuildingBlocks.Infrastructure/Behaviors/DiagnosticsBehavior.cs | mediator-diagnostics-boundaries | DiagnosticsBehaviorTests | Mutado: 3K/0S/0NC/0T; 0CE/0I |
+| Arquitectura.Host / #544 | Web/Middleware/AuditTrailMiddleware.cs | host-audit-boundaries | HostAuditBoundaryTests | Mutado: 37K/4S/0NC/0T; 3CE/7I |
+| Arquitectura.Host / #545 | Web/Notifications/BackgroundJobFailureAlertQueue.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 11K/2S/0NC/0T; 0CE/6I |
+| Arquitectura.Host / #545 | Web/Notifications/BackgroundJobJobLifecycleEventQueue.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 15K/2S/0NC/0T; 0CE/6I |
+| Arquitectura.Host / #545 | Web/Notifications/SendFailureAlertJob.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 8K/3S/0NC/0T; 0CE/2I |
+| Arquitectura.Host / #545 | Web/Notifications/SendJobLifecycleEventJob.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 11K/2S/0NC/0T; 0CE/2I |
+| Arquitectura.Host / #545 | Web/Notifications/JobLifecycleNotificationFilter.cs | host-notification-jobs | BackgroundJobFailureAlertQueueTests, SendFailureAlertJobTests, BackgroundJobJobLifecycleEventQueueTests, SendJobLifecycleEventJobTests, JobLifecycleNotificationFilterTests | Mutado: 19K/4S/1NC/0T; 9CE/4I |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -239,7 +254,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 166 archivos productivos: 140 con mutantes válidos y 26 revisados sin mutantes generados. Inventario inicial: 165/313 (148 pendientes, 52,7%); inventario actual: 166/315 (149 pendientes, 52,7%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
+Contabilizados 181 archivos productivos: 155 con mutantes válidos y 26 revisados sin mutantes generados. Inventario inicial: 180/313 (133 pendientes, 57,5%); inventario actual: 181/315 (134 pendientes, 57,5%). Los subtotales históricos sobre 313 son referencias de progreso, no una fracción literal de los archivos originales cuando se incluye código nuevo.
 
 Reconciliación exacta de rutas: `b4498113cddc80fe2f2c8f3c9c66fabd16d6724b` tenía 313 C# productivos, `9f0541ad4279441a239f60e9c055879b0babf900` tenía 315, sin eliminaciones: se añadieron `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs` (pendiente) y `BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs` (medido en #532). No se altera el inventario histórico ni los snapshots anteriores.
 
@@ -323,3 +338,30 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 
 
 - #533 notification-repository-contract: [run 52543627796](https://github.com/sergteje/Arquitectura/actions/runs/52543627796), SHA `0860a06f1b14ed565c910569063ea7d658498d45`, job162567539914, ZIP18153614438 826251B SHA256 `5d13c00b1abddfd25c7c493e855dc7b2530070499043ea1c4b514be97f08e515`, CRC21/21, expires 2027-01-05T14:42:23Z; XML15/15 unique Pass, MTP15/1954, 41.9792293s, 12/21 (57.14%), raw 12K/9S/0NC/0T/7CE/2I. No global score; ver README para limitaciones.
+
+
+- #535 auth-user-repository: [run 52546245495](https://github.com/sergteje/Arquitectura/actions/runs/52546245495), SHA `404366a006d8ed82bf3169fff2f87adbb3fba650`, job162576604391, ZIP18155003247 844885B SHA256 `35e5d90c76c28c2d9595b44778ab40204d3b2ec347ea0d0b51db8b8fcd60d0d5`, CRC25/25, expires 2027-01-05T14:56:34Z; XML20/20 unique Pass, MTP20/1962, 46.2782407s, 36/37 (97.3%), raw 36K/1S/0NC/0T/0CE/8I. No global score; ver README para limitaciones.
+
+
+- #536 weather-repository-boundaries: [run 52546756086](https://github.com/sergteje/Arquitectura/actions/runs/52546756086), SHA `8c1051ee3a038dd59b27650c6f6a35b4dc7142ca`, job162578370385, ZIP18155276828 832129B SHA256 `8d499c6d1cec734b2cf05138c7f3aa31967cf27a6fa2924552bc53f2283651ce`, CRC21/21, expires 2027-01-05T14:59:56Z; XML20/20 unique Pass, MTP20/1968, 58.7221843s, 16/18 (88.89%), raw 16K/2S/0NC/0T/2CE/7I. No global score; ver README para limitaciones.
+
+
+- #537 pdf-renderer-boundaries: [run 52546508010](https://github.com/sergteje/Arquitectura/actions/runs/52546508010), SHA `dde32563cad7bb2acc6927e89025692df2ed5140`, job162577504058, ZIP18156645210 895986B SHA256 `9d68c7935d035cf1d8d550d933e3f884e7d4dc3025ad21bf1d40df66561b2a55`, CRC21/21, expires 2027-01-05T14:58:30Z; XML27/27 unique Pass, MTP27/1958, 69.4628665s, 70/143 (48.95%), raw 70K/73S/0NC/0T/9CE/16I. No global score; ver README para limitaciones.
+
+
+- #538 organization-job-panel-repository: [run 52546688948](https://github.com/sergteje/Arquitectura/actions/runs/52546688948), SHA `a999cd35da4075ce0ac4a97bf1ffcda242ad20c4`, job162578138655, ZIP18154124460 829847B SHA256 `073d74f6a0258115fca6af04af1bee52fdc8cf52ffe239694ab67c5fb4e201a7`, CRC21/21, expires 2027-01-05T14:59:00Z; XML12/12 unique Pass, MTP12/1955, 44.5017573s, 15/17 (88.24%), raw 15K/2S/0NC/0T/3CE/6I. No global score; ver README para limitaciones.
+
+
+- #539 auth-account-recovery-worker: [run 52548261443](https://github.com/sergteje/Arquitectura/actions/runs/52548261443), SHA `1e22a0d92d234e85260aeac5f8bae7eabc60024c`, job162583522010, ZIP18157280548 850437B SHA256 `0cbc0c4abbaec1e51f4af9b84205c52858652bd08f9f7282ddfd955b8d344b85`, CRC21/21, expires 2027-01-05T15:09:02Z; XML8/8 unique Pass, MTP8/1985, 140.8076902s, 47/61 (77.05%), raw 47K/2S/12NC/0T/2CE/9I. No global score; ver README para limitaciones.
+
+
+- #540 lab-request-outbox-delivery: [run 52549866772](https://github.com/sergteje/Arquitectura/actions/runs/52549866772), SHA `5191f4e97a09624d9f64ce8b044c5f2910cccd5d`, job162589087585, ZIP18156927092 879742B SHA256 `571e05ac87eef1e630b83ba80b4056b97fceb51b1e214747553b790d375984e3`, CRC21/21, expires 2027-01-05T15:17:00Z; XML23/23 unique Pass, MTP23/1992, 98.4055872s, 73/75 (97.33%), raw 73K/2S/0NC/0T/4CE/13I. No global score; ver README para limitaciones.
+
+
+- #542 mediator-diagnostics-boundaries: [run 52548239313](https://github.com/sergteje/Arquitectura/actions/runs/52548239313), SHA `1d7434164322f566efe6e1052ff44902b0ba74c2`, job162583446503, ZIP18156971207 879449B SHA256 `1be3846dea4dd465f273bd8c17734dd47be9cfe592b88fb1bcc6439403bb5143`, CRC21/21, expires 2027-01-05T15:07:35Z; XML3/3 unique Pass, MTP3/1983, 53.2868988s, 3/3 (100.0%), raw 3K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #544 host-audit-boundaries: [run 52550292163](https://github.com/sergteje/Arquitectura/actions/runs/52550292163), SHA `4492a0cd4c7b68a03cc338bf33e11ae8332758bd`, job162590543573, ZIP18157885685 885497B SHA256 `f5358b3f09a5df8d39749f9fabadbec19465b4798eb9dc39b6855a40de71aa58`, CRC21/21, expires 2027-01-05T15:18:53Z; XML18/18 unique Pass, MTP18/2000, 68.802097s, 37/41 (90.24%), raw 37K/4S/0NC/0T/3CE/7I. No global score; ver README para limitaciones.
+
+
+- #545 host-notification-jobs: [run 52550475560](https://github.com/sergteje/Arquitectura/actions/runs/52550475560), SHA `ee8cfe3d135a92edcb9657b6c708f927820ffc9b`, job162591174126, ZIP18156937071 900549B SHA256 `a7f254000ac7e2df13ab67c2ae347d160d78c4d02b5644a93b110ecff23fc296`, CRC25/25, expires 2027-01-05T15:19:18Z; XML23/23 unique Pass, MTP23/1988, 54.7407277s, 64/78 (82.05%), raw 64K/13S/1NC/0T/9CE/20I. No global score; ver README para limitaciones.
