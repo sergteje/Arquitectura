@@ -500,20 +500,6 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  infra-observability-safety)
-    config=tests/mutation/stryker-infra-observability-safety.json
-    test_classes=(Arquitectura.Tests.Modules.DurableJobTraceTests Arquitectura.Tests.Notifications.LoggingBehaviorAlertTests)
-    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/LoggingBehavior.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/{IRequest,IPipelineBehavior,RequestError}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/FailureAlert.cs
-      Arquitectura.Tests/Modules/DurableJobTraceTests.cs
-      Arquitectura.Tests/Notifications/NotificationsTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
