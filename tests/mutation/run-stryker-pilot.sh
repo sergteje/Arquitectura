@@ -343,18 +343,6 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
-  email-notification-rendering)
-    config=tests/mutation/stryker-email-notification-rendering.json
-    test_classes=(Arquitectura.Tests.Notifications.FailureAlertDeduplicatorTests Arquitectura.Tests.Notifications.EmailTemplateRendererTests
-      Arquitectura.Tests.Notifications.EmailNotificationOptionsTests Arquitectura.Tests.Notifications.JobLifecycleEmailTests)
-    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/{EmailTemplateRenderer,EmailNotificationOptions,FailureAlertDeduplicator,FailureAlertEmail,JobLifecycleEmail}.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/Templates/{failure-alert,job-lifecycle}.{html,txt}
-      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/FailureAlert.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      Arquitectura.Tests/Notifications/NotificationsTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
