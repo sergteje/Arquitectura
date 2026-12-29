@@ -151,6 +151,19 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Persistence/DocumentSeriesRepository.cs", "Persistence/OrganizationSettingsRepository.cs", "Persistence/WorkContextRepository.cs" },
         new[] { "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryContractTests", "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryFailureTests",
             "Arquitectura.Tests.Persistence.OrganizationRepositoryFailureTests", "Arquitectura.Tests.Persistence.RepositoryResponseResultTests" }),
+    "infra-cache-persistence" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Caching/RedisCacheService.cs", "Persistence/UnitOfWork.cs", "Persistence/DbConnectionFactory.cs" },
+        new[] { "Arquitectura.Tests.Caching.RedisCacheServiceTests", "Arquitectura.Tests.Caching.RedisCacheFailureBoundaryTests",
+            "Arquitectura.Tests.Persistence.UnitOfWorkBoundaryTests", "Arquitectura.Tests.Persistence.DbConnectionFactoryTests" }),
+    "infra-health-checks" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "HealthChecks/InfrastructureHealthChecks.cs" },
+        new[] { "Arquitectura.Tests.Persistence.InfrastructureHealthCheckTests", "Arquitectura.Tests.Persistence.SqlHealthCheckBoundaryTests", "Arquitectura.Tests.Persistence.SqlHealthCheckCancellationProbe" }),
+    "datatable-sql-provider-contracts" => ("Modules/DataTable/Modules.DataTable.Infrastructure",
+        new[] { "Persistence/Providers/GridQueryPayload.cs", "Persistence/Providers/WeatherForecastGridDataProvider.cs", "Persistence/Scoped/LabRequestGridDataProvider.cs", "Persistence/Scoped/LabRequestGridRepository.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableGridDataTests", "Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests" }),
+    "import-stream-guard" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Importing/ImportFileReader.cs", "Importing/ImportInputStream.cs", "Importing/ImportReadLimits.cs", "Importing/XlsxPackageGuard.cs" },
+        new[] { "Arquitectura.Tests.Importing.ImportFileReaderTests", "Arquitectura.Tests.Importing.ImportPackageBoundaryTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -277,6 +290,22 @@ if (scope == "lab-custom-field-boundaries" && !testClasses.Select(testClass => b
 
 if (scope == "organization-repository-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 80, 2, 2, 32 }))
     throw new InvalidDataException("Organization repository baseline differs from the 116 expected test cases");
+
+// Strict synthetic Redis and SQL object boundary contracts (#518).
+if (scope == "infra-cache-persistence" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 11, 7, 2 }))
+    throw new InvalidDataException("Infrastructure cache/persistence baseline differs from the 24 expected test cases");
+
+// Infra health checks: exact thirteen pure cases, excluding gated live readiness.
+if (scope == "infra-health-checks" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 3, 1 }))
+    throw new InvalidDataException("Infra health-check baseline differs from the 13 expected pure test cases");
+
+// Exact selected baseline for scripted SQL provider and projection contracts.
+if (scope == "datatable-sql-provider-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 19, 37 }))
+    throw new InvalidDataException("DataTable SQL provider baseline differs from the 56 expected test cases");
+
+// Exact pure import stream and package boundaries (#519).
+if (scope == "import-stream-guard" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 35, 24 }))
+    throw new InvalidDataException("Import stream guard baseline differs from the 59 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

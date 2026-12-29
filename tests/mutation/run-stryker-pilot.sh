@@ -448,6 +448,58 @@ case "$scope" in
       Arquitectura.Tests/Persistence/{OrganizationRbacRepositoryContractTests,OrganizationRbacRepositoryFailureTests,OrganizationRepositoryFailureTests,RepositoryResponseResultTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  infra-cache-persistence)
+    config=tests/mutation/stryker-infra-cache-persistence.json
+    test_classes=(Arquitectura.Tests.Caching.RedisCacheServiceTests Arquitectura.Tests.Caching.RedisCacheFailureBoundaryTests
+      Arquitectura.Tests.Persistence.UnitOfWorkBoundaryTests Arquitectura.Tests.Persistence.DbConnectionFactoryTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Caching/RedisCacheService.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/{UnitOfWork,DbConnectionFactory}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Caching/IDistributedCacheService.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Caching/{RedisCacheServiceTests,RedisCacheFailureBoundaryTests}.cs
+      Arquitectura.Tests/Persistence/{UnitOfWorkBoundaryTests,DbConnectionFactoryTests,RepositoryFailureClassificationTests,LabRequestSqlFixture}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  infra-health-checks)
+    config=tests/mutation/stryker-infra-health-checks.json
+    test_classes=(Arquitectura.Tests.Persistence.InfrastructureHealthCheckTests Arquitectura.Tests.Persistence.SqlHealthCheckBoundaryTests Arquitectura.Tests.Persistence.SqlHealthCheckCancellationProbe)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/HealthChecks/InfrastructureHealthChecks.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      Arquitectura.Tests/Persistence/{InfrastructureHealthCheckTests,SqlHealthCheckBoundaryTests,SqlHealthCheckCancellationProbe}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  datatable-sql-provider-contracts)
+    config=tests/mutation/stryker-datatable-sql-provider-contracts.json
+    test_classes=(Arquitectura.Tests.Modules.DataTableGridDataTests Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests)
+    scope_files=(Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Providers/{GridQueryPayload,WeatherForecastGridDataProvider}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Scoped/{LabRequestGridDataProvider,LabRequestGridRepository}.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Modules.DataTable.Infrastructure.csproj
+      Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
+      Modules/DataTable/Modules.DataTable/Contracts/{DataTableDefinitionDtos,DataTableDtos,DataTableLimits,DataTableOperators,DataTablePreferencesDtos,DataTableQueryDtos,DataTableRequests,DataTableViewDtos,GroupByJsonConverter}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/{DataTableQueryRules,DataTableValidators,DataTableGroupByRules}.cs
+      Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableGridDataHandlers.cs
+      Modules/DataTable/Modules.DataTable/Scoped/{LabRequestGridAccess,LabRequestGridErrors,LabRequestGridQueryRules,ILabRequestGridRepository}.cs
+      Modules/DataTable/Modules.DataTable/Providers/{GridAccessPolicy,GridAggregatePlan}.cs
+      Modules/DataTable/Modules.DataTable/Errors/DataTableErrors.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/Modules/DataTableGridDataTests.cs
+      Arquitectura.Tests/Persistence/{LabRequestGridRepositoryTests,RepositoryFailureClassificationTests}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
+  import-stream-guard)
+    config=tests/mutation/stryker-import-stream-guard.json
+    test_classes=(Arquitectura.Tests.Importing.ImportFileReaderTests Arquitectura.Tests.Importing.ImportPackageBoundaryTests)
+    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Importing/{ImportFileReader,ImportInputStream,ImportReadLimits,XlsxPackageGuard}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Errors/ImportErrors.cs
+      Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

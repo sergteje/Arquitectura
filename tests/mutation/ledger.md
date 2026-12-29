@@ -131,6 +131,18 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | Organizations / #512 | Modules.Organizations.Infrastructure/Persistence/DocumentSeriesRepository.cs | series documentales y diagnóstico | OrganizationRbacRepositoryContractTests, OrganizationRbacRepositoryFailureTests, OrganizationRepositoryFailureTests, RepositoryResponseResultTests | Mutado: 32K/2S/0NC/0T; 0CE/4I; caveat estático/redundante, ver README |
 | Organizations / #512 | Modules.Organizations.Infrastructure/Persistence/OrganizationSettingsRepository.cs | settings, límites y proyecciones | OrganizationRbacRepositoryContractTests, OrganizationRbacRepositoryFailureTests, OrganizationRepositoryFailureTests, RepositoryResponseResultTests | Mutado: 38K/3S/0NC/0T; 0CE/4I; caveat estático/redundante, ver README |
 | Organizations / #512 | Modules.Organizations.Infrastructure/Persistence/WorkContextRepository.cs | contexto de trabajo y errores | OrganizationRbacRepositoryContractTests, OrganizationRbacRepositoryFailureTests, OrganizationRepositoryFailureTests, RepositoryResponseResultTests | Mutado: 10K/2S/0NC/0T; 0CE/4I; caveat estático/redundante, ver README |
+| BuildingBlocks.Infrastructure / #518 | Caching/RedisCacheService.cs | hit/miss, TTL, invalidación y diagnóstico seguro | RedisCacheServiceTests, RedisCacheFailureBoundaryTests | Mutado: 47K/1S/0NC/0T; 0CE/23I; superviviente formato opaco, ver README |
+| BuildingBlocks.Infrastructure / #518 | Persistence/UnitOfWork.cs | transacción, rollback, cleanup y Dapper sintético | UnitOfWorkBoundaryTests | Mutado: 23K/0S/0NC/0T; 0CE/12I |
+| BuildingBlocks.Infrastructure / #518 | Persistence/DbConnectionFactory.cs | creación cerrada y política configuración | DbConnectionFactoryTests | Mutado: 7K/0S/0NC/0T; 0CE/2I |
+| BuildingBlocks.Infrastructure / #520 | HealthChecks/InfrastructureHealthChecks.cs | readiness SQL/Redis/Hangfire, cancelación y diagnóstico seguro | InfrastructureHealthCheckTests, SqlHealthCheckBoundaryTests, SqlHealthCheckCancellationProbe | Mutado: 23K/0S/0NC/0T; 0CE/11I |
+| DataTable / #521 | Modules.DataTable.Infrastructure/Persistence/Providers/GridQueryPayload.cs | serialización de consulta y parámetros | DataTableGridDataTests, LabRequestGridRepositoryTests | Mutado: 19K/0S/0NC/0T; 2CE/8I |
+| DataTable / #521 | Modules.DataTable.Infrastructure/Persistence/Providers/WeatherForecastGridDataProvider.cs | proveedor SQL y grupos | DataTableGridDataTests, LabRequestGridRepositoryTests | Mutado: 34K/2S/0NC/0T; 1CE/3I |
+| DataTable / #521 | Modules.DataTable.Infrastructure/Persistence/Scoped/LabRequestGridDataProvider.cs | proveedor scoped, proyección y scope | DataTableGridDataTests, LabRequestGridRepositoryTests | Mutado: 58K/1S/0NC/0T; 24CE/1I |
+| DataTable / #521 | Modules.DataTable.Infrastructure/Persistence/Scoped/LabRequestGridRepository.cs | contratos Dapper, revisión y propiedad de traza | DataTableGridDataTests, LabRequestGridRepositoryTests | Mutado: 95K/3S/0NC/0T; 3CE/14I |
+| BuildingBlocks.Infrastructure / #519 | Importing/ImportFileReader.cs | lectura, filas y conversión CSV/XLSX | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 95K/22S/11NC/0T; 22CE/21I |
+| BuildingBlocks.Infrastructure / #519 | Importing/ImportInputStream.cs | stream, límites, propiedad y posición | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 21K/13S/3NC/0T; 1CE/4I |
+| BuildingBlocks.Infrastructure / #519 | Importing/ImportReadLimits.cs | límites explícitos | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 69K/0S/0NC/0T; 0CE/1I |
+| BuildingBlocks.Infrastructure / #519 | Importing/XlsxPackageGuard.cs | integridad ZIP/XML, relaciones y fórmulas | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 225K/18S/0NC/2T; 30CE/6I |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -200,7 +212,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 127/313 archivos del inventario de partida: 101 con mutantes válidos y 26 revisados sin mutantes generados. Restan 186 por contabilizar (revisar inventario al cambiar código productivo).
+Contabilizados 139/313 archivos del inventario de partida: 113 con mutantes válidos y 26 revisados sin mutantes generados. Restan 174 por contabilizar (revisar inventario al cambiar código productivo).
 
 MUT-08a #456 final: [run 52353215898](https://github.com/sergteje/Arquitectura/actions/runs/52353215898), SHA `6a94388ac6796856c91299bb251134916a68cf05`, job161925969189, ZIP18074991761 SHA256 `abe1fc476b951e444baebb6e2f1784d863f502bbc43191379de00d27c90fcde3`, digest/CRC/XML/JSON/HTML exactos,3/3 de1689,44.7397627s,5K/0S/0NC/0T/2CE/2I=5/5 de mutantes válidos sólo logging. V1 0/5; V2 fallo de proxy test-only antes de mutar, sin score; V3 único Fact operativo verifica nivel/prefijo/TTL y llamadas/Result, preservando los dos anteriores. No Redis real/producto/dependencias ni score global.
 
@@ -226,3 +238,19 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 ## MUT — contratos de repositorio organizacional (#512)
 
 - #512 organization-repository-contracts: [run 52511597988](https://github.com/sergteje/Arquitectura/actions/runs/52511597988), SHA `1dce1e9c31778263cfcc87f1afd010b8e2ba408e`, ZIP18139334348 SHA256 `d4dab7567daa6cb5b1b897b1b0f286546740bc60dd21d6a64260d701f2464fb7`, 116/1815 seleccionados,139/148 (93,92% raw);139K/9S/0NC/T/CE/21I. Ocho S estáticos JsonOptions y un S redundante permanecen denominador. Total siete scopes agrupados: 30 rutas nuevas (23 medidas y siete declarativas cero), sin agregado ni rerun retrospectivo.
+
+## MUT — caché y persistencia de infraestructura (#518)
+
+- #518 infra-cache-persistence: [run 52533137275](https://github.com/sergteje/Arquitectura/actions/runs/52533137275), SHA `c24b13a0c6a2e252fcf7a4d5f4f16b5fbe31499d`, ZIP18148932891 SHA256 `c96840a1f703b0529f8f25fda3b5b5eaf91ba3481205348d58854e6e5a7548f0`, 24/1870 seleccionados, 77/78 (98,72% raw);77K/1S/0NC/T/CE/37I. Tres targets medidos; superviviente conservado en denominador. No agregado de score ni SQL/Redis real.
+
+## MUT — salud de infraestructura (#520)
+
+- #520 infra-health-checks: [run 52532898060](https://github.com/sergteje/Arquitectura/actions/runs/52532898060), SHA `6103cb674a3b64d21553e5bbd55452089fc0451f`, ZIP18150020951 SHA256 `3046d0cb043271c57fc30753d04907c0d427f8f9b5df74c024be9fdcf26caa5b`, 13/1862 seleccionados, 23/23 raw;23K/0S/NC/T/CE/11I. Un target medido. No agregado de score ni SQL/Redis/Hangfire real.
+
+## MUT — infraestructura de proveedores SQL DataTable (#521)
+
+- #521 datatable-sql-provider-contracts: [run 52534182713](https://github.com/sergteje/Arquitectura/actions/runs/52534182713), SHA `b803576b2e127ea7950e515ba4b2914fb1c793c2`, ZIP18149648790 SHA256 `2a89284d80a094e17d551b3ef07347d565f4b1f9c02bca1eed4c195b2b2496db`, 56/1872 seleccionados, 206/212 (97,17% raw);206K/6S/0NC/T/30CE/26I. Cuatro targets medidos. Seis supervivientes conservados. No score agregado ni SQL real.
+
+## MUT — importación y guardas de paquetes (#519)
+
+- #519 import-stream-guard: [run 52534551820](https://github.com/sergteje/Arquitectura/actions/runs/52534551820), SHA `a2287c3e8162f754b1f13f61e55d5cc16114537e`, ZIP18151190351 SHA256 `56ea6ccc38f435067efd5719a9960910b51e0f417a0de369b9825e723e5b7fe2`, 59/1877 seleccionados, 410K/53S/14NC/2T/53CE/32I. Score raw 412/479=86,01% incluye 2 timeout; sólo K 410/479=85,59%. Cuatro targets medidos, residuos retenidos, sin afirmar equivalencia ni agregado.

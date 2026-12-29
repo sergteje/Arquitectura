@@ -4847,6 +4847,408 @@
         "Eight static JsonOptions boolean survivors #20/#21, #84/#85, #154/#155, #199/#200 have empty coveredBy, not demonstrated equivalent; retain in denominator. #175 optional configured page-size range logically redundant under consistency invariant (effective always10–100 and configured non-null equals effective), retained. No score inflation, no production or test database claim.",
         "No older selected class in historical scopes/guards; no additional old strict count changes. Retired V1 23d24a43e42266ab116914ecb2a802cdf0eb895e, V2 d42e73686df6f57330bb8d0c2e0cdcc0b81dbf5f, V3 dd5fab23af3931a4432b350e3129225756a07e6b all return to base tree5ef9abf4be1dc0b5c7ed3d2e0e590f5515a8c977. Proof base df9775c0a718ceda1172df081448a47b6fc6b4de."
       ]
+    },
+    {
+      "scope": "infra-cache-persistence",
+      "proofCommit": "c24b13a0c6a2e252fcf7a4d5f4f16b5fbe31499d",
+      "baselineByClass": {
+        "Arquitectura.Tests.Caching.RedisCacheServiceTests": 4,
+        "Arquitectura.Tests.Caching.RedisCacheFailureBoundaryTests": 11,
+        "Arquitectura.Tests.Persistence.UnitOfWorkBoundaryTests": 7,
+        "Arquitectura.Tests.Persistence.DbConnectionFactoryTests": 2
+      },
+      "baselineTests": 24,
+      "selected": [
+        {
+          "testCases": 24,
+          "discovered": 1870
+        }
+      ],
+      "durationSeconds": 60.5451022,
+      "counts": {
+        "Killed": 77,
+        "Survived": 1,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 37
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Caching/RedisCacheService.cs",
+          "counts": {
+            "Killed": 47,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 23
+          },
+          "blobSha": "65023b963206ac4c8b228ba7bfb915d598a606e4"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/UnitOfWork.cs",
+          "counts": {
+            "Killed": 23,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 12
+          },
+          "blobSha": "07206e310219992b4cab1f745da00563afb9f032"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/DbConnectionFactory.cs",
+          "counts": {
+            "Killed": 7,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 2
+          },
+          "blobSha": "00ce77edc8c666a8a9d33bf2a254b7f1621f7dfa"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Caching/RedisCacheServiceTests.cs",
+          "reportedTestCases": 4,
+          "blobSha": "8aac1a41523324e95dbf9b61ad87db770354b3fe"
+        },
+        {
+          "path": "Arquitectura.Tests/Caching/RedisCacheFailureBoundaryTests.cs",
+          "reportedTestCases": 11,
+          "blobSha": "b8fb490421d5b41f90e3061ebed995193517e256"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/UnitOfWorkBoundaryTests.cs",
+          "reportedTestCases": 7,
+          "blobSha": "431790532a9c6ece7bef3191223ba6e3fc6f8f8a"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/DbConnectionFactoryTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "e625ee70fdc70d76a0ee94ce28b067c6ad51339a"
+        }
+      ],
+      "score": {
+        "detected": 77,
+        "valid": 78,
+        "percent": 98.71794871794872
+      },
+      "issue": 518,
+      "status": "accepted",
+      "run": {
+        "id": 52533137275,
+        "attempt": 1,
+        "jobId": 162531487058,
+        "artifactId": 18148932891,
+        "artifactSha256": "c96840a1f703b0529f8f25fda3b5b5eaf91ba3481205348d58854e6e5a7548f0",
+        "artifactBytes": 863946,
+        "artifactExpiresAt": "2027-01-05T13:44:25Z"
+      },
+      "limitations": [
+        "V1 run52532350437 SHA2f984867f6b48000afcdb52229442d11a9f1e9cc job162528779941 ZIP18149691119 857503B SHA256 dbbb9a595dea60fdf89980e8ba36f156336ca34bc686cc2e94b6ce9d7df9bd8a CRC24/24 duration50.7788880s, 16 unique Pass MTP16/1862, 61K/15S/2NC/0T/0CE/37I=61/78 accepted. V2 preserves these 16 and adds eight meaningful cases, 24/1870 and77/78 same denominator.",
+        "All77 KilledBy mapped to selected test FQNs; 16 new kills: true cache miss quiet vs corruption/outage warning; explicit vs default TTL; generation hit and eviction/miss; stable operation/key/prefix warning context; UnitOfWork null guard and Dapper synthetic row/parameter/active transaction; DbConnectionFactory actionable configuration names. Mock Redis and DbConnection/DbTransaction or closed SqlConnection object only; real Dapper with in-process DataTableReader, no real Redis/SQL network or Host. No SQL runtime mutation claim.",
+        "Residual #132 Guid.NewGuid().ToString(\"N\") becomes default D representation in rotation; tokens are opaque and both formats preserve random unique namespace, retained conservatively without score chasing. Three measured targets, no zero-generated files. No product/dependency changes.",
+        "No older exact selector/guard references to these four classes; all previous historic snapshots retained. V1 retired02e11c59a66209b554e4173416e0224c9b94f2b3 and V2 retired2ae4cb835252e1de1ff65fe333407e89cecffa3b return to exact base tree d7b99dd275b3b87e6735815afecf8c9679b09432, no triggered workflows. Proof base2616b54ef9bf06a05b8571c5dc41afb6c94e5889."
+      ]
+    },
+    {
+      "scope": "infra-health-checks",
+      "proofCommit": "6103cb674a3b64d21553e5bbd55452089fc0451f",
+      "baselineByClass": {
+        "Arquitectura.Tests.Persistence.InfrastructureHealthCheckTests": 9,
+        "Arquitectura.Tests.Persistence.SqlHealthCheckBoundaryTests": 3,
+        "Arquitectura.Tests.Persistence.SqlHealthCheckCancellationProbe": 1
+      },
+      "baselineTests": 13,
+      "selected": [
+        {
+          "testCases": 13,
+          "discovered": 1862
+        }
+      ],
+      "durationSeconds": 68.6030964,
+      "counts": {
+        "Killed": 23,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 11
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/HealthChecks/InfrastructureHealthChecks.cs",
+          "counts": {
+            "Killed": 23,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 11
+          },
+          "blobSha": "d0d19dda676977b129e79e20613ca6d542cb5bb2"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Persistence/InfrastructureHealthCheckTests.cs",
+          "reportedTestCases": 9,
+          "blobSha": "8d6e19a6883fd94a13976c2807f2b74e68df97df"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/SqlHealthCheckBoundaryTests.cs",
+          "reportedTestCases": 3,
+          "blobSha": "280b36715bd0765a69f86fe886d1744f3000b8d0"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/SqlHealthCheckCancellationProbe.cs",
+          "reportedTestCases": 1,
+          "blobSha": "4e04115c11407185dcdf4ef1d820190d6adfcf10"
+        }
+      ],
+      "score": {
+        "detected": 23,
+        "valid": 23,
+        "percent": 100
+      },
+      "issue": 520,
+      "status": "accepted",
+      "run": {
+        "id": 52532898060,
+        "attempt": 1,
+        "jobId": 162530667342,
+        "artifactId": 18150020951,
+        "artifactSha256": "3046d0cb043271c57fc30753d04907c0d427f8f9b5df74c024be9fdcf26caa5b",
+        "artifactBytes": 845261,
+        "artifactExpiresAt": "2027-01-05T13:43:17Z"
+      },
+      "limitations": [
+        "V1 run52532211457 SHA60c9c4b12faf5d860f9fd051d0f9a8a609c588e2 job162528297073 ZIP18148303284 845184B SHA256 128e9be29ed2c152090716d59ca6bf26151bccc9de680dbda656d9c3373c531c CRC23/23, expiry2027-01-05T13:39:28Z duration87.8648642s, 13 unique Pass MTP13/1862,20K/3S/0NC/T/CE/11I=20/23. V2 same 13 selected, adds diagnostic assertions only to two original test files, raw23/23 same denominator.",
+        "Three sole killedBy names directly verified: #749 SQL success description ProbeRunsTrivialQueryAndDisposesCommandAndConnection; #760 Redis failure description RedisPingFailure_IsUnhealthyWithOriginalException; #777 Hangfire failure description HangfireConfiguredButUnavailable_IsUnhealthy (also verifies original exception). No unrelated attribution. SQL objects, Redis and Hangfire mocked in-process only; cancellation probe pure; no live/host or real network. No production/dependency changes.",
+        "Only one exact target, measured; other unmutated files excluded and not counted as reviewed zero. 23/23 is sampled valid mutations only, no claim of global score.",
+        "No previous selector references these three classes. Proof base2616b54ef9bf06a05b8571c5dc41afb6c94e5889. V1 retired3f5ff06f0812907e7570fda9460665ef91340b5d tree47529f698643b763d3b4462cda289ed0e7a3f52b; V2 retired431169cf9be10a883456adf646fe8ddfaa2f06f6 tree5090b06d9aa81105d59dd2c39c01ee05300d57fd. Only temporary workflow deletion, zero triggered runs, existing proof commits and branches preserved."
+      ]
+    },
+    {
+      "scope": "datatable-sql-provider-contracts",
+      "proofCommit": "b803576b2e127ea7950e515ba4b2914fb1c793c2",
+      "baselineByClass": {
+        "Arquitectura.Tests.Modules.DataTableGridDataTests": 19,
+        "Arquitectura.Tests.Persistence.LabRequestGridRepositoryTests": 37
+      },
+      "baselineTests": 56,
+      "selected": [
+        {
+          "testCases": 56,
+          "discovered": 1872
+        }
+      ],
+      "durationSeconds": 101.6898958,
+      "counts": {
+        "Killed": 206,
+        "Survived": 6,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 30,
+        "Ignored": 26
+      },
+      "files": [
+        {
+          "path": "Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Providers/GridQueryPayload.cs",
+          "counts": {
+            "Killed": 19,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 2,
+            "Ignored": 8
+          },
+          "blobSha": "b6cb76cf8b722a2f73075971f8206f12a35f9b6f"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Providers/WeatherForecastGridDataProvider.cs",
+          "counts": {
+            "Killed": 34,
+            "Survived": 2,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 1,
+            "Ignored": 3
+          },
+          "blobSha": "cd20b42fbb8ad6f8bf24361d0c1e8e65bae2fed0"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Scoped/LabRequestGridDataProvider.cs",
+          "counts": {
+            "Killed": 58,
+            "Survived": 1,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 24,
+            "Ignored": 1
+          },
+          "blobSha": "bfa720baf9694970992379266e8946fe1e0f7df0"
+        },
+        {
+          "path": "Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/Scoped/LabRequestGridRepository.cs",
+          "counts": {
+            "Killed": 95,
+            "Survived": 3,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 3,
+            "Ignored": 14
+          },
+          "blobSha": "1653525c7b643287bc87ab3eced76d9b18ab8cc6"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Modules/DataTableGridDataTests.cs",
+          "reportedTestCases": 19,
+          "blobSha": "79e847923370484d3c49e3569d3a540acc1f4a9c"
+        },
+        {
+          "path": "Arquitectura.Tests/Persistence/LabRequestGridRepositoryTests.cs",
+          "reportedTestCases": 37,
+          "blobSha": "f8c6d35bd656c8700d041778f2a087f6c1a60903"
+        }
+      ],
+      "score": {
+        "detected": 206,
+        "valid": 212,
+        "percent": 97.16981132075472
+      },
+      "issue": 521,
+      "status": "accepted",
+      "run": {
+        "id": 52534182713,
+        "attempt": 1,
+        "jobId": 162535067360,
+        "artifactId": 18149648790,
+        "artifactSha256": "2a89284d80a094e17d551b3ef07347d565f4b1f9c02bca1eed4c195b2b2496db",
+        "artifactBytes": 903980,
+        "artifactExpiresAt": "2027-01-05T13:51:07Z"
+      },
+      "limitations": [
+        "V1 run52532439877 SHAe6e65cb5d035006596d749e1e1ec0614245f8eaf job162529088980 ZIP18148693162 882191B SHA256 510213dbe9df6881aa5003ae045e93160672249fa61b7d35314bd5661498c3b1 CRC22/22 expiry2027-01-05T13:40:44Z,89.2715702s,46/1862,116K/44S/52NC/0T/30CE/26I=116/212. V2 run52533470627 SHAc7b1998d4976ac84a66330a6931cd1706ed2c400 job162532626447 ZIP18150222285 899750B SHA256 e4a64faf95de454e4e7252ef157ac00e13303805e20925caa1eae6e9c67bef48 CRC22/22 expiry2027-01-05T13:46:04Z,63.6733981s,53/1869,200K/12S/0NC/T/30CE/26I=200/212. V3 56/1872,206/212 same denominator, ten new cases total in LabRequestGridRepositoryTests preserving original 27 and DataTableGridDataTests19 unchanged.",
+        "V3 six new kills directly attributed: #916/#931 child-only and empty group; #998/#999 scoped explicit empty/null Id; #1078 conflict revision; #1139 trace ownership. Scripted SQL provider and Dapper projection contracts with synthetic DbConnection/DbCommand and result data, no actual SQL network, live host or stored procedure execution. Four measured targets; unmutated files excluded, no zero credit.",
+        "Residual #961/#1048/#1163 logging text; #963 real SqlException50003 not constructible honestly with synthetic fixture; #1073/#1086 only schema1 supported validation leaves 1 literal. Six retained in denominator; no arbitrary schema or false production SQL claim.",
+        "No old selector/strict guard references LabRequestGridRepositoryTests, DataTableGridDataTests unchanged 19 in older scopes. Proof base2616b54ef9bf06a05b8571c5dc41afb6c94e5889. V1 retired a761fcd456aab207227aac9c5118c44c05f5801d treea3948bd6b239a74f4d208752d5035bee2e7845a5; V2 retired1cb1f59a7bca9e729f0f8331eca2b2bbcfe6243d tree676d4c3826349f38f9170ef87c83eb0b4a42fa4c; V3 retired d664c8aaccaa4af094c36e3c48bbab78be9ade6b tree09686b32cc95bb242355f7682361d1f88b1445b6. Temporary trigger removed; proof commits and branches preserved."
+      ]
+    },
+    {
+      "scope": "import-stream-guard",
+      "proofCommit": "a2287c3e8162f754b1f13f61e55d5cc16114537e",
+      "baselineByClass": {
+        "Arquitectura.Tests.Importing.ImportFileReaderTests": 35,
+        "Arquitectura.Tests.Importing.ImportPackageBoundaryTests": 24
+      },
+      "baselineTests": 59,
+      "selected": [
+        {
+          "testCases": 59,
+          "discovered": 1877
+        }
+      ],
+      "durationSeconds": 109.6472736,
+      "counts": {
+        "Killed": 410,
+        "Survived": 53,
+        "Timeout": 2,
+        "NoCoverage": 14,
+        "CompileError": 53,
+        "Ignored": 32
+      },
+      "files": [
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Importing/ImportFileReader.cs",
+          "counts": {
+            "Killed": 95,
+            "Survived": 22,
+            "Timeout": 0,
+            "NoCoverage": 11,
+            "CompileError": 22,
+            "Ignored": 21
+          },
+          "blobSha": "d86cb33b5754777e1ccb5c955fc61ba4dbf5002e"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Importing/ImportInputStream.cs",
+          "counts": {
+            "Killed": 21,
+            "Survived": 13,
+            "Timeout": 0,
+            "NoCoverage": 3,
+            "CompileError": 1,
+            "Ignored": 4
+          },
+          "blobSha": "8eb2d802fa57226973838ea04ca13f073f1279ad"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Importing/ImportReadLimits.cs",
+          "counts": {
+            "Killed": 69,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "c7f8dc21d2624ab2e1a1aca216f4bd6878d6d002"
+        },
+        {
+          "path": "BuildingBlocks/BuildingBlocks.Infrastructure/Importing/XlsxPackageGuard.cs",
+          "counts": {
+            "Killed": 225,
+            "Survived": 18,
+            "Timeout": 2,
+            "NoCoverage": 0,
+            "CompileError": 30,
+            "Ignored": 6
+          },
+          "blobSha": "5c523f2b261bb4c81770854694e9fab4c68cf39d"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Importing/ImportFileReaderTests.cs",
+          "reportedTestCases": 35,
+          "blobSha": "db1d4af432a8691c00c2d3ddd6453f2644dc4043"
+        },
+        {
+          "path": "Arquitectura.Tests/Importing/ImportPackageBoundaryTests.cs",
+          "reportedTestCases": 24,
+          "blobSha": "73546aecc58c471f94da6e6fd80b80e41855a5d8"
+        }
+      ],
+      "score": {
+        "detected": 412,
+        "valid": 479,
+        "percent": 86.0125260960334
+      },
+      "issue": 519,
+      "status": "accepted",
+      "run": {
+        "id": 52534551820,
+        "attempt": 1,
+        "jobId": 162536335205,
+        "artifactId": 18151190351,
+        "artifactSha256": "56ea6ccc38f435067efd5719a9960910b51e0f417a0de369b9825e723e5b7fe2",
+        "artifactBytes": 967238,
+        "artifactExpiresAt": "2027-01-05T13:53:20Z"
+      },
+      "limitations": [
+        "V1 run52532329868 SHAd7b9f26c420f3ff078424d178a70daca939d0ae4 job162528708377 ZIP18149601388 941547B SHA256 b8c58ed989064161c203dfed39e7b43afd0dfdc8a445d7353e5ad2fe221b6270 CRC22/22,44/1862,101.2211943s,353K/108S/16NC/2T/53CE/32I valid479. V2 run52533300788 SHAfded101b4c728cfbb582f9cccb42af7c17b32b8e job162532048543 ZIP18149902950 957398B SHA256 213611a254edc50b67149dc09845a72f7019e3e780186c9049ab9182ea3f4245 CRC22/22,54/1872,137.1079174s,402K/61S/14NC/2T/53CE/32I valid479. V3 59/1877 original44 preserved; V2 +49K, V3 +8S→K directly related killedBy.",
+        "Two Timeout mutants #1194/#1195 in XlsxPackageGuard.cs line114 EOF loops are counted by the historical raw Stryker score, not evidence of assertions; conservative K-only 410/479 =85.5950%. Raw 412/479=86.0125%. Keep 53S/14NC/2T in denominator; no blanket equivalence claim or aggregate.",
+        "Pure in-memory real CSV/XLSX ZIP/XML/custom streams. V3 hidden worksheet/explicit empty row, referenced large shared string, binary CRC including empty part, relative parent+escape tests. Corresponding hidden-row #885 and CRC AND #1196 remain S. Four measured files; none zero. No previous selector names either class; no production/graph change.",
+        "Base2616b54ef9bf06a05b8571c5dc41afb6c94e5889. V1 retired01486d596b9de0df92cd1fc714b366a000db92ae tree63823d51e5298a7f57eb65fa2d3994542b9eb03c; V2 retired a68b7dfaaf8c382ce1874f4d95f0d8b53e4f47ac tree44dc132015ad587fd8d8b88ee3dbfefb84c1ab1d; V3 retired e02fff1e17c803be6ff96732b51da96c22c1e3ad treefdf165504ea0739437d9ea3d5b3b317d911af4e5; temporary trigger removed, branches preserved."
+      ]
     }
   ]
 }
