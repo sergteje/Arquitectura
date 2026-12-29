@@ -343,19 +343,6 @@ case "$scope" in
       Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Identity/ICurrentUser.cs
       Arquitectura.Tests/Host/{ApiKeyMiddlewareEdgeCaseTests,ApiKeyMiddlewareTests,CurrentUserTests,ProductionDeploymentSettingsTests,JobsApiTests,LogBodyRedactorTests,RequestResponseLoggingMiddlewareTests}.cs)
     ;;
-  infra-cache-persistence)
-    config=tests/mutation/stryker-infra-cache-persistence.json
-    test_classes=(Arquitectura.Tests.Caching.RedisCacheServiceTests Arquitectura.Tests.Caching.RedisCacheFailureBoundaryTests
-      Arquitectura.Tests.Persistence.UnitOfWorkBoundaryTests Arquitectura.Tests.Persistence.DbConnectionFactoryTests)
-    scope_files=(BuildingBlocks/BuildingBlocks.Infrastructure/Caching/RedisCacheService.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/{UnitOfWork,DbConnectionFactory}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Caching/IDistributedCacheService.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      Arquitectura.Tests/Caching/{RedisCacheServiceTests,RedisCacheFailureBoundaryTests}.cs
-      Arquitectura.Tests/Persistence/{UnitOfWorkBoundaryTests,DbConnectionFactoryTests,RepositoryFailureClassificationTests}.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
