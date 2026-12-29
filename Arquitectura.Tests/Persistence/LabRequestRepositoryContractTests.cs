@@ -160,4 +160,50 @@ public sealed class LabRequestRepositoryContractTests
             fixture.Value("PageSize").Should().Be(10);
         }
     }
+
+    [Fact]
+    public async Task ListChecksPageEnvelopeAndEveryIdentityIncludingFullPage()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var item = new LabRequestSummaryDto(Org.ToString(), Request.ToString(), "Fixture", "draft",
+            "AABBCCDDEEFF0011", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
+        var page = new LabRequestPage([item, item with { RequestId = (Request + 1).ToString() }], 4, 2, 2);
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        using (var fixture = new LabRequestSqlFixture(0, System.Text.Json.JsonSerializer.Serialize(page, options)))
+        {
+            var repository = new LabRequestRepository(fixture.ConnectionFactory, new RecordingLogger<LabRequestRepository>());
+            (await repository.ListAsync(42, Org, 2, 2, token)).ShouldSucceed().Items.Should().HaveCount(2);
+        }
+        foreach (var malformed in new[] { page with { Page = 1 }, page with { PageSize = 3 }, page with { TotalCount = 1 },
+            page with { Items = null! }, page with { Items = [item, item with { RequestId = (Request + 1).ToString() },
+                item with { RequestId = (Request + 2).ToString() }] },
+            page with { Items = [null!] }, page with { Items = [item with { RequestId = "0" }] },
+            page with { Items = [item with { RequestId = "invalid" }] }, page with { Items = [item with { RequestId = "01" }] } })
+        {
+            using var fixture = new LabRequestSqlFixture(0, System.Text.Json.JsonSerializer.Serialize(malformed, options));
+            var repository = new LabRequestRepository(fixture.ConnectionFactory, new RecordingLogger<LabRequestRepository>());
+            (await repository.ListAsync(42, Org, 2, 2, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+        }
+    }
+
+    [Fact]
+    public async Task DetailAcceptsFiftyLinesAndRejectsEmptyOrOversizedProjection()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var detail = System.Text.Json.JsonSerializer.Deserialize<LabRequestDto>(Detail, options)!;
+        var lines = Enumerable.Range(1, 50).Select(i => new LabRequestLineDto(i, "Fixture")).ToList();
+        using (var fixture = new LabRequestSqlFixture(0, System.Text.Json.JsonSerializer.Serialize(detail with { Lines = lines }, options)))
+        {
+            var repository = new LabRequestRepository(fixture.ConnectionFactory, new RecordingLogger<LabRequestRepository>());
+            (await repository.GetAsync(42, Org, Request, token)).ShouldSucceed().Lines.Should().HaveCount(50);
+        }
+        foreach (var invalid in new[] { detail with { Lines = [] }, detail with { Lines = [..lines, new(51, "Fixture")] } })
+        {
+            using var fixture = new LabRequestSqlFixture(0, System.Text.Json.JsonSerializer.Serialize(invalid, options));
+            var repository = new LabRequestRepository(fixture.ConnectionFactory, new RecordingLogger<LabRequestRepository>());
+            (await repository.GetAsync(42, Org, Request, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+        }
+    }
+
 }

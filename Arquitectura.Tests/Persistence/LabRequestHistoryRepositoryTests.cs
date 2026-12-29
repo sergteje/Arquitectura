@@ -47,4 +47,23 @@ public sealed class LabRequestHistoryRepositoryTests
             (await repository.GetHistoryAsync(42,2,3,1,20,token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
         }
     }
+
+    [Fact]
+    public async Task HistoryAcceptsExactPageCapacityAndRejectsExcessRows()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string item = """{"action":"created","previousState":null,"state":"draft","occurredAtUtc":"2026-12-26T01:00:00Z"}""";
+        foreach (var count in new[] { 2, 3 })
+        {
+            var payload = "{\"items\":[" + string.Join(",", Enumerable.Repeat(item, count)) + "],\"totalCount\":3,\"page\":1,\"pageSize\":2}";
+            using var fixture = new LabRequestSqlFixture(0, payload);
+            var repository = new LabRequestRepository(fixture.ConnectionFactory, new RecordingLogger<LabRequestRepository>());
+            var result = await repository.GetHistoryAsync(42, 2, 3, 1, 2, token);
+            if (count == 2)
+                result.ShouldSucceed().Items.Should().HaveCount(2);
+            else
+                result.ShouldFail().Code.Should().Be("DATABASE_ERROR");
+        }
+    }
+
 }
