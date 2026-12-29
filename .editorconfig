@@ -13,6 +13,25 @@ dotnet_diagnostic.RESULT007.severity = error
 dotnet_diagnostic.RESULT008.severity = error
 dotnet_diagnostic.RESULT009.severity = warning
 
+# Explicit Meziantou opt-in: the remaining MA rules are disabled by the publisher's None mode.
+# Keep existing SDK/ResulTus diagnostics unchanged.
+MA.report_generated_code = false
+MA0134.report_discarded = false
+dotnet_diagnostic.MA0009.severity = error
+dotnet_diagnostic.MA0040.severity = suggestion
+dotnet_diagnostic.MA0100.severity = error
+dotnet_diagnostic.MA0132.severity = error
+dotnet_diagnostic.MA0134.severity = error
+dotnet_diagnostic.MA0166.severity = error
+
 [Arquitectura.Tests/**.cs]
 # Tests intentionally construct arbitrary Error values for HTTP mapping and failure classification.
 dotnet_diagnostic.RESULT009.severity = none
+
+# Synthetic fixture regexes and real-time watchdogs need case-by-case judgment.
+dotnet_diagnostic.MA0009.severity = suggestion
+dotnet_diagnostic.MA0166.severity = suggestion
+
+[tests/TestcontainersPilot/**.cs]
+dotnet_diagnostic.MA0009.severity = suggestion
+dotnet_diagnostic.MA0166.severity = suggestion
