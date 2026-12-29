@@ -175,6 +175,10 @@ if (scope == "sql-error-classification" && !testClasses.Select(testClass => base
 if (scope == "abstractions-domain" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6, 3, 6, 7 }))
     throw new InvalidDataException("Abstractions domain baseline differs from the 22 expected test cases");
 
+// #328 clock revalidation preserves the exact four historical class scopes.
+if (scope == "weather-core" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 12, 15, 5, 1 }))
+    throw new InvalidDataException("Weather core baseline differs from the 33 expected test cases");
+
 // Verify the exact selected inbox contract pass count.
 if (scope == "organization-inbox" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 13 }))
     throw new InvalidDataException("Organization inbox baseline differs from the 13 expected test cases");
