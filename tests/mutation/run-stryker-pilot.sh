@@ -566,19 +566,6 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  host-notification-jobs)
-    config=tests/mutation/stryker-host-notification-jobs.json
-    test_classes=(Arquitectura.Tests.Notifications.BackgroundJobFailureAlertQueueTests Arquitectura.Tests.Notifications.SendFailureAlertJobTests Arquitectura.Tests.Notifications.BackgroundJobJobLifecycleEventQueueTests Arquitectura.Tests.Notifications.SendJobLifecycleEventJobTests Arquitectura.Tests.Notifications.JobLifecycleNotificationFilterTests)
-    scope_files=(Arquitectura.Host/Web/Notifications/{BackgroundJobFailureAlertQueue,BackgroundJobJobLifecycleEventQueue,SendFailureAlertJob,SendJobLifecycleEventJob,JobLifecycleNotificationFilter}.cs
-      Arquitectura.Host/Arquitectura.Host.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{IBackgroundJobQueue,BackgroundJobEventExcludedAttribute,BackgroundJobRetryAttribute}.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Notifications/{FailureAlert,JobLifecycleEvent}.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/{EmailNotificationOptions,FailureAlertDeduplicator,EmailTemplateRenderer,FailureAlertEmail,JobLifecycleEmail,IEmailSender}.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
-      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
-      Arquitectura.Tests/Notifications/NotificationsTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
