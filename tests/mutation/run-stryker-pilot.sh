@@ -40,10 +40,17 @@ case "$scope" in
     config=tests/mutation/stryker-auth-sessions.json
     test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests
       Arquitectura.Tests.Modules.OwnSessionHandlerTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests Arquitectura.Tests.Host.OwnSessionEndpointTests
-      Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests)
+      Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests Arquitectura.Tests.Modules.AuthClockTests)
     scope_files=(Modules/Auth/Modules.Auth/Features/Auth/Handlers/{AuthHandlers,OwnSessionHandlers}.cs
       Modules/Auth/Modules.Auth/Modules.Auth.csproj
-      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,ChangePasswordCommandHandlerTests,OwnSessionHandlerTests,RegisterLogoutCommandHandlerTests}.cs
+      Modules/Auth/Modules.Auth/Services/{IJwtTokenService,RefreshTokenHash}.cs
+      Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs Modules/Auth/Modules.Auth/Domain/User.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Contracts/{AuthCommands,AuthDtos}.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Auth/JwtTokenService.cs
+      Modules/Auth/Modules.Auth.Infrastructure/DependencyInjection/AuthModuleExtensions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,ChangePasswordCommandHandlerTests,OwnSessionHandlerTests,RegisterLogoutCommandHandlerTests,AuthClockTests}.cs
       Arquitectura.Tests/Host/{PasswordChangeBoundaryTests,OwnSessionEndpointTests}.cs)
     ;;
   auth-recovery-validation)
@@ -80,19 +87,28 @@ case "$scope" in
     ;;
   lab-request-workflow)
     config=tests/mutation/stryker-lab-request-workflow.json
-    test_classes=(Arquitectura.Tests.Modules.LabRequestSubmissionTests Arquitectura.Tests.Modules.LabRequestTransitionTests)
+    test_classes=(Arquitectura.Tests.Modules.LabRequestSubmissionTests Arquitectura.Tests.Modules.LabRequestTransitionTests Arquitectura.Tests.Modules.LabRequestWorkflowActivityTests)
     scope_files=(Modules/LabRequests/Modules.LabRequests/Features/{LabRequestSubmission,LabRequestTransition}.cs
       Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
-      Arquitectura.Tests/Modules/{LabRequestSubmissionTests,LabRequestTransitionTests}.cs)
+      Arquitectura.Tests/Modules/{LabRequestSubmissionTests,LabRequestTransitionTests,LabRequestWorkflowActivityTests}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Behaviors/DiagnosticsBehavior.cs
+      Arquitectura.Tests/packages.lock.json)
     ;;
   auth-declarations)
     config=tests/mutation/stryker-auth-declarations.json
     test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests Arquitectura.Tests.Modules.OwnSessionHandlerTests
-      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests)
+      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests
+      Arquitectura.Tests.Modules.AuthClockTests)
     scope_files=(Modules/Auth/Modules.Auth/Contracts/{AuthCommands,AuthDtos}.cs
       Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs Modules/Auth/Modules.Auth/Services/IJwtTokenService.cs
       Modules/Auth/Modules.Auth/Properties/AssemblyInfo.cs Modules/Auth/Modules.Auth/Modules.Auth.csproj
-      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,RegisterLogoutCommandHandlerTests,OwnSessionHandlerTests}.cs
+      Modules/Auth/Modules.Auth/Features/Auth/Handlers/{AuthHandlers,OwnSessionHandlers}.cs
+      Modules/Auth/Modules.Auth/Services/RefreshTokenHash.cs Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs
+      Modules/Auth/Modules.Auth/Domain/User.cs Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Auth/JwtTokenService.cs
+      Modules/Auth/Modules.Auth.Infrastructure/DependencyInjection/AuthModuleExtensions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,RegisterLogoutCommandHandlerTests,OwnSessionHandlerTests,AuthClockTests}.cs
       Arquitectura.Tests/Host/{OwnSessionEndpointTests,PasswordChangeBoundaryTests}.cs)
     ;;
   lab-request-service-validation)
@@ -176,14 +192,14 @@ case "$scope" in
     ;;
   datatable-export-contract)
     config=tests/mutation/stryker-datatable-export-contract.json
-    test_classes=(Arquitectura.Tests.Modules.DataTableExportContractTests Arquitectura.Tests.Modules.LabRequestScopedExportContractTests Arquitectura.Tests.Modules.DataTableExportPayloadTests Arquitectura.Tests.Modules.GridAccessPolicyTests Arquitectura.Tests.Modules.DataTableExposureTests Arquitectura.Tests.Mediator.ContractValidationGoldenTests Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests)
+    test_classes=(Arquitectura.Tests.Modules.DataTableExportContractTests Arquitectura.Tests.Modules.LabRequestScopedExportContractTests Arquitectura.Tests.Modules.DataTableExportPayloadTests Arquitectura.Tests.Modules.GridAccessPolicyTests Arquitectura.Tests.Modules.DataTableExposureTests Arquitectura.Tests.Mediator.ContractValidationGoldenTests Arquitectura.Tests.Modules.LabRequestScopedExportMalformedProjectionTests Arquitectura.Tests.Modules.ExportExpiryClockTests)
     scope_files=(Modules/DataTable/Modules.DataTable/Contracts/DataTableDtos.cs
       Modules/DataTable/Modules.DataTable/Features/DataTable/Validators/DataTableExportShapeRules.cs
       Modules/DataTable/Modules.DataTable/Persistence/ExportFilterPayload.cs
       Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableHandlers.cs
       Modules/DataTable/Modules.DataTable/Features/DataTable/Handlers/DataTableExportStatusHandlers.cs
       Modules/DataTable/Modules.DataTable/Modules.DataTable.csproj
-      Arquitectura.Tests/Modules/{DataTableExportContractTests,LabRequestScopedExportContractTests,DataTableExportPayloadTests,GridAccessPolicyTests,DataTableExposureTests,DataTableExportTests,LabRequestScopedExportTests,VerifierNestedFilterProbes,GridDataTestDoubles,LabRequestScopedExportMalformedProjectionTests}.cs
+      Arquitectura.Tests/Modules/{DataTableExportContractTests,LabRequestScopedExportContractTests,DataTableExportPayloadTests,GridAccessPolicyTests,DataTableExposureTests,DataTableExportTests,LabRequestScopedExportTests,VerifierNestedFilterProbes,GridDataTestDoubles,LabRequestScopedExportMalformedProjectionTests,ExportExpiryClockTests}.cs
       Arquitectura.Tests/Mediator/ContractValidationGoldenTests.cs
       Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs)
     ;;
