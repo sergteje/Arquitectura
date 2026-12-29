@@ -75,7 +75,7 @@ public sealed class TransitionLabRequestHandler : IRequestHandler<TransitionLabR
         TransitionLabRequestCommand request, CancellationToken cancellationToken)
     {
         var actor = _currentUser.IsAuthenticated ? _currentUser.UserId : null;
-        var completed = await _workflow.ExecuteAsync(new TransitionState(actor, request), cancellationToken);
+        var completed = await _workflow.ExecuteWithActivityAsync(new TransitionState(actor, request), cancellationToken);
         return completed.Match(
             state => (state.Receipt is { } receipt
                 ? Result<LabRequestTransitionDto>.Success(receipt)

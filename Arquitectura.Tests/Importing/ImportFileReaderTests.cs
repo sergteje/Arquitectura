@@ -5,6 +5,7 @@ using BuildingBlocks.Infrastructure.Importing;
 using SpreadCheetah;
 using SpreadCheetah.Styling;
 using ResulTus;
+using ResulTus.Testing;
 using Xunit;
 
 namespace Arquitectura.Tests.Importing;
@@ -276,8 +277,7 @@ public sealed class ImportFileReaderTests
             results.Add(row);
         Assert.Equal(2, results.Count);
         Assert.True(results[0].IsSuccess);
-        Assert.True(results[1].TryGetError(out var limitError));
-        Assert.Equal("IMPORT_LIMIT_EXCEEDED", limitError.Code);
+        Assert.Equal("IMPORT_LIMIT_EXCEEDED", results.ShouldFailAt(1).Code);
         Assert.True(csv.CanRead);
 
         using var broken = new FaultingStream();
