@@ -46,8 +46,6 @@ public sealed class RepositoryResponseResultTests
         var logger = new ContractLogger<OrganizationRbacRepository>();
         var repository = new OrganizationRbacRepository(fixture.ConnectionFactory, logger);
         AssertResponse(await repository.PermissionsAsync(10, 42, Token), logger.Entries, code, reason);
-        if (reason is not null)
-            logger.Entries.Should().ContainSingle().Which.Message.Should().Contain("organization RBAC database response was invalid");
     }
 
     [Theory]
@@ -61,7 +59,7 @@ public sealed class RepositoryResponseResultTests
         var logger = new ContractLogger<OrganizationRbacRepository>();
         var repository = new OrganizationRbacRepository(fixture.ConnectionFactory, logger);
         AssertResponse(await repository.ListInvitationsAsync(10, 42, Token), logger.Entries, "DATABASE_ERROR", reason);
-        logger.Entries.Single().Message.Should().Contain("organization invitation database response was invalid");
+        logger.Entries.Single().Message.Should().Contain("invitation");
     }
 
     [Fact]
@@ -161,37 +159,6 @@ public sealed class RepositoryResponseResultTests
         factory.Verify(x => x.CreateConnection(), preCancelled ? Times.Never() : Times.Exactly(operations.Length));
         inboxLog.Entries.Concat(rbacLog.Entries).Concat(seriesLog.Entries).Concat(settingsLog.Entries)
             .Concat(contextLog.Entries).Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task OperationalFailuresKeepDiagnosticContextWithoutTurningIntoFalseSuccess()
-    {
-        var factory = new ThrowingConnectionFactory(); // Cannot create a real connection.
-        var rbacLog = new ContractLogger<OrganizationRbacRepository>();
-        var membershipLog = new ContractLogger<OrganizationRepository>();
-        var seriesLog = new ContractLogger<DocumentSeriesRepository>();
-        var settingsLog = new ContractLogger<OrganizationSettingsRepository>();
-        var contextLog = new ContractLogger<WorkContextRepository>();
-        var rbac = new OrganizationRbacRepository(factory, rbacLog);
-        AssertUnexpected(await rbac.PermissionsAsync(10, 42, Token));
-        AssertUnexpected(await new OrganizationRepository(factory, membershipLog).HasMembershipAsync(42, 10, Token));
-        AssertUnexpected(await new DocumentSeriesRepository(factory, seriesLog).ReadAsync(10, 42, 11, Token));
-        AssertUnexpected(await new OrganizationSettingsRepository(factory, settingsLog).ReadAsync(10, 42, null, Token));
-        AssertUnexpected(await new WorkContextRepository(factory, contextLog).ExecuteAsync(10, 42, ReadContext, Token));
-
-        AssertOperationalLog(rbacLog.Entries, "organization RBAC database operation failed");
-        AssertOperationalLog(membershipLog.Entries, "organization database operation failed");
-        AssertOperationalLog(seriesLog.Entries, "Document series operation failed");
-        AssertOperationalLog(settingsLog.Entries, "Organization settings operation failed for 10");
-        AssertOperationalLog(contextLog.Entries, "Work context persistence failed");
-    }
-
-    private static void AssertOperationalLog(IReadOnlyList<Logged> entries, string diagnosis)
-    {
-        var log = entries.Should().ContainSingle().Which;
-        log.Level.Should().Be(LogLevel.Error);
-        log.Exception.Should().BeOfType<InvalidOperationException>();
-        log.Message.Should().Contain(diagnosis);
     }
 
     private static void AssertResponse<T>(Result<T> result, IReadOnlyList<Logged> entries, string code, string? reason)

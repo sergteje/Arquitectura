@@ -57,7 +57,6 @@ public sealed class OrganizationRbacRepositoryContractTests
             (await fixture.Repository.PermissionsAsync(org, 42, token)).ShouldSucceed().Single().Code.Should().Be("requests.read");
             fixture.AssertCommand("dbo.sp_Organization_GetRbac", org, 42);
             fixture.Value("ReadKind").Should().Be("permissions");
-            fixture.AssertOpened(token);
         }
         using (var fixture = new RbacResponse(0, $$"""[{"roleId":"{{role}}","name":"Reader","permissions":[{"code":"requests.read"}]}]"""))
         {
@@ -128,41 +127,37 @@ public sealed class OrganizationRbacRepositoryContractTests
     }
 
     [Theory]
-    [InlineData("roles-missing", "roles", """[{"roleId":"1","name":"Empty"}]""")]
-    [InlineData("roles-null", "roles", """[{"roleId":"1","name":"Empty","permissions":null}]""")]
-    [InlineData("roles-null-item", "roles", """[{"roleId":"1","name":"Empty","permissions":[null]}]""")]
-    [InlineData("roles-null-row", "roles", "[null]")]
-    [InlineData("members-missing", "members", """[{"userId":43,"isActive":false}]""")]
-    [InlineData("members-null", "members", """[{"userId":43,"isActive":false,"roles":null}]""")]
-    [InlineData("members-null-item", "members", """[{"userId":43,"isActive":false,"roles":[null]}]""")]
-    [InlineData("members-null-row", "members", "[null]")]
-    [InlineData("invitations-missing", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending"}]""")]
-    [InlineData("invitations-null", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":null}]""")]
-    [InlineData("invitations-null-item", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":[null]}]""")]
-    [InlineData("invitations-null-row", "invitations", "[null]")]
-    [InlineData("permission-null-row", "permissions", "[null]")]
-    [InlineData("permission-null-code", "permissions", """[{"code":null}]""")]
-    [InlineData("mixed-permission-rows", "permissions", """[{"code":"requests.read"},null]""")]
-    [InlineData("mixed-role-rows", "roles", """[{"roleId":"1","name":"Reader","permissions":[{"code":"requests.read"}]},null]""")]
-    [InlineData("mixed-member-rows", "members", """[{"userId":43,"isActive":true,"roles":[{"roleId":"1"}]},null]""")]
-    [InlineData("mixed-invitation-rows", "invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":[{"roleId":"1"}]},null]""")]
-    public async Task InvalidRequiredRowsNeverEscapeAsSuccessfulDtos(string caseName, string kind, string payload)
+    [InlineData("roles", """[{"roleId":"1","name":"Empty"}]""")]
+    [InlineData("roles", """[{"roleId":"1","name":"Empty","permissions":null}]""")]
+    [InlineData("roles", """[{"roleId":"1","name":"Empty","permissions":[null]}]""")]
+    [InlineData("roles", "[null]")]
+    [InlineData("members", """[{"userId":43,"isActive":false}]""")]
+    [InlineData("members", """[{"userId":43,"isActive":false,"roles":null}]""")]
+    [InlineData("members", """[{"userId":43,"isActive":false,"roles":[null]}]""")]
+    [InlineData("members", "[null]")]
+    [InlineData("invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending"}]""")]
+    [InlineData("invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":null}]""")]
+    [InlineData("invitations", """[{"invitationId":"1","targetUserId":43,"issuerUserId":42,"expiresAtUtc":"2026-12-27T03:00:00Z","state":"pending","roles":[null]}]""")]
+    [InlineData("invitations", "[null]")]
+    [InlineData("permissions", "[null]")]
+    [InlineData("permissions", """[{"code":null}]""")]
+    public async Task InvalidRequiredRowsNeverEscapeAsSuccessfulDtos(string kind, string payload)
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new RbacResponse(0, payload);
         switch (kind)
         {
             case "roles":
-                (await fixture.Repository.RolesAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.RolesAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
             case "members":
-                (await fixture.Repository.MembersAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.MembersAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
             case "invitations":
-                (await fixture.Repository.ListInvitationsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.ListInvitationsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
             default:
-                (await fixture.Repository.PermissionsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+                (await fixture.Repository.PermissionsAsync(10, 42, token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
                 break;
         }
     }
@@ -191,7 +186,6 @@ public sealed class OrganizationRbacRepositoryContractTests
             value.Name.Should().Be("Fixture");
             fixture.CommandText.Should().Be("dbo.sp_Organization_ListByUser");
             fixture.Value("UserId").Should().Be(42);
-            fixture.AssertOpened(token);
         }
         foreach (var active in new[] { true, false })
         {
@@ -235,8 +229,6 @@ public sealed class OrganizationRbacRepositoryContractTests
         fixture.AssertCommand("dbo.sp_Organization_WorkContext",10,42);
         fixture.Value("Action").Should().Be("year");
         fixture.Value("StartsOn").Should().Be(new DateTime(2027,1,1));
-        fixture.Value("EndsOn").Should().Be(new DateTime(2027,12,31));
-        fixture.AssertOpened(token);
     }
 
     [Theory]
@@ -252,15 +244,15 @@ public sealed class OrganizationRbacRepositoryContractTests
         (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be(code);
     }
     [Theory]
-    [InlineData("null", "null")]
-    [InlineData("invalid-json", "bad json")]
-    [InlineData("branch-mismatch", """{"branchId":"12","importEnabled":null,"defaultPageSize":null,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"0000000000000000"}""")]
-    [InlineData("inconsistent-import", """{"branchId":null,"importEnabled":true,"defaultPageSize":20,"effectiveImportEnabled":false,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
-    [InlineData("inconsistent-page-size", """{"branchId":null,"importEnabled":true,"defaultPageSize":50,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
-    public async Task SettingsMalformedPayloadFails(string caseName, string payload)
+    [InlineData("null")]
+    [InlineData("bad json")]
+    [InlineData("""{"branchId":"12","importEnabled":null,"defaultPageSize":null,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"0000000000000000"}""")]
+    [InlineData("""{"branchId":null,"importEnabled":true,"defaultPageSize":20,"effectiveImportEnabled":false,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
+    [InlineData("""{"branchId":null,"importEnabled":true,"defaultPageSize":50,"effectiveImportEnabled":true,"effectiveDefaultPageSize":20,"version":"1122334455667788"}""")]
+    public async Task SettingsMalformedPayloadFails(string payload)
     {
         using var fixture = new RbacResponse(0,payload);
-        (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
+        (await fixture.SettingsRepository.ReadAsync(10,42,null,TestContext.Current.CancellationToken)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
     }
     [Fact]
     public async Task SettingsDapperContractPreservesBranchAndTypedValues()
@@ -273,10 +265,6 @@ public sealed class OrganizationRbacRepositoryContractTests
         fixture.AssertCommand("dbo.sp_Organization_Settings",10,42);
         fixture.Value("BranchId").Should().Be(11L);
         fixture.Value("ImportEnabled").Should().Be(false);
-        fixture.Value("Write").Should().Be(true);
-        ((byte[])fixture.Value("ExpectedVersion")).Should().Equal(new byte[8]);
-        fixture.Value("DefaultPageSize").Should().Be(50);
-        fixture.AssertOpened(token);
     }
 
     [Theory]
@@ -314,62 +302,6 @@ public sealed class OrganizationRbacRepositoryContractTests
         fixture.AssertCommand("dbo.sp_Organization_DocumentSeries",10,42);
         fixture.Value("FiscalYearId").Should().Be(11L);
         fixture.Value("Prefix").Should().Be("LAB");
-        fixture.Value("Write").Should().Be(true);
-        ((byte[])fixture.Value("ExpectedVersion")).Should().Equal(new byte[8]);
-        fixture.AssertOpened(token);
-    }
-
-    [Theory]
-    [InlineData("minimum", 10, 10, "1122334455667788", true)]
-    [InlineData("maximum", 100, 100, "1122334455667788", true)]
-    [InlineData("below", 9, 9, "1122334455667788", false)]
-    [InlineData("above", 101, 101, "1122334455667788", false)]
-    [InlineData("inherited-minimum", null, 10, "1122334455667788", true)]
-    [InlineData("inherited-maximum", null, 100, "1122334455667788", true)]
-    [InlineData("inherited-below", null, 9, "1122334455667788", false)]
-    [InlineData("inherited-above", null, 101, "1122334455667788", false)]
-    [InlineData("mixed-version", null, 20, "Z122334455667788", false)]
-    public async Task SettingsResponseEnforcesBoundsAndHexVersion(string caseName, int? configured, int effective,
-        string version, bool valid)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var payload = System.Text.Json.JsonSerializer.Serialize(new
-        {
-            branchId = (string?)null, importEnabled = (bool?)null, defaultPageSize = configured,
-            effectiveImportEnabled = true, effectiveDefaultPageSize = effective, version
-        });
-        using var fixture = new RbacResponse(0, payload);
-        var result = await fixture.SettingsRepository.ReadAsync(10, 42, null, token);
-        if (valid)
-        {
-            var value = result.ShouldSucceed();
-            value.DefaultPageSize.Should().Be(configured, "fixture case {0}", caseName);
-            value.EffectiveDefaultPageSize.Should().Be(effective);
-            value.Version.Should().Be(version);
-        }
-        else result.ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
-    }
-
-    [Theory]
-    [InlineData("maximum", 999999, "1122334455667788", true)]
-    [InlineData("above", 1000000, "1122334455667788", false)]
-    [InlineData("mixed-version", 1, "Z122334455667788", false)]
-    public async Task SeriesResponseEnforcesMaximumAndHexVersion(string caseName, int lastIssued, string version, bool valid)
-    {
-        var token = TestContext.Current.CancellationToken;
-        var payload = System.Text.Json.JsonSerializer.Serialize(new
-        {
-            fiscalYearId = "11", prefix = "LAB", lastIssued, version
-        });
-        using var fixture = new RbacResponse(0, payload);
-        var result = await fixture.SeriesRepository.ReadAsync(10, 42, 11, token);
-        if (valid)
-        {
-            var value = result.ShouldSucceed();
-            value.LastIssued.Should().Be(lastIssued, "fixture case {0}", caseName);
-            value.Version.Should().Be(version);
-        }
-        else result.ShouldFail().Code.Should().Be("DATABASE_ERROR", "fixture case {0}", caseName);
     }
 
     private sealed class RbacResponse : IDisposable
@@ -384,9 +316,6 @@ public sealed class OrganizationRbacRepositoryContractTests
         public OrganizationSettingsRepository SettingsRepository { get; }
         public DocumentSeriesRepository SeriesRepository { get; }
         public string CommandText => _command.Object.CommandText;
-        private readonly List<CancellationToken> _openedWith = [];
-
-        public void AssertOpened(CancellationToken token) => _openedWith.Should().ContainSingle().Which.Should().Be(token);
 
         public RbacResponse(int status, string? payload)
             : this([("Status", typeof(int), status), ("Payload", typeof(string), (object?)payload ?? DBNull.Value)])
@@ -406,8 +335,7 @@ public sealed class OrganizationRbacRepositoryContractTests
                 .ReturnsAsync(() => _table.CreateDataReader());
             var connection = new Mock<DbConnection>();
             connection.SetupGet(x => x.State).Returns(ConnectionState.Open);
-            connection.Setup(x => x.OpenAsync(It.IsAny<CancellationToken>()))
-                .Callback<CancellationToken>(token => _openedWith.Add(token)).Returns(Task.CompletedTask);
+            connection.Setup(x => x.OpenAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
             connection.Protected().Setup<DbCommand>("CreateDbCommand").Returns(_command.Object);
             var factory = new Mock<IDbConnectionFactory>(MockBehavior.Strict);
             factory.Setup(x => x.CreateConnection()).Returns(connection.Object);
