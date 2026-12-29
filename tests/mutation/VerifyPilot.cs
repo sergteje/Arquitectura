@@ -125,6 +125,32 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
             "Arquitectura.Tests.Host.CurrentUserTests", "Arquitectura.Tests.Host.ProductionDeploymentSettingsTests",
             "Arquitectura.Tests.Host.JobsApiAuthorizationFilterTests", "Arquitectura.Tests.Host.LogBodyRedactorTests",
             "Arquitectura.Tests.Host.RequestResponseLoggingMiddlewareTests" }),
+    "auth-infrastructure-issuance" => ("Modules/Auth/Modules.Auth.Infrastructure",
+        new[] { "Auth/JwtTokenService.cs", "Auth/JwtOptions.cs", "Auth/AccountRecoveryOptions.cs", "DependencyInjection/AuthModuleExtensions.cs" },
+        new[] { "Arquitectura.Tests.Modules.AuthClockTests", "Arquitectura.Tests.Modules.AccountRecoveryOptionsTests" }),
+    "datatable-access-policy" => ("Modules/DataTable/Modules.DataTable",
+        new[] { "Providers/GridAccessPolicy.cs", "Scoped/LabRequestGridAccess.cs", "Scoped/LabRequestGridErrors.cs", "Scoped/ILabRequestGridRepository.cs", "Contracts/DataTableRequests.cs" },
+        new[] { "Arquitectura.Tests.Modules.GridAccessPolicyTests", "Arquitectura.Tests.Modules.LabRequestScopedGridTests" }),
+    "jobs-adapters-registration" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Jobs/BackgroundJobFilterProvider.cs", "Jobs/HangfireBackgroundJobQueue.cs", "Jobs/HangfireRecurringJobScheduler.cs", "Jobs/JobServiceCollectionExtensions.cs", "Jobs/UnavailableBackgroundJobQueue.cs", "Jobs/UnavailableRecurringJobScheduler.cs" },
+        new[] { "Arquitectura.Tests.Jobs.JobsAbstractionTests" }),
+    "notification-transport-security" => ("Modules/Notifications/Modules.Notifications.Api",
+        new[] { "OrganizationNotificationsHub.cs", "HubNotificationWakePublisher.cs" },
+        new[] { "Arquitectura.Tests.Host.OrganizationNotificationTransportTests" }),
+    "email-notification-rendering" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
+        new[] { "Notifications/EmailTemplateRenderer.cs", "Notifications/EmailNotificationOptions.cs",
+            "Notifications/FailureAlertDeduplicator.cs", "Notifications/FailureAlertEmail.cs", "Notifications/JobLifecycleEmail.cs" },
+        new[] { "Arquitectura.Tests.Notifications.FailureAlertDeduplicatorTests", "Arquitectura.Tests.Notifications.EmailTemplateRendererTests",
+            "Arquitectura.Tests.Notifications.EmailNotificationOptionsTests", "Arquitectura.Tests.Notifications.JobLifecycleEmailTests",
+            "Arquitectura.Tests.Notifications.RedisFailureAlertDeduplicatorTests" }),
+    "lab-custom-field-boundaries" => ("Modules/LabRequests/Modules.LabRequests",
+        new[] { "Features/LabCustomFieldHandlers.cs", "Features/LabCustomFieldValidators.cs", "Contracts/LabCustomFieldContracts.cs" },
+        new[] { "Arquitectura.Tests.Modules.LabCustomFieldRulesTests", "Arquitectura.Tests.Modules.LabCustomFieldServiceTests" }),
+    "organization-repository-contracts" => ("Modules/Organizations/Modules.Organizations.Infrastructure",
+        new[] { "Persistence/OrganizationRbacRepository.cs", "Persistence/OrganizationRepository.cs",
+            "Persistence/DocumentSeriesRepository.cs", "Persistence/OrganizationSettingsRepository.cs", "Persistence/WorkContextRepository.cs" },
+        new[] { "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryContractTests", "Arquitectura.Tests.Persistence.OrganizationRbacRepositoryFailureTests",
+            "Arquitectura.Tests.Persistence.OrganizationRepositoryFailureTests", "Arquitectura.Tests.Persistence.RepositoryResponseResultTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -165,26 +191,26 @@ if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
 
 // Revalidate the unchanged Auth target sets against the real clock boundaries.
-if (scope == "auth-sessions" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 6, 8, 2, 1, 7, 5 }))
-    throw new InvalidDataException("Auth sessions baseline differs from the 33 expected test cases");
-if (scope == "auth-declarations" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 7, 8, 1, 2, 5 }))
-    throw new InvalidDataException("Auth declarations baseline differs from the 27 expected test cases");
+if (scope == "auth-sessions" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 6, 8, 2, 1, 7, 15 }))
+    throw new InvalidDataException("Auth sessions baseline differs from the 43 expected test cases");
+if (scope == "auth-declarations" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 7, 8, 1, 2, 15 }))
+    throw new InvalidDataException("Auth declarations baseline differs from the 37 expected test cases");
 
 // #325 revalidation: exact original tests and real Workflow Activity cases.
 if (scope == "lab-request-workflow" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 11, 16, 12 }))
     throw new InvalidDataException("Workflow revalidation baseline differs from the 39 expected test cases");
 
 // Verify the exact selected export contract pass count per class.
-if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2, 12 }))
-    throw new InvalidDataException("Export contract baseline differs from the 116 expected test cases");
+if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 7, 12, 1, 2, 12 }))
+    throw new InvalidDataException("Export contract baseline differs from the 118 expected test cases");
 
 // #337A exact observed source inventory; do not silently collapse test cases.
 if (scope == "datatable-validators" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 48, 33, 50, 57, 1, 10 }))
     throw new InvalidDataException("DataTable validator baseline differs from the 208 expected test cases");
 
 // Exact selected class counts for the scoped service and query-rules proof.
-if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 39, 16 }))
-    throw new InvalidDataException("Scoped query/service baseline differs from the 55 expected test cases");
+if (scope == "datatable-scoped-query-service" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 41, 16 }))
+    throw new InvalidDataException("Scoped query/service baseline differs from the 57 expected test cases");
 
 // Exact selected class counts for the query caching proof.
 if (scope == "query-caching" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 9, 15 }))
@@ -230,10 +256,32 @@ if (scope == "mediator-resilience" && baselineCounts[testClasses[0]] != 16)
 if (scope == "host-security-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 32, 4, 4, 16, 3, 17, 24 }))
     throw new InvalidDataException("Host security boundary baseline differs from the 100 expected test cases");
 
+// Exact selected class counts for seven isolated mutation scopes (#506–#512).
+if (scope == "auth-infrastructure-issuance" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15, 11 }))
+    throw new InvalidDataException("Auth infrastructure issuance baseline differs from the 26 expected test cases");
+
+if (scope == "datatable-access-policy" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 7, 41 }))
+    throw new InvalidDataException("DataTable access policy baseline differs from the 48 expected test cases");
+
+if (scope == "jobs-adapters-registration" && baselineCounts[testClasses[0]] != 13)
+    throw new InvalidDataException("Jobs adapter baseline differs from the thirteen expected test cases");
+
+if (scope == "notification-transport-security" && baselineCounts[testClasses[0]] != 10)
+    throw new InvalidDataException("Notification transport baseline differs from the ten expected test cases");
+
+if (scope == "email-notification-rendering" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5, 5, 3, 3, 5 }))
+    throw new InvalidDataException("Email notification rendering baseline differs from the 21 expected test cases");
+
+if (scope == "lab-custom-field-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6, 4 }))
+    throw new InvalidDataException("Custom field boundary baseline differs from the ten expected test cases");
+
+if (scope == "organization-repository-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 80, 2, 2, 32 }))
+    throw new InvalidDataException("Organization repository baseline differs from the 116 expected test cases");
+
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
 var log = File.ReadAllText(Path.Combine(output, "stryker-run.log"));
-var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll");
+var selected = Regex.Matches(log, @"test-case-filter selected (?<selected>\d+) of (?<total>\d+) tests in .*Arquitectura\.Tests\.dll", RegexOptions.None, TimeSpan.FromSeconds(1));
 if (selected.Count == 0 || selected.Any(match =>
     int.Parse(match.Groups["selected"].Value) != tests.Count ||
     int.Parse(match.Groups["total"].Value) <= tests.Count))
@@ -287,7 +335,7 @@ foreach (var entry in report.RootElement.GetProperty("files").EnumerateObject())
             // and the precise mutant's equality run. A different crash is not accepted.
             var repeatedCrash = Regex.IsMatch(log,
                 @"MtpRunner-(?<runner>\d+): Test run for Arquitectura\.Tests\.dll failed on attempt 1/2; discarding crashed server.*?MtpRunner-\k<runner>: Test run for Arquitectura\.Tests\.dll failed on attempt 2/2; discarding crashed server.*?MtpRunner-\k<runner>: A test host crashed during this run; reporting a runtime error for the affected mutant\(s\)\.\r?\n[^\r\n]*Test run for 85: Equality mutation",
-                RegexOptions.Singleline);
+                RegexOptions.Singleline, TimeSpan.FromSeconds(1));
             if (scope != "abstractions-domain" || path != "Domain/Entity.cs" || validatedRuntimeErrors != 0
                 || mutant.GetProperty("id").GetString() != "85" || mutant.GetProperty("mutatorName").GetString() != "Equality mutation"
                 || mutant.GetProperty("replacement").GetString() != "left != right"
