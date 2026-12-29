@@ -16,7 +16,7 @@ public sealed record RenderedEmail(string Subject, string HtmlBody, string TextB
 /// </summary>
 public sealed class EmailTemplateRenderer
 {
-    private static readonly Regex PlaceholderPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled);
+    private static readonly Regex PlaceholderPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Lazy<string> HtmlTemplate = new(() => LoadTemplate("failure-alert.html"));
     private static readonly Lazy<string> TextTemplate = new(() => LoadTemplate("failure-alert.txt"));
     private static readonly Lazy<string> JobLifecycleHtmlTemplate = new(() => LoadTemplate("job-lifecycle.html"));

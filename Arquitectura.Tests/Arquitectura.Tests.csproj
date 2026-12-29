@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.MTP" PrivateAssets="all" />
+    <PackageReference Include="CsCheck" PrivateAssets="all" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" PrivateAssets="all" />

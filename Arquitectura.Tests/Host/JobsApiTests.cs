@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Arquitectura.Host.Web.Jobs;
+using Arquitectura.Host.Web.Middleware;
 using BuildingBlocks.Abstractions.Errors;
 using BuildingBlocks.Abstractions.Mediator;
 using FluentAssertions;
@@ -440,7 +441,7 @@ public class JobsApiAuthorizationFilterTests
 
     private static async Task<(object? Result, bool NextCalled)> InvokeAsync(
         string environmentName,
-        IPAddress? remoteIp)
+        IPAddress? remoteIp, bool verified = false)
     {
         var nextCalled = false;
         var environment = new Mock<IHostEnvironment>();
@@ -448,6 +449,10 @@ public class JobsApiAuthorizationFilterTests
         var filter = new JobsApiAuthorizationFilter(environment.Object);
         var httpContext = new DefaultHttpContext();
         httpContext.Connection.RemoteIpAddress = remoteIp;
+        if (verified)
+        {
+            httpContext.Items[ApiKeyMiddleware.MachineCredentialVerified] = true;
+        }
         var context = new TestFilterContext(httpContext);
         var result = await filter.InvokeAsync(context, _ =>
         {
@@ -480,6 +485,13 @@ public class JobsApiAuthorizationFilterTests
         var result = await InvokeAsync("Production", IPAddress.Parse("10.0.0.5"));
 
         result.NextCalled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Production_AllowsVerifiedMachineCredentialFromRemoteCaller()
+    {
+        var result = await InvokeAsync("Production", IPAddress.Parse("10.0.0.5"), verified: true);
+        result.NextCalled.Should().BeTrue();
     }
 }
 

@@ -95,4 +95,22 @@ public class LogBodyRedactorTests
         LogBodyRedactor.Redact(null).Should().BeEmpty();
         LogBodyRedactor.Redact("   ").Should().BeEmpty();
     }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1001)]
+    public void Redact_TruncatesOnlyBeyondLimitAfterMaskingCredentials(int length)
+    {
+        var marker = Guid.NewGuid().ToString("N");
+        var overhead = JsonSerializer.Serialize(new { password = "***", description = "" }).Length;
+        var description = new string('x', length - overhead);
+        var body = JsonSerializer.Serialize(new { password = marker, description });
+        var masked = JsonSerializer.Serialize(new { password = "***", description });
+        masked.Length.Should().Be(length);
+
+        var redacted = LogBodyRedactor.Redact(body);
+
+        redacted.Should().Be(length == 1000 ? masked : masked[..1000] + "... [truncated]");
+        redacted.Should().NotContain(marker);
+    }
 }
