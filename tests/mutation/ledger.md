@@ -172,7 +172,7 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | Notifications / #533 | Modules.Notifications.Infrastructure/Persistence/OrganizationNotificationRepository.cs | notification-repository-contract | OrganizationNotificationRepositoryTests | Mutado: 12K/9S/0NC/0T; 7CE/2I |
 | Auth / #535 | Modules.Auth.Infrastructure/Persistence/UserRepository.cs | auth-user-repository | AccountTokenRepositoryTests, OwnSessionRepositoryTests, PasswordChangeRepositoryTests, RepositoryFailureClassificationTests, AuthUserRepositoryContractTests | Mutado: 36K/1S/0NC/0T; 0CE/8I |
 | Weather / #536 | Modules.Weather.Infrastructure/Persistence/WeatherForecastRepository.cs | weather-repository-boundaries | WeatherRepositoryContractTests | Mutado: 16K/2S/0NC/0T; 2CE/7I |
-| BuildingBlocks / #537 | BuildingBlocks.Infrastructure/Documents/PdfReportRenderer.cs | pdf-renderer-boundaries | PdfReportRendererTests | Mutado: 70K/73S/0NC/0T; 9CE/16I |
+| BuildingBlocks / #537 + #541 | BuildingBlocks.Infrastructure/Documents/PdfReportRenderer.cs | pdf-renderer-boundaries | PdfReportRendererTests | Revalidado #541: 143K/0S/0NC/0T; 9CE/16I (histórico #537: 70K/73S) |
 | Organizations / #538 | Modules.Organizations.Infrastructure/Persistence/OrganizationJobPanelRepository.cs | organization-job-panel-repository | OrganizationJobPanelRepositoryTests | Mutado: 15K/2S/0NC/0T; 3CE/6I |
 | Auth / #539 | Modules.Auth.Infrastructure/Auth/AccountRecoveryWorker.cs | auth-account-recovery-worker | AccountRecoveryWorkerTests | Mutado: 47K/2S/12NC/0T; 2CE/9I |
 | LabRequests / #540 | Modules.LabRequests.Infrastructure/Jobs/LabRequestOutboxWorker.cs | lab-request-outbox-delivery | LabRequestOutboxWorkerTests | Mutado: 44K/2S/0NC/0T; 4CE/12I |
@@ -365,3 +365,6 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 
 
 - #545 host-notification-jobs: [run 52550475560](https://github.com/sergteje/Arquitectura/actions/runs/52550475560), SHA `ee8cfe3d135a92edcb9657b6c708f927820ffc9b`, job162591174126, ZIP18156937071 900549B SHA256 `a7f254000ac7e2df13ab67c2ae347d160d78c4d02b5644a93b110ecff23fc296`, CRC25/25, expires 2027-01-05T15:19:18Z; XML23/23 unique Pass, MTP23/1988, 54.7407277s, 64/78 (82.05%), raw 64K/13S/1NC/0T/9CE/20I. No global score; ver README para limitaciones.
+
+
+- #541 — pdf-renderer-boundaries revalidated: [run 52549557121](https://github.com/sergteje/Arquitectura/actions/runs/52549557121), SHA `5a895593f5a3f09a430476376267f14838a11007`, job162588020030, ZIP18155358689 917383B SHA256 `9f17ab7458ab6323cf95539f10d3c61d0cafe825518a2e87e4476490382864a9`, CRC21/21, XML33/33 unique Pass, MTP33/1993,70.6203748s;143K/0S/NC/T/9CE/16I=143/143. Same single target, not double counted, #537 historical preserved.

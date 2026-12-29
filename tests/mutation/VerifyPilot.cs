@@ -402,8 +402,8 @@ if (scope == "auth-user-repository" && !testClasses.Select(testClass => baseline
 if (scope == "weather-repository-boundaries" && baselineCounts[testClasses[0]] != 20)
     throw new InvalidDataException("Weather repository baseline differs from the twenty expected test cases");
 
-if (scope == "pdf-renderer-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 27 }))
-    throw new InvalidDataException("PDF renderer baseline differs from the 27 expected pure cases");
+if (scope == "pdf-renderer-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 33 }))
+    throw new InvalidDataException("PDF renderer baseline differs from the 33 expected pure cases");
 
 if (scope == "organization-job-panel-repository" && baselineCounts[testClasses[0]] != 12)
     throw new InvalidDataException("Organization job panel repository baseline differs from the 12 expected test cases");
