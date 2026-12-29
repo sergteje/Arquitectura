@@ -195,6 +195,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
+    "datatable-export-worker-execution" => ("Modules/DataTable/Modules.DataTable.Infrastructure",
+        new[] { "Jobs/DataTableExportJob.cs" },
+        new[] { "Arquitectura.Tests.Modules.DataTableExportContractTests", "Arquitectura.Tests.Modules.DataTableExportWorkerContractTests", "Arquitectura.Tests.Modules.LabRequestScopedExportWorkerContractTests", "Arquitectura.Tests.Modules.DataTableExportMemoryExecutionTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -370,6 +373,10 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
+
+// Exact pure mock-only export worker baseline (#546).
+if (scope == "datatable-export-worker-execution" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 2, 7, 12 }))
+    throw new InvalidDataException("Export worker execution baseline differs from the 78 expected pure cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
