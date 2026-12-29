@@ -307,6 +307,25 @@ case "$scope" in
       Modules/Notifications/Modules.Notifications.Infrastructure/Modules.Notifications.Infrastructure.csproj
       Arquitectura.Tests/Modules/OrganizationInboxTests.cs)
     ;;
+  documents-durability)
+    config=tests/mutation/stryker-documents-durability.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentRecoveryTests Arquitectura.Tests.Documents.PdfReportDispatchTests Arquitectura.Tests.Documents.DocumentRepositoryFailureTests Arquitectura.Tests.Documents.PdfReportJobRepositoryContractTests Arquitectura.Tests.Documents.PdfReportJobRepositoryFailureTests)
+    scope_files=(Modules/Documents/Modules.Documents.Infrastructure/Jobs/{DocumentRecoveryService,PdfReportDispatchService}.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Persistence/{DocumentRepository,PdfReportJobRepository}.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Modules.Documents.Infrastructure.csproj
+      Modules/Documents/Modules.Documents/Modules.Documents.csproj
+      Modules/Documents/Modules.Documents/Persistence/{IDocumentRepository,IPdfReportJobRepository}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Documents/IPrivateDocumentFileStore.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IBackgroundJobQueue.cs
+      Arquitectura.Tests/Documents/{DocumentRecoveryTests,PdfReportDispatchTests,DocumentRepositoryFailureTests,PdfReportJobRepositoryContractTests,PdfReportJobRepositoryFailureTests}.cs
+      Arquitectura.Tests/Fixtures/ObservedTimerTimeProvider.cs
+      Arquitectura.Tests/Documents/{DocumentSqlFixture,DocumentDurabilityLogger}.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
   cache-invalidation)
     config=tests/mutation/stryker-cache-invalidation.json
     test_classes=(Arquitectura.Tests.Caching.CacheInvalidationBehaviorTests)
