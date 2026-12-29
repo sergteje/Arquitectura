@@ -500,6 +500,26 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  auth-user-repository)
+    config=tests/mutation/stryker-auth-user-repository.json
+    test_classes=(Arquitectura.Tests.Persistence.AccountTokenRepositoryTests Arquitectura.Tests.Persistence.OwnSessionRepositoryTests Arquitectura.Tests.Persistence.PasswordChangeRepositoryTests Arquitectura.Tests.Persistence.RepositoryFailureClassificationTests)
+    scope_files=(Modules/Auth/Modules.Auth.Infrastructure/Persistence/UserRepository.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Modules/Auth/Modules.Auth/Modules.Auth.csproj
+      Modules/Auth/Modules.Auth/Domain/User.cs
+      Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Contracts/{AccountRecoveryContracts,AuthDtos,SessionManagementContracts}.cs
+      Modules/Auth/Modules.Auth/Services/{AccountRecovery,RefreshTokenHash}.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      Modules/Weather/Modules.Weather.Infrastructure/Persistence/WeatherForecastRepository.cs
+      Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/DataTableRepository.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Persistence/{AccountTokenRepositoryTests,OwnSessionRepositoryTests,PasswordChangeRepositoryTests,RepositoryFailureClassificationTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
