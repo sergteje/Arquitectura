@@ -164,6 +164,18 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "import-stream-guard" => ("BuildingBlocks/BuildingBlocks.Infrastructure",
         new[] { "Importing/ImportFileReader.cs", "Importing/ImportInputStream.cs", "Importing/ImportReadLimits.cs", "Importing/XlsxPackageGuard.cs" },
         new[] { "Arquitectura.Tests.Importing.ImportFileReaderTests", "Arquitectura.Tests.Importing.ImportPackageBoundaryTests" }),
+    "documents-durability" => ("Modules/Documents/Modules.Documents.Infrastructure",
+        new[] { "Jobs/DocumentRecoveryService.cs", "Jobs/PdfReportDispatchService.cs", "Persistence/DocumentRepository.cs", "Persistence/PdfReportJobRepository.cs" },
+        new[] { "Arquitectura.Tests.Documents.DocumentRecoveryTests", "Arquitectura.Tests.Documents.PdfReportDispatchTests", "Arquitectura.Tests.Documents.DocumentRepositoryFailureTests", "Arquitectura.Tests.Documents.PdfReportJobRepositoryContractTests", "Arquitectura.Tests.Documents.PdfReportJobRepositoryFailureTests" }),
+    "lab-request-workflow-persistence" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
+        new[] { "Persistence/LabRequestSubmissionRepository.cs", "Persistence/LabRequestTransitionRepository.cs", "Persistence/LabRequestCorrelation.cs", "Persistence/LabRequestOutboxRepository.cs" },
+        new[] { "Arquitectura.Tests.Persistence.LabRequestSubmissionRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestSubmissionTransactionContractTests", "Arquitectura.Tests.Persistence.LabRequestTransitionRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestOutboxRepositoryTests" }),
+    "host-jobs-state-boundaries" => ("Arquitectura.Host",
+        new[] { "Web/Jobs/HangfireJobsService.cs", "Web/Jobs/HangfireJobsStore.cs", "Web/Jobs/JobQueryRules.cs" },
+        new[] { "Arquitectura.Tests.Host.HangfireJobsStoreTests", "Arquitectura.Tests.Host.HangfireJobsServiceTests", "Arquitectura.Tests.Host.JobsStateBoundaryTests" }),
+    "labrequest-projection-contracts" => ("Modules/LabRequests/Modules.LabRequests.Infrastructure",
+        new[] { "Persistence/LabRequestRepository.cs", "Persistence/LabRequestTraceRepository.cs", "Persistence/LabRequestReportReader.cs" },
+        new[] { "Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests", "Arquitectura.Tests.Persistence.LabRequestRepositoryFailureTests", "Arquitectura.Tests.Persistence.LabRequestHistoryRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestAuditRepositoryTests", "Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests", "Arquitectura.Tests.Persistence.LabRequestTraceRepositoryTests", "Arquitectura.Tests.Documents.PdfReportSourceReaderTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -306,6 +318,18 @@ if (scope == "datatable-sql-provider-contracts" && !testClasses.Select(testClass
 // Exact pure import stream and package boundaries (#519).
 if (scope == "import-stream-guard" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 35, 24 }))
     throw new InvalidDataException("Import stream guard baseline differs from the 59 expected test cases");
+
+if (scope == "documents-durability" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 8, 4, 6, 10, 1 }))
+    throw new InvalidDataException("Documents durability baseline differs from the 29 expected direct test cases");
+
+if (scope == "lab-request-workflow-persistence" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 1, 18, 17, 4 }))
+    throw new InvalidDataException("Workflow persistence baseline differs from the 40 expected test cases");
+
+if (scope == "host-jobs-state-boundaries" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 5, 10, 4 }))
+    throw new InvalidDataException("Host jobs state baseline differs from the 19 expected test cases");
+
+if (scope == "labrequest-projection-contracts" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 24, 1, 3, 4, 10, 12, 2 }))
+    throw new InvalidDataException("Laboratory request projection baseline differs from the 56 expected test cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.

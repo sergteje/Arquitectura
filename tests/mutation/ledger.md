@@ -143,6 +143,20 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | BuildingBlocks.Infrastructure / #519 | Importing/ImportInputStream.cs | stream, límites, propiedad y posición | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 21K/13S/3NC/0T; 1CE/4I |
 | BuildingBlocks.Infrastructure / #519 | Importing/ImportReadLimits.cs | límites explícitos | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 69K/0S/0NC/0T; 0CE/1I |
 | BuildingBlocks.Infrastructure / #519 | Importing/XlsxPackageGuard.cs | integridad ZIP/XML, relaciones y fórmulas | ImportFileReaderTests, ImportPackageBoundaryTests | Mutado: 225K/18S/0NC/2T; 30CE/6I |
+| Documents / #523 | Modules.Documents.Infrastructure/Jobs/DocumentRecoveryService.cs | reclamación durable, cancelación, primera causa y reintento | DocumentRecoveryTests, PdfReportDispatchTests, DocumentRepositoryFailureTests, PdfReportJobRepositoryContractTests, PdfReportJobRepositoryFailureTests | Mutado: 19K/0S/0NC/0T; 3CE/9I |
+| Documents / #523 | Modules.Documents.Infrastructure/Jobs/PdfReportDispatchService.cs | despacho de ID opaco, cancelación y diagnóstico | DocumentRecoveryTests, PdfReportDispatchTests, DocumentRepositoryFailureTests, PdfReportJobRepositoryContractTests, PdfReportJobRepositoryFailureTests | Mutado: 10K/1S/0NC/0T; 4CE/8I |
+| Documents / #523 | Modules.Documents.Infrastructure/Persistence/DocumentRepository.cs | scope de almacenamiento, comandos y cardinalidad de metadatos | DocumentRecoveryTests, PdfReportDispatchTests, DocumentRepositoryFailureTests, PdfReportJobRepositoryContractTests, PdfReportJobRepositoryFailureTests | Mutado: 12K/1S/0NC/0T; 0CE/3I |
+| Documents / #523 | Modules.Documents.Infrastructure/Persistence/PdfReportJobRepository.cs | estado y fencing, comandos SQL, fallos | DocumentRecoveryTests, PdfReportDispatchTests, DocumentRepositoryFailureTests, PdfReportJobRepositoryContractTests, PdfReportJobRepositoryFailureTests | Mutado: 17K/1S/0NC/0T; 3CE/6I |
+| LabRequests / #524 | Modules.LabRequests.Infrastructure/Persistence/LabRequestSubmissionRepository.cs | transacción de envío y rollback | LabRequestSubmissionRepositoryTests, LabRequestSubmissionTransactionContractTests, LabRequestTransitionRepositoryTests, LabRequestOutboxRepositoryTests | Mutado: 28K/4S/0NC/0T; 0CE/6I |
+| LabRequests / #524 | Modules.LabRequests.Infrastructure/Persistence/LabRequestTransitionRepository.cs | snapshot privado, transición y replay | LabRequestSubmissionRepositoryTests, LabRequestSubmissionTransactionContractTests, LabRequestTransitionRepositoryTests, LabRequestOutboxRepositoryTests | Mutado: 48K/5S/0NC/0T; 0CE/8I |
+| LabRequests / #524 | Modules.LabRequests.Infrastructure/Persistence/LabRequestCorrelation.cs | correlación efectiva válida tras commit | LabRequestSubmissionRepositoryTests, LabRequestSubmissionTransactionContractTests, LabRequestTransitionRepositoryTests, LabRequestOutboxRepositoryTests | Mutado: 7K/0S/0NC/0T; 0CE/1I |
+| LabRequests / #524 | Modules.LabRequests.Infrastructure/Persistence/LabRequestOutboxRepository.cs | límites de reclamación, leasing y metadatos | LabRequestSubmissionRepositoryTests, LabRequestSubmissionTransactionContractTests, LabRequestTransitionRepositoryTests, LabRequestOutboxRepositoryTests | Mutado: 19K/1S/0NC/0T; 2CE/2I |
+| Arquitectura.Host / #525 | Web/Jobs/HangfireJobsService.cs | agrupación de estado y paginación segura | HangfireJobsStoreTests, HangfireJobsServiceTests, JobsStateBoundaryTests | Mutado: 37K/0S/0NC/0T; 0CE/5I |
+| Arquitectura.Host / #525 | Web/Jobs/HangfireJobsStore.cs | historia y fallback de estado/cola | HangfireJobsStoreTests, HangfireJobsServiceTests, JobsStateBoundaryTests | Mutado: 20K/0S/0NC/0T; 0CE/4I |
+| Arquitectura.Host / #525 | Web/Jobs/JobQueryRules.cs | límites y errores de consulta | HangfireJobsStoreTests, HangfireJobsServiceTests, JobsStateBoundaryTests | Mutado: 18K/0S/0NC/0T; 1CE/3I |
+| LabRequests / #526 | Modules.LabRequests.Infrastructure/Persistence/LabRequestRepository.cs | persistencia y proyección de solicitudes | LabRequestRepositoryContractTests, LabRequestRepositoryFailureTests, LabRequestHistoryRepositoryTests, LabRequestAuditRepositoryTests, LabCustomFieldRepositoryTests, LabRequestTraceRepositoryTests, PdfReportSourceReaderTests | Mutado: 131K/5S/0NC/0T; 15CE/4I |
+| LabRequests / #526 | Modules.LabRequests.Infrastructure/Persistence/LabRequestTraceRepository.cs | trazas y proyección privada | LabRequestRepositoryContractTests, LabRequestRepositoryFailureTests, LabRequestHistoryRepositoryTests, LabRequestAuditRepositoryTests, LabCustomFieldRepositoryTests, LabRequestTraceRepositoryTests, PdfReportSourceReaderTests | Mutado: 63K/6S/0NC/0T; 14CE/3I |
+| LabRequests / #526 | Modules.LabRequests.Infrastructure/Persistence/LabRequestReportReader.cs | lectura autorizada de reportes | LabRequestRepositoryContractTests, LabRequestRepositoryFailureTests, LabRequestHistoryRepositoryTests, LabRequestAuditRepositoryTests, LabCustomFieldRepositoryTests, LabRequestTraceRepositoryTests, PdfReportSourceReaderTests | Mutado: 1K/0S/0NC/0T; 0CE/0I |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -212,7 +226,7 @@ MUT-05 #474 final: [run 52432010108](https://github.com/sergteje/Arquitectura/ac
 
 MUT-06 #475 final: [run 52432445358](https://github.com/sergteje/Arquitectura/actions/runs/52432445358), SHA 0a424ba0aa9a9ec69bccbbc8bb49bb8bac86fdc8, job162195105262, ZIP18106374383 896594 bytes SHA256 `f651a739b9b87ddc714d7ad4f9fbf1f6511eab2f4d11ad565f094a6a22056ee0`, digest/CRC/XML/JSON/HTML verificados; exact100/100 de1773,184K/29S/1NC/0T/8CE/20I=184/214 (85.98% de la muestra),67.7774857s. V1 52431388782 raw 149K/58S/7NC, **falló verifier de unicidad**, no score aceptado; dos casos SQL distintos tenían nombre visible truncado idéntico. V2 conserva inputs, labels únicos y 25 nuevos casos reales, sin cambiar gate ni producto. Veintitrés S alias estáticos con coveredBy vacío, otros seis S/un NC conservados; ver README. Tests-only primero, tooling después, sin mutación de servicios ni agregado global.
 
-Contabilizados 139/313 archivos del inventario de partida: 113 con mutantes válidos y 26 revisados sin mutantes generados. Restan 174 por contabilizar (revisar inventario al cambiar código productivo).
+Contabilizados 153/313 archivos del inventario de partida: 127 con mutantes válidos y 26 revisados sin mutantes generados. Restan 160 por contabilizar (revisar inventario al cambiar código productivo).
 
 MUT-08a #456 final: [run 52353215898](https://github.com/sergteje/Arquitectura/actions/runs/52353215898), SHA `6a94388ac6796856c91299bb251134916a68cf05`, job161925969189, ZIP18074991761 SHA256 `abe1fc476b951e444baebb6e2f1784d863f502bbc43191379de00d27c90fcde3`, digest/CRC/XML/JSON/HTML exactos,3/3 de1689,44.7397627s,5K/0S/0NC/0T/2CE/2I=5/5 de mutantes válidos sólo logging. V1 0/5; V2 fallo de proxy test-only antes de mutar, sin score; V3 único Fact operativo verifica nivel/prefijo/TTL y llamadas/Result, preservando los dos anteriores. No Redis real/producto/dependencias ni score global.
 
@@ -254,3 +268,22 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 ## MUT — importación y guardas de paquetes (#519)
 
 - #519 import-stream-guard: [run 52534551820](https://github.com/sergteje/Arquitectura/actions/runs/52534551820), SHA `a2287c3e8162f754b1f13f61e55d5cc16114537e`, ZIP18151190351 SHA256 `56ea6ccc38f435067efd5719a9960910b51e0f417a0de369b9825e723e5b7fe2`, 59/1877 seleccionados, 410K/53S/14NC/2T/53CE/32I. Score raw 412/479=86,01% incluye 2 timeout; sólo K 410/479=85,59%. Cuatro targets medidos, residuos retenidos, sin afirmar equivalencia ni agregado.
+
+
+## MUT — durabilidad documental (#523)
+
+- #523 documents-durability: [run 52536148115](https://github.com/sergteje/Arquitectura/actions/runs/52536148115), SHA `a6b83faeb02934e6d5faa010cf0cb9d1bfd023e2`, ZIP18150028631 SHA256 `4b88da31b30c227cc7b1e84c9433f09196410360b8ac6f52f9a1644fbac6e315`, 29/1872 seleccionados, 58/61 (95,08% de mutantes válidos);58K/3S/0NC/T/10CE/26I. Cuatro targets medidos, tres supervivientes preservados; sin PDF nativo, filesystem, SQL real ni score agregado.
+
+## MUT — persistencia del workflow de solicitudes (#524)
+
+- #524 lab-request-workflow-persistence: [run 52536313637](https://github.com/sergteje/Arquitectura/actions/runs/52536313637), SHA `4418af68a463b90431ae30f5dcbb95e458406a4f`, ZIP18149539433 SHA256 `65694560f8121cf4ede2d34d8aa699c6cde87079144354ad91d6d73475f2b169`, 40/1867 seleccionados, 102/112 (91,07% de mutantes válidos);102K/10S/0NC/T/2CE/17I. Cuatro targets medidos, diez supervivientes conservados; fixture ADO sintético, sin SQL real ni score agregado.
+
+
+## MUT — estado de trabajos Host (#525)
+
+- #525 host-jobs-state-boundaries: [run 52537616539](https://github.com/sergteje/Arquitectura/actions/runs/52537616539), SHA `4d03bec14e37329ccd273bf7184b0fe5ff9abffc`, ZIP18151448077 SHA256 `b174492d308c6d2b4629662b7f37a368f84fc6cc0addfd03e38bee164d6edec5`, 19/1866 seleccionados, 75/75;75K/0S/NC/T/1CE/12I. Tres targets medidos, no conexión SQL/Hangfire real ni score agregado.
+
+
+## MUT — proyecciones y trazas de solicitudes (#526)
+
+- #526 labrequest-projection-contracts: [run 52539239964](https://github.com/sergteje/Arquitectura/actions/runs/52539239964), SHA `3cf6c9bff99fa565fba52bca12defe55f9f59414`, ZIP18150914471 SHA256 `8259078952fdeafb6bba26c99a5443b919cf1ff99ebc9f4cdaa8ca31abdf4555`, 56/1931 seleccionados, 195/206 (94,66% de mutantes válidos);195K/11S/0NC/T/29CE/7I. Tres targets medidos, once supervivientes conservados, sin SQL real ni score agregado.

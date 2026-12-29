@@ -500,6 +500,72 @@ case "$scope" in
       Arquitectura.Tests/Importing/{ImportFileReaderTests,ImportPackageBoundaryTests}.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  documents-durability)
+    config=tests/mutation/stryker-documents-durability.json
+    test_classes=(Arquitectura.Tests.Documents.DocumentRecoveryTests Arquitectura.Tests.Documents.PdfReportDispatchTests Arquitectura.Tests.Documents.DocumentRepositoryFailureTests Arquitectura.Tests.Documents.PdfReportJobRepositoryContractTests Arquitectura.Tests.Documents.PdfReportJobRepositoryFailureTests)
+    scope_files=(Modules/Documents/Modules.Documents.Infrastructure/Jobs/{DocumentRecoveryService,PdfReportDispatchService}.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Persistence/{DocumentRepository,PdfReportJobRepository}.cs
+      Modules/Documents/Modules.Documents.Infrastructure/Modules.Documents.Infrastructure.csproj
+      Modules/Documents/Modules.Documents/Modules.Documents.csproj
+      Modules/Documents/Modules.Documents/Persistence/{IDocumentRepository,IPdfReportJobRepository}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Documents/IPrivateDocumentFileStore.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/IBackgroundJobQueue.cs
+      Arquitectura.Tests/Documents/{DocumentRecoveryTests,PdfReportDispatchTests,DocumentRepositoryFailureTests,PdfReportJobRepositoryContractTests,PdfReportJobRepositoryFailureTests}.cs
+      Arquitectura.Tests/Fixtures/ObservedTimerTimeProvider.cs
+      Arquitectura.Tests/Documents/{DocumentSqlFixture,DocumentDurabilityLogger}.cs
+      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
+      tests/TestcontainersPilot/packages.lock.json .editorconfig)
+    ;;
+  lab-request-workflow-persistence)
+    config=tests/mutation/stryker-lab-request-workflow-persistence.json
+    test_classes=(Arquitectura.Tests.Persistence.LabRequestSubmissionRepositoryTests Arquitectura.Tests.Persistence.LabRequestSubmissionTransactionContractTests
+      Arquitectura.Tests.Persistence.LabRequestTransitionRepositoryTests Arquitectura.Tests.Persistence.LabRequestOutboxRepositoryTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests.Infrastructure/Persistence/{LabRequestSubmissionRepository,LabRequestTransitionRepository,LabRequestCorrelation,LabRequestOutboxRepository}.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Modules/LabRequests/Modules.LabRequests/Contracts/{LabRequestContracts,LabRequestSubmitContracts,LabRequestTransitionContracts}.cs
+      Modules/LabRequests/Modules.LabRequests/Features/{LabRequestSubmission,LabRequestTransition}.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/{LabRequestErrors,LabRequestOutboxErrors}.cs
+      Modules/LabRequests/Modules.LabRequests/Persistence/{ILabRequestSubmissionRepository,ILabRequestTransitionRepository,ILabRequestOutboxRepository}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      Arquitectura.Tests/Persistence/{LabRequestSubmissionRepositoryTests,LabRequestTransitionRepositoryTests,LabRequestOutboxRepositoryTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
+      .editorconfig Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json)
+    ;;
+  host-jobs-state-boundaries)
+    config=tests/mutation/stryker-host-jobs-state-boundaries.json
+    test_classes=(Arquitectura.Tests.Host.HangfireJobsStoreTests Arquitectura.Tests.Host.HangfireJobsServiceTests Arquitectura.Tests.Host.JobsStateBoundaryTests)
+    scope_files=(Arquitectura.Host/Web/Jobs/{HangfireJobsService,HangfireJobsStore,JobQueryRules,JobsApiDtos,JobsErrors,IHangfireJobsService,IHangfireJobsStore}.cs
+      Arquitectura.Host/Arquitectura.Host.csproj BuildingBlocks/BuildingBlocks.Abstractions/Errors/CommonErrors.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Mediator/RequestError.cs
+      Arquitectura.Tests/Host/{JobsApiTests,JobsStateBoundaryTests}.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
+  labrequest-projection-contracts)
+    config=tests/mutation/stryker-labrequest-projection-contracts.json
+    test_classes=(Arquitectura.Tests.Persistence.LabRequestRepositoryContractTests Arquitectura.Tests.Persistence.LabRequestRepositoryFailureTests Arquitectura.Tests.Persistence.LabRequestHistoryRepositoryTests Arquitectura.Tests.Persistence.LabRequestAuditRepositoryTests Arquitectura.Tests.Persistence.LabCustomFieldRepositoryTests Arquitectura.Tests.Persistence.LabRequestTraceRepositoryTests Arquitectura.Tests.Documents.PdfReportSourceReaderTests)
+    scope_files=(Modules/LabRequests/Modules.LabRequests.Infrastructure/Persistence/{LabRequestRepository,LabRequestTraceRepository,LabRequestReportReader,LabRequestCorrelation}.cs
+      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
+      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
+      Modules/LabRequests/Modules.LabRequests/Persistence/{ILabRequestRepository,ILabRequestTraceRepository}.cs
+      Modules/LabRequests/Modules.LabRequests/Contracts/{LabRequestContracts,LabRequestAuditContracts,LabRequestTransitionContracts,LabRequestTraceContracts,LabCustomFieldContracts}.cs
+      Modules/LabRequests/Modules.LabRequests/Features/{LabRequestValidators,LabRequestTransition,LabRequestPricingRules,LabCustomFieldRules,LabRequestAuditHandlers,LabRequestTrace}.cs
+      Modules/LabRequests/Modules.LabRequests/Errors/{LabRequestErrors,LabCustomFieldErrors}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Requests/IAuthorizedLabRequestReportReader.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Documents/{IDocumentTraceScope,IPrivateDocumentFileStore}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/Persistence/IDbConnectionFactory.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Persistence/SqlErrorClassification.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Modules/Documents/Modules.Documents.Infrastructure/Persistence/DocumentTraceScope.cs
+      Arquitectura.Tests/Persistence/{LabRequestRepositoryContractTests,LabRequestRepositoryFailureTests,LabRequestHistoryRepositoryTests,LabRequestAuditRepositoryTests,LabCustomFieldRepositoryTests,LabRequestTraceRepositoryTests,LabRequestSqlFixture,RepositoryFailureClassificationTests}.cs
+      Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

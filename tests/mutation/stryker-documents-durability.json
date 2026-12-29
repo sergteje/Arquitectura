@@ -1,0 +1,30 @@
+{
+  "stryker-config": {
+    "project": "Modules.Documents.Infrastructure.csproj",
+    "test-runner": "mtp",
+    "test-case-filter": "ClassName=Arquitectura.Tests.Documents.DocumentRecoveryTests|ClassName=Arquitectura.Tests.Documents.PdfReportDispatchTests|ClassName=Arquitectura.Tests.Documents.DocumentRepositoryFailureTests|ClassName=Arquitectura.Tests.Documents.PdfReportJobRepositoryContractTests|ClassName=Arquitectura.Tests.Documents.PdfReportJobRepositoryFailureTests",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Jobs/DocumentRecoveryService.cs",
+      "**/Jobs/PdfReportDispatchService.cs",
+      "**/Persistence/DocumentRepository.cs",
+      "**/Persistence/PdfReportJobRepository.cs"
+    ],
+    "coverage-analysis": "all",
+    "mutation-level": "Standard",
+    "concurrency": 2,
+    "reporters": [
+      "progress",
+      "json",
+      "html"
+    ],
+    "break-on-initial-test-failure": true,
+    "since": {
+      "enabled": false
+    },
+    "baseline": {
+      "enabled": false
+    }
+  }
+}

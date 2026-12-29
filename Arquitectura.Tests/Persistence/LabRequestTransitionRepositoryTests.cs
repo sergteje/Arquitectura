@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using BuildingBlocks.Abstractions.Persistence;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Modules.LabRequests.Contracts;
 using Modules.LabRequests.Infrastructure.Persistence;
 using Moq;
@@ -36,6 +38,7 @@ public sealed class LabRequestTransitionRepositoryTests
         fixture.AssertCommand("dbo.sp_LabRequest_TransitionContext",Org,42);
         fixture.Value("RequestId").Should().Be(Request);
         fixture.Value("Operation").Should().Be("approve");
+        fixture.OpenTokens.Should().Equal(token);
         units.VerifyNoOtherCalls();
     }
 
@@ -90,12 +93,16 @@ public sealed class LabRequestTransitionRepositoryTests
         foreach(var payload in new[] { null,"null","{}","not json",
             Snapshot.Replace("9007199254740993","9007199254740994"),Snapshot.Replace("9007199254741011","9007199254741012"),
             Snapshot.Replace("createdByUserId\":21","createdByUserId\":0"),Snapshot.Replace("submittedByUserId\":22","submittedByUserId\":-1"),
+            Snapshot.Replace("submittedByUserId\":22","submittedByUserId\":0"),
+            Snapshot.Replace(",\"submittedByUserId\":22","",StringComparison.Ordinal),
             Snapshot.Replace("submitted\"","wrong\""),Snapshot.Replace("AABBCCDDEEFF0011","bad") })
         {
             using var fixture=new LabRequestSqlFixture(0,payload);
             var units=new Mock<IUnitOfWorkFactory>(MockBehavior.Strict);
-            var repo=new LabRequestTransitionRepository(fixture.ConnectionFactory,units.Object,new RecordingLogger<LabRequestTransitionRepository>());
+            var logger = new RecordingLogger<LabRequestTransitionRepository>();
+            var repo = new LabRequestTransitionRepository(fixture.ConnectionFactory, units.Object, logger);
             (await repo.LoadAsync(42,Org,Request,"approve",token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+            logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Error);
             units.VerifyNoOtherCalls();
         }
     }
@@ -150,6 +157,41 @@ public sealed class LabRequestTransitionRepositoryTests
         await load.Should().ThrowAsync<OperationCanceledException>();
         await save.Should().ThrowAsync<OperationCanceledException>();
         cancelLogger.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TransitionReplayAttachesOnlyValidEffectiveCorrelationAfterCommit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string valid = "0123456789abcdef0123456789abcdef";
+        foreach (var persisted in new[] { valid, "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz" })
+        {
+            using var fixture = new LabRequestSqlFixture(0, Receipt);
+            fixture.ReturnEffectiveCorrelation(persisted);
+            var (unit, factory, _) = Unit(fixture, token, true);
+            using var activity = new Activity("fixture-transition-replay").Start();
+            unit.Setup(x => x.CommitAsync(token)).Callback(() => activity.GetTagItem("lab.audit.correlation").Should().BeNull()).Returns(Task.CompletedTask);
+            var repository = new LabRequestTransitionRepository(fixture.ConnectionFactory, factory.Object, new RecordingLogger<LabRequestTransitionRepository>());
+            (await repository.TransitionAsync(42, Org, Request, Plan, "K-1", new byte[8], token)).ShouldSucceed();
+            activity.GetTagItem("lab.audit.correlation").Should().Be(persisted == valid ? valid : null);
+            unit.Verify(x => x.CommitAsync(token), Times.Once);
+        }
+    }
+
+    [Fact]
+    public async Task TransitionReceiptWithoutRequiredTimestampDoesNotCommit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var payload = Receipt.Replace(",\"transitionedAtUtc\":\"2026-12-26T00:00:00Z\"", "", StringComparison.Ordinal);
+        payload.Should().NotBe(Receipt);
+        using var fixture = new LabRequestSqlFixture(0, payload);
+        var (unit, factory, _) = Unit(fixture, token, false);
+        var logger = new RecordingLogger<LabRequestTransitionRepository>();
+        var repository = new LabRequestTransitionRepository(fixture.ConnectionFactory, factory.Object, logger);
+        (await repository.TransitionAsync(42, Org, Request, Plan, "K-1", new byte[8], token)).ShouldFail().Code.Should().Be("DATABASE_ERROR");
+        unit.Verify(x => x.DisposeAsync(), Times.Once);
+        unit.Verify(x => x.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Error);
     }
 
     private static (Mock<IUnitOfWork>,Mock<IUnitOfWorkFactory>,System.Data.Common.DbTransaction) Unit(
