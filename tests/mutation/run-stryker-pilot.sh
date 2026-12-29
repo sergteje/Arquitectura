@@ -697,6 +697,14 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  notification-wire-record-contracts)
+    config=tests/mutation/stryker-notification-wire-record-contracts.json
+    test_classes=(Arquitectura.Tests.Notifications.NotificationWireContractTests)
+    scope_files=(Modules/Notifications/Modules.Notifications/Contracts/NotificationContracts.cs
+      Modules/Notifications/Modules.Notifications/Modules.Notifications.csproj
+      Arquitectura.Tests/Notifications/NotificationWireContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
