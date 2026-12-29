@@ -697,6 +697,21 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  weather-composition-registration)
+    config=tests/mutation/stryker-weather-composition-registration.json
+    test_classes=(Arquitectura.Tests.Modules.WeatherModuleRegistrationTests)
+    scope_files=(Modules/Weather/Modules.Weather.Infrastructure/DependencyInjection/WeatherModuleExtensions.cs
+      Modules/Weather/Modules.Weather.Infrastructure/{Modules.Weather.Infrastructure.csproj,Persistence/WeatherForecastRepository.cs,Jobs/WeatherForecastJobs.cs}
+      Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      Modules/Weather/Modules.Weather/Contracts/{WeatherCommands,WeatherDtos,WeatherQueries}.cs
+      Modules/Weather/Modules.Weather/Features/Weather/Validators/WeatherForecastValidators.cs
+      Modules/Weather/Modules.Weather/Persistence/IWeatherForecastRepository.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/{ContractValidationServiceCollectionExtensions,MediatorResilienceServiceCollectionExtensions}.cs
+      BuildingBlocks/BuildingBlocks.Infrastructure/BuildingBlocks.Infrastructure.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Modules/WeatherModuleRegistrationTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
