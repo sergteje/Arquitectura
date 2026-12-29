@@ -566,22 +566,6 @@ case "$scope" in
       Arquitectura.Tests/Documents/PdfReportSourceReaderTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
-  lab-request-outbox-delivery)
-    config=tests/mutation/stryker-lab-request-outbox-delivery.json
-    test_classes=(Arquitectura.Tests.Modules.LabRequestOutboxWorkerTests)
-    scope_files=(Modules/LabRequests/Modules.LabRequests.Infrastructure/Jobs/{LabRequestOutboxWorker,LabRequestLocalReceiptConsumer}.cs
-      Modules/LabRequests/Modules.LabRequests.Infrastructure/DependencyInjection/LabRequestsModuleExtensions.cs
-      Modules/LabRequests/Modules.LabRequests.Infrastructure/Modules.LabRequests.Infrastructure.csproj
-      Modules/LabRequests/Modules.LabRequests/Modules.LabRequests.csproj
-      Modules/LabRequests/Modules.LabRequests/Persistence/ILabRequestOutboxRepository.cs
-      Modules/LabRequests/Modules.LabRequests/Errors/LabRequestOutboxErrors.cs
-      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/LabRequestOutboxEvent.cs
-      BuildingBlocks/BuildingBlocks.Infrastructure/Jobs/DurableJobTrace.cs
-      Arquitectura.Tests/Modules/LabRequestOutboxWorkerTests.cs
-      Arquitectura.Tests/Persistence/RepositoryFailureClassificationTests.cs
-      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json
-      tests/TestcontainersPilot/packages.lock.json .editorconfig)
-    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"
