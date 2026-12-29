@@ -1,0 +1,108 @@
+name: QLT-485 isolated document and PDF coverage proof
+on:
+  push:
+    branches: [proof/qlt485-doc-pdf-v1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'sergteje/Arquitectura' && github.event_name == 'push' && github.ref == 'refs/heads/proof/qlt485-doc-pdf-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - name: Validate exact source and locked restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/qlt485"
+          mkdir -p "$out"
+          base=c978f9e31e6ad12b79c6e2e47971b83b5209a80c
+          test "$(git rev-parse HEAD^1)" = "$base"
+          git rev-parse HEAD > "$out/checkout.sha"
+          git rev-parse HEAD^1 > "$out/base.sha"
+          dotnet --version | tee "$out/sdk.txt" | grep -Fx 11.0.101
+          diff -u <(printf '%s\n' .github/workflows/qlt485-proof.yml Arquitectura.Tests/Documents/PdfReportJobTests.cs Arquitectura.Tests/Documents/PrivateDocumentFileStoreTests.cs) <(git diff --name-only "$base" HEAD | sort)
+          test "$(git rev-parse HEAD:Arquitectura.Tests/Documents/PdfReportJobTests.cs)" = 530e4845ae94b79b6325e3efe6db350416bc11ea
+          test "$(git rev-parse HEAD:Arquitectura.Tests/Documents/PrivateDocumentFileStoreTests.cs)" = 1b07860e88305f4ee063fb4ba1dfa13d148a208e
+          test "$(git rev-parse HEAD:BuildingBlocks/BuildingBlocks.Infrastructure/Documents/PrivateDocumentFileStore.cs)" = c99b3a9b9ed157d0570ab56a868d357a6fe01da4
+          test "$(git rev-parse HEAD:Modules/Documents/Modules.Documents.Infrastructure/Jobs/PdfReportJob.cs)" = 398fde94fcf35a4becdabc032b99735bb65f0287
+          sha256sum global.json Directory.Build.props Directory.Packages.props Arquitectura.Tests/Arquitectura.Tests.csproj Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json > "$out/inputs.sha256"
+          dotnet restore Arquitectura.Tests/Arquitectura.Tests.csproj --locked-mode -p:CI=true -p:NuGetAudit=true -p:NuGetAuditMode=all -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904,NU1905
+          sha256sum -c "$out/inputs.sha256"
+      - name: Baseline and candidate focused real tests with identical product binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/qlt485"
+          base=c978f9e31e6ad12b79c6e2e47971b83b5209a80c
+          tests=(Arquitectura.Tests/Documents/PdfReportJobTests.cs Arquitectura.Tests/Documents/PrivateDocumentFileStoreTests.cs)
+          trap 'git restore --source=HEAD -- "${tests[@]}"' EXIT
+          git restore --source="$base" -- "${tests[@]}"
+          for phase in baseline candidate; do
+            if [[ "$phase" == candidate ]]; then git restore --source=HEAD -- "${tests[@]}"; fi
+            mkdir -p "$out/$phase"
+            dotnet build Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-restore -p:CI=true | tee "$out/$phase/build.log"
+            binaries=(Arquitectura.Tests/bin/Release/net11.0/BuildingBlocks.Infrastructure.dll Arquitectura.Tests/bin/Release/net11.0/BuildingBlocks.Infrastructure.pdb Arquitectura.Tests/bin/Release/net11.0/Modules.Documents.Infrastructure.dll Arquitectura.Tests/bin/Release/net11.0/Modules.Documents.Infrastructure.pdb)
+            if [[ "$phase" == baseline ]]; then sha256sum "${binaries[@]}" > "$out/product-binaries.sha256"; fi
+            sha256sum -c "$out/product-binaries.sha256"
+            for class in PrivateDocumentFileStoreTests PdfReportJobTests; do
+              mkdir -p "$out/$phase/$class"
+              env -u RUN_LIVE_INTEGRATION -u RUN_AUTH_INTEGRATION -u ASPNETCORE_ENVIRONMENT -u ConnectionStrings__DefaultConnection -u Redis__Connection -u Jwt__Key dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj -c Release --no-build --no-restore --filter-class "Arquitectura.Tests.Documents.$class" --report-xunit-xml --results-directory "$out/$phase/$class" --coverlet --coverlet-output-format cobertura --coverlet-include '[BuildingBlocks.Infrastructure]*' --coverlet-include '[Modules.Documents.Infrastructure]*' | tee "$out/$phase/$class/test.log"
+              sha256sum -c "$out/product-binaries.sha256"
+            done
+          done
+          trap - EXIT
+          sha256sum -c "$out/inputs.sha256"
+          git diff --exit-code
+      - name: Verify exact counts and target-specific coverage evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - "$RUNNER_TEMP/qlt485" <<'PY'
+          import json,pathlib,re,sys,xml.etree.ElementTree as ET
+          out=pathlib.Path(sys.argv[1])
+          cases={'PrivateDocumentFileStoreTests':(27,49,'BuildingBlocks.Infrastructure.Documents.PrivateDocumentFileStore','PrivateDocumentFileStore.cs'), 'PdfReportJobTests':(12,15,'Modules.Documents.Infrastructure.Jobs.PdfReportJob','PdfReportJob.cs')}
+          evidence={}
+          for cls,(before,after,target,suffix) in cases.items():
+              evidence[cls]={}; test_names={}; covered={}
+              for phase,expected in [('baseline',before),('candidate',after)]:
+                  directory=out/phase/cls
+                  files=list(directory.glob('*.xunit.xml')); assert len(files)==1,files
+                  tests=ET.parse(files[0]).findall('.//test'); assert len(tests)==expected,(cls,phase,len(tests),expected)
+                  assert all(t.get('result')=='Pass' and t.get('type')=='Arquitectura.Tests.Documents.'+cls for t in tests),(cls,phase)
+                  test_names[phase]={t.get('name') for t in tests}; assert len(test_names[phase])==expected,(cls,phase,'duplicate visible names')
+                  reports=list(directory.glob('*cobertura*.xml')); assert len(reports)==1,reports
+                  classes=[c for c in ET.parse(reports[0]).findall('.//class') if c.get('name')==target and c.get('filename','').endswith(suffix)]; assert len(classes)==1,(target,len(classes))
+                  rows=classes[0].findall('./lines/line'); assert len(rows)==len({r.get('number') for r in rows}) and rows
+                  lines={int(r.get('number')):int(r.get('hits')) for r in rows}; covered[phase]={line for line,hits in lines.items() if hits>0}
+                  branches={}
+                  for r in rows:
+                      if r.get('branch')=='true':
+                          m=re.search(r'\((\d+)/(\d+)\)',r.get('condition-coverage','')); assert m,(cls,r.attrib)
+                          branches[int(r.get('number'))]=[int(m.group(1)),int(m.group(2))]
+                  evidence[cls][phase]={'tests':expected,'lineCovered':len(covered[phase]),'lineTotal':len(lines),'branchCovered':sum(v[0] for v in branches.values()),'branchTotal':sum(v[1] for v in branches.values()),'coverableLines':sorted(lines),'branchDenominators':{str(k):v[1] for k,v in branches.items()}}
+              assert test_names['baseline'] < test_names['candidate'],(cls,'old cases lost or no additions')
+              assert evidence[cls]['baseline']['coverableLines']==evidence[cls]['candidate']['coverableLines'] and evidence[cls]['baseline']['branchDenominators']==evidence[cls]['candidate']['branchDenominators'],(cls,'different product coverage denominator')
+              evidence[cls]['newCases']=len(test_names['candidate']-test_names['baseline'])
+              evidence[cls]['newLinesCovered']=sorted(covered['candidate']-covered['baseline'])
+              evidence[cls]['noLongerCoveredLines']=sorted(covered['baseline']-covered['candidate'])
+              for phase in ['baseline','candidate']:
+                  evidence[cls][phase].pop('coverableLines');evidence[cls][phase].pop('branchDenominators')
+          assert sum(v['newCases'] for v in evidence.values())==25
+          (out/'coverage-summary.json').write_text(json.dumps(evidence,indent=2)+'\n')
+          print(json.dumps(evidence,indent=2))
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: qlt485-doc-pdf-v1
+          path: ${{ runner.temp }}/qlt485/
+          if-no-files-found: warn
+          retention-days: 7

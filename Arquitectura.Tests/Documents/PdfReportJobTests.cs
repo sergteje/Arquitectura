@@ -201,6 +201,72 @@ public sealed class PdfReportJobTests
             It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task PreCancelledJobDoesNotClaimOrRead()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Job.ExecuteOnceAsync(_jobId, cancellation.Token));
+        Assert.Empty(_repository.Invocations);
+        Assert.Empty(_reader.Invocations);
+        Assert.Empty(_files.Invocations);
+    }
+
+    [Fact]
+    public async Task AmbiguousMultipleClaimsDoNotReadPublishOrResolveEitherLease()
+    {
+        _repository.Setup(x => x.ClaimAsync(_jobId, It.IsAny<Guid>(), It.IsAny<Guid>(), Token))
+            .ReturnsAsync((Guid _, Guid _, Guid document, CancellationToken _) =>
+                Result<List<PdfReportExecution>>.Success([new(1, 7, 9, _version, "en-US", document),
+                    new(1, 7, 10, _version, "en-US", document)]));
+
+        AssertFailure(await Job.ExecuteOnceAsync(_jobId, Token), "PDF_JOB_FAILED");
+        Assert.Empty(_reader.Invocations);
+        Assert.Empty(_files.Invocations);
+        _repository.Verify(x => x.ClaimAsync(_jobId, It.IsAny<Guid>(), It.IsAny<Guid>(), Token), Times.Once);
+        _repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CancellationDuringPublicationDisposesIntermediateAndReleasesLeaseIndependently()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        Claim(cancellation.Token);
+        Source(Snapshot() with { Lines = ["One row"] });
+        Stream? intermediate = null;
+        string? intermediatePath = null;
+        _files.Setup(x => x.PublishAsync(It.IsAny<Guid>(), DocumentFilePolicy.Pdf, It.IsAny<Stream>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((Guid document, string _, Stream stream, CancellationToken token) =>
+            {
+                Assert.Equal(_documentId, document);
+                Assert.True(stream.CanRead);
+                Assert.Equal(0, stream.Position);
+                intermediate = stream;
+                intermediatePath = Assert.IsType<FileStream>(stream).Name;
+                cancellation.Cancel();
+                Assert.True(token.IsCancellationRequested);
+                return Task.FromCanceled<Result<StoredDocumentFile>>(token);
+            });
+        _repository.Setup(x => x.ResolveFailureAsync(_jobId, It.IsAny<Guid>(), true, "PDF_JOB_FAILED", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, Guid execution, bool _, string _, CancellationToken token) =>
+            {
+                Assert.Equal(_executionId, execution);
+                Assert.True(token.CanBeCanceled);
+                Assert.False(token.IsCancellationRequested);
+                return Result.Success();
+            });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Job.ExecuteOnceAsync(_jobId, cancellation.Token));
+        Assert.NotNull(intermediate);
+        Assert.False(intermediate.CanRead);
+        Assert.NotNull(intermediatePath);
+        Assert.False(File.Exists(intermediatePath));
+        _repository.Verify(x => x.ResolveFailureAsync(_jobId, _executionId, true, "PDF_JOB_FAILED", It.IsAny<CancellationToken>()), Times.Once);
+        _repository.Verify(x => x.CompleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(),
+            It.IsAny<StoredDocumentFile>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private void Claim(CancellationToken? cancellationToken = null)
     {
         _repository.Setup(x => x.ClaimAsync(_jobId, It.IsAny<Guid>(), It.IsAny<Guid>(), cancellationToken ?? Token))
