@@ -25,7 +25,7 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Features/Auth/Handlers/AuthHandlers.cs", "Features/Auth/Handlers/OwnSessionHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.LoginCommandHandlerTests", "Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests",
             "Arquitectura.Tests.Modules.OwnSessionHandlerTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests", "Arquitectura.Tests.Host.OwnSessionEndpointTests",
-            "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests" }),
+            "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests", "Arquitectura.Tests.Modules.AuthClockTests" }),
     "auth-recovery-validation" => ("Modules/Auth/Modules.Auth",
         new[] { "Features/Auth/Handlers/AccountRecoveryHandlers.cs", "Features/Auth/Validators/AuthValidators.cs",
             "Features/Auth/Validators/AccountRecoveryValidators.cs", "Features/Auth/Validators/OwnSessionValidators.cs" },
@@ -48,7 +48,8 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "auth-declarations" => ("Modules/Auth/Modules.Auth",
         new[] { "Contracts/AuthCommands.cs", "Contracts/AuthDtos.cs", "Persistence/IUserRepository.cs", "Services/IJwtTokenService.cs", "Properties/AssemblyInfo.cs" },
         new[] { "Arquitectura.Tests.Modules.LoginCommandHandlerTests", "Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests", "Arquitectura.Tests.Modules.OwnSessionHandlerTests",
-            "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests" }),
+            "Arquitectura.Tests.Host.OwnSessionEndpointTests", "Arquitectura.Tests.Host.PasswordChangeBoundaryTests",
+            "Arquitectura.Tests.Modules.AuthClockTests" }),
     "lab-request-service-validation" => ("Modules/LabRequests/Modules.LabRequests",
         new[] { "Features/LabRequestValidators.cs", "Features/LabRequestService.cs", "Features/LabRequestHandlers.cs", "Features/LabRequestAuditHandlers.cs" },
         new[] { "Arquitectura.Tests.Modules.LabRequestTests", "Arquitectura.Tests.Modules.LabRequestHistoryTests",
@@ -142,6 +143,12 @@ foreach (var path in xml)
 }
 if (baselineCounts.Values.Any(count => count == 0))
     throw new InvalidDataException("One or more selected baseline classes did not run");
+
+// Revalidate the unchanged Auth target sets against the real clock boundaries.
+if (scope == "auth-sessions" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 6, 8, 2, 1, 7, 5 }))
+    throw new InvalidDataException("Auth sessions baseline differs from the 33 expected test cases");
+if (scope == "auth-declarations" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 4, 7, 8, 1, 2, 5 }))
+    throw new InvalidDataException("Auth declarations baseline differs from the 27 expected test cases");
 
 // Verify the exact selected export contract pass count per class.
 if (scope == "datatable-export-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 57, 16, 11, 5, 12, 1, 2 }))

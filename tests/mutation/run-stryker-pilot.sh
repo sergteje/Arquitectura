@@ -40,10 +40,17 @@ case "$scope" in
     config=tests/mutation/stryker-auth-sessions.json
     test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.ChangePasswordCommandHandlerTests
       Arquitectura.Tests.Modules.OwnSessionHandlerTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests Arquitectura.Tests.Host.OwnSessionEndpointTests
-      Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests)
+      Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests Arquitectura.Tests.Modules.AuthClockTests)
     scope_files=(Modules/Auth/Modules.Auth/Features/Auth/Handlers/{AuthHandlers,OwnSessionHandlers}.cs
       Modules/Auth/Modules.Auth/Modules.Auth.csproj
-      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,ChangePasswordCommandHandlerTests,OwnSessionHandlerTests,RegisterLogoutCommandHandlerTests}.cs
+      Modules/Auth/Modules.Auth/Services/{IJwtTokenService,RefreshTokenHash}.cs
+      Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs Modules/Auth/Modules.Auth/Domain/User.cs
+      Modules/Auth/Modules.Auth/Errors/AuthErrors.cs Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs
+      Modules/Auth/Modules.Auth/Contracts/{AuthCommands,AuthDtos}.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Auth/JwtTokenService.cs
+      Modules/Auth/Modules.Auth.Infrastructure/DependencyInjection/AuthModuleExtensions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,ChangePasswordCommandHandlerTests,OwnSessionHandlerTests,RegisterLogoutCommandHandlerTests,AuthClockTests}.cs
       Arquitectura.Tests/Host/{PasswordChangeBoundaryTests,OwnSessionEndpointTests}.cs)
     ;;
   auth-recovery-validation)
@@ -88,11 +95,18 @@ case "$scope" in
   auth-declarations)
     config=tests/mutation/stryker-auth-declarations.json
     test_classes=(Arquitectura.Tests.Modules.LoginCommandHandlerTests Arquitectura.Tests.Modules.RegisterLogoutCommandHandlerTests Arquitectura.Tests.Modules.OwnSessionHandlerTests
-      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests)
+      Arquitectura.Tests.Host.OwnSessionEndpointTests Arquitectura.Tests.Host.PasswordChangeBoundaryTests
+      Arquitectura.Tests.Modules.AuthClockTests)
     scope_files=(Modules/Auth/Modules.Auth/Contracts/{AuthCommands,AuthDtos}.cs
       Modules/Auth/Modules.Auth/Persistence/IUserRepository.cs Modules/Auth/Modules.Auth/Services/IJwtTokenService.cs
       Modules/Auth/Modules.Auth/Properties/AssemblyInfo.cs Modules/Auth/Modules.Auth/Modules.Auth.csproj
-      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,RegisterLogoutCommandHandlerTests,OwnSessionHandlerTests}.cs
+      Modules/Auth/Modules.Auth/Features/Auth/Handlers/{AuthHandlers,OwnSessionHandlers}.cs
+      Modules/Auth/Modules.Auth/Services/RefreshTokenHash.cs Modules/Auth/Modules.Auth/Features/Auth/PasswordHasher.cs
+      Modules/Auth/Modules.Auth/Domain/User.cs Modules/Auth/Modules.Auth/Errors/AuthErrors.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Auth/JwtTokenService.cs
+      Modules/Auth/Modules.Auth.Infrastructure/DependencyInjection/AuthModuleExtensions.cs
+      Modules/Auth/Modules.Auth.Infrastructure/Modules.Auth.Infrastructure.csproj
+      Arquitectura.Tests/Modules/{LoginCommandHandlerTests,RegisterLogoutCommandHandlerTests,OwnSessionHandlerTests,AuthClockTests}.cs
       Arquitectura.Tests/Host/{OwnSessionEndpointTests,PasswordChangeBoundaryTests}.cs)
     ;;
   lab-request-service-validation)
