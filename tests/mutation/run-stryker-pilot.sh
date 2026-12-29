@@ -697,6 +697,14 @@ case "$scope" in
       Arquitectura.Tests/Persistence/OrganizationNotificationRepositoryTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  host-correlation-middleware)
+    config=tests/mutation/stryker-host-correlation-middleware.json
+    test_classes=(Arquitectura.Tests.Host.CorrelationIdMiddlewareTests)
+    scope_files=(Arquitectura.Host/Web/Middleware/CorrelationIdMiddleware.cs
+      Arquitectura.Host/Arquitectura.Host.csproj
+      Arquitectura.Tests/Host/CorrelationIdMiddlewareTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

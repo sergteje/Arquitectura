@@ -195,6 +195,9 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
         new[] { "Jobs/LabNotificationOutboxConsumer.cs" }, new[] { "Arquitectura.Tests.Modules.OrganizationInboxTests" }),
     "notification-repository-contract" => ("Modules/Notifications/Modules.Notifications.Infrastructure",
         new[] { "Persistence/OrganizationNotificationRepository.cs" }, new[] { "Arquitectura.Tests.Persistence.OrganizationNotificationRepositoryTests" }),
+    "host-correlation-middleware" => ("Arquitectura.Host",
+        new[] { "Web/Middleware/CorrelationIdMiddleware.cs" },
+        new[] { "Arquitectura.Tests.Host.CorrelationIdMiddlewareTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -370,6 +373,10 @@ if (scope == "notification-durable-consumer" && !testClasses.Select(testClass =>
 
 if (scope == "notification-repository-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 15 }))
     throw new InvalidDataException("Notification infrastructure baseline differs from the 15 expected test cases");
+
+// New direct correlation middleware proof (#563); no earlier selected baseline.
+if (scope == "host-correlation-middleware" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 6 }))
+    throw new InvalidDataException("Correlation middleware baseline differs from the six expected direct cases");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
