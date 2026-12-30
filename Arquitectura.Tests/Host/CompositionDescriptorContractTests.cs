@@ -15,7 +15,6 @@ using Modules.Notifications.Features;
 using Modules.Notifications.Infrastructure.DependencyInjection;
 using Modules.Notifications.Infrastructure.Jobs;
 using Modules.Notifications.Persistence;
-using Modules.Organizations.Contracts;
 using Modules.Organizations.Features;
 using Modules.Organizations.Infrastructure.DependencyInjection;
 using Modules.Organizations.Persistence;
@@ -127,22 +126,6 @@ public sealed class CompositionDescriptorContractTests
         Assert.Equal(ServiceLifetime.Singleton, requirement.Lifetime);
         Assert.Equal(LabNotificationOutboxConsumer.ReceiverName,
             Assert.IsType<LabRequestOutboxConsumerRequirement>(requirement.ImplementationInstance).Name);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void OrganizationJobPanelRegistration_PreservesExplicitReportOption(bool includeReports)
-    {
-        var services = new ServiceCollection();
-
-        Assert.Same(services, services.AddOrganizationJobPanel(includeReports));
-
-        var descriptor = Descriptor<OrganizationJobPanelOptions>(services);
-        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
-        Assert.Equal(includeReports, Assert.IsType<OrganizationJobPanelOptions>(descriptor.ImplementationInstance).IncludeReports);
-        AssertRegistration<IOrganizationJobPanelRepository>(services, "OrganizationJobPanelRepository", ServiceLifetime.Scoped);
-        AssertRegistration<IOrganizationJobPanel>(services, "OrganizationJobPanel", ServiceLifetime.Scoped);
     }
 
     [Fact]

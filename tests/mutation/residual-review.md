@@ -55,3 +55,15 @@ La PR añade doce casos backend ordinarios (9 de composición, 1 del scheduler y
 | 45 | `Modules/Weather/Modules.Weather.Api/WeatherEndpoints.cs` | weather.spec.ts; WeatherForecastHandlerTests | Dos acciones UI ordinarias reforzadas: alta 201/DTO/Location y baja 204 vacía. Listado directo no ejercitado por frontend; no añadir fixture especulativo. |
 
 La decisión de no abrir un shard artificial es distinta de excluir definitivamente un archivo. Reconsiderar mutation testing sólo cuando exista un caso funcional concreto, aislado y representativo que pueda ejecutarse y producir un informe fiable. Mantener el #310 abierto para los límites no medidos. Los flujos de seguridad, integración externa y producción quedan fuera de esta revisión.
+
+
+## Evidencia posterior: #585, composición de panel de trabajos
+
+Los registros originales de #584 de OrganizationJobPanelModuleExtensions.cs y OrganizationJobPanelOptions.cs conservan su referencia histórica a CompositionDescriptorContractTests. En el proof aislado #585 se trasladaron literalmente las dos filas del método OrganizationJobPanelRegistration_PreservesExplicitReportOption a OrganizationJobPanelDescriptorContractTests; la clase original conserva sus otros siete casos. Sin incremento del total ordinario, sin resolución de servicios y sin pruebas de política.
+
+[Run exacto 52664838233](https://github.com/sergteje/Arquitectura/actions/runs/52664838233): XML2/2, MTP2/2196, registro 3/3 mutantes válidos (1 ignorado), record de opciones cero generados y sin score. Ver [README](README.md) y [ledger](ledger.md) para identidad y evidencia. Este nuevo informe acredita únicamente estas dos rutas y no cambia la revisión ordinaria histórica de las demás.
+
+
+## Evidencia posterior #586 — Weather scheduler
+
+La fila21 revisada por #583 dispone ahora de evidencia de mutación parcial: run52664753992, SHA `3af880b248a412c4dcb7dc25b5996100cca65311`, 1/1 Pass y selección estricta1/2196. Ocho mutantes del programador detectados; veinte mutantes sin cubrir pertenecen a los cuerpos simulados, cuatro ignorados; score bruto8/28=28,57%, no cobertura total del archivo. Véase [README](README.md) y ledger para evidencia y límites. No se ejecutan las expresiones ni tareas, no scheduling real. La revisión residual original permanece intacta como checkpoint histórico.

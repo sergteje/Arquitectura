@@ -9927,6 +9927,148 @@
         "Exact 7 witness paths checked against prospective #541 and carried unchanged through earlier staged overlays: only the historical test lock differs after the isolated test-only PdfPig change (0300620b3d2f78a649f6e73a865e41764639651c to 9e79e9fc80b4687e749462ff2734ed24f552aa39), plus exact accepted test overlays. Historical proof graph preserved; ordinary integrated CI required, not a retrospective rerun.",
         "Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained."
       ]
+    },
+    {
+      "scope": "organization-job-panel-composition",
+      "proofCommit": "e379344368fef8eaf0baf3ec241ded76bab6a285",
+      "baselineByClass": {
+        "Arquitectura.Tests.Host.OrganizationJobPanelDescriptorContractTests": 2
+      },
+      "baselineTests": 2,
+      "selected": [
+        {
+          "testCases": 2,
+          "discovered": 2196
+        }
+      ],
+      "durationSeconds": 53.6909281,
+      "counts": {
+        "Killed": 3,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 0,
+        "CompileError": 0,
+        "Ignored": 1
+      },
+      "files": [
+        {
+          "path": "Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelModuleExtensions.cs",
+          "counts": {
+            "Killed": 3,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 1
+          },
+          "blobSha": "d9655f24e53e53b0874b1d631c35e2de2258d48b"
+        },
+        {
+          "path": "Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelOptions.cs",
+          "counts": {
+            "Killed": 0,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 0,
+            "CompileError": 0,
+            "Ignored": 0
+          },
+          "blobSha": "d61cc71ab7ab57392125aea43dad5e98ad54c709"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Host/OrganizationJobPanelDescriptorContractTests.cs",
+          "reportedTestCases": 2,
+          "blobSha": "eecdac7b49c5b9c10241e2a5dec9f2ec462c74ee"
+        }
+      ],
+      "score": {
+        "detected": 3,
+        "valid": 3,
+        "percent": 100
+      },
+      "issue": 585,
+      "status": "accepted",
+      "run": {
+        "id": 52664838233,
+        "attempt": 1,
+        "jobId": 162981783257,
+        "artifactId": 18205880362,
+        "artifactSha256": "45ccdd4a19e25913a07882e0f250e3797221098ce8ce9e3da4e9a610b1b93e26",
+        "artifactBytes": 922992,
+        "artifactExpiresAt": "2027-01-06T02:43:42Z"
+      },
+      "limitations": [
+        "Two existing #584 theory rows (IncludeReports true/false) moved verbatim into standalone class; old composition test blob69858bf95fa2e381cc8804e7af35c6b7dc101f97 becomes039146c54d2c727c0d8a3dc07287e7b92ac76050, retaining seven other ordinary cases. Net new ordinary count zero; independent selected two cases only.",
+        "Three valid statement mutants in the registration extension (IDs1–3) killed; ignored ID0 retained. The positional option declaration has zero generated mutants and no score. Descriptor/instance metadata only; no provider built, service resolved, policy evaluated or external service invoked.",
+        "Proof on actual #584 553fe4c0eefa5f0a662c123f16086a09d8de1647; exact test lock9e79e9fc80b4687e749462ff2734ed24f552aa39, Host lock36877a8bfa032b4cb9a8d06b15cf4919d204ee22, AppHost lock5289adac3e4b21ca00215cc11623abaa7b305e6a, CPM7576bf45c4f3d1106133ca20fef1f3dccd0a34c1 match base. No product/dependency changes, ordinary integrated CI required, temporary workflow excluded and branches retained."
+      ]
+    },
+    {
+      "scope": "weather-scheduler-contract",
+      "proofCommit": "3af880b248a412c4dcb7dc25b5996100cca65311",
+      "baselineByClass": {
+        "Arquitectura.Tests.Jobs.WeatherScheduleContractTests": 1
+      },
+      "baselineTests": 1,
+      "selected": [
+        {
+          "testCases": 1,
+          "discovered": 2196
+        }
+      ],
+      "durationSeconds": 42.3683262,
+      "counts": {
+        "Killed": 8,
+        "Survived": 0,
+        "Timeout": 0,
+        "NoCoverage": 20,
+        "CompileError": 0,
+        "Ignored": 4
+      },
+      "files": [
+        {
+          "path": "Modules/Weather/Modules.Weather.Infrastructure/Jobs/WeatherForecastJobs.cs",
+          "counts": {
+            "Killed": 8,
+            "Survived": 0,
+            "Timeout": 0,
+            "NoCoverage": 20,
+            "CompileError": 0,
+            "Ignored": 4
+          },
+          "blobSha": "b4830a4642446df5085a3138f0f47273c1a95715"
+        }
+      ],
+      "testFiles": [
+        {
+          "path": "Arquitectura.Tests/Jobs/WeatherScheduleContractTests.cs",
+          "reportedTestCases": 1,
+          "blobSha": "645cf8a9724dba51bde512649f7d49472112a698"
+        }
+      ],
+      "score": {
+        "detected": 8,
+        "valid": 28,
+        "percent": 28.57
+      },
+      "issue": 586,
+      "status": "accepted",
+      "run": {
+        "id": 52664753992,
+        "attempt": 1,
+        "jobId": 162981500397,
+        "artifactId": 18205690938,
+        "artifactSha256": "6cb4d4fe796257344ed7d2ddc19875b07380752f55aa22802d43ae2f4e9e7624",
+        "artifactBytes": 920356,
+        "artifactExpiresAt": "2027-01-06T02:42:32Z"
+      },
+      "limitations": [
+        "Whole-file scope; partial scheduler-only direct test: 8 killed IDs36–43 lines77,79,83,85,89,91,95,97. The 20 NoCoverage mutations are entirely in simulated job bodies lines17–47; four ignored block mutants IDs12,18,24,30 lines16–48. Retain the full valid denominator28 and raw score28.57%; do not claim body coverage or 100% file score.",
+        "Existing ordinary test from #584 actual master553fe4c0eefa5f0a662c123f16086a09d8de1647, no source/test/dependency changes in proof; only temporary workflow + runner/verifier/config. Strict mocked recurring scheduler observes expressions without invoking or compiling them, no real scheduling, job execution, timing assertions, network or host.",
+        "Proof history preserved; temporary proof workflow excluded from ordinary integration, no branch deletion, baseline and exact raw artifact retained."
+      ]
     }
   ]
 }
