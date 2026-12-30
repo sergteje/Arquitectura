@@ -10,11 +10,14 @@ case "$kind" in
   *) echo "Unexpected DACPAC kind" >&2; exit 1 ;;
 esac
 filename=Arquitectura.Database.dacpac
+reference=master.dacpac
 manifest="$directory/dacpac-evidence.json"
 test -f "$directory/$filename"
+test -f "$directory/$reference"
 test -f "$manifest"
-test "$(find "$directory" -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 2
+test "$(find "$directory" -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 3
 digest="$(sha256sum "$directory/$filename" | cut -d ' ' -f 1)"
+reference_digest="$(sha256sum "$directory/$reference" | cut -d ' ' -f 1)"
 jq -e \
   --arg kind "$kind" \
   --arg repo "$GITHUB_REPOSITORY" \
@@ -27,6 +30,8 @@ jq -e \
   --arg artifact "$artifact" \
   --arg filename "$filename" \
   --arg digest "$digest" \
+  --arg reference "$reference" \
+  --arg reference_digest "$reference_digest" \
   '(.schemaVersion == 1)
     and (.kind == $kind)
     and (.repository == $repo)
@@ -39,5 +44,7 @@ jq -e \
     and (.artifactName == $artifact)
     and (.artifactName == ($prefix + "-" + $run + "-" + (.runAttempt | tostring)))
     and (.filename == $filename)
-    and (.sha256 == $digest)' "$manifest" >/dev/null
-printf 'Verified same-run %s DACPAC: %s (%s)\n' "$kind" "$source_sha" "$digest"
+    and (.sha256 == $digest)
+    and (.referenceFilename == $reference)
+    and (.referenceSha256 == $reference_digest)' "$manifest" >/dev/null
+printf 'Verified same-run %s DACPAC: %s (%s), SDK master (%s)\n' "$kind" "$source_sha" "$digest" "$reference_digest"

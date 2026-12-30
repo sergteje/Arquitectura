@@ -38,6 +38,7 @@ jobs:
           name: ${{ steps.candidate.outputs.artifact_name }}
           path: |
             Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac
+            Arquitectura.Database/bin/Release/master.dacpac
             Arquitectura.Database/bin/Release/dacpac-evidence.json
           if-no-files-found: error
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -69,5 +70,6 @@ jobs:
           name: ${{ steps.baseline.outputs.artifact_name }}
           path: |
             .ci-base/Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac
+            .ci-base/Arquitectura.Database/bin/Release/master.dacpac
             .ci-base/Arquitectura.Database/bin/Release/dacpac-evidence.json
           if-no-files-found: error

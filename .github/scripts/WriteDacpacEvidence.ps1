@@ -9,7 +9,9 @@ if ($LASTEXITCODE -ne 0 -or $actual -ne $SourceSha) { throw "DACPAC source SHA m
 if ($Kind -eq "candidate" -and $SourceSha -ne $env:GITHUB_SHA) { throw "Candidate SHA mismatch" }
 $directory = Join-Path $SourceRoot "Arquitectura.Database/bin/Release"
 $files = @(Get-ChildItem -LiteralPath $directory -File -Filter "*.dacpac")
-if ($files.Count -ne 1 -or $files[0].Name -ne "Arquitectura.Database.dacpac") { throw "Expected exactly one candidate or baseline DACPAC" }
+$database = @($files | Where-Object Name -ceq "Arquitectura.Database.dacpac")
+$reference = @($files | Where-Object Name -ceq "master.dacpac")
+if ($files.Count -ne 2 -or $database.Count -ne 1 -or $reference.Count -ne 1) { throw "Expected exactly the project and SDK master DACPACs" }
 $prefix = if ($Kind -eq "candidate") { "database" } else { "database-baseline" }
 $artifactName = "{0}-{1}-{2}" -f $prefix, $env:GITHUB_RUN_ID, $env:GITHUB_RUN_ATTEMPT
 $evidence = [ordered]@{
@@ -22,9 +24,11 @@ $evidence = [ordered]@{
     candidateSha = $env:GITHUB_SHA
     sourceSha = $SourceSha
     artifactName = $artifactName
-    filename = $files[0].Name
-    sha256 = (Get-FileHash -LiteralPath $files[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    filename = $database[0].Name
+    sha256 = (Get-FileHash -LiteralPath $database[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    referenceFilename = $reference[0].Name
+    referenceSha256 = (Get-FileHash -LiteralPath $reference[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 $evidence | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $directory "dacpac-evidence.json") -Encoding utf8
 "artifact_name=$artifactName" >> $env:GITHUB_OUTPUT
-Write-Host "DACPAC evidence: $Kind $SourceSha / $($evidence.sha256)"
+Write-Host "DACPAC evidence: $Kind $SourceSha / $($evidence.sha256) / SDK master $($evidence.referenceSha256)"
