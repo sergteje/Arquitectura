@@ -47,15 +47,27 @@ npm run lint     # ESLint
 ### Testing
 ```powershell
 dotnet test Arquitectura.Tests/Arquitectura.Tests.csproj
-./test-api.ps1   # assumes HTTPS localhost:44358 running
-./test-auth.ps1
-cd Arquitectura.Client; npm run test:e2e   # needs SQL Server and the API matching VITE_API_URL (local .env: https://localhost:44358; fallback http://localhost:8080); use policy-specific RateLimiting__auth__PermitLimit, RateLimiting__read__PermitLimit, RateLimiting__write__PermitLimit and RateLimiting__export__PermitLimit overrides (e.g. 1000) for test bursts
+cd Arquitectura.Client
+npm run test:run
+npm run test:e2e -- weather.spec.ts   # focused registration/login and Weather CRUD smoke
+npm run test:e2e   # needs SQL Server and the API matching VITE_API_URL (local .env: https://localhost:44358; fallback http://localhost:8080); use policy-specific RateLimiting__auth__PermitLimit, RateLimiting__read__PermitLimit, RateLimiting__write__PermitLimit and RateLimiting__export__PermitLimit overrides (e.g. 1000) for test bursts
 ```
+
+The automated .NET and Playwright suites are the primary verification path. The live SQL/Redis and
+Auth tests are exercised by disposable CI. `test-api.ps1` and `test-auth.ps1` remain optional manual
+smoke scripts for an already running disposable local development API (HTTPS localhost:44358), not
+automated test gates or replacements for the suites above. `test-quick.ps1` is a deprecated one-off
+registration helper retained for backwards convenience, not used by CI. Do not run these scripts
+against production or external environments.
 
 CI (`.github/workflows/build.yml`) runs `dotnet build Arquitectura.Cli.slnf -c Release` and the test
 project on every push and pull request to `master`, plus a `frontend` job on Node 26 that runs
-`npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. Integration,
-Deployment smoke, Auth lifecycle and Grid benchmark also run on exact `master` pushes and PRs. The SQL
+`npm ci`, `npm run lint`, `npm run test:run` and `npm run build` in `Arquitectura.Client`. The
+Integration workflow orchestrates the core Integration, Deployment smoke, Auth lifecycle and Grid
+benchmark checks on exact `master` pushes and PRs; they share one same-run candidate DACPAC, with a
+separate upgrade baseline. Only the Grid matrix is omitted on positively classified docs-only
+changes; unrecognized or uncertain changes run both sizes. All other gates remain unchanged, and
+the standalone manual Grid workflow remains available (see [Grid benchmark](docs/grid-benchmark.md)). The SQL
 project is built with Windows SSDT and deployed only to disposable SQL Server in CI; live Redis,
 Playwright, provenance-bound ordinary/live module coverage gates, high-cardinality SQL benchmarks and
 fixable high/critical image vulnerability gates are part of CI. Dependency Security audits the full
