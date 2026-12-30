@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.LabRequests.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class LabRequestErrors
 {
     [ErrorFactory("ORGANIZATION_SCOPE_REQUIRED", ErrorType.Validation, "A positive organization identifier is required.")]

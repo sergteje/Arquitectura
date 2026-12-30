@@ -3,7 +3,7 @@ using ResulTus;
 namespace Arquitectura.Host.Web.Jobs;
 
 /// <summary>Errors owned by the Hangfire jobs API.</summary>
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class JobsErrors
 {
     /// <summary>Hangfire storage is not configured.</summary>

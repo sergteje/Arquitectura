@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace BuildingBlocks.Abstractions.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class DocumentFileErrors
 {
     [ErrorFactory("DOCUMENT_INVALID", ErrorType.Validation, "The document filename, media type, content or size is invalid.")]

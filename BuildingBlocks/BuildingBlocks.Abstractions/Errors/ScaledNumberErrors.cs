@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace BuildingBlocks.Abstractions.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class ScaledNumberErrors
 {
     [ErrorFactory("SCALED_INTEGER_INVALID", ErrorType.Validation, "The scaled integer must be a canonical signed Int64 string.")]

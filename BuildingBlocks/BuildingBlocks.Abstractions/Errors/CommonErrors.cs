@@ -17,7 +17,7 @@ namespace BuildingBlocks.Abstractions.Errors;
 /// <see cref="ErrorType.Timeout"/> (504).
 /// </para>
 /// </remarks>
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class CommonErrors
 {
     /// <summary>A database operation failed for a reason the classifier does not recognize.</summary>
