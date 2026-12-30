@@ -1,0 +1,73 @@
+name: Build DACPAC
+on:
+  workflow_call:
+    inputs:
+      build_baseline:
+        description: Also build the exact previous checkout for the upgrade contract
+        type: boolean
+        default: false
+    outputs:
+      dacpac_artifact:
+        description: Exact candidate artifact name in this caller run
+        value: ${{ jobs.database.outputs.dacpac_artifact }}
+      baseline_artifact:
+        description: Exact upgrade baseline artifact in this caller run, when requested
+        value: ${{ jobs.database.outputs.baseline_artifact }}
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: windows-latest
+    outputs:
+      dacpac_artifact: ${{ steps.candidate.outputs.artifact_name }}
+      baseline_artifact: ${{ steps.baseline.outputs.artifact_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+      - name: Verify candidate checkout before building
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw "Candidate checkout SHA mismatch" }
+      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+      - name: Record candidate DACPAC evidence
+        id: candidate
+        shell: pwsh
+        run: ./.github/scripts/WriteDacpacEvidence.ps1 -SourceRoot . -SourceSha $env:GITHUB_SHA -Kind candidate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.candidate.outputs.artifact_name }}
+          path: |
+            Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac
+            Arquitectura.Database/bin/Release/dacpac-evidence.json
+          if-no-files-found: error
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: inputs.build_baseline
+        with:
+          ref: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
+          path: .ci-base
+      - name: Verify upgrade baseline and candidate provenance
+        if: inputs.build_baseline
+        shell: pwsh
+        env:
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
+        run: |
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw "Candidate checkout SHA mismatch" }
+          if ((git -C .ci-base rev-parse HEAD) -ne $env:EXPECTED_BASE) { throw "Upgrade baseline checkout SHA mismatch" }
+          Write-Host "Upgrade baseline: $env:EXPECTED_BASE -> $env:GITHUB_SHA"
+      - run: msbuild .ci-base/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
+        if: inputs.build_baseline
+      - name: Record baseline DACPAC evidence
+        id: baseline
+        if: inputs.build_baseline
+        shell: pwsh
+        env:
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
+        run: ./.github/scripts/WriteDacpacEvidence.ps1 -SourceRoot .ci-base -SourceSha $env:EXPECTED_BASE -Kind baseline
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.build_baseline
+        with:
+          name: ${{ steps.baseline.outputs.artifact_name }}
+          path: |
+            .ci-base/Arquitectura.Database/bin/Release/Arquitectura.Database.dacpac
+            .ci-base/Arquitectura.Database/bin/Release/dacpac-evidence.json
+          if-no-files-found: error
