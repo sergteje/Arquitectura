@@ -103,8 +103,8 @@ public sealed class ModuleBoundaryTests
     public void HostCatalogMarkerIsOwnedByTheHostCompilation()
     {
         var jobs = typeof(global::Arquitectura.Host.Web.Jobs.JobsErrors);
-        var marker = Assert.Single(jobs.CustomAttributes
-            .Where(attribute => attribute.AttributeType.FullName == CatalogMarker)).AttributeType;
+        var marker = Assert.Single(jobs.CustomAttributes,
+            attribute => attribute.AttributeType.FullName == CatalogMarker).AttributeType;
         Assert.Same(jobs.Assembly, marker.Assembly);
         Assert.True(IsCatalogMarker(marker));
     }
