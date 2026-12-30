@@ -14,34 +14,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   database:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
-      - run: msbuild Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: database
-          path: Arquitectura.Database/bin/Release/*.dacpac
-          if-no-files-found: error
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
-          path: .ci-base
-      - name: Verify upgrade baseline and candidate provenance
-        shell: pwsh
-        env:
-          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
-        run: |
-          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw "Candidate checkout SHA mismatch" }
-          if ((git -C .ci-base rev-parse HEAD) -ne $env:EXPECTED_BASE) { throw "Upgrade baseline checkout SHA mismatch" }
-          Write-Host "Upgrade baseline: $env:EXPECTED_BASE -> $env:GITHUB_SHA"
-      - run: msbuild .ci-base/Arquitectura.Database/Arquitectura.Database.sqlproj /p:Configuration=Release
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: database-baseline
-          path: .ci-base/Arquitectura.Database/bin/Release/*.dacpac
-          if-no-files-found: error
+    uses: ./.github/workflows/build-dacpac.yml
+    with:
+      build_baseline: true
   integration:
     needs: database
     runs-on: ubuntu-latest
@@ -82,12 +57,21 @@ jobs:
           node-version: '26'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: database
+          name: ${{ needs.database.outputs.dacpac_artifact }}
           path: dacpac
+      - name: Verify same-run candidate DACPAC evidence
+        env:
+          DACPAC_ARTIFACT: ${{ needs.database.outputs.dacpac_artifact }}
+        run: bash .github/scripts/VerifyDacpacEvidence.sh dacpac "$DACPAC_ARTIFACT" "$GITHUB_SHA" candidate
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: database-baseline
+          name: ${{ needs.database.outputs.baseline_artifact }}
           path: dacpac-baseline
+      - name: Verify same-run upgrade baseline DACPAC evidence
+        env:
+          DACPAC_ARTIFACT: ${{ needs.database.outputs.baseline_artifact }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || github.sha }}
+        run: bash .github/scripts/VerifyDacpacEvidence.sh dacpac-baseline "$DACPAC_ARTIFACT" "$EXPECTED_BASE" baseline
       - name: Deploy database and validate upgrade preserves existing data
         env:
           CI_SQL_PASSWORD: CiOnly!Password42
@@ -345,3 +329,24 @@ jobs:
           name: container-vulnerability-scan
           path: ${{ runner.temp }}/container-scan
           if-no-files-found: error
+
+  # The same automatic PR/push now runs all four independent verification sets from one current DACPAC.
+  # Existing standalone manual/scheduled workflows still build their own same-run artifact.
+  auth-lifecycle:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    needs: database
+    uses: ./.github/workflows/auth-lifecycle-checks.yml
+    with:
+      dacpac_artifact: ${{ needs.database.outputs.dacpac_artifact }}
+  grid-benchmark:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    needs: database
+    uses: ./.github/workflows/grid-benchmark-checks.yml
+    with:
+      dacpac_artifact: ${{ needs.database.outputs.dacpac_artifact }}
+  deployment-smoke:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    needs: database
+    uses: ./.github/workflows/deployment-checks.yml
+    with:
+      dacpac_artifact: ${{ needs.database.outputs.dacpac_artifact }}

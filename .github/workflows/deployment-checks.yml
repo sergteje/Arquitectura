@@ -1,0 +1,125 @@
+name: Deployment smoke checks
+on:
+  workflow_call:
+    inputs:
+      dacpac_artifact:
+        description: Exact candidate DACPAC artifact from the successful same-run producer
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.dacpac_artifact }}
+          path: .db-artifacts
+      - name: Verify same-run candidate DACPAC evidence
+        env:
+          DACPAC_ARTIFACT: ${{ inputs.dacpac_artifact }}
+        run: bash .github/scripts/VerifyDacpacEvidence.sh .db-artifacts "$DACPAC_ARTIFACT" "$GITHUB_SHA" candidate
+      - name: Generate disposable development credentials
+        run: |
+          sa="Ci!Aa1$(openssl rand -hex 24)"
+          jwt="$(openssl rand -hex 32)"
+          grafana="$(openssl rand -hex 24)"
+          echo "::add-mask::$sa"
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$grafana"
+          printf 'SA_PASSWORD=%s\nJWT_KEY=%s\nGF_SECURITY_ADMIN_PASSWORD=%s\n' "$sa" "$jwt" "$grafana" >> "$GITHUB_ENV"
+      - name: Validate development config
+        run: |
+          docker compose config --quiet
+          if env -u SA_PASSWORD docker compose config --quiet; then
+            echo "SQL password was not required"; exit 1
+          fi
+          if env -u GF_SECURITY_ADMIN_PASSWORD docker compose config --quiet; then
+            echo "Grafana password was not required"; exit 1
+          fi
+      - name: Clean development startup
+        run: |
+          docker compose up -d --build api frontend
+          curl --retry 40 --retry-all-errors --retry-delay 3 --fail http://localhost:8080/health
+          curl --retry 40 --retry-all-errors --retry-delay 3 --fail http://localhost:5173/
+          status=$(curl --silent --show-error --output /tmp/login-probe.json --write-out '%{http_code}' \
+            -H 'Content-Type: application/json' -d '{"email":"","password":""}' http://localhost:5173/api/auth/login)
+          test "$status" = "400"
+      - name: Verify application audit log reaches Seq
+        run: |
+          correlation="seq-smoke-$(cat /proc/sys/kernel/random/uuid)"
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            -H "X-Correlation-Id: $correlation" -H 'Content-Type: application/json' \
+            -d '{"email":"","password":""}' http://localhost:8080/api/auth/login)
+          test "$status" = "400"
+          # Query the actual stored log, not just Seq health or a fabricated direct ingestion.
+          # The sink batches events, so wait for the unique request's structured audit record.
+          for i in $(seq 1 30); do
+            if curl --fail --silent --show-error --max-time 10 --get http://localhost:5342/api/events/signal \
+                --data-urlencode "filter=CorrelationId = '$correlation' and StatusCode = 400" \
+                --data-urlencode 'count=10' --data-urlencode 'render=true' > "$RUNNER_TEMP/seq-audit-probe.json" &&
+               jq -e --arg correlation "$correlation" 'any(.. | objects; ((.RenderedMessage? // "") | startswith("AUDIT: ")) and ((.RenderedMessage? // "") | contains($correlation)))' "$RUNNER_TEMP/seq-audit-probe.json" >/dev/null; then
+              echo "Verified application audit event in Seq for $correlation"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Application audit event did not reach Seq"
+          exit 1
+      - name: Verify export and private document volumes survive API container replacement
+        run: |
+          docker compose exec -T api sh -ec 'test -w "$DataTable__Export__OutputDirectory"; printf persistent > "$DataTable__Export__OutputDirectory/.ci-volume-probe"'
+          docker compose exec -T api sh -ec 'test -w "$Documents__Storage__RootDirectory"; test "$(stat -c %a "$Documents__Storage__RootDirectory")" = 700; umask 077; printf persistent > "$Documents__Storage__RootDirectory/.ci-volume-probe"'
+          docker compose up -d --no-deps --force-recreate api
+          curl --retry 40 --retry-all-errors --retry-delay 3 --fail http://localhost:8080/health
+          docker compose exec -T api sh -ec 'test "$(cat "$DataTable__Export__OutputDirectory/.ci-volume-probe")" = persistent; rm "$DataTable__Export__OutputDirectory/.ci-volume-probe"'
+          docker compose exec -T api sh -ec 'test "$(cat "$Documents__Storage__RootDirectory/.ci-volume-probe")" = persistent; rm "$Documents__Storage__RootDirectory/.ci-volume-probe"'
+      - name: Development logs
+        if: always()
+        run: docker compose logs --no-color | tee "$RUNNER_TEMP/compose.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: deployment-compose-logs
+          path: ${{ runner.temp }}/compose.log
+      - name: Stop disposable stack
+        if: always()
+        run: docker compose down --volumes
+  production-images:
+    runs-on: ubuntu-latest
+    env:
+      PUBLIC_DOMAIN: smoke.example.invalid
+      PROD_SQL_CONNECTION_FILE: ./.deployment-secrets/sql
+      PROD_REDIS_CONNECTION_FILE: ./.deployment-secrets/redis
+      PROD_JWT_KEY_FILE: ./.deployment-secrets/jwt
+      PROD_API_KEY_FILE: ./.deployment-secrets/machine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate production config and build both images
+        run: |
+          mkdir -p .deployment-secrets
+          touch .deployment-secrets/{sql,redis,jwt,machine}
+          docker compose -f docker-compose.production.yml config --quiet
+          docker compose -f docker-compose.production.yml build
+      - name: Scan production frontend image
+        run: |
+          mkdir -p "$RUNNER_TEMP/frontend-scan"
+          docker save arquitectura-frontend:production -o "$RUNNER_TEMP/frontend-image.tar"
+          docker run --rm \
+            -v "$RUNNER_TEMP/frontend-image.tar:/scan/image.tar:ro" \
+            -v "$RUNNER_TEMP/frontend-scan:/reports" \
+            aquasec/trivy:0.77.0 image --input /scan/image.tar --scanners vuln \
+            --format json --output /reports/trivy.json --exit-code 0
+          # Exact, expiring Caddy binary exceptions only; every critical finding remains blocking.
+          jq --arg today "$(date -u +%F)" --argjson exceptions "$(cat .github/trivy-frontend-exceptions.json)" -f .github/scripts/BlockingImageFindings.jq "$RUNNER_TEMP/frontend-scan/trivy.json" > "$RUNNER_TEMP/frontend-scan/blocking.json"
+          cat "$RUNNER_TEMP/frontend-scan/blocking.json"
+          jq -e 'length == 0' "$RUNNER_TEMP/frontend-scan/blocking.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: frontend-container-vulnerability-scan
+          path: ${{ runner.temp }}/frontend-scan
+          if-no-files-found: error
