@@ -36,3 +36,8 @@ The test records exact owner membership/categories for these intentional duplica
 ## V2 analyzer correction
 
 - Exact V2 Build 52774780005 stopped at xUnit2031 in the new actual Host ownership test before tests ran. Use the supported Assert.Single(collection, predicate) overload in that one assertion, with the same predicate and expected cardinality. No analyzer suppression or other change. Exact V3 normal CI pending.
+
+## V3 coverage and lookup contract
+
+- Exact V3 Windows Build 52775425296: zero warnings/errors; 2,164 passed, 0 failed, 56 intentionally gated skips. Linux Integration 52775425168 ordinary tests match, plus 15 live SQL/Redis and 35 Auth coverage tests all pass. The original boundary tests and both new same-name identity branches pass. However, the existing module coverage gate correctly failed `BuildingBlocks.Abstractions` at 265/300 (94% floor), because generated catalog TryGet methods were not exercised.
+- V4 adds a strongly typed lookup assertion for every entry in every existing catalog, exact code/category and null/empty/unknown/case mismatch failure with default metadata, matching the published generator's ordinal contract. No production/gate/threshold changes. Exact V4 normal CI pending.
