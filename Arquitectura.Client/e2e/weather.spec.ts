@@ -102,8 +102,17 @@ test.describe('Weather App', () => {
     await page.getByRole('dialog').getByLabel('Temperatura (°C)', { exact: true }).fill('25')
     await page.getByRole('dialog').getByLabel('Resumen', { exact: true }).fill('Sunny day')
     
-    // Submit
+    // Observe the existing successful business request, then verify its public HTTP contract.
+    const createdResponse = page.waitForResponse(response => response.request().method() === 'POST'
+      && response.url().endsWith('/api/weatherforecast'))
     await page.getByRole('button', { name: 'Crear pronóstico' }).click()
+    const created = await createdResponse
+    expect(created.status()).toBe(201)
+    const forecast = await created.json()
+    expect(forecast).toMatchObject({ date: today, temperatureC: 25, summary: 'Sunny day' })
+    expect(Number.isInteger(forecast.id)).toBe(true)
+    expect(forecast.id).toBeGreaterThan(0)
+    expect(created.headers()['location']).toBe(`/api/weatherforecast/${forecast.id}`)
     
     // Should show success toast
     await expect(page.getByText('Pronóstico creado correctamente').last()).toBeVisible({ timeout: 15000 })
@@ -156,7 +165,12 @@ test.describe('Weather App', () => {
     await row.getByRole('button', { name: 'Eliminar', exact: true }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByRole('button', { name: 'Eliminar', exact: true })).toBeVisible()
+    const deletedResponse = page.waitForResponse(response => response.request().method() === 'DELETE'
+      && response.url().includes('/api/weatherforecast/'))
     await dialog.getByRole('button', { name: 'Eliminar', exact: true }).click()
+    const deleted = await deletedResponse
+    expect(deleted.status()).toBe(204)
+    expect((await deleted.body()).byteLength).toBe(0)
     await expect(page.getByText('Pronóstico eliminado').last()).toBeVisible({ timeout: 15000 })
     await expect(row).toHaveCount(0, { timeout: 10000 })
   })
