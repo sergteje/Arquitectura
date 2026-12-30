@@ -27,3 +27,8 @@ The test records exact owner membership/categories for these intentional duplica
 | Inspect exact source declarations and already installed generator API | S1 | Done |
 | Add one-line marker opt-ins, static metadata and shared-code assertions | S2/S3 | Prepared |
 | Run normal exact pull request CI | S4 | Pending |
+
+## V1 architecture guard correction
+
+- Exact V1 `813a8437cc5e38613abb0ec04511b7da208294ec` built successfully with all catalog metadata and failed the existing architecture guard `HostAndApiConsumeOnlyExposedModuleTypes` (Build 52773312938 and Integration 52773312933, ordinary 2160 passed / 1 failed / 56 intentionally gated skips). It reported Host's own JobsErrors marker as a module dependency. The generator emits the identical internal sealed `ResulTus.SourceGenerators.GenerateErrorCatalogAttribute` separately in every compilation; the existing NetArchTest name-only comparison cannot distinguish same-named local and external types.
+- Retain the original forbidden full-name checks for all other types, including existing eight real dependency fixtures. Only remove the ambiguous exact marker name when the consuming assembly owns its own exact nonpublic sealed Attribute definition; a separate fail-closed Mono.Cecil metadata check detects any external same-name TypeRef scope. Added positive actual Host marker ownership and synthetic serialized Cecil local/foreign same-name regression. No gate/diagnostic suppression, new dependency or application changes. Exact V2 normal CI pending.
