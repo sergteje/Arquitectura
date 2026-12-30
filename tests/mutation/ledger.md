@@ -274,6 +274,9 @@ Inventario inicial auditado por #310 sobre `b4498113`: 313 archivos C# productiv
 | LabRequests / #575 | Modules.LabRequests/Errors/LabRequestOutboxErrors.cs | labrequest-error-factory-contracts | LabRequestErrorFactoryContractTests | Revisado: 0 mutantes generados; sin score |
 | Notifications / #576 | Modules.Notifications/Contracts/NotificationContracts.cs | notification-wire-record-contracts | NotificationWireContractTests | Revisado: 0 mutantes generados; sin score |
 | Organizations / #577 | Modules.Organizations/Contracts/OrganizationJobContracts.cs | organization-job-records | OrganizationJobRecordContractTests | Revisado: 0 mutantes generados; sin score |
+| Organizations / #585 | Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelModuleExtensions.cs | organization-job-panel-composition | OrganizationJobPanelDescriptorContractTests | Mutado: 3K/0S/0NC/0T/0CE/1I, 3/3 válidos |
+| Organizations / #585 | Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelOptions.cs | organization-job-panel-composition | OrganizationJobPanelDescriptorContractTests | Revisado: 0 mutantes generados; sin score |
+| Weather / #586 | Modules.Weather.Infrastructure/Jobs/WeatherForecastJobs.cs | weather-scheduler-contract (partial scheduler only) | WeatherScheduleContractTests | Mutado parcial: 8K/0S/20NC/0T; 0CE/4I; 8/28 raw (28.57%); cuerpos simulados NC; sin claim de cobertura total |
 
 Numerics: [#251, ejecución 52100781879](https://github.com/sergteje/Arquitectura/actions/runs/52100781879), commit dbb2b066002a6aeefb00bf870bc7a94535967421, SDK 11.0.101 / Stryker 5.2.0, ZIP 17973025467 SHA256 84521efa2f38095a86e6bff9fa13198ddf3574bca61aea81d2516e170c8413bb, 48 baseline/48 seleccionados de 1429; 31 killed / 2 survived equivalentes / 0 timeout / 0 no coverage / 5 compile-invalid / 1 ignored, score 93,94% 31/33, 38,5s de mutación. Ver [README](README.md) para detalle de equivalencia y procedencia. No afecta al gate de cobertura normal.
 
@@ -550,3 +553,8 @@ MUT-08b #462 final: [run 52393118239](https://github.com/sergteje/Arquitectura/a
 
 
 - #577 organization-job-records: [run 52622144399](https://github.com/sergteje/Arquitectura/actions/runs/52622144399), SHA `0429f3bf18c13f8e822a88403ec5d9a01e300c34`, job162839089007, ZIP18186842646 854920B SHA256 `439d1f5d775c94cb4d8e7730c43f630791fdfa94074c6927a291b0bee4447ddc`, CRC21/21, expires 2027-01-05T21:57:27Z; XML2/2 unique Pass, MTP2/2029, 47.9642s, score null, no valid mutants, raw 0K/0S/0NC/0T/0CE/0I. No global score; ver README para limitaciones.
+
+
+- #585 organization-job-panel-composition: [run 52664838233](https://github.com/sergteje/Arquitectura/actions/runs/52664838233), SHA `e379344368fef8eaf0baf3ec241ded76bab6a285`, job162981783257, ZIP18205880362 922992B SHA256 `45ccdd4a19e25913a07882e0f250e3797221098ce8ce9e3da4e9a610b1b93e26`, CRC21/21, expires 2027-01-06T02:43:42Z; XML2/2 unique Pass, MTP2/2196, 53.6909281s, 3/3 (100% de la muestra válida), raw 3K/0S/0NC/0T/0CE/1I. Dos filas de #584 movidas literalmente, sin nuevos casos ordinarios. No score global; ver README para limitaciones.
+
+- #586 weather-scheduler-contract: [run 52664753992](https://github.com/sergteje/Arquitectura/actions/runs/52664753992), SHA `3af880b248a412c4dcb7dc25b5996100cca65311`, job162981500397, ZIP18205690938 920356B SHA256 `6cb4d4fe796257344ed7d2ddc19875b07380752f55aa22802d43ae2f4e9e7624`, CRC21/21, expires 2027-01-06T02:42:32Z; XML1/1 unique Pass, MTP1/2196, 42.3683262s, 8/28 (28.57%), raw 8K/0S/20NC/0T/0CE/4I. Whole-file evidence is partial scheduler-only; 20 NC are simulated body mutations preserved in denominator; no global score.

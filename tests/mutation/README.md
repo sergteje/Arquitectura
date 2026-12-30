@@ -1902,3 +1902,36 @@ Clasificación exclusiva por responsabilidad principal. Los archivos que mezclan
 - `Modules/Organizations/Modules.Organizations/Persistence/IOrganizationJobPanelRepository.cs`
 - `Modules/Organizations/Modules.Organizations/Persistence/IOrganizationRbacRepository.cs`
 - `Modules/Weather/Modules.Weather.Api/WeatherEndpoints.cs`
+
+
+### 585 — organization-job-panel-composition
+
+- #585 organization-job-panel-composition: [run 52664838233](https://github.com/sergteje/Arquitectura/actions/runs/52664838233), SHA `e379344368fef8eaf0baf3ec241ded76bab6a285`, job162981783257, ZIP18205880362 922992B SHA256 `45ccdd4a19e25913a07882e0f250e3797221098ce8ce9e3da4e9a610b1b93e26`, CRC21/21, expires 2027-01-06T02:43:42Z; XML2/2 unique Pass, MTP2/2196, 53.6909281s, 3/3 (100% de la muestra válida), raw 3K/0S/0NC/0T/0CE/1I. Dos filas de #584 movidas literalmente, sin nuevos casos ordinarios. No score global; ver README para limitaciones.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| OrganizationJobPanelModuleExtensions.cs | 3 | 0 | 0 | 0 | 0 | 1 |
+| OrganizationJobPanelOptions.cs | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- IDs1–3, eliminaciones de registros en líneas13–15, detectados por los dos casos de metadatos de descriptores; ID0 (línea12) ignorado según informe, no ocultado. El record de opciones genera cero mutantes y no tiene score. No se construye proveedor ni se resuelve ningún servicio; sólo colección, registros y valores true/false.
+- Las dos filas existentes de #584 se trasladan literalmente de CompositionDescriptorContractTests (blob69858bf95fa2e381cc8804e7af35c6b7dc101f97), que conserva siete casos (blob039146c54d2c727c0d8a3dc07287e7b92ac76050), a OrganizationJobPanelDescriptorContractTests (blob eecdac7b49c5b9c10241e2a5dec9f2ec462c74ee), sin variar el total de pruebas ordinarias. [Revisión residual](residual-review.md) conserva el test original como evidencia histórica de #584.
+- Proof sobre master real #584 `553fe4c0eefa5f0a662c123f16086a09d8de1647`. Sin cambio de producto ni dependencias: locks tests9e79e9fc80b4687e749462ff2734ed24f552aa39, Host36877a8bfa032b4cb9a8d06b15cf4919d204ee22, AppHost5289adac3e4b21ca00215cc11623abaa7b305e6a y CPM7576bf45c4f3d1106133ca20fef1f3dccd0a34c1 idénticos. CI ordinaria integrada requerida; trigger temporal excluido, rama preservada.
+
+Este ámbito añade dos rutas al inventario (una medida, una cero) después del checkpoint histórico #582. Contabilización tras integrar este ámbito aisladamente: 272/315 (173 medidos,98 cero,1 solo inválidos,43 pendientes), 271/313 del inventario original. No agregar puntuaciones entre ámbitos.
+
+
+### 586 — weather-scheduler-contract (partial scheduler-only)
+
+- #586 weather-scheduler-contract: [run 52664753992](https://github.com/sergteje/Arquitectura/actions/runs/52664753992), SHA `3af880b248a412c4dcb7dc25b5996100cca65311`, job162981500397, ZIP18205690938 920356B SHA256 `6cb4d4fe796257344ed7d2ddc19875b07380752f55aa22802d43ae2f4e9e7624`, CRC21/21, expires 2027-01-06T02:42:32Z; XML1/1 unique Pass, MTP1/2196, 42.3683262s, 8/28 (28.57%), raw 8K/0S/20NC/0T/0CE/4I. Whole-file evidence is partial scheduler-only; 20 NC are simulated body mutations preserved in denominator; no global score.
+
+| Target | K | S | NC | T | CE | I |
+|---|---:|---:|---:|---:|---:|---:|
+| WeatherForecastJobs.cs | 8 | 0 | 20 | 0 | 0 | 4 |
+
+- Whole-file config, one strict direct ordinary scheduler Fact already integrated by #584 at actual master `553fe4c0`. Target blob `b4830a4642446df5085a3138f0f47273c1a95715`, test blob `645cf8a9724dba51bde512649f7d49472112a698`. The mocked scheduler receives expression objects only; expressions are neither compiled nor invoked, no jobs run, no real scheduling, and no timing assertions.
+- All eight detected mutants are scheduler IDs36–43 (lines77,79,83,85,89,91,95,97); 20 NC come entirely from the unexecuted simulated job bodies (lines17–47), four Ignored blocks IDs12/18/24/30 in those bodies (lines16–48). Raw valid denominator remains28; neither 100% file score nor job-body coverage is claimed.
+- No production/test/dependency changes in proof; only isolated config, runner/verifier and temporary proof workflow. Temporary workflow excluded from ordinary integration. Branch retained. Compared with prior checkpoint, one previously pending path becomes measured with explicit partial behavioral limitation; the remaining simulated-body gap is retained.
+
+### Checkpoint conjunto candidato #585–#586
+
+Si ambos ámbitos se integran y su CI ordinaria resulta verde, el inventario pasa a **273/315** rutas registradas (174 medidas,98 cero generados,1 sólo inválidos;42 pendientes), 272/313 del inventario original. La evidencia de Weather es parcial y no acredita los cuerpos simulados. Las 45 rutas revisadas funcionalmente en #583 conservan su checkpoint histórico; #310 sigue abierto para la evidencia de mutación restante. Registro descriptivo, no puntuación global; no sumar métricas de snapshots históricos.
