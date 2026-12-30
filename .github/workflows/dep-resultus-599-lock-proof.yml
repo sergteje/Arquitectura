@@ -1,0 +1,44 @@
+name: DEP-RESULTUS SDK lock generation proof
+on:
+  push:
+    branches: [proof/dep-resultus-599-lock-v1]
+permissions:
+  contents: read
+jobs:
+  generate-locks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: Restore and generate lock files using the SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet --version
+          dotnet restore Arquitectura.Cli.slnf --force-evaluate -p:RestoreLockedMode=false -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high --configfile .github/nuget-audit.config -warnaserror:NU1900,NU1903,NU1904,NU1905
+          dotnet restore tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj --force-evaluate -p:RestoreLockedMode=false -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high --configfile .github/nuget-audit.config -warnaserror:NU1900,NU1903,NU1904,NU1905
+          git status --short
+          test -z "$(git diff --name-only | grep -vE '^(Arquitectura\.(Host|AppHost|Tests)|tests/TestcontainersPilot)/packages\.lock\.json$' || true)"
+          sha256sum Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json tests/TestcontainersPilot/packages.lock.json > "$RUNNER_TEMP/locks.sha256"
+          cat "$RUNNER_TEMP/locks.sha256"
+          dotnet restore Arquitectura.Cli.slnf --force -p:CI=true --configfile .github/nuget-audit.config -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high -warnaserror:NU1900,NU1903,NU1904,NU1905
+          dotnet restore tests/TestcontainersPilot/Arquitectura.TestcontainersPilot.csproj --force -p:CI=true --configfile .github/nuget-audit.config -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=high -warnaserror:NU1900,NU1903,NU1904,NU1905
+          sha256sum -c "$RUNNER_TEMP/locks.sha256"
+          echo SDK_LOCK_DIFF_BEGIN
+          git diff --no-ext-diff --full-index -- Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json tests/TestcontainersPilot/packages.lock.json
+          echo SDK_LOCK_DIFF_END
+          for p in Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json Arquitectura.Tests/packages.lock.json tests/TestcontainersPilot/packages.lock.json; do
+            printf '%s %s\n' "$(git hash-object "$p")" "$p"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-generated-locks
+          path: |
+            Arquitectura.Host/packages.lock.json
+            Arquitectura.AppHost/packages.lock.json
+            Arquitectura.Tests/packages.lock.json
+            tests/TestcontainersPilot/packages.lock.json
+          if-no-files-found: error
+          retention-days: 7
