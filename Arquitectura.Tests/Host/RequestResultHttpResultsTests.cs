@@ -100,6 +100,24 @@ public class RequestResultHttpResultsTests
     }
 
     [Fact]
+    public async Task ToCreatedHttpResult_WithFixedLocation_Returns201WithLocationAndValue()
+    {
+        const string location = "/api/weatherforecast/7";
+        var result = Result<int, RequestError>.Success(7).ToCreatedHttpResult(location);
+
+        var context = new DefaultHttpContext { RequestServices = Services };
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        await result.ExecuteAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status201Created);
+        context.Response.Headers.Location.ToString().Should().Be(location);
+        body.Position = 0;
+        using var reader = new StreamReader(body, Encoding.UTF8);
+        (await reader.ReadToEndAsync(TestContext.Current.CancellationToken)).Should().Be("7");
+    }
+
+    [Fact]
     public async Task ToCreatedHttpResult_WithLocationFactory_Returns201WithComputedLocation()
     {
         var result = Result<int, RequestError>.Success(7)

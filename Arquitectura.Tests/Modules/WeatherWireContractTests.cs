@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BuildingBlocks.Abstractions.Mediator;
 using Modules.Weather.Contracts;
 using Xunit;
 
@@ -28,5 +29,22 @@ public sealed class WeatherWireContractTests
         Assert.NotNull(update);
         Assert.Equal(string.Empty, create.Summary);
         Assert.Equal(string.Empty, update.Summary);
+    }
+
+    [Fact]
+    public void WeatherWriteCommandsExposeTheSharedCacheInvalidationPrefix()
+    {
+        var request = new CreateWeatherForecastRequest();
+        ICacheInvalidatingRequest[] commands =
+        [
+            new CreateWeatherForecastCommand(request),
+            new UpdateWeatherForecastCommand(7, request, "0000000000000001"),
+            new DeleteWeatherForecastCommand(7, "0000000000000001")
+        ];
+
+        foreach (var command in commands)
+        {
+            Assert.Equal(WeatherCacheKeys.Prefix, Assert.Single(command.CacheKeyPrefixes));
+        }
     }
 }
