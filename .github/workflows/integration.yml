@@ -13,6 +13,34 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  classification:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify Grid benchmark changes
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/ClassifyDocsOnly.sh --self-test
+          docs_only=$(bash .github/scripts/ClassifyDocsOnly.sh "$GITHUB_EVENT_NAME" "$BASE_SHA" "$GITHUB_SHA")
+          case "$docs_only" in
+            true)
+              echo "Grid benchmark: skipped only for positively classified documentation-only changes." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            false)
+              echo "Grid benchmark: full matrix (functional, mixed, unrecognized or uncertain changes)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) echo "Unexpected classification result" >&2; exit 1 ;;
+          esac
+          printf 'docs_only=%s\n' "$docs_only" >> "$GITHUB_OUTPUT"
   database:
     uses: ./.github/workflows/build-dacpac.yml
     with:
@@ -339,8 +367,8 @@ jobs:
     with:
       dacpac_artifact: ${{ needs.database.outputs.dacpac_artifact }}
   grid-benchmark:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
-    needs: database
+    if: ${{ !cancelled() && needs.database.result == 'success' && (github.event_name == 'push' || github.event_name == 'pull_request') && (needs.classification.result != 'success' || needs.classification.outputs.docs_only != 'true') }}
+    needs: [database, classification]
     uses: ./.github/workflows/grid-benchmark-checks.yml
     with:
       dacpac_artifact: ${{ needs.database.outputs.dacpac_artifact }}
