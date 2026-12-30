@@ -129,6 +129,10 @@
     <Folder Include="Security\" />
     <Folder Include="Migrations\" />
     <Folder Include="Maintenance\" />
+    <Folder Include="Benchmarks\" />
+    <Folder Include="Benchmarks\PartitionLab\" />
+    <Folder Include="dbo\Functions\" />
+    <Folder Include="dbo\PostDeployment\" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Migrations\20261219_UserTablePreferences_ToJson.sql" />
