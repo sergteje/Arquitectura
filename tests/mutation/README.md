@@ -1818,3 +1818,87 @@ Con este scope, total 269/315 actuales contabilizados (172 medidos, 96 cero, 1 s
 - Isolated proof: no product/dependency changes; temporary workflow excluded, branches retained.
 
 Con este scope, total 270/315 actuales contabilizados (172 medidos, 97 cero, 1 solo inválidos, 45 restantes), 269/313 del inventario original.
+
+
+## Punto de control de adopción (#310) — 30/12/2026
+
+El árbol de backend de [#581, master 86a16803](https://github.com/sergteje/Arquitectura/commit/86a1680336ad08581bf553d1961f3c33ca6736ff) contiene **315 archivos C# productivos, de los que 270 están contabilizados (85,71% del inventario)**:
+
+| Estado por archivo | Archivos |
+|---|---:|
+| Con mutantes válidos medidos | 172 |
+| Revisados: cero mutantes generados | 97 |
+| Sólo mutantes inválidos de compilación; sin denominador válido | 1 |
+| Pendientes de evidencia de mutación | 45 |
+| Inventario actual | 315 |
+
+Los 101 registros históricos aceptados de [baselines.json](baselines.json) conservan, por muestra, su SHA, grafo de dependencias, selección, informe y categorías de mutantes. El [ledger](ledger.md) conserva la evidencia por ruta. No se agregan scores de muestras heterogéneas; un archivo sin mutantes o con sólo mutantes inválidos no tiene score. El 85,71% es progreso de inventario, no cobertura de código ni mutation score global. La issue [#310](https://github.com/sergteje/Arquitectura/issues/310) permanece abierta.
+
+### Puertas complementarias verificadas
+
+En ese commit exacto, las seis ejecuciones ordinarias de push quedaron en verde, con 15 checks exitosos y el único skip esperado de revisión de dependencias exclusiva de PR. La primera tentativa del workflow Auth lifecycle falló durante el arranque, antes de los tests; un único reintento autorizado verificó 35/35 casos en el mismo SHA. No se omitió el fallo inicial ni se modificaron gates.
+
+- [Build y frontend](https://github.com/sergteje/Arquitectura/actions/runs/52639903977): 2.146 casos backend aprobados, 0 fallos, 56 omitidos por sus gates previstos; Vitest 451/451.
+- [Integration](https://github.com/sergteje/Arquitectura/actions/runs/52639903972): 2.146 casos ordinarios aprobados, SQL/Redis live 15/15, AuthLive 35/35, Playwright 67/67.
+- Cobertura de líneas en Integration: ordinaria **10.886/11.610 = 93,76%** (suelo 75%); combinada **10.965/11.610 = 94,44%** (suelo 82%). ReportGenerator validado contra el gate autoritativo: [artefacto 18196170363](https://github.com/sergteje/Arquitectura/actions/runs/52639903972/artifacts/18196170363), SHA256 `aa2c425d71c306ac7014d4ccec8a4c470a412634092fde0482557bcdb08a3529`.
+- [Auth lifecycle](https://github.com/sergteje/Arquitectura/actions/runs/52639904077), [Dependency security](https://github.com/sergteje/Arquitectura/actions/runs/52639904059), [Deployment smoke](https://github.com/sergteje/Arquitectura/actions/runs/52639903973) y [Grid benchmark](https://github.com/sergteje/Arquitectura/actions/runs/52639904049) completados en verde.
+
+Los tests ordinarios, de contratos, arquitectura y analizadores, integración, navegador, cobertura y benchmarks son complementarios a la mutación. Algunos ejercen rutas todavía pendientes, pero no constituyen prueba de mutación de esas rutas ni sustituyen un informe específico. Las repeticiones de suites no se suman como casos nuevos.
+
+### Rutas pendientes: 45
+
+Clasificación exclusiva por responsabilidad principal. Los archivos que mezclan datos declarativos y otras responsabilidades se mantienen íntegros como frontera mixta. Esta lista es un inventario de evidencia pendiente, no una lista de defectos ni un juicio de cobertura individual. No abrir shards artificiales para cumplir un porcentaje; sólo retomar un ámbito ante un caso funcional concreto, aislable y autorizado, y preservar las pruebas reales y los gates existentes.
+
+**Composición, arranque y metadatos (11)**
+
+- `Arquitectura.AppHost/AppHost.cs`
+- `Arquitectura.Host/Program.cs`
+- `Arquitectura.Host/Properties/AssemblyInfo.cs`
+- `Arquitectura.Host/Web/Notifications/FailureAlertNotificationsExtensions.cs`
+- `Arquitectura.ServiceDefaults/Extensions.cs`
+- `Arquitectura.ServiceDefaults/ResultCounterInitialization.cs`
+- `BuildingBlocks/BuildingBlocks.Infrastructure/DependencyInjection/BuildingBlocksServiceCollectionExtensions.cs`
+- `Modules/Notifications/Modules.Notifications.Infrastructure/DependencyInjection/NotificationsModuleExtensions.cs`
+- `Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelModuleExtensions.cs`
+- `Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationJobPanelOptions.cs`
+- `Modules/Organizations/Modules.Organizations.Infrastructure/DependencyInjection/OrganizationsModuleExtensions.cs`
+
+**Integración externa, adaptadores y puertos (10)**
+
+- `Arquitectura.Host/Web/Jobs/IHangfireJobsService.cs`
+- `Arquitectura.Host/Web/Jobs/IHangfireJobsStore.cs`
+- `BuildingBlocks/BuildingBlocks.Infrastructure/Documents/PrivateDocumentFileStore.cs`
+- `BuildingBlocks/BuildingBlocks.Infrastructure/Notifications/SmtpEmailSender.cs`
+- `Modules/DataTable/Modules.DataTable.Infrastructure/Jobs/ExportRecoveryService.cs`
+- `Modules/DataTable/Modules.DataTable.Infrastructure/Persistence/ExportFileStorage.cs`
+- `Modules/Documents/Modules.Documents.Infrastructure/Jobs/PdfReportJob.cs`
+- `Modules/LabRequests/Modules.LabRequests/Persistence/ILabRequestOutboxRepository.cs`
+- `Modules/Notifications/Modules.Notifications/Contracts/INotificationWakePublisher.cs`
+- `Modules/Weather/Modules.Weather.Infrastructure/Jobs/WeatherForecastJobs.cs`
+
+**Contratos operacionales, mixtos y fronteras (24)**
+
+- `Arquitectura.Host/Web/Jobs/JobsApiDtos.cs`
+- `Arquitectura.Host/Web/Jobs/JobsEndpoints.cs`
+- `Arquitectura.Host/Web/Jobs/JobsErrors.cs`
+- `Modules/Auth/Modules.Auth.Api/AuthEndpoints.cs`
+- `Modules/DataTable/Modules.DataTable.Api/DataTableEndpoints.cs`
+- `Modules/DataTable/Modules.DataTable.Api/OrganizationDataTableEndpoints.cs`
+- `Modules/Documents/Modules.Documents.Api/DocumentsEndpoints.cs`
+- `Modules/LabRequests/Modules.LabRequests.Api/LabRequestsEndpoints.cs`
+- `Modules/LabRequests/Modules.LabRequests/Errors/LabRequestErrors.cs`
+- `Modules/LabRequests/Modules.LabRequests/Persistence/ILabRequestRepository.cs`
+- `Modules/LabRequests/Modules.LabRequests/Persistence/ILabRequestTraceRepository.cs`
+- `Modules/Notifications/Modules.Notifications.Api/NotificationsEndpoints.cs`
+- `Modules/Notifications/Modules.Notifications.Api/OrganizationNotificationTransport.cs`
+- `Modules/Notifications/Modules.Notifications/Contracts/IOrganizationNotificationSubscriptionAccess.cs`
+- `Modules/Notifications/Modules.Notifications/Errors/OrganizationNotificationErrors.cs`
+- `Modules/Notifications/Modules.Notifications/Persistence/IOrganizationNotificationRepository.cs`
+- `Modules/Organizations/Modules.Organizations.Api/OrganizationJobEndpoints.cs`
+- `Modules/Organizations/Modules.Organizations.Api/OrganizationsEndpoints.cs`
+- `Modules/Organizations/Modules.Organizations/Contracts/OrganizationRbacContracts.cs`
+- `Modules/Organizations/Modules.Organizations/Errors/OrganizationErrors.cs`
+- `Modules/Organizations/Modules.Organizations/Persistence/IOrganizationInvitationRepository.cs`
+- `Modules/Organizations/Modules.Organizations/Persistence/IOrganizationJobPanelRepository.cs`
+- `Modules/Organizations/Modules.Organizations/Persistence/IOrganizationRbacRepository.cs`
+- `Modules/Weather/Modules.Weather.Api/WeatherEndpoints.cs`
