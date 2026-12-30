@@ -1293,6 +1293,17 @@ case "$scope" in
       Arquitectura.Tests/OrganizationJobs/OrganizationJobRecordContractTests.cs
       Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
     ;;
+  weather-scheduler-contract)
+    config=tests/mutation/stryker-weather-scheduler-contract.json
+    test_classes=(Arquitectura.Tests.Jobs.WeatherScheduleContractTests)
+    scope_files=(Modules/Weather/Modules.Weather.Infrastructure/Jobs/WeatherForecastJobs.cs
+      Modules/Weather/Modules.Weather.Infrastructure/Modules.Weather.Infrastructure.csproj
+      Modules/Weather/Modules.Weather/Modules.Weather.csproj
+      BuildingBlocks/BuildingBlocks.Abstractions/Jobs/{IRecurringJobScheduler,BackgroundJobRetryAttribute,DisableConcurrentJobExecutionAttribute}.cs
+      BuildingBlocks/BuildingBlocks.Abstractions/BuildingBlocks.Abstractions.csproj
+      Arquitectura.Tests/Jobs/WeatherScheduleContractTests.cs
+      Arquitectura.Tests/packages.lock.json Arquitectura.Host/packages.lock.json Arquitectura.AppHost/packages.lock.json .editorconfig)
+    ;;
   *) echo 'Unknown mutation shard; use an allowlisted choice' >&2; exit 1 ;;
 esac
 checkout="${GITHUB_WORKSPACE:?}"

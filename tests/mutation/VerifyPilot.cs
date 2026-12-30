@@ -311,6 +311,8 @@ var (projectDirectory, relativeFiles, testClasses) = scope switch
     "organization-job-records" => ("Modules/Organizations/Modules.Organizations",
         new[] { "Contracts/OrganizationJobContracts.cs" },
         new[] { "Arquitectura.Tests.OrganizationJobs.OrganizationJobRecordContractTests" }),
+    "weather-scheduler-contract" => ("Modules/Weather/Modules.Weather.Infrastructure",
+        new[] { "Jobs/WeatherForecastJobs.cs" }, new[] { "Arquitectura.Tests.Jobs.WeatherScheduleContractTests" }),
     _ => throw new ArgumentException("Unknown mutation shard")
 };
 if (File.ReadAllText(Path.Combine(output, "scope.txt")).Trim() != scope)
@@ -606,6 +608,9 @@ if (scope == "notification-wire-record-contracts" && !testClasses.Select(testCla
 
 if (scope == "organization-job-records" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 2 }))
     throw new InvalidDataException("Organization job record baseline differs from the two expected direct test cases");
+
+if (scope == "weather-scheduler-contract" && !testClasses.Select(testClass => baselineCounts[testClass]).SequenceEqual(new[] { 1 }))
+    throw new InvalidDataException("Weather scheduler baseline differs from the 1 expected test case");
 
 // 5.2.0 logs the Stryker-side filter applied to xUnit v3 discovered tests.
 // Do not claim focused execution if the runner silently selected all tests or none.
