@@ -3,7 +3,7 @@ using ResulTus;
 namespace Modules.Weather.Errors;
 
 /// <summary>Errors owned by the Weather module.</summary>
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class WeatherErrors
 {
     /// <summary>No forecast matches the identifier.</summary>

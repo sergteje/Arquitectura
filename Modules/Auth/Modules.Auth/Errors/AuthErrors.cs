@@ -3,7 +3,7 @@ using ResulTus;
 namespace Modules.Auth.Errors;
 
 /// <summary>Errors owned by the Auth module.</summary>
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class AuthErrors
 {
     /// <summary>The credentials do not match a user.</summary>

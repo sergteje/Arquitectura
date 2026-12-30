@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.DataTable.Scoped;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class LabRequestGridErrors
 {
     [ErrorFactory("ORGANIZATION_NOT_FOUND", ErrorType.NotFound, "The organization is not available.")]

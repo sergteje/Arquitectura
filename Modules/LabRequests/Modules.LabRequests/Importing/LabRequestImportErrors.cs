@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.LabRequests.Importing;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class LabRequestImportErrors
 {
     [ErrorFactory("LAB_IMPORT_FILE_UNSUPPORTED", ErrorType.Validation, "The import requires a CSV or XLSX document.")]

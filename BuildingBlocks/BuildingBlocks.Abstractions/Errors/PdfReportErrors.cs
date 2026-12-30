@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace BuildingBlocks.Abstractions.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class PdfReportErrors
 {
     [ErrorFactory("PDF_REPORT_INVALID", ErrorType.Validation, "The PDF report or its text is invalid.")]

@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.Documents.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class PdfReportJobErrors
 {
     [ErrorFactory("PDF_JOB_INVALID", ErrorType.Validation, "The report request or locale is invalid.")]

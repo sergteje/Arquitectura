@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.Organizations.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class OrganizationErrors
 {
     [ErrorFactory("ORGANIZATION_SCOPE_REQUIRED", ErrorType.Validation, "A positive organization identifier is required.")]

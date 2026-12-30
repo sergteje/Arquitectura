@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.Organizations.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class DocumentSeriesErrors
 {
     [ErrorFactory("DOCUMENT_SERIES_INVALID", ErrorType.Validation, "The series prefix, fiscal year or version is invalid.")]

@@ -7,7 +7,7 @@ namespace Modules.DataTable.Errors;
 /// The persistence failures carry a fixed message: the exception behind them is logged by the
 /// repository, and the SQL classification may replace the code with a more specific one.
 /// </remarks>
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class DataTableErrors
 {
     /// <summary>No table matches the key.</summary>

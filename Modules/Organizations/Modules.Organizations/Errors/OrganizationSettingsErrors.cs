@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.Organizations.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class OrganizationSettingsErrors
 {
     [ErrorFactory("ORGANIZATION_SETTINGS_INVALID", ErrorType.Validation, "The settings, scope or version is invalid.")]

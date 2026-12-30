@@ -3,7 +3,7 @@ using ResulTus;
 namespace BuildingBlocks.Abstractions.Errors;
 
 /// <summary>Stable, client-safe errors for sequential file import. Parser details are not exposed.</summary>
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class ImportErrors
 {
     [ErrorFactory("IMPORT_INPUT_INVALID", ErrorType.Validation, "The import stream or reader options are invalid.")]

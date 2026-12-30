@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.LabRequests.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class LabCustomFieldErrors
 {
     [ErrorFactory("LAB_CUSTOM_FIELD_SCHEMA_CONFLICT", ErrorType.Conflict, "The custom field schema changed or the operation would invalidate existing requests.")]

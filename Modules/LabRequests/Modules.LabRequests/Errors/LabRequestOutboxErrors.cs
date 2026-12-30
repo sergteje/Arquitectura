@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.LabRequests.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class LabRequestOutboxErrors
 {
     [ErrorFactory("LAB_OUTBOX_INVALID", ErrorType.Validation, "The outbox claim parameters are invalid.")]

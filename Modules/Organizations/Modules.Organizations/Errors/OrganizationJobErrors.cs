@@ -2,7 +2,7 @@ using ResulTus;
 
 namespace Modules.Organizations.Errors;
 
-[ResultErrors]
+[ResultErrors, global::ResulTus.SourceGenerators.GenerateErrorCatalog]
 public static partial class OrganizationJobErrors
 {
     [ErrorFactory("ORGANIZATION_JOBS_INVALID", ErrorType.Validation, "The job identifier or page is invalid.")]
